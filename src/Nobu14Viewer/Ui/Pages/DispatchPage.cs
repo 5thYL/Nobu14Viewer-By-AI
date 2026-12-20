@@ -31,10 +31,12 @@ namespace Nobu14Viewer.Ui.Pages
             (ReconKind.Ok, "已就位"),
         };
 
+        readonly StackPanel _bar;
+        public override FrameworkElement HeadBar => _bar;
+
         public DispatchPage(IShell shell) : base(shell)
         {
-            var head = PageKit.Head(Kit.H1("调度"), _count, _pills);
-            _root.Children.Add(head.At(0));
+            _bar = PageKit.Bar(_count, _pills);
             Table = new Table(new List<Col>
             {
                 new Col("name", "武将", 110, CellKind.Name, TextAlignment.Left),

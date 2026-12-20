@@ -13,18 +13,21 @@ namespace Nobu14Viewer.Ui.Pages
 {
     static class PageKit
     {
-        /// <summary>页面标题行：大标题 + 金色计数 + 若干标签。</summary>
-        public static StackPanel Head(TextBlock title, TextBlock count, params UIElement[] tags)
+        public static TextBlock Count() => Kit.Txt("", 15, "Gold");
+
+        /// <summary>副栏里紧跟面包屑的一串（计数、标签…），见 PageBase.HeadBar。列表页不再单占一行大标题。</summary>
+        public static StackPanel Bar(params UIElement[] items)
         {
-            var p = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
-            p.Children.Add(title);
-            count.Margin = new Thickness(12, 4, 0, 0);
-            p.Children.Add(count);
-            foreach (var t in tags) { if (t is FrameworkElement fe) fe.Margin = new Thickness(12, 3, 0, 0); p.Children.Add(t); }
+            var p = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            foreach (var t in items)
+                if (t is FrameworkElement fe)
+                {
+                    fe.Margin = new Thickness(p.Children.Count == 0 ? 0 : 12, 0, 0, 0);
+                    fe.VerticalAlignment = VerticalAlignment.Center;
+                    p.Children.Add(fe);
+                }
             return p;
         }
-
-        public static TextBlock Count() => Kit.Txt("", 15, "Gold");
 
         /// <summary>表头计数跟着筛选走：没筛选「440 人」，有筛选「37 / 440 人」（分段标题行不算）。</summary>
         public static TextBlock Count(Table t, string unit) => Follow(Count(), t, unit);
@@ -187,6 +190,8 @@ namespace Nobu14Viewer.Ui.Pages
         readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Star);
         readonly TextBlock _count;
         readonly Border _scope = Kit.Pill("");
+        readonly StackPanel _bar;
+        public override FrameworkElement HeadBar => _bar;
         public readonly Table Table;
 
         public OfficerListPage(IShell shell) : base(shell)
@@ -196,7 +201,7 @@ namespace Nobu14Viewer.Ui.Pages
             Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Table.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
             Table.Status += Shell.Status;
-            _root.Children.Add(PageKit.Head(Kit.H1("武将列表"), _count, _scope).At(0));
+            _bar = PageKit.Bar(_count, _scope);
             _root.Children.Add(Table.At(1));
         }
 
@@ -345,6 +350,9 @@ namespace Nobu14Viewer.Ui.Pages
         readonly TextBlock _count = PageKit.Count();
         public readonly Table Table;
 
+        readonly StackPanel _bar;
+        public override FrameworkElement HeadBar => _bar;
+
         public GrowthListPage(IShell shell) : base(shell)
         {
             Table = new Table(new List<Col>
@@ -357,7 +365,7 @@ namespace Nobu14Viewer.Ui.Pages
             Table.Activated += r => { if (r.Tag is GrowthType g) Shell.ShowGrowthType(g.Id); };
             PageKit.Follow(_count, Table, "种");
             Table.Status += Shell.Status;
-            _root.Children.Add(PageKit.Head(Kit.H1("全部成长类型"), _count, Kit.Pill("静态数据 · 不随势力变化")).At(0));
+            _bar = PageKit.Bar(_count, Kit.Pill("静态数据 · 不随势力变化"));
             _root.Children.Add(Table.At(1));
         }
 
@@ -502,6 +510,9 @@ namespace Nobu14Viewer.Ui.Pages
         readonly TextBlock _count = PageKit.Count();
         public readonly Table Table;
 
+        readonly StackPanel _bar;
+        public override FrameworkElement HeadBar => _bar;
+
         public SkillListPage(IShell shell) : base(shell)
         {
             Table = new Table(new List<Col>
@@ -519,7 +530,7 @@ namespace Nobu14Viewer.Ui.Pages
             Table.Activated += r => { if (r.Tag is Skill sk) Shell.ShowSkill(sk.Id); };
             PageKit.Follow(_count, Table, "种");
             Table.Status += Shell.Status;
-            _root.Children.Add(PageKit.Head(Kit.H1("全部专长"), _count, Kit.Pill("静态数据 · 不随势力变化")).At(0));
+            _bar = PageKit.Bar(_count, Kit.Pill("静态数据 · 不随势力变化"));
             _root.Children.Add(Table.At(1));
         }
 

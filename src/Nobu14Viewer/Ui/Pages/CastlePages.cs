@@ -16,6 +16,9 @@ namespace Nobu14Viewer.Ui.Pages
         readonly Border _scope = Kit.Pill(""), _src = Kit.Pill("");
         public readonly Table Table;
 
+        readonly StackPanel _bar;
+        public override FrameworkElement HeadBar => _bar;
+
         public CastleListPage(IShell shell) : base(shell)
         {
             Table = new Table(new List<Col>
@@ -44,7 +47,7 @@ namespace Nobu14Viewer.Ui.Pages
                 Shell.RolesChanged();
             };
             Table.Status += Shell.Status;
-            _root.Children.Add(PageKit.Head(Kit.H1("城池"), _count, _scope, _src).At(0));
+            _bar = PageKit.Bar(_count, _scope, _src);
             _root.Children.Add(Table.At(1));
         }
 

@@ -78,6 +78,8 @@ namespace Nobu14Viewer
         readonly Button _refresh, _back;
         readonly StackPanel _crumbs = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         readonly TextBlock _hint = Kit.Txt("", 12.5, "Muted");
+        /// <summary>当前页的 HeadBar（计数、范围标签…），紧跟在面包屑后面；列表页因此不用单占一行标题。</summary>
+        readonly ContentControl _headBar = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Focusable = false, IsTabStop = false };
         readonly TextBlock _year = Kit.Txt("信长之野望·创造 PK", 12, "Muted");
         readonly ContentControl _main = new ContentControl { Focusable = false };
         readonly Ellipse _dot = new Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center };
@@ -173,7 +175,7 @@ namespace Nobu14Viewer
             var topBar = new Border { Background = Kit.B("Tb"), BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(0, 0, 0, 1), Height = 56, Child = top };
 
             // ================= 副栏：返回 + 面包屑 + 提示 =================
-            var sub = Kit.Cols(Kit.Auto, Kit.Auto, Kit.Star);
+            var sub = Kit.Cols(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star);
             _back = new Button { Style = (Style)FindResource("Btn.Ghost"), Height = 30, Padding = new Thickness(9, 0, 11, 0), ToolTip = "返回（Alt+←，鼠标侧键）" };
             _back.Content = Kit.Row(5, new Path
             {
@@ -185,8 +187,10 @@ namespace Nobu14Viewer
             sub.Children.Add(_back.At(0, 0));
             _crumbs.Margin = new Thickness(10, 0, 16, 0);
             sub.Children.Add(_crumbs.At(0, 1));
+            sub.Children.Add(_headBar.At(0, 2));
             _hint.HorizontalAlignment = HorizontalAlignment.Right;
-            sub.Children.Add(_hint.At(0, 2));
+            _hint.Margin = new Thickness(16, 0, 0, 0);
+            sub.Children.Add(_hint.At(0, 3));
             var subBar = new Border { Background = Kit.B("SubBg"), BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(0, 0, 0, 1), Height = 44, Padding = new Thickness(12, 0, 16, 0), Child = sub };
 
             // ================= 状态栏 =================
@@ -579,7 +583,9 @@ namespace Nobu14Viewer
                 _crumbs.Children.Add(Kit.Txt("›", 14, "Dim").Margin(7, 0, 7, 0));
                 _crumbs.Children.Add(Kit.Txt(crumbs[i], 14, i == crumbs.Count - 1 ? "Gold" : "Fg", i == crumbs.Count - 1, true));
             }
-            _hint.Text = Store.Source == null ? "" : (_cur != null && _pages.TryGetValue(_cur.Page, out var pp) ? pp.Hint : "");
+            var cp = _cur != null && _pages.TryGetValue(_cur.Page, out var pp) ? pp : null;
+            _hint.Text = Store.Source == null || cp == null ? "" : cp.Hint;
+            _headBar.Content = Store.Source == null ? null : cp?.HeadBar;
         }
 
         public void ShowOfficer(Officer o) => Navigate(new PageState("list", "officer", officer: o));

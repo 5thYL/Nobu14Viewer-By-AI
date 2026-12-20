@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Windows;
 using Nobu14Viewer.Core;
 using Nobu14Viewer.Data;
@@ -53,6 +53,11 @@ namespace Nobu14Viewer.Ui.Pages
         public abstract FrameworkElement View { get; }
         /// <summary>副栏右侧的操作提示。</summary>
         public virtual string Hint => "";
+        /// <summary>
+        /// 放进副栏、紧跟在面包屑后面的东西（计数、范围标签、等级徽章、定位按钮…）。
+        /// 页面标题就是面包屑本身，所以页面里不再单独占一行大标题，表格能多显示一两行。
+        /// </summary>
+        public virtual FrameworkElement HeadBar => null;
         /// <summary>面包屑（列表页为空）。</summary>
         public virtual List<string> Crumbs(PageState s) => new List<string>();
 
