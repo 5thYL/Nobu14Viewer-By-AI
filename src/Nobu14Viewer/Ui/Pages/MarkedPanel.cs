@@ -35,8 +35,8 @@ namespace Nobu14Viewer.Ui.Pages
 
             Table = new Table(new List<Col>
             {
-                new Col("name", "武将", 110, CellKind.Text, TextAlignment.Left) { Fill = true },
-                new Col("squad", "所属配队", 104, CellKind.Squad, TextAlignment.Left),
+                new Col("name", "武将", 86, CellKind.Text, TextAlignment.Left) { Fill = true },
+                new Col("squad", "配队", 74, CellKind.Squad, TextAlignment.Left),
             }) { KeepScroll = true, EmptyText = "还没有标记武将\n在武将列表点「标记」" };
             Table.Activated += r => { if (r.Tag is Officer o) add(o.Idx); };
             Table.Status += shell.Status;
@@ -59,7 +59,8 @@ namespace Nobu14Viewer.Ui.Pages
                 legend.Inlines.Add(new System.Windows.Documents.Run("当前") { Foreground = new SolidColorBrush(Color.FromRgb(0xE6, 0xC0, 0x5C)) });
                 legend.Inlines.Add(new System.Windows.Documents.Run(" · "));
                 legend.Inlines.Add(new System.Windows.Documents.Run("候补") { Foreground = new SolidColorBrush(Color.FromRgb(0xA8, 0xBF, 0xD0)) });
-                legend.Inlines.Add(new System.Windows.Documents.Run(" · 灰 = 目标 · 暗 = 已部署"));
+                legend.Inlines.Add(new System.Windows.Documents.Run(" · 目标") { Foreground = new SolidColorBrush(Color.FromRgb(0x8E, 0x8B, 0x84)) });
+                legend.ToolTip = "所属配队的颜色：金 = 当前，蓝 = 候补，灰 = 只在目标\n整行变暗 = 已在部署计划里";
                 View.Children.Add(legend.At(2));
             }
             else

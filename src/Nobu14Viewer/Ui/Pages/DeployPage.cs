@@ -13,7 +13,9 @@ namespace Nobu14Viewer.Ui.Pages
     /// <summary>部署页：左 城池（带偏差数）· 中 配队 + 已标记（加入来源）· 右 这座城的计划对照游戏实际。</summary>
     public sealed class DeployPage : PageBase
     {
-        readonly Grid _root = Kit.Cols(Kit.Px(340), Kit.Px(14), Kit.Px(268), Kit.Px(14), Kit.Star);
+        readonly Grid _root = Kit.Cols(Kit.Px(Left), Kit.Px(12), Kit.Px(Mid), Kit.Px(12), Kit.Star);
+        // 左两栏按游戏里最长的名字定宽（城名最长 5 字，武将名 5 字（国人众头领 6 字，省略号），配队名按 4 字留宽、更长的省略），把宽度让给右边的全规格武将表
+        const double Left = 300, Mid = 180;
         public readonly Table CastleTable;
         readonly Table _src, _plan;
         readonly TextBlock _castleCount = Kit.Txt("", 13, "Gold"), _roleCount = Kit.Txt("", 12, "Muted"), _srcCount = Kit.Txt("", 13, "Gold");
@@ -30,10 +32,10 @@ namespace Nobu14Viewer.Ui.Pages
             left.Children.Add(PlanKit.Head(Kit.Row(8, Kit.H3("城池"), _castleCount, _roleCount), null).At(0));
             CastleTable = new Table(new List<Col>
             {
-                new Col("name", "城池", 116, CellKind.Name, TextAlignment.Left),
-                new Col("troops", "兵力", 70, CellKind.Text) { Numeric = true },
-                new Col("plan", "计划", 70),
-                new Col("issue", "偏差", 78, CellKind.Status),
+                new Col("name", "城池", 94, CellKind.Name, TextAlignment.Left) { Fill = true },
+                new Col("troops", "兵力", 58, CellKind.Text) { Numeric = true },
+                new Col("plan", "计划", 64),   // 「1队1散」
+                new Col("issue", "偏差", 70, CellKind.Status),
             }) { DragSelect = true, EmptyText = "当前势力没有城池" };
             CastleTable.GroupKey = r => St.RoleOf(r.Tag as Castle) == "front" ? 0 : St.RoleOf(r.Tag as Castle) == "rear" ? 2 : 1;
             CastleTable.SelectionChanged += r =>
@@ -48,11 +50,13 @@ namespace Nobu14Viewer.Ui.Pages
 
             // ---- 中：配队 + 已标记 ----
             var mid = Kit.Rows(Kit.Auto, Kit.Star, Kit.Px(14), Kit.Star);
-            mid.Children.Add(PlanKit.Head(Kit.Row(8, Kit.H3("配队"), _srcCount), Kit.Txt("双击部署到本城", 12, "Muted")).At(0));
+            var srcHead = Kit.Row(8, Kit.H3("配队"), _srcCount);
+            srcHead.ToolTip = "双击配队 = 整队（当前 + 候补）部署到本城";
+            mid.Children.Add(PlanKit.Head(srcHead, null).At(0));
             _src = new Table(new List<Col>
             {
-                new Col("name", "配队", 110, CellKind.Name, TextAlignment.Left) { Fill = true },
-                new Col("castle", "部署于", 90, CellKind.Text, TextAlignment.Left),
+                new Col("name", "配队", 72, CellKind.Name, TextAlignment.Left) { Fill = true },   // 4 字
+                new Col("castle", "部署于", 86, CellKind.Text, TextAlignment.Left),
             }) { KeepScroll = true, EmptyText = "先在「配队」页建配队" };
             _src.Activated += r => PlaceSquad(St.SquadById(r.Id));
             _src.Status += Shell.Status;
@@ -74,16 +78,21 @@ namespace Nobu14Viewer.Ui.Pages
             right.Children.Add(PlanKit.Head(info, Kit.Row(6,
                 PlanKit.Small("撤下所选配队", UnplaceSelected, "把选中成员所在的配队从这座城撤下"),
                 PlanKit.Small("移出所选散将", RemoveSelectedLoose, "把选中的散将移出计划"))).At(0));
-            _plan = new Table(new List<Col>
-            {
-                new Col("name", "武将", 104, CellKind.Name, TextAlignment.Left),
-                new Col("stats", "四维", 128),
-                new Col("growth", "成长类型", 112),
-                new Col("owner", "所属", 100, CellKind.Text, TextAlignment.Left),
-                new Col("actual", "实际所在", 150, CellKind.Text, TextAlignment.Left),   // 移动中显示「所在→目的地」
-                new Col("status", "状态", 84, CellKind.Status),
-                new Col("note", "说明", 220, CellKind.Muted, TextAlignment.Left) { Fill = true },
-            }) { EmptyText = "这座城还没有计划：双击中间的配队或已标记武将加进来" };
+            // 武将列和其它页同一套（四维分列 + 成长小字、成长类型、战法），后面接部署专用的所属 / 实际所在 / 状态 / 说明
+            var cols = Rows.OfficerCols(St).Where(x => PlanOfficerKeys.Contains(x.Key)).ToList();
+            foreach (var x in cols)
+                switch (x.Key)
+                {
+                    case "name": x.Width = 92; break;
+                    case "growth": x.Width = 112; break;
+                    case "tactic": x.Width = 88; break;
+                    default: x.Width = 64; break;   // 四维：「100 +10」放得下
+                }
+            cols.Add(new Col("owner", "所属", 56, CellKind.Text, TextAlignment.Left));   // 配队里：当前 / 候补（配队名在段标题）· 散将 · 计划外：他所在的配队
+            cols.Add(new Col("actual", "实际所在", 128, CellKind.Text, TextAlignment.Left));   // 移动中显示「所在→目的地」
+            cols.Add(new Col("status", "状态", 72, CellKind.Status));
+            cols.Add(new Col("note", "说明", 170, CellKind.Muted, TextAlignment.Left) { Fill = true });
+            _plan = new Table(cols) { EmptyText = "这座城还没有计划：双击中间的配队或已标记武将加进来" };
             _plan.Activated += OnPlanDouble;
             _plan.SectionActivated += r => { if (r.Id.StartsWith("q") && St.SquadById(r.Id.Substring(1)) is Squad sq) Unplace(sq); };
             _plan.EnterPressed += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
@@ -95,6 +104,8 @@ namespace Nobu14Viewer.Ui.Pages
             _root.Children.Add(mid.At(0, 2));
             _root.Children.Add(right.At(0, 4));
         }
+
+        static readonly string[] PlanOfficerKeys = { "name", "lead", "valor", "intel", "politics", "growth", "tactic" };
 
         public override FrameworkElement View => _root;
         public override string Hint => "双击配队 = 整队部署到本城（当前 + 候补）· 双击配队标题行 = 撤下 · 双击已标记 = 散将 · 双击散将移出 · 双击计划外 = 补进计划 · Ctrl+S 保存";
@@ -153,11 +164,12 @@ namespace Nobu14Viewer.Ui.Pages
             St.Plan.TryGetValue(c.Idx, out var p);
             var rows = new List<Row>();
             int plannedN = 0;
-            Row R(string id, Officer o, int idx, string owner, string status, string note) => new Row
+            Row R(string id, Officer o, int idx, string owner, string status, string note)
             {
-                Id = id, Tag = (object)o ?? idx,
-                T = new[] { o?.Name ?? "#" + idx, o == null ? "" : PlanKit.Stats(o), o?.GrowthName ?? "", owner, PlanKit.Where(St, o), status, note },
-            };
+                var t = o == null ? new[] { "#" + idx, "", "", "", "", "", "" } : Rows.Officer(St, o, id, false).T.Take(7).ToArray();
+                var cells = t.Concat(new[] { owner, PlanKit.Where(St, o), status, note }).ToArray();
+                return new Row { Id = id, Tag = (object)o ?? idx, T = cells, G = o == null ? null : Rows.Grows(o, cells.Length, 1) };
+            }
             if (p != null)
             {
                 foreach (var sid in p.Squads)
@@ -169,7 +181,7 @@ namespace Nobu14Viewer.Ui.Pages
                     {
                         _r.Planned.TryGetValue(idx, out var it);
                         St.ByIdx.TryGetValue(idx, out var o);
-                        rows.Add(R($"q{sid}:{idx}", o, idx, s.Current.Contains(idx) ? s.Name : s.Name + "·候补", it?.StatusText ?? "", it?.Note ?? ""));
+                        rows.Add(R($"q{sid}:{idx}", o, idx, s.Current.Contains(idx) ? "当前" : "候补", it?.StatusText ?? "", it?.Note ?? ""));
                         plannedN++;
                     }
                 }
