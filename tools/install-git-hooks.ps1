@@ -1,4 +1,4 @@
-# 把 tools/git-hooks/ 里的钩子装进本仓库的 .git/hooks/，并让 git push 默认只推 main。
+﻿# 把 tools/git-hooks/ 里的钩子装进本仓库的 .git/hooks/，并让 git push 默认只推 main。
 # 克隆或解压到新电脑后跑一次：powershell -ExecutionPolicy Bypass -File tools\install-git-hooks.ps1
 # 不用 core.hooksPath 指向 tools/git-hooks：切到没有这个目录的旧分支（archive/*）时钩子会跟着消失。
 $ErrorActionPreference = 'Stop'

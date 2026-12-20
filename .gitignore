@@ -34,7 +34,7 @@ release/
 deliverables/
 
 # ---- 面向 AI 会话的本地交接（个人习惯、本机情况），不公开 ----
-CLAUDE.local.md
+README.local.md
 
 # ---- 用户数据（各自机器上的）----
 nobu14viewer_userdata.json

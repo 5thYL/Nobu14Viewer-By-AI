@@ -40,6 +40,7 @@ powershell -ExecutionPolicy Bypass -File tools\migrate-from-old-version.ps1 -Dry
 
 程序的文件（用户数据、窗口位置、出错日志）全部放在 exe 所在的文件夹里，不往 C 盘别处写，整个文件夹拷走就是全部。
 换电脑、从旧版迁移、反编译资料怎么放：见 [`docs/17-交接与迁移.md`](docs/17-交接与迁移.md)。
+本地仓库根目录如果有 `README.local.md`（不在 GitHub 上），接手前先读它：那是这台机器上的交接说明。
 
 ## 开发
 
