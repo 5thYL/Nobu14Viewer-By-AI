@@ -58,7 +58,7 @@ namespace Nobu14Viewer
                 var w = new MainWindow(store) { SnapshotPath = snapshot };
                 if (shot != null)
                 {
-                    w.Width = 1480; w.Height = 860;
+                    w.Width = 1580; w.Height = 900;   // 与默认窗口大小一致（用户平时就用这个大小，排版以此为准，不看全屏）
                     w.AfterFirstRefresh = () => Shots(w, shot);
                 }
                 else if (selftest != null) w.AfterFirstRefresh = () => SelfTest.Run(w, selftest);
