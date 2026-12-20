@@ -1,5 +1,7 @@
 # Nobu14Viewer-By-AI · 信长之野望·创造 PK 成长类型查看器
 
+> 本项目从逆向、代码到文档全部由 AI 完成，人类作者只负责提需求、点同意和背锅。
+
 读取《信长之野望·创造 with 威力加强版》（繁中，`NOBU14PK.exe`）运行中进程的内存，浏览武将 / 成长类型 / 专长，
 并做**培养目标 → 配队 → 部署 → 调度**的规划。**只读游戏内存，从不写游戏、不碰存档文件**。
 
@@ -123,6 +125,8 @@ WPF 主程序的页面重构：专长改成卡片墙，详情页整页滚动，�
 游戏本体、游戏数据与其中的名称版权归 KOEI TECMO 所有。
 
 ### English summary
+
+> Everything here, from reverse engineering to code and docs, was done by AI. The human only asked, clicked approve, and takes the blame.
 
 Nobu14Viewer-By-AI is an unofficial, read-only viewer for *Nobunaga's Ambition: Souzou with Power Up Kit*,
 written almost entirely by AI models in five stages:
