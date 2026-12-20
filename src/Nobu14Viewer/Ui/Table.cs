@@ -111,6 +111,10 @@ namespace Nobu14Viewer.Ui
         /// <summary>双击分段标题行（如部署页的配队标题）。</summary>
 
         public event Action<Row> SectionActivated;
+        /// <summary>单击分段标题行（如配队页的折叠 / 展开）。</summary>
+        public event Action<Row> SectionClicked;
+        /// <summary>每次 Apply（排序 / 筛选 / 换行）之后。</summary>
+        public event Action Applied;
         /// <summary>订阅后 Enter 走这里（配队 / 部署成员：双击 = 移除，Enter = 看详情）。</summary>
         public event Action<Row> EnterPressed;
         public event Action<Row> SelectionChanged;
@@ -210,6 +214,7 @@ namespace Nobu14Viewer.Ui
             List.PreviewMouseMove += OnMouseMove;
             List.MouseLeave += (s, e) => { _hoverRow = null; Hover?.Invoke(null); };
             List.PreviewMouseLeftButtonUp += OnLeftUp;
+            List.PreviewMouseLeftButtonDown += OnSectionDown;
 
             _empty.Foreground = (Brush)Application.Current.FindResource("Muted");
             _empty.FontSize = 13;
@@ -230,7 +235,7 @@ namespace Nobu14Viewer.Ui
         bool _fitting;
         void FitFill()
         {
-            if (_fitting || List.ActualWidth <= 0) return;
+            if (_fitting || _follower || List.ActualWidth <= 0) return;
             int fi = Cols.FindIndex(c => c.Fill);
             if (fi < 0) return;
             _fitting = true;
@@ -412,6 +417,45 @@ namespace Nobu14Viewer.Ui
             {
                 Dispatcher.BeginInvoke(new Action(() => sv.ScrollToVerticalOffset(top)), System.Windows.Threading.DispatcherPriority.Loaded);
             }
+            Applied?.Invoke();
+        }
+
+        // ========================= 两张表拼成一张（配队页） =========================
+        /// <summary>隐藏表头（跟随另一张表时，表头只在上面那张显示一次）。</summary>
+        public bool HeaderHidden
+        {
+            set
+            {
+                if (!value) { _view.ColumnHeaderContainerStyle = (Style)Application.Current.FindResource("TableHeader"); return; }
+                var st = new Style(typeof(GridViewColumnHeader), (Style)Application.Current.FindResource("TableHeader"));
+                st.Setters.Add(new Setter(VisibilityProperty, Visibility.Collapsed));
+                _view.ColumnHeaderContainerStyle = st;
+            }
+        }
+
+        bool _follower;
+        /// <summary>
+        /// 跟随另一张同列的表：列宽一起变，排序 / 筛选共用同一份状态（点 master 的表头，两张表一起排）。
+        /// master 的筛选候选值取两张表的并集。
+        /// </summary>
+        public void Follow(Table master)
+        {
+            _follower = true;
+            SortStack = master.SortStack;
+            Filters = master.Filters;
+            for (int i = 0; i < _view.Columns.Count && i < master._view.Columns.Count; i++)
+            {
+                var mc = master._view.Columns[i]; var me = _view.Columns[i];
+                me.Width = mc.Width;
+                DependencyPropertyDescriptor.FromProperty(GridViewColumn.WidthProperty, typeof(GridViewColumn))
+                    .AddValueChanged(mc, (s, e) => me.Width = mc.Width);
+            }
+            master.Applied += Apply;
+            master.Universe = key =>
+            {
+                int i = master.ColIndex(key);
+                return master._rows.Concat(_rows).Where(r => !r.IsSection).Select(r => Cell(r, i)).Distinct().ToList();
+            };
         }
 
         static string Cell(Row r, int i) => r.T != null && i < r.T.Length ? r.T[i] ?? "" : "";
@@ -555,12 +599,25 @@ namespace Nobu14Viewer.Ui
             if (e.ChangedButton != MouseButton.Left) return;
             // 双击的是行内按钮（标记 / 定位）时不算「打开」
             if (Up<ButtonBase>(e.OriginalSource as DependencyObject) != null) return;
-            if (sender is ListViewItem it && it.DataContext is Row r)
+            if (sender is ListViewItem it && it.DataContext is Row r && !r.IsSection)
             {
                 e.Handled = true;
-                if (r.IsSection) SectionActivated?.Invoke(r);
-                else Activated?.Invoke(r);
+                Activated?.Invoke(r);
             }
+        }
+
+        /// <summary>
+        /// 分段标题行在行样式里是 IsEnabled=False（不可选、不可聚焦），行容器自己收不到鼠标事件；
+        /// 所以在 ListView 上按坐标命中测试找到它，单击 / 双击分别报给 SectionClicked / SectionActivated。
+        /// </summary>
+        void OnSectionDown(object sender, MouseButtonEventArgs e)
+        {
+            if (SectionClicked == null && SectionActivated == null) return;
+            var hit = VisualTreeHelper.HitTest(List, e.GetPosition(List))?.VisualHit;
+            if (!(Up<ListViewItem>(hit)?.DataContext is Row r) || !r.IsSection) return;
+            e.Handled = true;
+            if (e.ClickCount == 2) SectionActivated?.Invoke(r);
+            else SectionClicked?.Invoke(r);
         }
 
         void OnLeftUp(object sender, MouseButtonEventArgs e)

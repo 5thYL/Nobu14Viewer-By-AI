@@ -84,12 +84,12 @@ namespace Nobu14Viewer
         {
             Directory.CreateDirectory(dir);
             var st = w.Store;
-            async Task Snap(string name)
+            async Task Snap(string name, Window win = null)
             {
                 await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
                 await Task.Delay(120);
                 await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-                var root = (FrameworkElement)w.Content;
+                var root = (FrameworkElement)(win ?? w).Content;
                 var dpi = VisualTreeHelper.GetDpi(root);
                 var bmp = new RenderTargetBitmap((int)(root.ActualWidth * dpi.DpiScaleX), (int)(root.ActualHeight * dpi.DpiScaleY),
                     96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Pbgra32);
@@ -115,8 +115,24 @@ namespace Nobu14Viewer
                 var c = st.CastlesInScope().OrderByDescending(x => x.NOfficers).FirstOrDefault();
                 if (c != null) { w.ShowCastle(c); await Snap("08_castle"); }
                 var busy = st.Squads.OrderByDescending(q => q.TargetPending().Count * 10 + q.Current.Count + (st.SquadCastle(q) != null ? 5 : 0)).First();
+                // 迁移后的配队全在候补：截图时只在内存里挑人放进当前 / 目标（截图模式不写存档）
+                if (busy.Current.Count == 0 && busy.Bench.Count >= 3)
+                {
+                    var bench = busy.Bench.Where(st.ByIdx.ContainsKey).ToList();
+                    busy.Current.AddRange(bench.Take(3).Where(i => st.CheckJoin(busy, "current", i) == null));
+                    busy.Target.AddRange(busy.Current.Take(2));
+                    busy.Target.AddRange(bench.Skip(3).Take(1));
+                    busy.Bench.RemoveAll(i => busy.Current.Contains(i) || busy.Target.Contains(i));
+                }
                 st.ActiveSquadId = busy.Id;
-                w.Navigate(new PageState("team", "team")); await Snap("09_team");
+                w.Navigate(new PageState("team", "team"));
+                ((TeamPage)w.Page("team")).Lineups.Select("c" + busy.Current.FirstOrDefault());
+                await Snap("09_team");
+                // 配队专长弹窗：非模态打开、截图后关掉
+                var tsd = new TeamSkillsDialog(w, st, busy);
+                tsd.Show();
+                await Snap("16_team_skills", tsd);
+                tsd.Close();
                 w.Navigate(new PageState("deploy", "deploy"));
                 var rc = st.Reconcile();
                 var hot = st.Plan.Keys.OrderByDescending(k => rc.CastleIssues.TryGetValue(k, out var n) ? n : 0).Select(k => st.CastleByIdx(k)).FirstOrDefault(x => x != null);
@@ -136,8 +152,8 @@ namespace Nobu14Viewer
                 ((TrainPage)w.Page("train")).Types.Select("g" + big);
                 await Snap("12_train");
                 w.Navigate(new PageState("team", "team"));
-                var mpt = ((TeamPage)w.Page("team")).MarkPanel.Table;
-                var trained = mpt.Rows.FirstOrDefault(r => r.Style == "done" || r.Style == "strike-done");
+                var mpt = ((TeamPage)w.Page("team")).Pool;
+                var trained = mpt.Rows.FirstOrDefault(r => r.Style == "done" || r.Style == "dim-done");
                 await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 if (trained != null) mpt.Reveal(trained.Id, focus: false);
                 await Snap("15_team_trained");

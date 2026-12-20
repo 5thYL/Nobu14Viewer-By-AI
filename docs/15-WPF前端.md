@@ -25,7 +25,8 @@ Ui/       Table.cs（虚拟化表格：多列排序、表头筛选、分段、�
           SkillBoard.cs（专长卡片墙：武将详情 / 成长类型详情）
           Kit.cs（布局/控件小工具、InfoCard、Reserve、各表的标准列）· FilterPopup.cs · Dialogs.cs
           Pages/：PageBase · BrowsePages（武将/成长类型/专长列表与详情）· CastlePages
-                  TrainPage · TeamPage · DeployPage · DispatchPage · PlanKit（这三页共用）· MarkedPanel
+                  TrainPage · TeamPage（含 TeamSkillsDialog）· DeployPage · DispatchPage · PlanKit（这三页共用）
+                  · MarkedPanel（部署页的已标记武将）
 MainWindow.cs  页签、导航历史、刷新、顶栏（势力 / ★ / 属性 基准|当前 / 刷新）、关闭时保存提示
 App.cs         入口、命令行、截图模式
 Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导出对比数据）
@@ -56,6 +57,9 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
   宽度比高度珍贵：多张表上下排，不左右分栏。
 - 工作页（培养 / 配队 / 部署 / 调度）不整页滚动，高度留给表格：区块标题、概况、操作提示尽量压在一行
   （概况放不下时末尾省略，悬停看全文），不为一句说明单占一行。
+- 两张表对齐成一张（配队页）：下表 `Follow(上表)` 共享排序栈、筛选和列宽，自己 `HeaderHidden`；
+  上表 `Applied` 后下表跟着重排，筛选的候选值取两表的并集。分段标题行不可选，点击 / 双击由 `Table.OnSectionDown`
+  命中测试后发 `SectionClicked` / `SectionActivated`。
 - 部署规则（Core/Plan.cs）：实际部署 = 已部署配队的当前 + 候补（`Squad.Deployed()`）+ 散将；目标阵容只是规划，不进对账。
   校验在 `Store.CheckJoin` / `CheckLoose`（UI 拦截）和 `Reconcile` 第 2 步（旧数据违规显示为冲突）。对账按目的地（`DestOf`，命令「去 X」）优先。
 - 状态尽量用颜色 / 样式表达，不另加列：已标记列表里删除线 = 已在阵容 / 计划，绿色 = 培养目标已练成，两者可叠加（暗绿删除线）。

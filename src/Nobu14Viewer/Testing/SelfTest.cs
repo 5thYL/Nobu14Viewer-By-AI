@@ -77,7 +77,8 @@ namespace Nobu14Viewer
                 Check("标记：只写 marked，其它字段不动", after.Keys.Where(k => k != "marked").All(k => J(after[k]) == J(before[k])) && after.Keys.SequenceEqual(before.Keys));
                 var row = list.Rows.First(r => r.Tag == o);
                 Check("标记：列表行勾选同步", row.Marked && row.T[11] == Marks.On);
-                Check("标记：已标记面板同步", ((TeamPage)w.Page("team")).MarkPanel.Table.Rows.Any(r => r.Tag == o));
+                var tpg = (TeamPage)w.Page("team");
+                Check("标记：配队页已标记武将同步", tpg.Pool.Rows.Concat(tpg.Lineups.Rows).Any(r => r.Tag == o));
                 w.ToggleMark(o); await Idle();
                 Check("标记：取消后文件与原来逐字节一致", Disk() == original);
 
@@ -321,11 +322,21 @@ namespace Nobu14Viewer
                 var unmarked = st.CorpsMembers().FirstOrDefault(x => !st.Marked.Contains(x.Idx) && st.GrowthGoal.ContainsKey(x.Growth));
                 Check("培养：没标记的武将不参与（类型有默认目标也不算）", unmarked == null || st.GoalOf(unmarked) == null);
                 w.OnTab("team"); await Idle();
-                var mp = ((TeamPage)w.Page("team")).MarkPanel;
-                var inSq = st.InAnySquad();
-                Check("标记列表：练成目标标绿、入队加删除线，两者叠加", mp.Table.Rows.Count > 0 &&
-                    mp.Table.Rows.All(r => r.Style == MarkedPanel.RowStyle(inSq.Contains(((Officer)r.Tag).Idx), st.GoalOf((Officer)r.Tag)?.Ok == true)) &&
-                    MarkedPanel.RowStyle(true, true) == "strike-done" && MarkedPanel.RowStyle(false, true) == "done");
+                var team = (TeamPage)w.Page("team");
+                team.RefreshAll(); await Idle();
+                var used = st.TeamStrike("bench");
+                var mine = new HashSet<int>(st.ActiveSquad.All());
+                Check("配队页：已标记武将不含本队成员，练成标绿、已入别队 / 已部署变暗，两者叠加", team.Pool.Rows.Count > 0 &&
+                    team.Pool.Rows.All(r => !mine.Contains(((Officer)r.Tag).Idx) && r.Style == TeamPage.PoolStyle(used.Contains(((Officer)r.Tag).Idx), st.GoalOf((Officer)r.Tag)?.Ok == true)) &&
+                    TeamPage.PoolStyle(true, true) == "dim-done" && TeamPage.PoolStyle(false, true) == "done");
+                Check("配队页：变暗的沉底", team.Pool.Shown.SkipWhile(r => r.Style == null || !r.Style.StartsWith("dim")).All(r => r.Style != null && r.Style.StartsWith("dim")));
+                Check("配队页：本队三段 = 当前 / 目标 / 候补，成员数一致", team.Lineups.Rows.Count(r => r.IsSection) == 3 &&
+                    team.Lineups.Rows.Count(r => !r.IsSection) == st.ActiveSquad.Current.Concat(st.ActiveSquad.Target).Concat(st.ActiveSquad.Bench).Count(st.ByIdx.ContainsKey));
+                team.Lineups.ToggleSort("lead"); await Idle();
+                Check("配队页：点上面表头，下面的已标记武将一起排序、列宽一致", team.Pool.SortStack == team.Lineups.SortStack && team.Pool.SortStack.Count > 0 &&
+                    team.Pool.Shown.Where(r => r.Style == null).Select(r => ((Officer)r.Tag).Shown(0)).SequenceEqual(team.Pool.Shown.Where(r => r.Style == null).Select(r => ((Officer)r.Tag).Shown(0)).OrderByDescending(x => x)) &&
+                    Math.Abs(team.Pool.List.View is System.Windows.Controls.GridView pv && team.Lineups.List.View is System.Windows.Controls.GridView lv ? pv.Columns[0].Width - lv.Columns[0].Width : 99) < 0.5);
+                team.Lineups.ClearSortAndFilters(); await Idle();
 
                 // ---------- 拼音 ----------
                 Check("拼音：全拼 / 首字母 / 原文", Pinyin.Matches("zhilue", "智略型") && Pinyin.Matches("zlx", "智略型") && Pinyin.Matches("略型", "智略型") && !Pinyin.Matches("wuyong", "智略型"));

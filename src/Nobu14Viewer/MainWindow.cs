@@ -597,7 +597,7 @@ namespace Nobu14Viewer
             if (on) Store.Marked.Add(o.Idx); else Store.Marked.Remove(o.Idx);
             bool ok = Store.PersistMarks();
             SyncMarks(o.Idx);
-            ((TeamPage)_pages["team"]).MarkPanel.Refresh();
+            ((TeamPage)_pages["team"]).RefreshMarks();
             ((DeployPage)_pages["deploy"]).MarkPanel.Refresh();
             Status(!ok ? "标记保存失败：无法写入 " + UserData.DataPath : (on ? "已标记：" : "已取消标记：") + o.Name);
         }
@@ -621,7 +621,7 @@ namespace Nobu14Viewer
         public void MarksChanged()
         {
             SyncMarks();
-            ((TeamPage)_pages["team"]).MarkPanel.Refresh();
+            ((TeamPage)_pages["team"]).RefreshMarks();
             ((DeployPage)_pages["deploy"]).MarkPanel.Refresh();
         }
 

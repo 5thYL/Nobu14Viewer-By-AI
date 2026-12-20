@@ -593,7 +593,15 @@
                             </MultiDataTrigger.Conditions>
                             <Setter TargetName="b" Property="Background" Value="{StaticResource RearBgA}"/>
                         </MultiDataTrigger>
+                        <!-- 配队页已标记武将：已在别的配队 / 已部署的整行变暗（四维等格子没有删除线，用透明度） -->
+                        <DataTrigger Binding="{Binding Style}" Value="dim">
+                            <Setter TargetName="b" Property="Opacity" Value="0.45"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Style}" Value="dim-done">
+                            <Setter TargetName="b" Property="Opacity" Value="0.45"/>
+                        </DataTrigger>
                         <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="b" Property="Opacity" Value="1"/>
                             <Setter TargetName="b" Property="Background" Value="{StaticResource Sel}"/>
                             <Setter Property="Foreground" Value="{StaticResource Gold}"/>
                         </Trigger>
@@ -686,6 +694,10 @@
                 <Setter Property="TextDecorations" Value="Strikethrough"/>
             </DataTrigger>
             <DataTrigger Binding="{Binding Style}" Value="done">
+                <Setter Property="Foreground" Value="{StaticResource Live}"/>
+            </DataTrigger>
+            <!-- dim（配队页已在别队 / 已部署）：整行降透明度（见 TableRow），文字不加删除线，免得一行全是横线 -->
+            <DataTrigger Binding="{Binding Style}" Value="dim-done">
                 <Setter Property="Foreground" Value="{StaticResource Live}"/>
             </DataTrigger>
             <DataTrigger Binding="{Binding Style}" Value="strike-done">

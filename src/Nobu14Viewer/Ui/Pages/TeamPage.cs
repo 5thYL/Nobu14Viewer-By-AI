@@ -10,20 +10,33 @@ using Nobu14Viewer.Data;
 namespace Nobu14Viewer.Ui.Pages
 {
     // ============================== 配队 ==============================
-    /// <summary>配队页：左 配队列表 · 中 候补 + 已标记（加入来源）· 右 当前阵容 / 目标阵容 + 专长对比。</summary>
+    /// <summary>
+    /// 配队页（以武将数据为主）：左 配队列表 · 右 一张武将表。
+    /// 右边上半是本队的「当前 / 目标 / 候补」三段（可折叠，固定在上方），下半是其余已标记武将（加入来源），
+    /// 两张表同一套列（武将页那套，去掉势力 / 标记，加「配队 / 状态」），列宽、排序、筛选联动：点上面的表头两张一起排。
+    /// 专长不常驻：选中一个人，底栏列出他的专长；「配队专长」弹窗并排对比当前 / 目标两组。
+    /// </summary>
     public sealed class TeamPage : PageBase
     {
-        readonly Grid _root = Kit.Cols(Kit.Px(252), Kit.Px(14), Kit.Px(180), Kit.Px(14), Kit.Star);
+        readonly Grid _root = Kit.Cols(Kit.Px(252), Kit.Px(14), Kit.Star);
         public readonly Table SquadTable;
-        readonly TextBlock _squadCount = Kit.Txt("", 13, "Gold");
-        public readonly MarkedPanel MarkPanel;
-        readonly Table _bench, _cur, _tgt, _skills;
-        readonly TextBlock _benchCount = Kit.Txt("", 13, "Gold"), _curCount = Kit.Txt("", 13, "Gold"), _tgtCount = Kit.Txt("", 13, "Gold"), _skillCount = Kit.Txt("", 13, "Gold");
+        /// <summary>本队三段（当前 / 目标 / 候补）。</summary>
+        public readonly Table Lineups;
+        /// <summary>其余已标记武将（双击加入「加入到」选的那段）。</summary>
+        public readonly Table Pool;
+        readonly TextBlock _squadCount = Kit.Txt("", 13, "Gold"), _poolCount = Kit.Txt("", 13, "Gold");
         readonly TextBlock _title = Kit.Txt("", 19, "Gold", true, true);
         readonly Border _where = Kit.Pill(""), _dirty = Kit.DirtyPill();
         readonly Button _toCur, _toTgt, _toBench;
+        readonly Grid _right;
+        readonly WrapPanel _skillStrip = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+        readonly HashSet<string> _collapsed = new HashSet<string>();
         string _dest = "bench";   // 默认进候补：目标 / 当前由你自己挑
+        int? _selIdx;
         Recon _r = new Recon();
+        bool _ready;   // 第一次 Render 之前 Store 还没数据，不画
+
+        const string SecCur = "sc", SecTgt = "st", SecBench = "sb";
 
         public TeamPage(IShell shell) : base(shell)
         {
@@ -52,90 +65,115 @@ namespace Nobu14Viewer.Ui.Pages
             left.Children.Add(SquadTable.At(1));
             left.Children.Add(order.At(2));
 
-            // ---- 中：候补 + 已标记 ----
-            var mid = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star);
-            mid.Children.Add(PlanKit.Head(Kit.Row(8, Kit.H3("候补"), _benchCount),
-                Kit.Row(4, PlanKit.Small("→当前", () => Transfer(_bench, "current"), "把选中的候补放进当前阵容"),
-                           PlanKit.Small("→目标", () => Transfer(_bench, "target"), "把选中的候补放进目标阵容"))).At(0));
-            _benchCount.ToolTip = "候补人数";   // 中间列窄（180），数字后不带「人」，给右边两个按钮让位
-            _bench = new Table(new List<Col> { new Col("name", "武将", 150, CellKind.Text, TextAlignment.Left) { Fill = true } })
-            { MaxRows = 5, EmptyText = "备选 / 轮换的人" };
-            _bench.Activated += r => Remove("bench", r);
-            _bench.EnterPressed += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
-            _bench.Status += Shell.Status;
-            mid.Children.Add(_bench.At(1));
-            _toCur = PlanKit.Small("当前", () => SetDest("current"), "双击「已标记武将」时加入当前阵容");
-            _toTgt = PlanKit.Small("目标", () => SetDest("target"), "双击「已标记武将」时加入目标阵容");
-            _toBench = PlanKit.Small("候补", () => SetDest("bench"), "双击「已标记武将」时加入候补");
-            var dest = Kit.Row(4, Kit.Txt("加入到", 12.5, "Muted"), _toCur.Margin(6, 0, 0, 0), _toTgt, _toBench);
-            dest.Margin = new Thickness(0, 16, 0, 10);
-            mid.Children.Add(dest.At(2));
-            MarkPanel = new MarkedPanel(shell, () => St.TeamStrike(_dest), idx => AddTo(_dest, idx, reveal: true), null, null);
-            mid.Children.Add(MarkPanel.View.At(3));
-            SetDest("bench");
-
-            // ---- 右：两套阵容 + 专长对比 ----
-            var right = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto);
-            var head = Kit.Row(10, _title, _where, _dirty);
+            // ---- 右：工具条 · 本队三段 · 已标记武将 · 底栏（选中人的专长 + 保存） ----
+            _right = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto);
+            var head = Kit.Cols(Kit.Auto, Kit.Star, Kit.Auto);
+            var title = Kit.Row(10, _title, _where, _dirty);
+            title.VerticalAlignment = VerticalAlignment.Center;
+            head.Children.Add(title.At(0, 0));
+            _toCur = PlanKit.Small("当前", () => SetDest("current"), "双击下方已标记武将时加入当前阵容");
+            _toTgt = PlanKit.Small("目标", () => SetDest("target"), "双击下方已标记武将时加入目标阵容");
+            _toBench = PlanKit.Small("候补", () => SetDest("bench"), "双击下方已标记武将时加入候补");
+            var tools = Kit.Row(4,
+                Kit.Txt("选中的人", 12.5, "Muted"),
+                PlanKit.Small("→当前", () => MoveSelected("current"), "把选中的人放进当前阵容"),
+                PlanKit.Small("→目标", () => MoveSelected("target"), "把选中的人放进目标阵容"),
+                PlanKit.Small("→候补", () => MoveSelected("bench"), "把选中的人放进候补"),
+                PlanKit.Small("移出", RemoveSelected, "把选中的人移出他所在的那一段（也可以双击）"),
+                Kit.Txt("双击加入到", 12.5, "Muted").Margin(14, 0, 2, 0), _toCur, _toTgt, _toBench,
+                PlanKit.Small("配队专长", ShowTeamSkills, "并排对比当前 / 目标两组的专长：目标新增的、换后失去的").Margin(14, 0, 0, 0));
+            tools.VerticalAlignment = VerticalAlignment.Center;
+            head.Children.Add(tools.At(0, 2));
             head.Margin = new Thickness(0, 0, 0, 10);
             head.MinHeight = 32;
-            right.Children.Add(head.At(0));
+            _right.Children.Add(head.At(0));
 
-            _cur = new Table(PlanKit.LineupCols()) { MaxRows = 3, EmptyText = "双击「已标记武将」加入" };
-            _tgt = new Table(PlanKit.LineupCols()) { MaxRows = 3, EmptyText = "最优组合：还没设目标" };
-            foreach (var (t, key) in new[] { (_cur, "current"), (_tgt, "target") })
-            {
-                var k = key;
-                t.Activated += r => Remove(k, r);
-                t.EnterPressed += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
-                t.Status += Shell.Status;
-            }
-            var lineups = Kit.Cols(Kit.Star, Kit.Px(14), Kit.Star);
-            var curBox = Kit.Rows(Kit.Auto, Kit.Auto);
-            curBox.Children.Add(PlanKit.Head(Kit.Row(8, Kit.H3("当前阵容"), _curCount, Kit.Txt("现在实际出征", 12, "Muted")),
-                Kit.Row(4, PlanKit.Small("→目标", () => Transfer(_cur, "target"), "把选中的人也放进目标阵容"),
-                           PlanKit.Small("→候补", () => Transfer(_cur, "bench"), "移到候补"))).At(0));
-            curBox.Children.Add(_cur.At(1));
-            var tgtBox = Kit.Rows(Kit.Auto, Kit.Auto);
-            tgtBox.Children.Add(PlanKit.Head(Kit.Row(8, Kit.H3("目标阵容"), _tgtCount, Kit.Txt("最优组合", 12, "Muted")),
-                Kit.Row(4, PlanKit.Small("→当前", () => Transfer(_tgt, "current"), "把选中的人放进当前阵容（当前满 3 人时先移除一人）"),
-                           PlanKit.Small("→候补", () => Transfer(_tgt, "bench"), "移到候补"))).At(0));
-            tgtBox.Children.Add(_tgt.At(1));
-            lineups.Children.Add(curBox.At(0, 0));
-            lineups.Children.Add(tgtBox.At(0, 2));
-            right.Children.Add(lineups.At(1));
+            var cols = TeamCols(St);
+            Lineups = new Table(cols) { EmptyText = "" };
+            Lineups.List.VerticalAlignment = VerticalAlignment.Top;
+            Lineups.VerticalAlignment = VerticalAlignment.Top;
+            Lineups.SectionClicked += r => ToggleSection(r.Id);
+            Lineups.Activated += r => Remove(LineupOfRow(r), r);
+            Lineups.EnterPressed += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
+            Lineups.SelectionChanged += r => Picked(Lineups, Pool, r);
+            Lineups.Applied += FitLineups;
+            Lineups.Status += Shell.Status;
+            _right.Children.Add(Lineups.At(1));
 
-            right.Children.Add(PlanKit.Head(Kit.Row(8, Kit.H3("专长对比"), _skillCount,
-                Kit.Txt("金色 = 换成目标阵容后新增，红色 = 会失去", 12, "Muted")), null, 16).At(2));
-            _skills = new Table(new List<Col>
-            {
-                new Col("name", "专长", 120, CellKind.Name, TextAlignment.Left),
-                new Col("cur", "当前", 64, CellKind.Num) { Numeric = true },
-                new Col("tgt", "目标", 64, CellKind.Num) { Numeric = true },
-                new Col("diff", "变化", 76, CellKind.Status),
-                new Col("rank", "等级", 72, CellKind.Rank) { SortKey = t => (object)(long)(4 - RankConv.Tone(t)) },
-                new Col("eff", "效果", 190, CellKind.Cond, TextAlignment.Left),
-                new Col("desc", "说明", 260, CellKind.Muted, TextAlignment.Left) { Fill = true },
-            }) { EmptyText = "阵容里成员的专长会汇总在这里" };
-            _skills.Activated += r => { if (r.Tag is Skill sk) Shell.ShowSkill(sk.Id); };
-            _skills.Status += Shell.Status;
-            right.Children.Add(_skills.At(3));
-            right.Children.Add(PlanKit.Footer("配队只写本地存档（nobu14viewer_userdata.json），不改游戏", Save, Reset).At(4));
+            var poolHead = Kit.Row(8, Kit.H3("已标记武将"), _poolCount, Kit.Txt("不在本队的 · 已在别的配队或已部署的沉底变暗（随「加入到」变）· 绿色 = 培养目标已练成", 12, "Muted"));
+            poolHead.Margin = new Thickness(2, 12, 0, 6);
+            _right.Children.Add(poolHead.At(2));
+            Pool = new Table(TeamCols(St)) { KeepScroll = true, EmptyText = "还没有标记武将\n在武将列表点「标记」" };
+            Pool.HeaderHidden = true;
+            Pool.Follow(Lineups);
+            Pool.GroupKey = r => r.Style != null && r.Style.StartsWith("dim") ? 1 : 0;
+            Pool.Activated += r => { if (r.Tag is Officer o) AddTo(_dest, o.Idx, reveal: true); };
+            Pool.EnterPressed += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
+            Pool.SelectionChanged += r => Picked(Pool, Lineups, r);
+            Pool.Status += Shell.Status;
+            _right.Children.Add(Pool.At(3));
+
+            // 底栏：左 选中人的专长（不常驻专长表，省高度），右 重置 / 保存
+            var foot = Kit.Cols(Kit.Star, Kit.Auto, Kit.Auto);
+            foot.Margin = new Thickness(0, 10, 0, 0);
+            _skillStrip.MaxHeight = 58;
+            foot.Children.Add(_skillStrip.At(0, 0));
+            var bReset = Kit.Btn("重置", Reset, null, "放弃未保存的修改，读回上次保存的内容");
+            var bSave = Kit.Btn("保存", Save, "Btn.Primary", "写入 nobu14viewer_userdata.json（Ctrl+S）· 配队只写本地存档，不改游戏");
+            bSave.MinWidth = 88; bReset.MinWidth = 76; bReset.Margin = new Thickness(12, 0, 8, 0);
+            bReset.VerticalAlignment = bSave.VerticalAlignment = VerticalAlignment.Bottom;
+            foot.Children.Add(bReset.At(0, 1));
+            foot.Children.Add(bSave.At(0, 2));
+            _right.Children.Add(foot.At(4));
+            _right.SizeChanged += (s, e) => FitLineups();
 
             _root.Children.Add(left.At(0, 0));
-            _root.Children.Add(mid.At(0, 2));
-            _root.Children.Add(right.At(0, 4));
+            _root.Children.Add(_right.At(0, 2));
+            SetDest("bench");
         }
 
         public override FrameworkElement View => _root;
-        public override string Hint => "双击已标记武将加入（上方选加入到哪，默认候补）· 双击成员移除 · 选中成员按 Enter 看详情 · Ctrl+S 保存";
-        public override IEnumerable<Table> Tables { get { yield return MarkPanel.Table; yield return _cur; yield return _tgt; yield return _bench; yield return _skills; } }
+        public override string Hint => "双击已标记武将加入（右上选加入到哪，默认候补）· 双击本队成员移出 · 点段标题折叠 · 点表头两张表一起排序 · Enter 看详情 · Ctrl+S 保存";
+        public override IEnumerable<Table> Tables { get { yield return Lineups; yield return Pool; } }
         public override void FocusMain() => SquadTable.FocusSelectedOrList();
 
         public override void Render(PageState s) => RefreshAll();
 
+        // ========================= 列 / 行 =========================
+        /// <summary>武将页那套列，去掉「势力」（都是本家）和「标记」，加「配队 / 状态」；宽度收紧一点，配队页右边只有 ~1150 px。</summary>
+        static List<Col> TeamCols(Store st)
+        {
+            var l = Rows.OfficerCols(st).Where(c => c.Key != "corps").ToList();
+            foreach (var c in l)
+                switch (c.Key)
+                {
+                    case "growth": c.Width = 124; break;
+                    case "tactic": c.Width = 96; break;
+                    case "action": c.Width = 112; break;
+                }
+            l.Add(new Col("plan", "配队 / 状态", 150, CellKind.Muted, TextAlignment.Left));
+            return l;
+        }
+
+        Row OfficerRow(Officer o, string id, string plan, string style)
+        {
+            var r = Rows.Officer(St, o, id, false);
+            var t = r.T.ToList();
+            t.RemoveAt(8);              // 势力（OfficerCells 第 9 格）
+            t.Add(plan ?? "");
+            r.T = t.ToArray();
+            r.G = Rows.Grows(o, t.Count, 1);
+            r.Style = style;
+            return r;
+        }
+
+        /// <summary>已标记武将的行样式：dim = 已在别的配队 / 已部署（随「加入到」变），done = 培养目标已练成，可叠加。</summary>
+        public static string PoolStyle(bool used, bool trained) => used ? (trained ? "dim-done" : "dim") : (trained ? "done" : null);
+
+        // ========================= 刷新 =========================
         public void RefreshAll()
         {
+            _ready = true;
             _r = St.Reconcile();
             RefreshSquads();
             RefreshRight();
@@ -152,6 +190,9 @@ namespace Nobu14Viewer.Ui.Pages
             _squadCount.Text = St.Squads.Count + " 队";
         }
 
+        /// <summary>标记变了（武将页点了标记 / 剔除）：只重画右边。</summary>
+        public void RefreshMarks() => RefreshAll();   // 只在数据读完后才会有人点标记
+
         public void RefreshRight()
         {
             var s = St.ActiveSquad;
@@ -160,32 +201,50 @@ namespace Nobu14Viewer.Ui.Pages
             ((TextBlock)_where.Child).Text = ci.HasValue ? "部署于 " + (St.CastleByIdx(ci.Value)?.Name ?? "城#" + ci) : "未部署（在「部署」页挂到城上）";
             SyncDirty();
 
-            _cur.SetRows(s.Current.Where(St.ByIdx.ContainsKey).Select(i => PlanKit.Lineup(St, St.ByIdx[i], "c" + i,
-                ci == null ? "未部署" : _r.Planned.TryGetValue(i, out var it) ? it.StatusText : "")));
-            _tgt.SetRows(s.Target.Where(St.ByIdx.ContainsKey).Select(i => PlanKit.Lineup(St, St.ByIdx[i], "t" + i,
-                s.Current.Contains(i) ? "已在当前" : PendingText(St, St.ByIdx[i]))));
-            _bench.SetRows(s.Bench.Where(St.ByIdx.ContainsKey).Select(i => new Row { Id = "b" + i, Tag = St.ByIdx[i], T = new[] { St.ByIdx[i].Name } }));
-            _curCount.Text = $"{s.Current.Count}/{Squad.MaxLineup}";
-            _tgtCount.Text = $"{s.Target.Count}/{Squad.MaxLineup}";
-            _benchCount.Text = s.Bench.Count.ToString();
-
-            var cur = St.SkillCounts(s.Current).ToDictionary(x => x.sid, x => x.n);
-            var tgt = St.SkillCounts(s.Target).ToDictionary(x => x.sid, x => x.n);
-            bool hasTarget = s.Target.Count > 0;
-            var order = St.SkillCounts(s.Current).Select(x => x.sid).Concat(St.SkillCounts(s.Target).Select(x => x.sid)).Distinct().ToList();
-            _skills.SetRows(order.Select(sid =>
+            string Deploy(int i) => ci == null ? "未部署" : _r.Planned.TryGetValue(i, out var it) ? it.StatusText : "";
+            string Trained(Officer o) => St.GoalOf(o)?.Ok == true ? "done" : null;
+            var rows = new List<Row>();
+            void Sec(string id, string title, List<int> members, string prefix, Func<int, string> status)
             {
-                cur.TryGetValue(sid, out int a);
-                tgt.TryGetValue(sid, out int b);
-                string diff = !hasTarget ? "" : a == 0 && b > 0 ? "待新增" : a > 0 && b == 0 ? "失去" : "";
-                return new Row
-                {
-                    Id = "s" + sid, Tag = St.S.SkillById.TryGetValue(sid, out var sk) ? sk : null,
-                    T = new[] { St.S.SkillName(sid), a > 0 ? a.ToString() : "", hasTarget && b > 0 ? b.ToString() : "", diff, sk?.Rank ?? "", sk?.Effect ?? "", sk?.Desc ?? "" },
-                };
-            }));
-            _skillCount.Text = hasTarget ? $"当前 {cur.Count} 种 · 目标 {tgt.Count} 种" : $"{cur.Count} 种";
-            MarkPanel.Refresh();
+                bool shut = _collapsed.Contains(id);
+                rows.Add(Row.Sec(id, (shut ? "▸ " : "▾ ") + title));
+                if (shut) return;
+                foreach (var i in members)
+                    if (St.ByIdx.TryGetValue(i, out var o)) rows.Add(OfficerRow(o, prefix + i, status(i), Trained(o)));
+            }
+            Sec(SecCur, $"当前阵容　{s.Current.Count}/{Squad.MaxLineup}　·　现在实际出征" + (s.Current.Count == 0 ? "　·　空" : ""), s.Current, "c", Deploy);
+            Sec(SecTgt, $"目标阵容　{s.Target.Count}/{Squad.MaxLineup}　·　最优组合，只是规划（不进部署 / 调度）" + (s.Target.Count == 0 ? "　·　空" : ""), s.Target, "t",
+                i => s.Current.Contains(i) ? "已在当前" : PendingText(St, St.ByIdx[i]));
+            Sec(SecBench, $"候补　{s.Bench.Count}" + (ci.HasValue ? "　·　随配队部署" : "") + (s.Bench.Count == 0 ? "　·　空" : ""), s.Bench, "b",
+                i => ci == null ? "" : Deploy(i));
+            Lineups.SetRows(rows);
+
+            var mine = new HashSet<int>(s.All());
+            var used = St.TeamStrike(_dest);
+            var pool = St.Marked.Where(i => !mine.Contains(i) && St.ByIdx.ContainsKey(i)).OrderBy(i => i)
+                .Select(i => St.ByIdx[i])
+                .Select(o => OfficerRow(o, "p" + o.Idx, St.PlanText(o), PoolStyle(used.Contains(o.Idx), St.GoalOf(o)?.Ok == true)))
+                .ToList();
+            Pool.EmptyText = St.Marked.Count == 0 ? "还没有标记武将\n在武将列表点「标记」" : "已标记的武将都在这个配队里了";
+            Pool.SetRows(pool);
+            _poolCount.Text = pool.Count + " 人";
+            ShowSkills(_selIdx.HasValue && St.ByIdx.TryGetValue(_selIdx.Value, out var so) ? so : null);
+            FitLineups();
+        }
+
+        /// <summary>上面那张表按内容定高（最多占右边一半，多了表内滚），下面的已标记武将拿剩下的高度。</summary>
+        void FitLineups()
+        {
+            if (Lineups == null) return;
+            double want = 36 + 32 * Math.Max(1, Lineups.Shown.Count) + 4;
+            double cap = _right.ActualHeight > 0 ? Math.Max(36 + 32 * 5, (_right.ActualHeight - 120) * 0.55) : want;
+            Lineups.List.Height = Math.Min(want, cap);
+        }
+
+        void ToggleSection(string id)
+        {
+            if (!_collapsed.Remove(id)) _collapsed.Add(id);
+            RefreshRight();
         }
 
         public void SyncDirty() => _dirty.Visibility = St.TeamDirty ? Visibility.Visible : Visibility.Collapsed;
@@ -197,13 +256,73 @@ namespace Nobu14Viewer.Ui.Pages
             return g == null || !g.Reachable ? "待替换" : g.Ok ? "练成可换" : $"差 {g.Points} 点";
         }
 
+        // ========================= 选中 → 专长底栏 =========================
+        void Picked(Table t, Table other, Row r)
+        {
+            if (r?.Tag is Officer o)
+            {
+                if (other.Selected != null) other.List.SelectedItem = null;
+                _selIdx = o.Idx;
+                ShowSkills(o);
+            }
+            else if (other.Selected == null) { _selIdx = null; ShowSkills(null); }
+        }
+
+        Officer SelectedOfficer => (Lineups.Selected ?? Pool.Selected)?.Tag as Officer;
+
+        void ShowSkills(Officer o)
+        {
+            _skillStrip.Children.Clear();
+            if (o == null || !St.S.GrowthById.TryGetValue(o.Growth, out var g))
+            {
+                _skillStrip.Children.Add(Kit.Txt("选中一名武将，这里列出他的专长 · 「配队专长」对比当前 / 目标两组", 12.5, "Muted"));
+                return;
+            }
+            var head = Kit.Row(6, Kit.Txt(o.Name, 13.5, "Gold", true), Kit.Txt(o.GrowthName, 12.5, "Muted"));
+            head.Margin = new Thickness(0, 0, 10, 4);
+            head.VerticalAlignment = VerticalAlignment.Center;
+            _skillStrip.Children.Add(head);
+            int goal = St.GoalOf(o)?.Skill ?? -1;
+            var seen = new HashSet<int>();
+            foreach (var (sid, val) in g.Skills)
+            {
+                if (!seen.Add(sid)) continue;
+                St.S.SkillById.TryGetValue(sid, out var sk);
+                var (ok, pts, exp) = StaticData.Progress(o, val);
+                var name = St.S.SkillName(sid);
+                var chip = new Border
+                {
+                    CornerRadius = new CornerRadius(5), Padding = new Thickness(7, 2, 7, 2), Margin = new Thickness(0, 0, 6, 4),
+                    Background = Kit.B("Bg3"), BorderBrush = Kit.B(sid == goal ? "Gold" : "Line"), BorderThickness = new Thickness(1),
+                    Cursor = Cursors.Hand,
+                    Child = Kit.Txt(ok ? "✓ " + name : name + "　差 " + pts, 12.5, ok ? "Live" : "Muted"),
+                    ToolTip = $"{name}（{sk?.Rank}）" + (sid == goal ? "　◎ 培养目标" : "") + $"\n条件：{St.S.ConditionOf(val)}" +
+                              (ok ? "\n已练成" : $"\n还差 {pts} 点 / {exp} 经验") +
+                              (string.IsNullOrEmpty(sk?.Effect) ? "" : "\n效果：" + sk.Effect) + (string.IsNullOrEmpty(sk?.Desc) ? "" : "\n" + sk.Desc) +
+                              "\n点一下看专长详情",
+                };
+                int id = sid;
+                chip.MouseLeftButtonUp += (s, e) => Shell.ShowSkill(id);
+                _skillStrip.Children.Add(chip);
+            }
+        }
+
+        void ShowTeamSkills()
+        {
+            var s = St.ActiveSquad;
+            var dlg = new TeamSkillsDialog(Shell.Window, St, s);
+            dlg.ShowDialog();
+            if (dlg.OpenSkill.HasValue) Shell.ShowSkill(dlg.OpenSkill.Value);
+        }
+
+        // ========================= 编辑 =========================
         void SetDest(string d)
         {
             _dest = d;
             PlanKit.Look(_toCur, d == "current");
             PlanKit.Look(_toTgt, d == "target");
             PlanKit.Look(_toBench, d == "bench");
-            MarkPanel.Refresh();   // 划线随去向变：当前 / 候补影响全部，目标只影响目标 + 候补
+            if (_ready) RefreshRight();   // 变暗随去向变：当前 / 候补影响全部，目标只影响目标 + 候补
         }
 
         void Changed()
@@ -213,7 +332,9 @@ namespace Nobu14Viewer.Ui.Pages
             RefreshAll();
         }
 
-        Table TableOf(string key) => key == "target" ? _tgt : key == "bench" ? _bench : _cur;
+        static string LineupOfRow(Row r) => r.Id.StartsWith("t") ? "target" : r.Id.StartsWith("b") ? "bench" : "current";
+        static string Prefix(string dest) => dest == "target" ? "t" : dest == "bench" ? "b" : "c";
+        static string SecOf(string dest) => dest == "target" ? SecTgt : dest == "bench" ? SecBench : SecCur;
 
         /// <summary>
         /// 加入某阵容。候补与两套阵容互斥：进阵容就离开候补，进候补就离开两套阵容。
@@ -227,20 +348,28 @@ namespace Nobu14Viewer.Ui.Pages
             if (l.Contains(idx)) { Shell.Status($"{o.Name} 已在{Squad.LineupText(dest)}"); return false; }
             var why = St.CheckJoin(s, dest, idx);
             if (why != null) { Shell.Status($"不能把 {o.Name} 加入{Squad.LineupText(dest)}：{why}"); return false; }
-            if (dest != "bench" && l.Count >= Squad.MaxLineup) { Shell.Status($"{Squad.LineupText(dest)}已满 {Squad.MaxLineup} 人：先双击移除一人"); return false; }
+            if (dest != "bench" && l.Count >= Squad.MaxLineup) { Shell.Status($"{Squad.LineupText(dest)}已满 {Squad.MaxLineup} 人：先双击移出一人"); return false; }
             if (dest == "bench") { s.Current.Remove(idx); s.Target.Remove(idx); }
             else s.Bench.Remove(idx);
             l.Add(idx);
+            _collapsed.Remove(SecOf(dest));
             Changed();
-            if (reveal) TableOf(dest).Reveal((dest == "target" ? "t" : dest == "bench" ? "b" : "c") + idx);
+            if (reveal) Lineups.Reveal(Prefix(dest) + idx);
             Shell.Status($"已把 {o.Name} 加入{s.Name}的{Squad.LineupText(dest)}");
             return true;
         }
 
-        void Transfer(Table from, string dest)
+        void MoveSelected(string dest)
         {
-            if (!(from.Selected?.Tag is Officer o)) { Shell.Status("先选中一名武将"); return; }
+            if (!(SelectedOfficer is Officer o)) { Shell.Status("先在表里选中一名武将"); return; }
             AddTo(dest, o.Idx, reveal: true);
+        }
+
+        void RemoveSelected()
+        {
+            var r = Lineups.Selected;
+            if (r == null) { Shell.Status("先在上面本队的三段里选中要移出的人"); return; }
+            Remove(LineupOfRow(r), r);
         }
 
         void Remove(string from, Row r)
@@ -250,7 +379,7 @@ namespace Nobu14Viewer.Ui.Pages
             if (s.Lineup(from).Remove(o.Idx))
             {
                 Changed();
-                Shell.Status($"已从{Squad.LineupText(from)}移除 {o.Name}");
+                Shell.Status($"已从{Squad.LineupText(from)}移出 {o.Name}");
             }
         }
 
@@ -310,6 +439,71 @@ namespace Nobu14Viewer.Ui.Pages
             Shell.PlanChanged();
             RefreshAll();
             Shell.Status("已重置为文件内容");
+        }
+    }
+
+    /// <summary>配队专长：当前阵容 / 目标阵容两组的专长并排对比（「练成」= 已练成人数 / 成长类型带这个专长的人数）。</summary>
+    public sealed class TeamSkillsDialog : DarkDialog
+    {
+        public int? OpenSkill;
+
+        public TeamSkillsDialog(Window owner, Store st, Squad s) : base(owner, "配队专长 · " + s.Name, "关闭")
+        {
+            CancelBtn.Visibility = Visibility.Collapsed;
+            CancelBtn.IsCancel = false;
+            OkBtn.IsCancel = true;
+            bool hasTarget = s.Target.Count > 0;
+            var cur = st.SkillCounts(s.Current).Select(x => x.sid).ToList();
+            var tgt = st.SkillCounts(s.Target).Select(x => x.sid).ToList();
+            Body.Children.Add(Label(hasTarget
+                ? $"当前 {cur.Count} 种 · 目标 {tgt.Count} 种　　金色「待新增」= 换成目标后新增，红色「失去」= 换后会失去 · 双击看专长详情"
+                : $"当前 {cur.Count} 种 · 还没设目标阵容（在配队页把人加进「目标」就能对比）"));
+
+            Table Make(string title, List<int> members, List<int> mineSids, List<int> otherSids, string diffText)
+            {
+                var t = new Table(new List<Col>
+                {
+                    new Col("name", "专长", 104, CellKind.Name, TextAlignment.Left),
+                    new Col("have", "练成", 64),
+                    new Col("rank", "等级", 56, CellKind.Rank) { SortKey = x => (object)(long)(4 - RankConv.Tone(x)) },
+                    new Col("diff", "变化", 72, CellKind.Status),
+                    new Col("eff", "效果", 220, CellKind.Cond, TextAlignment.Left) { Fill = true },
+                }) { EmptyText = title + "还没有人" };
+                t.SetRows(mineSids.Select(sid =>
+                {
+                    st.S.SkillById.TryGetValue(sid, out var sk);
+                    int have = 0, carry = 0;
+                    foreach (var i in members)
+                    {
+                        if (!st.ByIdx.TryGetValue(i, out var o) || !st.S.GrowthById.TryGetValue(o.Growth, out var g)) continue;
+                        var hit = g.Skills.Where(x => x.skill == sid).ToList();
+                        if (hit.Count == 0) continue;
+                        carry++;
+                        if (StaticData.Progress(o, hit[0].val).ok) have++;
+                    }
+                    bool changed = hasTarget && !otherSids.Contains(sid);
+                    return new Row
+                    {
+                        Id = "s" + sid, Tag = sid,
+                        T = new[] { st.S.SkillName(sid), $"{have}/{carry}", sk?.Rank ?? "", changed ? diffText : "", sk?.Effect ?? "" },
+                    };
+                }).OrderBy(r => r.T[3] == "" ? 1 : 0).ThenBy(r => 4 - RankConv.Tone(r.T[2])));
+                t.List.Height = 36 + 32 * Math.Min(14, Math.Max(3, mineSids.Count)) + 14;
+                t.Width = 540;
+                t.Activated += r => { OpenSkill = (int)r.Tag; DialogResult = true; };
+                return t;
+            }
+
+            var grid = Kit.Cols(Kit.Auto, Kit.Px(16), Kit.Auto);
+            var left = new StackPanel();
+            left.Children.Add(Label($"当前阵容（{s.Current.Count} 人）", true));
+            left.Children.Add(Make("当前阵容", s.Current, cur, tgt, "失去"));
+            var right = new StackPanel();
+            right.Children.Add(Label($"目标阵容（{s.Target.Count} 人）", true));
+            right.Children.Add(Make("目标阵容", s.Target, tgt, cur, "待新增"));
+            grid.Children.Add(left.At(0, 0));
+            grid.Children.Add(right.At(0, 2));
+            Body.Children.Add(grid);
         }
     }
 }
