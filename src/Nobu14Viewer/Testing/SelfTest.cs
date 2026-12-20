@@ -97,14 +97,33 @@ namespace Nobu14Viewer
                         int sum = 0;
                         for (int k = 0; k < 4; k++)
                         {
-                            var cell = r.T[4 + k];
+                            var cell = r.T[5 + k];
                             if (t.Need[k] == 0) { if (cell != "") return false; continue; }
                             if (cell != o.Grow(k) + "/" + t.Need[k]) return false;
                             sum += Math.Max(0, t.Need[k] - o.Grow(k));
                         }
-                        return sum == t.Points && (r.T[3] == "已解锁") == (sum == 0);
+                        return sum == t.Points && (r.T[4] == "已解锁") == (sum == 0);
                     });
                     Check("武将详情：专长表四维「已有/需要」与差的点数一致", odp.Board.Count > 0 && okRows);
+                }
+                if (odp.Board.Count > 0)
+                {
+                    // 专长表「培养」列：点 = 单独设为目标（没标记会顺便标记）、按钮亮；再点 = 恢复类型默认。测完还原
+                    var fileBefore = File.ReadAllBytes(path);
+                    int? before0 = st.OfficerGoal.TryGetValue(o.Idx, out var ov0) ? ov0 : (int?)null;
+                    bool wasMarked = st.Marked.Contains(o.Idx);
+                    var tile = (SkillTile)odp.Board.Table.Rows[0].Tag;
+                    odp.Board.Press(tile); await Idle();
+                    var row0 = odp.Board.Table.Rows.First(r => ((SkillTile)r.Tag).Sid == tile.Sid);
+                    bool set = st.GoalOf(o)?.Skill == tile.Sid && st.GoalOf(o).Own && row0.Role == "pick-on" && st.Marked.Contains(o.Idx);
+                    odp.Board.Press((SkillTile)row0.Tag); await Idle();
+                    bool undone = !st.OfficerGoal.ContainsKey(o.Idx) && !odp.Board.Table.Rows.Any(r => r.Role == "pick-on" && ((SkillTile)r.Tag).Pick == "◎ 目标");
+                    Check("武将详情：「培养」列 点 = 设为目标并标记，再点 = 恢复类型默认", set && undone);
+                    st.SetOfficerGoal(o.Idx, before0);
+                    if (!wasMarked && st.Marked.Contains(o.Idx)) w.ToggleMark(o);
+                    File.WriteAllBytes(path, fileBefore);   // 存档里原本没有 training 键：还原字节，后面的「逐字节一致」检查不受影响
+                    st.ResetTrainingFromDisk();
+                    await Idle();
                 }
                 Check("武将详情：同类型武将 = 当前势力同成长类型人数", odp.Table.Rows.Count == st.CorpsMembers().Count(x => x.Growth == o.Growth));
                 {
@@ -348,7 +367,9 @@ namespace Nobu14Viewer
                     team.Pool.Rows.All(r => !mine.Contains(((Officer)r.Tag).Idx) && r.Style == TeamPage.PoolStyle(used.Contains(((Officer)r.Tag).Idx), st.GoalOf((Officer)r.Tag)?.Ok == true)) &&
                     TeamPage.PoolStyle(true, true) == "dim-done" && TeamPage.PoolStyle(false, true) == "done");
                 Check("配队页：变暗的沉底", team.Pool.Shown.SkipWhile(r => r.Style == null || !r.Style.StartsWith("dim")).All(r => r.Style != null && r.Style.StartsWith("dim")));
-                Check("配队页：本队三段 = 当前 / 目标 / 候补，成员数一致", team.Lineups.Rows.Count(r => r.IsSection) == 3 &&
+                var asq = st.ActiveSquad;
+                Check("配队页：本队三段 = 当前 / 目标 / 候补（空段不显示标题），成员数一致",
+                    team.Lineups.Rows.Count(r => r.IsSection) == new[] { asq.Current, asq.Target, asq.Bench }.Count(l => l.Count > 0) &&
                     team.Lineups.Rows.Count(r => !r.IsSection) == st.ActiveSquad.Current.Concat(st.ActiveSquad.Target).Concat(st.ActiveSquad.Bench).Count(st.ByIdx.ContainsKey));
                 team.Lineups.ToggleSort("lead"); await Idle();
                 Check("配队页：点上面表头，下面的已标记武将一起排序、列宽一致", team.Pool.SortStack == team.Lineups.SortStack && team.Pool.SortStack.Count > 0 &&

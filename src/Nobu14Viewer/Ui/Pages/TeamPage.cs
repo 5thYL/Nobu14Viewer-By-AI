@@ -86,7 +86,7 @@ namespace Nobu14Viewer.Ui.Pages
 
             var cols = TeamCols(St);
             _luIdx = cols.FindIndex(c => c.Key == "lu");
-            Lineups = new Table(cols) { EmptyText = "" };
+            Lineups = new Table(cols) { EmptyText = "本队还没有人：在下面已标记武将的行内点「当前 / 目标 / 候补」，或双击加入" };
             Lineups.List.VerticalAlignment = VerticalAlignment.Top;
             Lineups.VerticalAlignment = VerticalAlignment.Top;
             Lineups.SectionClicked += r => ToggleSection(r.Id);
@@ -146,13 +146,17 @@ namespace Nobu14Viewer.Ui.Pages
             foreach (var c in l)
                 switch (c.Key)
                 {
-                    case "growth": c.Width = 124; break;
-                    case "tactic": c.Width = 96; break;
-                    case "action": c.Width = 112; break;
+                    case "name": c.Width = 104; c.Kind = CellKind.Trainee; break;   // 名字下面一条培养进度
+                    case "lead": case "valor": case "intel": case "politics": c.Width = 68; break;
+                    case "growth": c.Width = 120; break;
+                    case "tactic": c.Width = 92; break;
+                    case "service": c.Width = 60; break;
+                    case "castle": c.Width = 96; c.Fill = false; break;   // 城名最长 5 字
+                    case "action": c.Width = 108; break;
                 }
-            l.Add(new Col("plan", "配队 / 状态", 150, CellKind.Muted, TextAlignment.Left));
-            // 所属城池有富余宽度：紧跟它放行内「当前 / 目标 / 候补」
-            l.Insert(l.FindIndex(c => c.Key == "castle") + 1, new Col("lu", "放入本队", 150, CellKind.Lineup) { Sortable = false, Filterable = false });
+            l.Add(new Col("plan", "配队 / 状态", 130, CellKind.Muted, TextAlignment.Left) { Fill = true });
+            // 行内「当前 / 目标 / 候补」放在最后（操作列）
+            l.Add(new Col("lu", "操作", 134, CellKind.Lineup) { Sortable = false, Filterable = false });
             return l;
         }
 
@@ -169,6 +173,7 @@ namespace Nobu14Viewer.Ui.Pages
             r.T = t.ToArray();
             r.G = Rows.Grows(o, t.Count, 1);
             r.Style = style;
+            Train(St, r, o);
             return r;
         }
 
@@ -211,6 +216,7 @@ namespace Nobu14Viewer.Ui.Pages
             var rows = new List<Row>();
             void Sec(string id, string title, List<int> members, string prefix, Func<int, string> status)
             {
+                if (members.Count == 0) return;   // 空段连标题都不显示：放人用行内按钮或双击下面的已标记武将
                 bool shut = _collapsed.Contains(id);
                 rows.Add(Row.Sec(id, (shut ? "▸ " : "▾ ") + title));
                 if (shut) return;
@@ -238,6 +244,14 @@ namespace Nobu14Viewer.Ui.Pages
         }
 
         /// <summary>上面那张表按内容定高（最多占右边一半，多了表内滚），下面的已标记武将拿剩下的高度。</summary>
+        /// <summary>名字下面的培养进度细条 + 悬停说明（配队 / 部署共用）。没有目标 = 不画。</summary>
+        public static void Train(Store st, Row r, Officer o)
+        {
+            var g = st.GoalOf(o);
+            r.Prog = g == null || !g.Reachable ? -1 : g.Frac;
+            r.ProgTip = st.GoalTip(o);
+        }
+
         void FitLineups()
         {
             if (Lineups == null) return;

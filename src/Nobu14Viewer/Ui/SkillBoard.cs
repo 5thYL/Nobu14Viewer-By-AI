@@ -24,6 +24,9 @@ namespace Nobu14Viewer.Ui
         public int[] Need, Have;
         public int Points, Exp;
         public string Sys = "", Rate = "", Effect = "", Desc = "";
+        /// <summary>「培养」列按钮的文字（「设为目标」「◎ 目标」…）；PickLit = 亮（就是现在的目标）。</summary>
+        public string Pick = "", PickTip;
+        public bool PickLit;
     }
 
     /// <summary>
@@ -35,6 +38,8 @@ namespace Nobu14Viewer.Ui
     {
         public event Action<SkillTile> Hover;
         public event Action<int> Open;
+        /// <summary>点「培养」列按钮：设 / 取消培养目标（武将详情 = 武将目标，成长类型详情 = 类型默认）。</summary>
+        public event Action<SkillTile> Pick;
 
         readonly TextBlock _title = Kit.Txt("", 15, "Fg", true);
         readonly TextBlock _sub = Kit.Txt("", 13.5, "Gold");
@@ -58,6 +63,9 @@ namespace Nobu14Viewer.Ui
         }
 
 
+        /// <summary>等同点某行的「培养」按钮（自测用）。</summary>
+        public void Press(SkillTile t) => Pick?.Invoke(t);
+
         /// <summary>当前显示的那张表（自测用）。</summary>
         public Table Table => _host.Content as Table;
         public int Count => Table?.Rows.Count ?? 0;
@@ -78,6 +86,7 @@ namespace Nobu14Viewer.Ui
                 new Col("name", "专长", 128, CellKind.Name, TextAlignment.Left),
                 new Col("rank", "等级", 56, CellKind.Rank) { SortKey = x => (object)(long)(4 - RankConv.Tone(x)) },
                 new Col("cond", "条件", 96, CellKind.Cond, TextAlignment.Left),
+                new Col("pick", "培养", 92, CellKind.Pick) { Sortable = false, Filterable = false },
             };
             if (officer)
             {
@@ -95,6 +104,7 @@ namespace Nobu14Viewer.Ui
             t.Hover += r => Hover?.Invoke(r?.Tag as SkillTile);
             t.Activated += r => { if (r.Tag is SkillTile x) Open?.Invoke(x.Sid); };
             t.EnterPressed += r => { if (r.Tag is SkillTile x) Open?.Invoke(x.Sid); };
+            t.PickClicked += r => { if (r.Tag is SkillTile x) Pick?.Invoke(x); };
             return t;
         }
 
@@ -110,12 +120,12 @@ namespace Nobu14Viewer.Ui
                                   : "本势力练成 = 已练成人数 / 该类型人数 · 点表头排序 · 双击 → 专长详情";
             t.SetRows(list.Select((x, i) => new Row
             {
-                Id = x.Sid + ":" + i, Tag = x,
+                Id = x.Sid + ":" + i, Tag = x, Role = x.PickLit ? "pick-on" : null, ProgTip = x.PickTip,
                 T = officer
-                    ? new[] { (x.Goal ? "◎ " : "") + x.Name, x.Rank, x.Cond, x.State,
+                    ? new[] { (x.Goal ? "◎ " : "") + x.Name, x.Rank, x.Cond, x.Pick, x.State,
                               Cell(x, 0), Cell(x, 1), Cell(x, 2), Cell(x, 3), x.Exp > 0 ? x.Exp.ToString("N0") : "",
                               x.Sys, x.Rate, x.Effect, x.Desc }
-                    : new[] { x.Name, x.Rank, x.Cond, x.State, x.Sys, x.Rate, x.Effect, x.Desc },
+                    : new[] { x.Name, x.Rank, x.Cond, x.Pick, x.State, x.Sys, x.Rate, x.Effect, x.Desc },
             }));
         }
 

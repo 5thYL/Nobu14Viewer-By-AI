@@ -35,7 +35,7 @@ namespace Nobu14Viewer.Ui.Pages
 
             Table = new Table(new List<Col>
             {
-                new Col("name", "武将", 86, CellKind.Text, TextAlignment.Left) { Fill = true },
+                new Col("name", "武将", 86, CellKind.Trainee, TextAlignment.Left) { Fill = true },
                 new Col("squad", "配队", 74, CellKind.Squad, TextAlignment.Left),
             }) { KeepScroll = true, EmptyText = "还没有标记武将\n在武将列表点「标记」" };
             Table.Activated += r => { if (r.Tag is Officer o) add(o.Idx); };
@@ -82,11 +82,13 @@ namespace Nobu14Viewer.Ui.Pages
                 {
                     var (name, kind) = SquadOf(st, idx);
                     int key = kind == null ? 0 : kind == "target" ? 1 : 2;   // 没配队 → 只在目标 → 当前 / 候补
-                    rows.Add((key, new Row
+                    var row = new Row
                     {
                         Id = "m" + idx, Tag = o, T = new[] { o.Name, name }, K = new[] { null, kind },
                         Style = RowStyle(inSet.Contains(idx), st.GoalOf(o)?.Ok == true),
-                    }));
+                    };
+                    TeamPage.Train(st, row, o);
+                    rows.Add((key, row));
                 }
             var ordered = rows.OrderBy(x => x.key).ThenBy(x => x.row.Style != null && x.row.Style.StartsWith("dim") ? 1 : 0)
                 .ThenBy(x => ((Officer)x.row.Tag).Idx).Select(x => x.row).ToList();

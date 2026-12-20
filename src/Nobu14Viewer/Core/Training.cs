@@ -14,6 +14,7 @@ namespace Nobu14Viewer.Core
         public bool Own;           // true = 武将单独设的；false = 沿用成长类型默认
         public bool Ok;            // 已练成
         public int Points, Exp;    // 还差的成长点数 / 经验
+        public double Frac;        // 进度 0..1（四维已有 / 需要，按点数加权）
         public bool Reachable => Cond >= 0 && StaticData.NeedOf(Cond) != null;
         public string StateText => !Reachable ? "无此专长" : Ok ? "已练成" : $"差 {Points} 点";
     }
@@ -77,8 +78,29 @@ namespace Nobu14Viewer.Core
             if (!own && !GrowthGoal.TryGetValue(o.Growth, out sid)) return null;
             if (sid == NoGoal) return null;
             var g = new Goal { O = o, Skill = sid, Own = own, Cond = CondIn(o.Growth, sid) };
-            if (g.Reachable) (g.Ok, g.Points, g.Exp) = StaticData.Progress(o, g.Cond);
+            if (g.Reachable)
+            {
+                (g.Ok, g.Points, g.Exp) = StaticData.Progress(o, g.Cond);
+                var need = StaticData.NeedOf(g.Cond);
+                int tot = need.Sum(), have = 0;
+                for (int k = 0; k < 4; k++) have += System.Math.Min(need[k], o.Grow(k));
+                g.Frac = g.Ok || tot == 0 ? 1 : (double)have / tot;
+            }
             return g;
+        }
+
+        /// <summary>名字下面那条培养进度条的悬停说明：目标专长、进度、差在哪几维。</summary>
+        public string GoalTip(Officer o)
+        {
+            var g = GoalOf(o);
+            if (g == null) return null;
+            var head = "培养目标　" + S.SkillName(g.Skill) + (g.Own ? "（单独设）" : "（类型默认）");
+            if (!g.Reachable) return head + "\n他的成长类型没有这个专长";
+            if (g.Ok) return head + "\n已练成";
+            var need = StaticData.NeedOf(g.Cond);
+            string[] n = { "统", "武", "智", "政" };
+            var gap = string.Join(" · ", Enumerable.Range(0, 4).Where(k => need[k] > o.Grow(k)).Select(k => $"{n[k]} {o.Grow(k)}/{need[k]}"));
+            return head + $"\n还差 {g.Points} 点 / {g.Exp:N0} 经验　{gap}";
         }
 
         public string GoalText(Officer o)

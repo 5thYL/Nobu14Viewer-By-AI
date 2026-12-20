@@ -17,7 +17,9 @@ namespace Nobu14Viewer.Ui
     /// <summary>Need = 专长条件的一维「已有/需要」+ 进度条（T 形如 "9/15"，空 = 不要求）。</summary>
     /// <summary>Lineup = 配队页行内「当前 / 目标 / 候补」三段按钮（高亮看 Row.Role：lu-c / lu-t / lu-ct / lu-b）。</summary>
     /// <summary>Squad = 配队名，颜色看 Row.K（current 金 / bench 蓝 / target 灰）。</summary>
-    public enum CellKind { Text, Name, Stat, Mark, Role, Action, Cond, Num, Muted, Status, Rank, Need, Lineup, Squad }
+    /// <summary>Trainee = 武将名 + 下面一条培养进度细条（看 Row.Prog / ProgTip）。</summary>
+    /// <summary>Pick = 一个文字按钮（文字 = 单元格，亮 = Row.Role "pick-on"，悬停 = Row.ProgTip），点 → PickClicked。</summary>
+    public enum CellKind { Text, Name, Stat, Mark, Role, Action, Cond, Num, Muted, Status, Rank, Need, Lineup, Squad, Trainee, Pick }
 
     /// <summary>列定义。</summary>
     public sealed class Col
@@ -47,6 +49,9 @@ namespace Nobu14Viewer.Ui
         public string[] G { get; set; }
         /// <summary>每格的配色类别（与 T 对齐，可为 null）：CellKind.Squad 用它区分 当前 / 候补 / 目标。</summary>
         public string[] K { get; set; }
+        /// <summary>培养进度 0..1（名字下面的细条，CellKind.Trainee）；小于 0 = 没有培养目标，不画。ProgTip = 悬停说明。</summary>
+        public double Prog { get; set; } = -1;
+        public string ProgTip { get; set; }
         public object Tag;
         public string Section { get; set; }
         public bool IsSection => Section != null;
@@ -127,6 +132,8 @@ namespace Nobu14Viewer.Ui
         public event Action<Row, string> RoleClicked;
         /// <summary>行内「当前 / 目标 / 候补」按钮：(行, current|target|bench)。</summary>
         public event Action<Row, string> LineupClicked;
+        /// <summary>CellKind.Pick 按钮。</summary>
+        public event Action<Row> PickClicked;
         public event Action<Row> Hover;
         public event Action<Row, Col> CellClicked;
         public event Action<string> Status;
@@ -321,6 +328,18 @@ namespace Nobu14Viewer.Ui
     <Button Style='{StaticResource Seg.Rear}'/>
   </StackPanel>
 </Border>";
+                    break;
+                case CellKind.Pick:
+                    body = $@"<Button Style='{{StaticResource PickBtn}}' Content='{{Binding {p}}}' ToolTip='{{Binding ProgTip}}' HorizontalAlignment='Center'/>";
+                    break;
+                case CellKind.Trainee:
+                    body = $@"<Grid ToolTip='{{Binding ProgTip}}' Background='Transparent'>
+  <TextBlock Style='{{StaticResource CellText}}' Text='{{Binding {p}}}' TextAlignment='{align}' FontWeight='SemiBold'/>
+  <Border HorizontalAlignment='Left' VerticalAlignment='Bottom' Margin='0,0,0,-5' Width='44' Height='3' CornerRadius='1.5' Background='#33FFFFFF'
+          Visibility='{{Binding Prog, Converter={{StaticResource ProgVis}}}}'>
+    <Border HorizontalAlignment='Left' CornerRadius='1.5' Width='{{Binding Prog, Converter={{StaticResource ProgW}}}}' Background='{{Binding Prog, Converter={{StaticResource ProgBar}}}}'/>
+  </Border>
+</Grid>";
                     break;
                 case CellKind.Squad:
                     body = $@"<TextBlock Style='{{StaticResource CellText}}' Text='{{Binding {p}}}' TextAlignment='{align}' FontFamily='{{StaticResource UiFont}}' FontSize='13.5'
@@ -611,6 +630,7 @@ namespace Nobu14Viewer.Ui
                     RoleClicked?.Invoke(r, role == "none" ? null : role);
                 }
                 else if (tag != null && tag.StartsWith("lu:")) LineupClicked?.Invoke(r, tag.Substring(3));
+                else if (tag == "pick") PickClicked?.Invoke(r);
                 e.Handled = true;
             }
         }
@@ -857,6 +877,25 @@ namespace Nobu14Viewer.Ui
         public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
     }
 
+    /// <summary>培养进度细条：mode 0 = 可见性（&lt;0 不画），1 = 宽度（44 像素满），2 = 颜色（练成绿 / 未成金）。</summary>
+    sealed class ProgConv : IValueConverter
+    {
+        static readonly Brush Ok = ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(0x6F, 0xA8, 0x62))), Go = ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(0xC9, 0xA4, 0x4C)));
+        readonly int _mode;
+        public ProgConv(int mode) { _mode = mode; }
+        public object Convert(object v, Type t, object p, CultureInfo c)
+        {
+            double f = v is double d ? d : -1;
+            switch (_mode)
+            {
+                case 0: return f < 0 ? Visibility.Collapsed : Visibility.Visible;
+                case 1: return Math.Max(0, Math.Min(1, f)) * 44;
+                default: return f >= 1 ? Ok : Go;
+            }
+        }
+        public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
+    }
+
     /// <summary>配队名配色：当前 = 金，候补 = 蓝，目标 = 灰。</summary>
     sealed class SquadFgConv : IValueConverter
     {
@@ -899,6 +938,9 @@ namespace Nobu14Viewer.Ui
             r["NeedBar"] = new NeedConv(1);
             r["NeedW"] = new NeedConv(2);
             r["SquadFg"] = new SquadFgConv();
+            r["ProgVis"] = new ProgConv(0);
+            r["ProgW"] = new ProgConv(1);
+            r["ProgBar"] = new ProgConv(2);
         }
     }
 }

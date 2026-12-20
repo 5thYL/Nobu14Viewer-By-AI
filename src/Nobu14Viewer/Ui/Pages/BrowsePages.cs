@@ -214,6 +214,7 @@ namespace Nobu14Viewer.Ui.Pages
         public readonly SkillBoard Board = new SkillBoard();
         public readonly Table Table;
         Officer _cur;
+        PageState _state;
 
         public OfficerDetailPage(IShell shell) : base(shell)
         {
@@ -244,6 +245,13 @@ namespace Nobu14Viewer.Ui.Pages
             Board.Margin = new Thickness(0, 0, 0, 14);
             Board.Open += sid => Shell.ShowSkill(sid);
             Board.Hover += t => PageKit.ShowTile(_skill, t);
+            Board.Pick += t =>
+            {
+                if (_cur == null) return;
+                var msg = PlanKit.PickForOfficer(Shell, _cur, t);
+                Render(_state);
+                Shell.Status(msg);
+            };
 
             Table = new Table(Rows.ListCols(St)) { Universe = St.FilterUniverse, EmptyText = "当前势力没有同类型武将", FitAll = true };
             Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
@@ -258,7 +266,16 @@ namespace Nobu14Viewer.Ui.Pages
         }
 
         public override FrameworkElement View => _scroll;
-        public override string Hint => "双击专长 → 专长详情 · 双击武将 → 武将详情 · 双击姓名 → 成长类型";
+        public override string Hint => "专长表「培养」列直接设 / 改培养目标 · 双击专长 → 专长详情 · 双击武将 → 武将详情 · 双击姓名 → 成长类型";
+
+        /// <summary>专长表标题后的一句培养状态。</summary>
+        public static string TrainSummary(Store st, Officer o)
+        {
+            if (!st.Marked.Contains(o.Idx)) return "没标记（设目标会顺便标记）";
+            var g = st.GoalOf(o);
+            if (g == null) return st.OfficerGoal.TryGetValue(o.Idx, out var v) && v == Store.NoGoal ? "不培养" : "没有目标";
+            return st.S.SkillName(g.Skill) + (g.Own ? "" : "（类型默认）") + " · " + g.StateText;
+        }
         public override IEnumerable<Table> Tables { get { yield return Table; } }
         public override List<string> Crumbs(PageState s) => new List<string> { s.Officer?.Name ?? "" };
         public override void FocusMain() => Table.FocusSelectedOrList();
@@ -268,6 +285,7 @@ namespace Nobu14Viewer.Ui.Pages
             var o = s.Officer;
             if (o == null) return;
             _cur = o;
+            _state = s;
             _scroll.TopIfNew(o.Idx);
             St.S.GrowthById.TryGetValue(o.Growth, out var g);
             _name.Text = o.Name;
@@ -297,8 +315,9 @@ namespace Nobu14Viewer.Ui.Pages
             var skills = g?.Skills ?? new List<(int, int)>();
             int goalSid = St.GoalOf(o)?.Skill ?? -1;
             var tiles = skills.Select(x => SkillBoard.ForOfficer(St.S, o, x.skill, x.val, x.skill == goalSid)).ToList();
+            PlanKit.FillOfficerPicks(St, o, tiles);
             int got = tiles.Count(t => t.Tone == 0);
-            Board.Set("专长", $"{skills.Count} 种 · 已解锁 {got}" + (goalSid >= 0 ? " · ◎ = 培养目标" : ""), tiles);
+            Board.Set("专长", $"{skills.Count} 种 · 已解锁 {got} · 培养：" + TrainSummary(St, o), tiles);
 
             var same = St.CorpsMembers().Where(x => x.Growth == o.Growth).ToList();
             _sameCount.Text = same.Count + " 人";
@@ -358,6 +377,8 @@ namespace Nobu14Viewer.Ui.Pages
         public readonly SkillBoard Board = new SkillBoard();
         public readonly Table Table;
         Officer _from;
+        GrowthType _gt;
+        PageState _state;
 
         public GrowthDetailPage(IShell shell) : base(shell)
         {
@@ -376,6 +397,14 @@ namespace Nobu14Viewer.Ui.Pages
             Board.Margin = new Thickness(0, 0, 0, 14);
             Board.Open += sid => Shell.ShowSkill(sid);
             Board.Hover += t => PageKit.ShowTile(_skill, t);
+            // 从某个武将进来 = 设他的目标；直接看成长类型 = 设类型默认目标
+            Board.Pick += t =>
+            {
+                if (_gt == null) return;
+                var msg = _from != null ? PlanKit.PickForOfficer(Shell, _from, t) : PlanKit.PickForGrowth(Shell, _gt, t);
+                Render(_state);
+                Shell.Status(msg);
+            };
 
             Table = new Table(Rows.ListCols(St)) { Universe = St.FilterUniverse, EmptyText = "当前势力没有这个成长类型的武将", FitAll = true };
             Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
@@ -391,7 +420,7 @@ namespace Nobu14Viewer.Ui.Pages
         }
 
         public override FrameworkElement View => _scroll;
-        public override string Hint => "双击专长 → 专长详情 · 双击武将 → 武将详情";
+        public override string Hint => "专长表「培养」列：直接看成长类型 = 设类型默认目标，从武将进来 = 设他的目标 · 双击专长 → 专长详情 · 双击武将 → 武将详情";
         public override IEnumerable<Table> Tables { get { yield return Table; } }
         public override void FocusMain() => Table.FocusSelectedOrList();
 
@@ -407,6 +436,7 @@ namespace Nobu14Viewer.Ui.Pages
             var g = s.Growth;
             if (g == null) return;
             var o = _from = s.Officer;
+            _gt = g; _state = s;
             _scroll.TopIfNew((g.Id, o?.Idx));
             _title.Text = g.Name;
             _sub.Text = o == null ? "" : $"{o.Name}　{o.Shown(0)} / {o.Shown(1)} / {o.Shown(2)} / {o.Shown(3)}";
@@ -429,7 +459,8 @@ namespace Nobu14Viewer.Ui.Pages
             {
                 int goalSid = St.GoalOf(o)?.Skill ?? -1;
                 tiles = g.Skills.Select(x => SkillBoard.ForOfficer(St.S, o, x.skill, x.val, x.skill == goalSid)).ToList();
-                sub = $"{g.Skills.Count} 种 · {o.Name} 已解锁 {tiles.Count(t => t.Tone == 0)}";
+                PlanKit.FillOfficerPicks(St, o, tiles);
+                sub = $"{g.Skills.Count} 种 · {o.Name} 已解锁 {tiles.Count(t => t.Tone == 0)} · 培养：" + OfficerDetailPage.TrainSummary(St, o);
             }
             else
             {
@@ -439,7 +470,11 @@ namespace Nobu14Viewer.Ui.Pages
                     return SkillBoard.Plain(St.S, x.skill, x.val, members.Count > 0 ? $"{n} / {members.Count}" : "",
                         members.Count > 0 ? (double)n / members.Count : -1);
                 }).ToList();
-                sub = $"{g.Skills.Count} 种";
+                PlanKit.FillGrowthPicks(St, g, tiles);
+                var marked = members.Where(m => St.Marked.Contains(m.Idx)).ToList();
+                var goals = marked.Select(St.GoalOf).Where(x => x != null).ToList();
+                sub = $"{g.Skills.Count} 种 · 默认目标：" + (St.GrowthGoal.TryGetValue(g.Id, out var def) ? St.S.SkillName(def) : "无")
+                      + (marked.Count > 0 ? $" · 已标记 {marked.Count} 人，有目标 {goals.Count}，已练成 {goals.Count(x => x.Ok)}" : " · 本势力没有已标记的这个类型武将");
             }
             Board.Set("专长", sub, tiles);
             _memCount.Text = members.Count + " 人";

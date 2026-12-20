@@ -37,6 +37,81 @@ namespace Nobu14Viewer.Ui.Pages
             Id = id, Tag = o, T = new[] { o.Name, Stats(o), o.GrowthName, Where(st, o), status ?? "" },
         };
 
+        // ---------------- 培养（武将详情 / 成长类型详情的专长表「培养」列） ----------------
+
+        /// <summary>
+        /// 武将的专长表：给每行填「培养」按钮。
+        /// 是目标：单独设的 = 「◎ 目标」，沿用类型默认的 = 「◎ 类型默认」（都亮）；其它行 = 「设为目标」。
+        /// </summary>
+        public static void FillOfficerPicks(Store st, Officer o, IEnumerable<SkillTile> tiles)
+        {
+            var g = st.GoalOf(o);
+            bool marked = st.Marked.Contains(o.Idx);
+            foreach (var t in tiles)
+            {
+                bool lit = g != null && g.Skill == t.Sid;
+                t.PickLit = lit;
+                t.Pick = !lit ? "设为目标" : g.Own ? "◎ 目标" : "◎ 类型默认";
+                t.PickTip = !lit ? "把「" + t.Name + "」设为 " + o.Name + " 的培养目标（单独设置，立即保存）" + (marked ? "" : "\n他还没标记：会顺便标记（只有已标记的武将参与培养）")
+                          : g.Own ? "再点 = 去掉单独设置，恢复成长类型默认" + (st.GrowthGoal.ContainsKey(o.Growth) ? "（" + st.S.SkillName(st.GrowthGoal[o.Growth]) + "）" : "（类型没有默认 → 没有目标）")
+                          : "这是成长类型的默认目标\n再点 = 他不培养（类型默认不再算他）";
+            }
+        }
+
+        /// <summary>点武将专长表的「培养」按钮。返回状态栏文字。</summary>
+        public static string PickForOfficer(IShell shell, Officer o, SkillTile t)
+        {
+            var st = shell.Store;
+            var g = st.GoalOf(o);
+            string msg;
+            if (g != null && g.Skill == t.Sid)
+            {
+                if (g.Own)
+                {
+                    st.SetOfficerGoal(o.Idx, null);
+                    var d = st.GoalOf(o);
+                    msg = d != null ? $"{o.Name} 恢复用类型默认目标：{st.S.SkillName(d.Skill)}" : $"{o.Name} 去掉了单独目标（类型没有默认，现在没有目标）";
+                }
+                else
+                {
+                    st.SetOfficerGoal(o.Idx, Store.NoGoal);
+                    msg = $"{o.Name} 设为不培养";
+                }
+            }
+            else
+            {
+                st.SetOfficerGoal(o.Idx, t.Sid);
+                msg = $"{o.Name} 的培养目标 → {t.Name}（单独设置，已保存）";
+                if (!st.Marked.Contains(o.Idx)) { shell.ToggleMark(o); msg += "，并已标记"; }
+            }
+            shell.MarksChanged();
+            shell.PlanChanged();
+            return msg;
+        }
+
+        /// <summary>成长类型的专长表（没有具体武将）：「◎ 默认目标」（亮）/「设为默认」。</summary>
+        public static void FillGrowthPicks(Store st, GrowthType gt, IEnumerable<SkillTile> tiles)
+        {
+            bool has = st.GrowthGoal.TryGetValue(gt.Id, out var def);
+            foreach (var t in tiles)
+            {
+                bool lit = has && def == t.Sid;
+                t.PickLit = lit;
+                t.Pick = lit ? "◎ 默认目标" : "设为默认";
+                t.PickTip = lit ? "再点 = 取消这个成长类型的默认目标" : "设为「" + gt.Name + "」所有已标记武将的默认培养目标（单独设过的人不受影响，立即保存）";
+            }
+        }
+
+        public static string PickForGrowth(IShell shell, GrowthType gt, SkillTile t)
+        {
+            var st = shell.Store;
+            bool same = st.GrowthGoal.TryGetValue(gt.Id, out var cur) && cur == t.Sid;
+            st.SetGrowthGoal(gt.Id, same ? (int?)null : t.Sid);
+            shell.MarksChanged();
+            shell.PlanChanged();
+            return same ? $"已取消 {gt.Name} 的默认目标" : $"{gt.Name} 的默认目标 → {t.Name}（已保存）";
+        }
+
         public static Button Small(string text, Action click, string tip)
         {
             var b = Kit.Btn(text, click, "Btn.Small", tip);

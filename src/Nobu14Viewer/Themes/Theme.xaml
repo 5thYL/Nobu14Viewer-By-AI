@@ -788,6 +788,7 @@
 
     <!-- 配队页行内「当前 / 目标 / 候补」：亮的是他现在所在的段（当前和目标可以同时亮），点亮着的 = 从那一段移出 -->
     <Style x:Key="Lu.Cur" TargetType="Button" BasedOn="{StaticResource SegBtn}">
+        <Setter Property="Padding" Value="5,0"/>
         <Setter Property="Tag" Value="lu:current"/>
         <Setter Property="Content" Value="当前"/>
         <Setter Property="ToolTip" Value="加入当前阵容（亮着时点 = 移出当前）"/>
@@ -797,6 +798,7 @@
         </Style.Triggers>
     </Style>
     <Style x:Key="Lu.Tgt" TargetType="Button" BasedOn="{StaticResource SegBtn}">
+        <Setter Property="Padding" Value="5,0"/>
         <Setter Property="Tag" Value="lu:target"/>
         <Setter Property="Content" Value="目标"/>
         <Setter Property="ToolTip" Value="加入目标阵容（亮着时点 = 移出目标）"/>
@@ -806,11 +808,26 @@
         </Style.Triggers>
     </Style>
     <Style x:Key="Lu.Bench" TargetType="Button" BasedOn="{StaticResource SegBtn}">
+        <Setter Property="Padding" Value="5,0"/>
         <Setter Property="Tag" Value="lu:bench"/>
         <Setter Property="Content" Value="候补"/>
         <Setter Property="ToolTip" Value="加入候补（亮着时点 = 移出候补）"/>
         <Style.Triggers>
             <DataTrigger Binding="{Binding Role}" Value="lu-b"><Setter Property="Background" Value="#1F2A33"/><Setter Property="Foreground" Value="#A8BFD0"/></DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 专长表「培养」列：灰字按钮；亮 = 就是现在的培养目标（金底） -->
+    <Style x:Key="PickBtn" TargetType="Button" BasedOn="{StaticResource SegBtn}">
+        <Setter Property="Tag" Value="pick"/>
+        <Setter Property="Padding" Value="8,0"/>
+        <Setter Property="Background" Value="#202027"/>
+        <Setter Property="BorderBrush" Value="{StaticResource BorderB}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Role}" Value="pick-on">
+                <Setter Property="Background" Value="{StaticResource HeadA}"/>
+                <Setter Property="Foreground" Value="{StaticResource Gold}"/>
+            </DataTrigger>
         </Style.Triggers>
     </Style>
 

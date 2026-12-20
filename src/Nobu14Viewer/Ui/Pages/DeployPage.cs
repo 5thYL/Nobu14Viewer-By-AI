@@ -83,7 +83,7 @@ namespace Nobu14Viewer.Ui.Pages
             foreach (var x in cols)
                 switch (x.Key)
                 {
-                    case "name": x.Width = 92; break;
+                    case "name": x.Width = 92; x.Kind = CellKind.Trainee; break;   // 名字下面一条培养进度
                     case "growth": x.Width = 112; break;
                     case "tactic": x.Width = 88; break;
                     case "castle": x.Width = 92; x.Title = "所在"; x.Fill = false; break;   // 城名最长 5 字；目的地看命令列
@@ -192,7 +192,9 @@ namespace Nobu14Viewer.Ui.Pages
                     : Rows.Officer(St, o, id, false).T.Where((_, k) => k <= 6 || k == 9 || k == 10).ToArray();
                 if (o != null) t[7] = St.CastleOfOfficer(o)?.Name ?? o.CastleText;
                 var cells = t.Concat(new[] { owner, status, note }).ToArray();
-                return new Row { Id = id, Tag = (object)o ?? idx, T = cells, G = o == null ? null : Rows.Grows(o, cells.Length, 1) };
+                var row = new Row { Id = id, Tag = (object)o ?? idx, T = cells, G = o == null ? null : Rows.Grows(o, cells.Length, 1) };
+                if (o != null) TeamPage.Train(St, row, o);
+                return row;
             }
             if (p != null)
             {
