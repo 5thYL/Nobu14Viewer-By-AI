@@ -516,7 +516,7 @@ namespace Nobu14Viewer.Ui.Pages
 
         public override void Render(PageState s)
         {
-            Table.SetRows(St.S.Skills.Select(k => new Row { Id = k.Id.ToString(), Tag = k, T = new[] { k.Id.ToString(), k.Name, k.Sys, k.Rank, k.Rate, k.Effect, k.Desc } }));
+            Table.SetRows(St.S.Skills.Select(k => new Row { Id = k.Id.ToString(), Tag = k, T = new[] { k.Id.ToString(), k.Name, k.Sys, k.Rank, k.Rate, k.EffectCell, k.Desc } }));
             _count.Text = St.S.Skills.Count + " 种";
         }
     }
@@ -610,7 +610,7 @@ namespace Nobu14Viewer.Ui.Pages
                     if (v.Length > 0) _attrs.Children.Add(PageKit.KeyVal(k, v));
             }
             _desc.Text = sk?.Desc ?? "";
-            _eff.Text = sk == null || sk.Effect.Length == 0 ? "" : "效果　" + sk.Effect;
+            _eff.Text = sk == null ? "" : string.Join("\n", new[] { sk.Effect.Length == 0 ? "" : "效果　" + sk.Effect, StaticData.TriggerLine(sk) }.Where(x => x.Length > 0));
             _eff.Visibility = _eff.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             var corps = St.CorpsMembers();

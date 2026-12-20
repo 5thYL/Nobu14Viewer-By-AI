@@ -316,7 +316,7 @@ namespace Nobu14Viewer.Ui.Pages
                     Child = Kit.Txt(ok ? "✓ " + name : name + "　差 " + pts, 12.5, ok ? "Live" : "Muted"),
                     ToolTip = $"{name}（{sk?.Rank}）" + (sid == goal ? "　◎ 培养目标" : "") + $"\n条件：{St.S.ConditionOf(val)}" +
                               (ok ? "\n已练成" : $"\n还差 {pts} 点 / {exp} 经验") +
-                              (string.IsNullOrEmpty(sk?.Effect) ? "" : "\n效果：" + sk.Effect) + (string.IsNullOrEmpty(sk?.Desc) ? "" : "\n" + sk.Desc) +
+                              (string.IsNullOrEmpty(sk?.Effect) ? "" : "\n效果：" + sk.Effect) + (StaticData.TriggerLine(sk) is var tl && tl.Length > 0 ? "\n" + tl : "") + (string.IsNullOrEmpty(sk?.Desc) ? "" : "\n" + sk.Desc) +
                               "\n点一下看专长详情",
                 };
                 int id = sid;
@@ -504,7 +504,7 @@ namespace Nobu14Viewer.Ui.Pages
                     return new Row
                     {
                         Id = "s" + sid, Tag = sid,
-                        T = new[] { st.S.SkillName(sid), $"{have}/{carry}", sk?.Rank ?? "", changed ? diffText : "", sk?.Effect ?? "" },
+                        T = new[] { st.S.SkillName(sid), $"{have}/{carry}", sk?.Rank ?? "", changed ? diffText : "", sk?.EffectCell ?? "" },
                     };
                 }).OrderBy(r => r.T[3] == "" ? 1 : 0).ThenBy(r => 4 - RankConv.Tone(r.T[2])));
                 t.List.Height = 36 + 32 * Math.Min(14, Math.Max(3, mineSids.Count)) + 14;

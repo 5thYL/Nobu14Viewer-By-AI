@@ -179,7 +179,7 @@ namespace Nobu14Viewer.Ui
         static SkillTile Base(StaticData s, Skill sk, int sid, int val) => new SkillTile
         {
             Sid = sid, Name = s.SkillName(sid), Cond = s.ConditionShort(val), Rank = sk?.Rank ?? "",
-            Sys = sk?.Sys ?? "", Rate = sk?.Rate ?? "", Effect = sk?.Effect ?? "", Desc = sk?.Desc ?? "",
+            Sys = sk?.Sys ?? "", Rate = sk?.Rate ?? "", Effect = sk?.EffectCell ?? "", Desc = sk?.Desc ?? "",
         };
 
         /// <summary>专长说明一段话：描述 + 「系统 · 等级 · 发动率 · 效果」。</summary>
@@ -191,7 +191,8 @@ namespace Nobu14Viewer.Ui
             if (sk.Rank.Length > 0) attrs.Add("等级 " + sk.Rank);
             if (sk.Rate.Length > 0) attrs.Add("发动率 " + sk.Rate);
             if (sk.Effect.Length > 0) attrs.Add(sk.Effect);
-            return sk.Desc + (attrs.Count > 0 ? "\n" + string.Join("　·　", attrs) : "");
+            var trig = StaticData.TriggerLine(sk);
+            return sk.Desc + (attrs.Count > 0 ? "\n" + string.Join("　·　", attrs) : "") + (trig.Length > 0 ? "\n" + trig : "");
         }
 
         static string Tip(Skill sk, string extra)

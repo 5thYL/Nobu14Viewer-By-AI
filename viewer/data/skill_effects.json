@@ -795,7 +795,8 @@
   ],
   "desc_jp": "部隊に軍馬を配備すると攻撃力が大幅に上昇することがある",
   "name_jp": "赤備え",
-  "match": "values"
+  "match": "values",
+  "tactic": 38
  },
  {
   "id": 33,
@@ -841,7 +842,8 @@
   ],
   "desc_jp": "部隊に軍馬と鉄砲の配備がないと攻撃力が大幅に上昇することがある",
   "name_jp": "槍弾正",
-  "match": "values"
+  "match": "values",
+  "tactic": 40
  },
  {
   "id": 35,
@@ -887,7 +889,8 @@
   ],
   "desc_jp": "部隊に鉄砲を配備すると攻撃力が大幅に上昇することがある",
   "name_jp": "神弾",
-  "match": "values"
+  "match": "values",
+  "tactic": 42
  },
  {
   "id": 37,
@@ -1040,7 +1043,8 @@
   ],
   "desc_jp": "敵部隊の武将が男性のとき、交戦時の被害が無効になることがある",
   "name_jp": "姫武者",
-  "match": "values"
+  "match": "values",
+  "tactic": 43
  },
  {
   "id": 43,
@@ -1183,7 +1187,8 @@
   ],
   "desc_jp": "部隊の攻撃力と守備力が上昇することがある",
   "name_jp": "夜叉",
-  "match": "values"
+  "match": "values",
+  "tactic": 45
  },
  {
   "id": 49,
@@ -1211,7 +1216,8 @@
   ],
   "desc_jp": "部隊の攻撃力と守備力が大幅に上昇することがある",
   "name_jp": "鬼",
-  "match": "values"
+  "match": "values",
+  "tactic": 46
  },
  {
   "id": 50,
@@ -1381,7 +1387,8 @@
   ],
   "desc_jp": "敵部隊を混乱させることがある",
   "name_jp": "謀神",
-  "match": "values"
+  "match": "values",
+  "tactic": 65
  },
  {
   "id": 57,
@@ -1478,7 +1485,8 @@
   ],
   "desc_jp": "一撃目の攻撃力が上昇する",
   "name_jp": "地黄八幡",
-  "match": "values"
+  "match": "values",
+  "tactic": 48
  },
  {
   "id": 61,
@@ -1730,7 +1738,8 @@
   ],
   "desc_jp": "部隊の兵数が６割未満で、攻撃力が上昇し、守備力が低下する",
   "name_jp": "七難八苦",
-  "match": "values"
+  "match": "values",
+  "tactic": 58
  },
  {
   "id": 70,
@@ -1758,7 +1767,8 @@
   ],
   "desc_jp": "部隊の兵数が６割未満で、攻撃力が大幅に上昇し、守備力が低下する",
   "name_jp": "不惜身命",
-  "match": "values"
+  "match": "values",
+  "tactic": 59
  },
  {
   "id": 71,
@@ -1857,7 +1867,8 @@
   ],
   "desc_jp": "部隊の能力が複数上昇し、守備力が大幅に上昇する",
   "name_jp": "風林火山",
-  "match": "values"
+  "match": "values",
+  "tactic": 60
  },
  {
   "id": 74,
@@ -2076,7 +2087,8 @@
   ],
   "desc_jp": "大将として出陣すると、部隊の攻撃力と守備力が上昇することがある",
   "name_jp": "傾奇者",
-  "match": "name"
+  "match": "name",
+  "tactic": 51
  },
  {
   "id": 82,
@@ -2122,7 +2134,8 @@
   ],
   "desc_jp": "部隊の兵数が６割未満で、守備力が大幅に上昇する",
   "name_jp": "真の武士",
-  "match": "values"
+  "match": "values",
+  "tactic": 61
  },
  {
   "id": 84,
@@ -2150,7 +2163,8 @@
   ],
   "desc_jp": "一定時間、攻撃力が上昇し続け、敵部隊に大ダメージを与える",
   "name_jp": "軍神",
-  "match": "values"
+  "match": "values",
+  "tactic": 53
  },
  {
   "id": 85,
@@ -2173,7 +2187,8 @@
   ],
   "desc_jp": "一撃目の攻撃力が大幅に上昇する",
   "name_jp": "剣豪",
-  "match": "values"
+  "match": "values",
+  "tactic": 54
  },
  {
   "id": 86,
@@ -2196,7 +2211,8 @@
   ],
   "desc_jp": "戦闘開始から一定時間、形態変更時間が減少し続け、攻撃力と移動速度が上昇し続ける",
   "name_jp": "独眼竜",
-  "match": "order"
+  "match": "order",
+  "tactic": 55
  },
  {
   "id": 87,
@@ -2229,7 +2245,8 @@
   ],
   "desc_jp": "部隊の攻撃力と守備力が上昇し、形態変更時間が減少することがある",
   "name_jp": "花実兼備",
-  "match": "values"
+  "match": "values",
+  "tactic": 56
  },
  {
   "id": 88,
@@ -2262,7 +2279,8 @@
   ],
   "desc_jp": "部隊の攻撃力と守備力が上昇し、形態変更時間が減少することがある",
   "name_jp": "西国無双",
-  "match": "values"
+  "match": "values",
+  "tactic": 57
  },
  {
   "id": 89,
@@ -2565,7 +2583,8 @@
   ],
   "desc_jp": "まれに部隊の攻撃力と守備力が大きく上昇",
   "name_jp": "虎",
-  "match": "values"
+  "match": "values",
+  "tactic": 98
  },
  {
   "id": 101,
@@ -2618,7 +2637,8 @@
   "effect": [],
   "desc_jp": "敵拠点包囲時に射撃台による反撃効果を無効にする",
   "name_jp": "上忍",
-  "match": "name"
+  "match": "name",
+  "tactic": 99
  },
  {
   "id": 106,
@@ -2687,7 +2707,8 @@
   ],
   "desc_jp": "敵部隊の武将が男性の場合に、まれに交戦時に敵の攻撃力が低下する",
   "name_jp": "傾城",
-  "match": "values"
+  "match": "values",
+  "tactic": 100
  },
  {
   "id": 109,
@@ -2720,7 +2741,8 @@
   ],
   "desc_jp": "敵の勢力が大きい時、部隊の攻撃力と守備力が大きく上昇する",
   "name_jp": "下剋上",
-  "match": "values"
+  "match": "values",
+  "tactic": 101
  },
  {
   "id": 110,

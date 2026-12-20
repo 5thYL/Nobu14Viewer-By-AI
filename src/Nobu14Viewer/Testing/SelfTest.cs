@@ -82,6 +82,17 @@ namespace Nobu14Viewer
                 w.ToggleMark(o); await Idle();
                 Check("标记：取消后文件与原来逐字节一致", Disk() == original);
 
+                // ---------- 合战触发效果（同名特性战法） ----------
+                {
+                    var trig = st.S.Skills.Where(k => k.Trigger.Length > 0).ToList();
+                    var gs = st.S.Skills.FirstOrDefault(k => k.Id == 84);
+                    Check("专长：22 个合战专长带合战触发效果，军神 = 混战/射击 +50%、混战致混乱 20%",
+                          trig.Count == 22 && gs != null && gs.Trigger.Contains("混战攻击 +50%") && gs.Trigger.Contains("混战致混乱 20%")
+                          && gs.EffectCell.EndsWith("＋合战触发") && SkillBoard.Describe(gs).Contains("合战触发（发动率 10%）："));
+                    Check("战法：效果类型都有名字（没有「特殊效果(N)」）",
+                          st.S.Skills.All(k => !k.Trigger.Contains("特殊效果")) && !st.S.TacticFullText("谋神").Contains("特殊效果") && st.S.TacticFullText("谋神").Contains("攻击友军"));
+                }
+
                 // ---------- 导航 ----------
                 w.ShowOfficer(o); await Idle();
                 Check("导航：双击武将 → 武将详情", w.Current.Page == "officer" && w.Current.Officer == o);

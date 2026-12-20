@@ -115,6 +115,8 @@ namespace Nobu14Viewer
                 var sk4 = st.S.Skills.FirstOrDefault(k => st.S.GrowthTypes.Any(g => g.Skills.Any(e => e.skill == k.Id && st.S.ConditionShort(e.val).StartsWith("四维"))));
                 if (sk4 != null) sk = sk4;
                 if (sk != null) { w.ShowSkill(sk.Id); await Snap("06_skill"); }
+                // 带合战触发效果的专长（軍神 = 84）
+                if (st.S.SkillById.ContainsKey(84)) { w.ShowSkill(84); await Snap("06b_skill_trigger"); }
                 w.Navigate(new PageState("castles", "allcastles")); await Snap("07_castles");
                 var c = st.CastlesInScope().OrderByDescending(x => x.NOfficers).FirstOrDefault();
                 if (c != null) { w.ShowCastle(c); await Snap("08_castle"); }

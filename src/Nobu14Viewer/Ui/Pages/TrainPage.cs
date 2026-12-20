@@ -158,7 +158,7 @@ namespace Nobu14Viewer.Ui.Pages
                     Id = "s" + x.skill, Tag = St.S.SkillById.TryGetValue(x.skill, out var sk) ? sk : null,
                     T = new[] { St.S.SkillName(x.skill), St.S.ConditionShort(x.val), sk?.Rank ?? "",
                                 $"{inType.Count(o => StaticData.Progress(o, x.val).ok)} / {inType.Count}",
-                                sk?.Effect ?? "", sk?.Desc ?? "", St.GrowthGoal.ContainsKey(gt.Id) && def == x.skill ? "◎ 默认目标" : "设为默认" },
+                                sk?.EffectCell ?? "", sk?.Desc ?? "", St.GrowthGoal.ContainsKey(gt.Id) && def == x.skill ? "◎ 默认目标" : "设为默认" },
                     Role = St.GrowthGoal.ContainsKey(gt.Id) && def == x.skill ? "pick-on" : null,
                 }));
                 _title.Text = gt.Name;

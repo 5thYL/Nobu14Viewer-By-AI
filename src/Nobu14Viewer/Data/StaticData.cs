@@ -65,8 +65,9 @@ namespace Nobu14Viewer.Data
                 foreach (var k in tt.Keys)
                     if (tt[k] is JObj v) _tacticDesc[k] = v.Str("desc");
 
+            var tacById = new Dictionary<long, JObj>();
             if (LoadResource("tactic_effects.json") is List<object> te)
-                foreach (JObj r in te) _tacticEff[r.Str("name")] = r;
+                foreach (JObj r in te) { _tacticEff[r.Str("name")] = r; tacById[r.Long("id", -1)] = r; }
 
             if (LoadResource("skill_effects.json") is List<object> se)
                 foreach (JObj r in se) _skillEff[r.Str("name")] = r;
@@ -85,6 +86,10 @@ namespace Nobu14Viewer.Data
             foreach (var s in Skills)
             {
                 (s.Sys, s.Rank, s.Rate, s.Effect) = SkillParts(s.Name);
+                // 合战触发效果：skill_effects.json 的 tactic 字段指向同名特性战法（对应关系见 viewer/tools/link_skill_tactics.py）
+                if (_skillEff.TryGetValue(s.Name, out var se2) && se2.Has("tactic") && tacById.TryGetValue(se2.Long("tactic", -1), out var tr)
+                    && tr.Arr("effects") is List<object> fx && fx.Count > 0)
+                    s.Trigger = string.Join("、", fx.Select(x => Convert.ToString(x)));
                 s.FullText = BuildSkillFullText(s);
             }
         }
@@ -236,6 +241,10 @@ namespace Nobu14Viewer.Data
             return string.Join("　", parts);
         }
 
+        /// <summary>合战触发效果的一行说明（随专长发动，概率 = 发动率）；没有 = 空。</summary>
+        public static string TriggerLine(Skill sk) =>
+            sk == null || sk.Trigger.Length == 0 ? "" : "合战触发" + (sk.Rate.Length > 0 ? "（发动率 " + sk.Rate + "）" : "") + "：" + sk.Trigger;
+
         string BuildSkillFullText(Skill s)
         {
             var bits = new List<string>();
@@ -244,6 +253,7 @@ namespace Nobu14Viewer.Data
             {
                 var e = SkillEffectText(s.Name);
                 if (e.Length > 0) bits.Add(e);
+                if (s.Trigger.Length > 0) bits.Add("【合战触发】" + s.Trigger);
             }
             return string.Join("　", bits);
         }

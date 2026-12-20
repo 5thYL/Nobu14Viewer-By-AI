@@ -82,6 +82,10 @@ namespace Nobu14Viewer.Data
         public string FullText = "";
         /// <summary>拆开的属性（表格分列显示用）：系统、等级、发动率（含 %）、效果（或强度）。</summary>
         public string Sys = "", Rank = "", Rate = "", Effect = "";
+        /// <summary>合战专长发动时另外放出的同名「特性战法」效果（日文 atwiki 叫特性系）；没有 = 空。</summary>
+        public string Trigger = "";
+        /// <summary>表格「效果」列：效果 + 有触发效果时的「＋合战触发」记号（全文在悬停 / 详情里）。</summary>
+        public string EffectCell => Trigger.Length == 0 ? Effect : (Effect.Length > 0 ? Effect + "　" : "") + "＋合战触发";
     }
 
     public sealed class GrowthType
