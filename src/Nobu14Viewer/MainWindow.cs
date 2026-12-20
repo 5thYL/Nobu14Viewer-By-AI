@@ -96,6 +96,8 @@ namespace Nobu14Viewer
         bool _busy, _syncCorps;
 
         public string SnapshotPath;
+        /// <summary>启动时要在状态栏说一次的话（如：旧位置的文件已搬回程序文件夹）。</summary>
+        public string StartupNote;
         public Func<Task> AfterFirstRefresh;
 
         public MainWindow(Store store)
@@ -342,6 +344,7 @@ namespace Nobu14Viewer
                 else hint = Store.PlayerSrc == "saved" ? "　|　已记住「我的势力」"
                     : Store.PlayerSrc != "game" ? "　|　未识别玩家势力：请在下拉选好势力后点 ★ 指定" : "";
                 if (Store.SquadsMigrated || Store.PlanMigrated) hint += "　|　已把旧版配队/部署转换成新格式（点保存后写入）";
+                if (StartupNote != null) { hint += "　|　" + StartupNote; StartupNote = null; }
                 Status($"读取完成：武将 {Store.Offs.Count} 人 · 城池 {Store.Castles.Count} 座（{(DateTime.Now - t0).TotalMilliseconds:0} ms）{hint}");
             }
             catch (Exception ex)
@@ -671,7 +674,7 @@ namespace Nobu14Viewer
                     if (Store.DeployDirty) ok &= Store.PersistDeployPlan();
                     if (!ok)
                     {
-                        MessageBox.Show(this, "保存失败：无法写入\n" + UserData.DataPath, "保存失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                        MessageBox.Show(this, "保存失败：无法写入\n" + UserData.DataPath + "\n\n程序只在自己的文件夹里存数据。请把整个程序文件夹放到可写的位置（不要放在 Program Files 里）。", "保存失败", MessageBoxButton.OK, MessageBoxImage.Error);
                         e.Cancel = true;
                         return;
                     }
@@ -687,10 +690,10 @@ namespace Nobu14Viewer
         public string StatusText => _msg.Text;
     }
 
-    /// <summary>窗口位置大小记忆（%LOCALAPPDATA%\Nobu14Viewer\window.json），屏幕变了就回到居中。</summary>
+    /// <summary>窗口位置大小记忆（程序文件夹里的 nobu14viewer_window.json），屏幕变了就回到居中。</summary>
     static class WindowPlacement
     {
-        static string FilePath => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Nobu14Viewer", "window.json");
+        static string FilePath => AppFiles.PathOf(AppFiles.WindowFile);
         public static bool Disabled;
 
         public static void Restore(Window w)
@@ -726,7 +729,6 @@ namespace Nobu14Viewer
                 var o = new JObj();
                 o["left"] = (long)r.Left; o["top"] = (long)r.Top; o["width"] = (long)r.Width; o["height"] = (long)r.Height;
                 o["maximized"] = w.WindowState == WindowState.Maximized;
-                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FilePath));
                 File.WriteAllText(FilePath, Json.Write(o), new UTF8Encoding(false));
             }
             catch { }

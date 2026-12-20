@@ -38,6 +38,9 @@ powershell -ExecutionPolicy Bypass -File tools\migrate-from-old-version.ps1 -Dry
 
 它把旧的用户数据复制成新文件名放到 `release\` 里，再删掉旧版在系统里留下的两个目录；旧项目目录不会动。
 
+程序的文件（用户数据、窗口位置、出错日志）全部放在 exe 所在的文件夹里，不往 C 盘别处写，整个文件夹拷走就是全部。
+换电脑、从旧版迁移、反编译资料怎么放：见 [`docs/17-交接与迁移.md`](docs/17-交接与迁移.md)。
+
 ## 开发
 
 需要 .NET SDK 8+（只用于编译；运行只要 Windows 自带的 .NET Framework 4.8）。

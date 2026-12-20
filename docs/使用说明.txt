@@ -9,6 +9,9 @@ Nobu14Viewer-By-AI 2.3（WPF 原生版 · 成长经验 / 培养目标 / 配队 /
 存档（标记 / 配队 / 部署 / 城池定位 / 我的势力）
   · 存在 exe 同目录的 nobu14viewer_userdata.json，内容格式与旧版一致。
   · 想沿用旧版的数据：用 PowerShell 运行源码仓库里的 tools\migrate-from-old-version.ps1，它会把旧数据复制过来并清理旧位置。
+  · 程序的所有文件都在它自己的文件夹里（用户数据 nobu14viewer_userdata.json、窗口位置 nobu14viewer_window.json），
+    不往 C 盘别处写；整个文件夹拷走就是全部。不要放进 Program Files 这类写不了的地方，否则保存会失败。
+    以前版本放在 C 盘用户目录里的这两个文件，打开新版时会自动搬回来。
   · 标记、城池定位、★ 是即时保存；配队和部署要点「保存」（或 Ctrl+S），关窗时有未保存会提示。
 
 配队 → 部署 → 调度（2.1 新增）

@@ -87,6 +87,26 @@ namespace Nobu14Viewer
                 w.ToggleMark(o); await Idle();
                 Check("标记：取消后文件与原来逐字节一致", Disk() == original);
 
+                // ---------- 文件只放程序文件夹：旧位置一次性搬回（临时目录模拟，不碰真实位置） ----------
+                {
+                    string root = Path.Combine(Path.GetTempPath(), "n14v_mig_" + Guid.NewGuid().ToString("N"));
+                    string ud = Path.Combine(root, "home"), lo = Path.Combine(root, "local"), dst = Path.Combine(root, "app");
+                    Directory.CreateDirectory(ud); Directory.CreateDirectory(lo); Directory.CreateDirectory(dst);
+                    File.WriteAllText(Path.Combine(ud, UserData.FileName), "{\"marked\": [1]}");
+                    File.WriteAllText(Path.Combine(lo, "window.json"), "{\"left\": 1}");
+                    var note = AppFiles.MigrateLegacy(ud, lo, dst);
+                    Check("文件位置：旧位置的用户数据 / 窗口位置搬进程序文件夹，旧文件和空目录删掉",
+                          File.ReadAllText(Path.Combine(dst, UserData.FileName)) == "{\"marked\": [1]}" && File.Exists(Path.Combine(dst, AppFiles.WindowFile))
+                          && !Directory.Exists(ud) && !Directory.Exists(lo) && note != null, note);
+                    Directory.CreateDirectory(ud);
+                    File.WriteAllText(Path.Combine(ud, UserData.FileName), "{\"marked\": [2]}");
+                    note = AppFiles.MigrateLegacy(ud, lo, dst);
+                    Check("文件位置：程序文件夹已有数据时不覆盖，旧的那份也不删",
+                          File.ReadAllText(Path.Combine(dst, UserData.FileName)) == "{\"marked\": [1]}" && File.Exists(Path.Combine(ud, UserData.FileName)) && note != null, note);
+                    Check("文件位置：用户数据默认就在 exe 旁边", Path.GetDirectoryName(Path.GetFullPath(AppFiles.PathOf(UserData.FileName))).TrimEnd('\\') == Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory).TrimEnd('\\'));
+                    try { Directory.Delete(root, true); } catch { }
+                }
+
                 // ---------- 合战触发效果（同名特性战法） ----------
                 {
                     var trig = st.S.Skills.Where(k => k.Trigger.Length > 0).ToList();

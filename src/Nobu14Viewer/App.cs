@@ -53,9 +53,11 @@ namespace Nobu14Viewer
                     typeof(App).Assembly.GetManifestResourceStream("Theme.xaml")));
                 Converters.Register(app.Resources);
 
+                // 正常启动：把旧版本写在 C 盘别处的文件搬回程序文件夹（自测 / 截图不碰真实位置）
+                string moved = headless || UserData.OverridePath != null ? null : AppFiles.MigrateLegacy();
                 var store = new Store();
                 if (headless) WindowPlacement.Disabled = true;
-                var w = new MainWindow(store) { SnapshotPath = snapshot };
+                var w = new MainWindow(store) { SnapshotPath = snapshot, StartupNote = moved };
                 if (shot != null)
                 {
                     w.Width = 1580; w.Height = 900;   // 与默认窗口大小一致（用户平时就用这个大小，排版以此为准，不看全屏）

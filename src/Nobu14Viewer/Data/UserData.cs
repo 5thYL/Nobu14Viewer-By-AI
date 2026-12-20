@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -8,7 +8,7 @@ namespace Nobu14Viewer.Data
 {
     /// <summary>
     /// nobu14viewer_userdata.json 读写（与旧版 userdata.py 完全兼容）：
-    /// 同目录优先、不可写退回 ~/.nobu14viewer；写盘走 .tmp + 原子替换；
+    /// 只放在 exe 同目录（不再退回 ~/.nobu14viewer：程序文件夹写不了就保存失败并提示，不往别处丢文件）；写盘走 .tmp + 原子替换；
     /// 每次保存先读回磁盘内容，只改调用方负责的字段，其余字段原样保留。
     /// </summary>
     public static class UserData
@@ -24,23 +24,7 @@ namespace Nobu14Viewer.Data
             get
             {
                 if (OverridePath != null) return OverridePath;
-                if (_path != null) return _path;
-                string dir = AppDomain.CurrentDomain.BaseDirectory;
-                string p = Path.Combine(dir, FileName);
-                try
-                {
-                    if (File.Exists(p))
-                    {
-                        using (new FileStream(p, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite)) { }
-                        return _path = p;
-                    }
-                    using (new FileStream(p, FileMode.Append, FileAccess.Write)) { }
-                    return _path = p;
-                }
-                catch { }
-                string fb = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nobu14viewer");
-                Directory.CreateDirectory(fb);
-                return _path = Path.Combine(fb, FileName);
+                return _path ?? (_path = AppFiles.PathOf(FileName));
             }
         }
 

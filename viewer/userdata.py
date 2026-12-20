@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """用户数据持久化：武将标记、配队内容。
 
-存放位置优先用 exe/脚本同目录（便携），不可写时回退到用户目录。
+存放位置只用 exe/脚本同目录（便携，不往别处写）。
 文件名：nobu14viewer_userdata.json
 """
 
@@ -20,27 +20,10 @@ def _app_dir():
     return os.path.dirname(os.path.abspath(__file__))
 
 
-def _fallback_dir():
-    d = os.path.join(os.path.expanduser("~"), ".nobu14viewer")
-    os.makedirs(d, exist_ok=True)
-    return d
-
-
 def data_path():
-    """返回用户数据文件路径（同目录优先，不可写则回退用户目录）。"""
-    p = os.path.join(_app_dir(), "nobu14viewer_userdata.json")
-    try:
-        # 试探可写
-        if os.path.exists(p):
-            if os.access(p, os.W_OK):
-                return p
-        else:
-            with open(p, "a", encoding="utf-8"):
-                pass
-            return p
-    except Exception:
-        pass
-    return os.path.join(_fallback_dir(), "nobu14viewer_userdata.json")
+    """返回用户数据文件路径：只放在 exe / 脚本同目录（与 WPF 版一致，不再退回 ~/.nobu14viewer）。
+    目录写不了时保存会失败，由调用方提示；不往程序文件夹以外的地方写东西。"""
+    return os.path.join(_app_dir(), "nobu14viewer_userdata.json")
 
 
 DEFAULT = {

@@ -72,7 +72,8 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 
 ## 存档（nobu14viewer_userdata.json）
 
-路径：exe 同目录；`--userdata` 可覆盖。每次保存先读回文件、只替换自己负责的键，其余原样保留。
+路径：exe 同目录（`Data/AppFiles.cs`：程序的文件只放程序文件夹，不再退回 `~/.nobu14viewer`）；`--userdata` 可覆盖。窗口位置在同目录 `nobu14viewer_window.json`。
+旧版本写在 `%USERPROFILE%\.nobu14viewer\`、`%LOCALAPPDATA%\Nobu14Viewer\` 的文件，正常启动时自动搬回并删掉（`AppFiles.MigrateLegacy`）。每次保存先读回文件、只替换自己负责的键，其余原样保留。
 
 | 键 | 谁写 | 何时写 |
 |---|---|---|
@@ -131,8 +132,8 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 
 `build.ps1` 串起来：
 
-- 离线自测（69 项，`SelfTest.cs`，必须配 `--userdata` 副本）：存档逐字节兼容、排序/筛选、标记、导航、城池角色、旧数据迁移、对账状态（含目的地优先）、部署校验与划线规则、
+- 离线自测（85 项，`SelfTest.cs`，必须配 `--userdata` 副本）：存档逐字节兼容、排序/筛选、标记、导航、城池角色、旧数据迁移、对账状态（含目的地优先）、部署校验与划线规则、
   保存只写自己的键、条件码、成长换算（松永久秀 1308→+13/95）、属性模式切换、培养目标保存与读回、拼音。
-- 偏移核对（每次构建，不需要游戏）：`tools/check_offsets.py` 比对 Python 采集端与 `LiveGame.cs` 的 39 个内存偏移常量。
+- 偏移核对（每次构建，不需要游戏）：`tools/check_offsets.py` 比对 Python 采集端与 `LiveGame.cs` 的 42 个内存偏移常量。
 - 在线（`-Live`）：连游戏只读自测（含各表定位耗时、战法覆盖率），然后用 Python 采集端导出同一时刻的数据，`tools/compare_live.py` 逐字段对比
   （名字、四维、成长经验、成长类型、势力、所在城、命令、战法）。对比时游戏请暂停，避免两次读取之间数值变化。
