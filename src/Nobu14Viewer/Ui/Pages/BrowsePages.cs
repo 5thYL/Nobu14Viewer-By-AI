@@ -108,7 +108,7 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>专长信息条的固定高度：名称一行 + 说明两行。</summary>
         public const double InfoH = 90;
 
-        public const string SkillPlaceholder = "把鼠标移到下面的专长卡上，这里显示它的说明和还差多少";
+        public const string SkillPlaceholder = "把鼠标移到下面的专长行上，这里显示完整说明和差在哪几维";
 
         /// <summary>悬停专长卡 → 信息条显示说明（离开时回到提示）。</summary>
         public static void ShowTile(InfoCard card, SkillTile t)
@@ -211,7 +211,7 @@ namespace Nobu14Viewer.Ui.Pages
         readonly ContentControl _tiles = new ContentControl();
         readonly InfoCard _tactic = new InfoCard("战法"), _skill = new InfoCard("专长");
         readonly TextBlock _sameCount = PageKit.Count();
-        public readonly SkillBoard Board = new SkillBoard { Legend = "悬停看说明 · 双击 → 专长详情" };
+        public readonly SkillBoard Board = new SkillBoard();
         public readonly Table Table;
         Officer _cur;
 
@@ -258,7 +258,7 @@ namespace Nobu14Viewer.Ui.Pages
         }
 
         public override FrameworkElement View => _scroll;
-        public override string Hint => "双击专长卡 → 专长详情 · 双击武将 → 武将详情 · 双击姓名 → 成长类型";
+        public override string Hint => "双击专长 → 专长详情 · 双击武将 → 武将详情 · 双击姓名 → 成长类型";
         public override IEnumerable<Table> Tables { get { yield return Table; } }
         public override List<string> Crumbs(PageState s) => new List<string> { s.Officer?.Name ?? "" };
         public override void FocusMain() => Table.FocusSelectedOrList();
@@ -355,7 +355,7 @@ namespace Nobu14Viewer.Ui.Pages
         readonly Grid _infos = Kit.Cols(Kit.Star, Kit.Star);
         readonly Reserve _skillBox;
         readonly TextBlock _memCount = PageKit.Count();
-        public readonly SkillBoard Board = new SkillBoard { Legend = "悬停看说明 · 双击 → 专长详情" };
+        public readonly SkillBoard Board = new SkillBoard();
         public readonly Table Table;
         Officer _from;
 
@@ -391,7 +391,7 @@ namespace Nobu14Viewer.Ui.Pages
         }
 
         public override FrameworkElement View => _scroll;
-        public override string Hint => "双击专长卡 → 专长详情 · 双击武将 → 武将详情";
+        public override string Hint => "双击专长 → 专长详情 · 双击武将 → 武将详情";
         public override IEnumerable<Table> Tables { get { yield return Table; } }
         public override void FocusMain() => Table.FocusSelectedOrList();
 
@@ -411,9 +411,11 @@ namespace Nobu14Viewer.Ui.Pages
             _title.Text = g.Name;
             _sub.Text = o == null ? "" : $"{o.Name}　{o.Shown(0)} / {o.Shown(1)} / {o.Shown(2)} / {o.Shown(3)}";
 
-            // 战法条：只在「从某个武将进来」且有战法时显示
+            // 战法条：只在「从某个武将进来」且有战法时显示；没有战法时整行不要（专长说明、效果已经在表里成列，
+            // 只剩一块空的悬停说明框没必要单占一行）
             bool showTac = o != null && o.TacticName != "—";
             _tactic.Visibility = showTac ? Visibility.Visible : Visibility.Collapsed;
+            _infos.Visibility = showTac ? Visibility.Visible : Visibility.Collapsed;
             if (showTac) _tactic.ShowNormal(o.TacticName, St.S.TacticFullText(o.TacticName));
             Grid.SetColumn(_skillBox, showTac ? 1 : 0);
             Grid.SetColumnSpan(_skillBox, showTac ? 1 : 2);
@@ -434,10 +436,10 @@ namespace Nobu14Viewer.Ui.Pages
                 tiles = g.Skills.Select(x =>
                 {
                     int n = members.Count(m => StaticData.Progress(m, x.val).ok);
-                    return SkillBoard.Plain(St.S, x.skill, x.val, members.Count > 0 ? $"本势力 {n} / {members.Count}" : "",
+                    return SkillBoard.Plain(St.S, x.skill, x.val, members.Count > 0 ? $"{n} / {members.Count}" : "",
                         members.Count > 0 ? (double)n / members.Count : -1);
                 }).ToList();
-                sub = $"{g.Skills.Count} 种" + (members.Count > 0 ? " · 右侧数字 = 本势力已练成人数" : "");
+                sub = $"{g.Skills.Count} 种";
             }
             Board.Set("专长", sub, tiles);
             _memCount.Text = members.Count + " 人";
@@ -526,6 +528,7 @@ namespace Nobu14Viewer.Ui.Pages
                 Rows.C("growth", "成长类型", 130),
                 Rows.C("cond", "条件", 104, CellKind.Cond, TextAlignment.Left),
                 new Col("prog", "进度", 104, CellKind.Status) { SortKey = t => t.StartsWith("已") ? (object)0L : long.TryParse(new string(t.Where(char.IsDigit).ToArray()), out var v) ? (object)v : t },
+                new Col("gap", "差在（已有/需要）", 236, CellKind.Muted, TextAlignment.Left) { Filterable = false },
                 new Col("castle", "所属城池", 112, CellKind.Text, TextAlignment.Left) { Fill = true },
                 Rows.C("action", "命令", 110, CellKind.Action, TextAlignment.Left),
                 Rows.C("mark", "标记", 66, CellKind.Mark),
@@ -599,7 +602,7 @@ namespace Nobu14Viewer.Ui.Pages
                 if (ok) got++;
                 bool m = St.Marked.Contains(o.Idx);
                 var t = new[] { o.Name, o.Shown(0).ToString(), o.Shown(1).ToString(), o.Shown(2).ToString(), o.Shown(3).ToString(),
-                    o.GrowthName, St.S.ConditionShort(val), ok ? "已解锁" : $"差 {pts} 点", o.CastleText, o.ActionText, m ? Marks.On : Marks.Off };
+                    o.GrowthName, St.S.ConditionShort(val), ok ? "已解锁" : $"差 {pts} 点", SkillBoard.GapText(o, val), o.CastleText, o.ActionText, m ? Marks.On : Marks.Off };
                 rows.Add(new Row { Id = "o" + o.Addr, Tag = o, T = t, HasMark = true, Marked = m, G = Rows.Grows(o, t.Length, 1) });
             }
             _mCount.Text = $"{members.Count} 人 · 已解锁 {got}";

@@ -14,7 +14,8 @@ using System.Windows.Media;
 
 namespace Nobu14Viewer.Ui
 {
-    public enum CellKind { Text, Name, Stat, Mark, Role, Action, Cond, Num, Muted, Status, Rank }
+    /// <summary>Need = 专长条件的一维「已有/需要」+ 进度条（T 形如 "9/15"，空 = 不要求）。</summary>
+    public enum CellKind { Text, Name, Stat, Mark, Role, Action, Cond, Num, Muted, Status, Rank, Need }
 
     /// <summary>列定义。</summary>
     public sealed class Col
@@ -292,6 +293,16 @@ namespace Nobu14Viewer.Ui
     <TextBlock Text='{{Binding {p}}}' FontFamily='{{StaticResource UiFont}}' FontSize='12.5' FontWeight='SemiBold' HorizontalAlignment='Center' VerticalAlignment='Center'
                Foreground='{{Binding {p}, Converter={{StaticResource RankFg}}}}'/>
 </Border>";
+                    break;
+                case CellKind.Need:
+                    body = $@"<StackPanel Width='56' HorizontalAlignment='Center' VerticalAlignment='Center' Visibility='{{Binding {p}, Converter={{StaticResource NonEmptyVis}}}}'>
+  <TextBlock Text='{{Binding {p}}}' FontFamily='{{StaticResource UiFont}}' FontSize='13' TextAlignment='Center'
+             Foreground='{{Binding {p}, Converter={{StaticResource NeedFg}}}}'/>
+  <Border Height='3' CornerRadius='1.5' Margin='4,2,4,0' Background='{{StaticResource BarTrack}}'>
+    <Border CornerRadius='1.5' HorizontalAlignment='Left' Width='{{Binding {p}, Converter={{StaticResource NeedW}}, ConverterParameter=48}}'
+            Background='{{Binding {p}, Converter={{StaticResource NeedBar}}}}'/>
+  </Border>
+</StackPanel>";
                     break;
                 case CellKind.Mark:
                     body = @"<Button Style='{StaticResource MarkBtn}' HorizontalAlignment='Center' Visibility='{Binding HasMark, Converter={StaticResource BoolVis}}'/>";
@@ -803,6 +814,28 @@ namespace Nobu14Viewer.Ui
         public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
     }
 
+    /// <summary>专长条件一维「已有/需要」：满足 = 绿，没满足 = 常规字 + 金色进度条；NeedW 按比例给进度条宽度。</summary>
+    sealed class NeedConv : IValueConverter
+    {
+        static Brush F(byte r, byte g, byte b) => ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(r, g, b)));
+        static readonly Brush OkFg = F(0xA7, 0xCF, 0x93), OkBar = F(0x6F, 0xA8, 0x62), Fg = F(0xD8, 0xD4, 0xCA), Bar = F(0xC9, 0xA4, 0x4C);
+        readonly int _mode;   // 0 前景，1 进度条颜色，2 进度条宽度
+        public NeedConv(int mode) { _mode = mode; }
+        public static double Frac(string s)
+        {
+            var p = (s ?? "").Split('/');
+            if (p.Length != 2 || !int.TryParse(p[0], out var a) || !int.TryParse(p[1], out var b) || b <= 0) return 0;
+            return Math.Max(0, Math.Min(1, (double)a / b));
+        }
+        public object Convert(object v, Type t, object p, CultureInfo c)
+        {
+            double f = Frac(v as string);
+            if (_mode == 2) return f * double.Parse((p as string) ?? "48", CultureInfo.InvariantCulture);
+            return f >= 1 ? (_mode == 0 ? OkFg : OkBar) : (_mode == 0 ? Fg : Bar);
+        }
+        public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
+    }
+
     /// <summary>专长等级：S/A 亮金底，B 淡金，C 常规，D 灰。</summary>
     sealed class RankConv : IValueConverter
     {
@@ -832,6 +865,9 @@ namespace Nobu14Viewer.Ui
             r["StatusFg"] = new StatusConv(false);
             r["RankBg"] = new RankConv(true);
             r["RankFg"] = new RankConv(false);
+            r["NeedFg"] = new NeedConv(0);
+            r["NeedBar"] = new NeedConv(1);
+            r["NeedW"] = new NeedConv(2);
         }
     }
 }

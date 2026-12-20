@@ -87,7 +87,25 @@ namespace Nobu14Viewer
                 Check("导航：双击武将 → 武将详情", w.Current.Page == "officer" && w.Current.Officer == o);
                 var odp = (OfficerDetailPage)w.Page("officer");
                 st.S.GrowthById.TryGetValue(o.Growth, out var gt);
-                Check("武将详情：专长卡数 = 成长类型专长数", odp.Board.Count == (gt?.Skills.Count ?? 0));
+                Check("武将详情：专长行数 = 成长类型专长数", odp.Board.Count == (gt?.Skills.Count ?? 0));
+                {
+                    // 专长表：条件拆成四维「已有/需要」，没满足的那几维之和 = 差的点数
+                    bool okRows = odp.Board.Table.Rows.All(r =>
+                    {
+                        var t = (SkillTile)r.Tag;
+                        if (t.Need == null) return true;
+                        int sum = 0;
+                        for (int k = 0; k < 4; k++)
+                        {
+                            var cell = r.T[4 + k];
+                            if (t.Need[k] == 0) { if (cell != "") return false; continue; }
+                            if (cell != o.Grow(k) + "/" + t.Need[k]) return false;
+                            sum += Math.Max(0, t.Need[k] - o.Grow(k));
+                        }
+                        return sum == t.Points && (r.T[3] == "已解锁") == (sum == 0);
+                    });
+                    Check("武将详情：专长表四维「已有/需要」与差的点数一致", odp.Board.Count > 0 && okRows);
+                }
                 Check("武将详情：同类型武将 = 当前势力同成长类型人数", odp.Table.Rows.Count == st.CorpsMembers().Count(x => x.Growth == o.Growth));
                 {
                     // 详情页整表展开：表格高度 = 全部行，页面本身可滚动（不再是表内小窗口滚动）

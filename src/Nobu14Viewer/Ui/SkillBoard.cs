@@ -3,153 +3,136 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Input;
-using System.Windows.Media;
 using Nobu14Viewer.Data;
 
 namespace Nobu14Viewer.Ui
 {
-    /// <summary>一张专长卡的内容。</summary>
+    /// <summary>专长表的一行内容。</summary>
     public sealed class SkillTile
     {
         public int Sid;
         public string Name = "", Cond = "", Rank = "";
-        /// <summary>右上角状态文字（「✓ 已解锁」「差 7 点」「10 / 35」）。</summary>
+        /// <summary>进度文字（「已解锁」「差 7 点」）或统计（「10 / 35」）。</summary>
         public string State = "";
-        /// <summary>进度 0..1；小于 0 = 不画进度条。</summary>
+        /// <summary>进度 0..1；小于 0 = 不适用。</summary>
         public double Frac = -1;
-        /// <summary>0 = 已达成（绿），1 = 进行中（金），2 = 中性。</summary>
+        /// <summary>0 = 已达成，1 = 进行中，2 = 中性。</summary>
         public int Tone = 2;
         public bool Goal;
         public string Tip;
+        /// <summary>统·武·智·政各要多少成长点（0 = 不要求）/ 已有多少；没有武将时 Have = null。</summary>
+        public int[] Need, Have;
+        public int Points, Exp;
+        public string Sys = "", Rate = "", Effect = "", Desc = "";
     }
 
     /// <summary>
-    /// 专长卡片墙：标题行 + 自适应列数的卡片网格。悬停卡片 → Hover(卡片内容，离开整块为 null)，双击 → Open(专长 id)。
-    /// 取代旧版「专长行和武将行挤在同一张 13 列表里」的做法。
+    /// 专长表（武将详情 / 成长类型详情）：一行一个专长，条件拆成统 / 武 / 智 / 政四格「已有/需要 + 进度条」，
+    /// 一眼看出差在哪一维；效果、说明直接成列，不用悬停也能看。悬停一行 → Hover，双击 / 回车 → Open(专长 id)。
+    /// 有武将（ForOfficer）和没有武将（Plain：显示本势力练成人数）两种列，按 Set 进来的内容自动切换。
     /// </summary>
-    public sealed class SkillBoard : Border
+    public sealed class SkillBoard : StackPanel
     {
         public event Action<SkillTile> Hover;
         public event Action<int> Open;
 
-        readonly TextBlock _title = Kit.Txt("", 15, "Gold", true);
-        readonly TextBlock _sub = Kit.Txt("", 13, "Muted");
+        readonly TextBlock _title = Kit.Txt("", 15, "Fg", true);
+        readonly TextBlock _sub = Kit.Txt("", 13.5, "Gold");
         readonly TextBlock _right = Kit.Txt("", 12, "Dim");
-        readonly UniformGrid _grid = new UniformGrid { Columns = 4, Margin = new Thickness(0, 0, -8, -8) };
-        const double TileMin = 232;
-
-        static readonly Brush OkFg = Frz(0xA7, 0xCF, 0x93), OkBar = Frz(0x6F, 0xA8, 0x62);
-        static readonly Brush TileBg = Frz(0x19, 0x19, 0x1E), TileHover = Frz(0x24, 0x22, 0x1D), GoalLine = Frz(0x8A, 0x72, 0x34);
-        static Brush Frz(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
+        readonly ContentControl _host = new ContentControl();
+        Table _officer, _plain;
+        public static readonly string[] StatNames = { "统率", "武勇", "智略", "政治" };
 
         public SkillBoard()
         {
-            Style = (Style)Application.Current.Resources["Card"];
-            Padding = new Thickness(16, 12, 16, 16);
             var head = Kit.Cols(Kit.Auto, Kit.Star, Kit.Auto);
-            head.Margin = new Thickness(0, 0, 0, 10);
-            _sub.Margin = new Thickness(12, 2, 0, 0);
+            head.Margin = new Thickness(2, 0, 0, 8);
+            _sub.Margin = new Thickness(10, 1, 0, 0);
             _sub.VerticalAlignment = VerticalAlignment.Center;
             _right.VerticalAlignment = VerticalAlignment.Center;
             head.Children.Add(_title.At(0, 0));
             head.Children.Add(_sub.At(0, 1));
             head.Children.Add(_right.At(0, 2));
-            var root = new DockPanel();
-            DockPanel.SetDock(head, Dock.Top);
-            root.Children.Add(head);
-            root.Children.Add(_grid);
-            Child = root;
-            _grid.SizeChanged += (s, e) => Relayout();
-            MouseLeave += (s, e) => Hover?.Invoke(null);
+            Children.Add(head);
+            Children.Add(_host);
         }
 
-        public string Legend { set => _right.Text = value ?? ""; }
 
-        void Relayout()
+        /// <summary>当前显示的那张表（自测用）。</summary>
+        public Table Table => _host.Content as Table;
+        public int Count => Table?.Rows.Count ?? 0;
+
+        static long Deficit(string t)
         {
-            double w = _grid.ActualWidth;
-            if (w <= 0) return;
-            int cols = Math.Max(2, Math.Min(6, (int)(w / TileMin)));
-            if (_grid.Columns != cols) _grid.Columns = cols;
+            if (string.IsNullOrEmpty(t)) return -1;
+            var p = t.Split('/');
+            return p.Length == 2 && int.TryParse(p[0], out var a) && int.TryParse(p[1], out var b) ? Math.Max(0, b - a) : -1;
+        }
+
+        static long Pts(string t) => t != null && t.StartsWith("差 ") && int.TryParse(t.Substring(2).Replace(" 点", ""), out var n) ? n : 0;
+
+        Table Make(bool officer)
+        {
+            var cols = new List<Col>
+            {
+                new Col("name", "专长", 128, CellKind.Name, TextAlignment.Left),
+                new Col("rank", "等级", 56, CellKind.Rank) { SortKey = x => (object)(long)(4 - RankConv.Tone(x)) },
+                new Col("cond", "条件", 96, CellKind.Cond, TextAlignment.Left),
+            };
+            if (officer)
+            {
+                cols.Add(new Col("state", "进度", 96, CellKind.Status) { SortKey = x => (object)Pts(x) });
+                for (int k = 0; k < 4; k++)
+                    cols.Add(new Col("n" + k, StatNames[k], 72, CellKind.Need) { SortKey = x => (object)Deficit(x) });
+                cols.Add(new Col("exp", "差经验", 76, CellKind.Muted, TextAlignment.Right) { Numeric = true });
+            }
+            else cols.Add(new Col("done", "本势力练成", 100) { SortKey = x => (object)(long)(int.TryParse((x ?? "").Split('/')[0].Trim(), out var n) ? n : -1) });
+            cols.Add(new Col("sys", "系统", 64));
+            cols.Add(new Col("rate", "发动率", 70, CellKind.Text) { SortKey = x => (object)(long)(int.TryParse((x ?? "").TrimEnd('%'), out var n) ? n : -1) });
+            cols.Add(new Col("eff", "效果", 290, CellKind.Cond, TextAlignment.Left));
+            cols.Add(new Col("desc", "说明", 240, CellKind.Muted, TextAlignment.Left) { Fill = true });
+            var t = new Table(cols) { FitAll = true, EmptyText = "这个成长类型没有专长" };
+            t.Hover += r => Hover?.Invoke(r?.Tag as SkillTile);
+            t.Activated += r => { if (r.Tag is SkillTile x) Open?.Invoke(x.Sid); };
+            t.EnterPressed += r => { if (r.Tag is SkillTile x) Open?.Invoke(x.Sid); };
+            return t;
         }
 
         public void Set(string title, string sub, IEnumerable<SkillTile> tiles)
         {
             _title.Text = title;
             _sub.Text = sub ?? "";
-            _grid.Children.Clear();
-            foreach (var t in tiles) _grid.Children.Add(Build(t));
-            Relayout();
+            var list = tiles.ToList();
+            bool officer = list.Count == 0 || list[0].Have != null;
+            var t = officer ? (_officer ?? (_officer = Make(true))) : (_plain ?? (_plain = Make(false)));
+            if (!ReferenceEquals(_host.Content, t)) _host.Content = t;
+            _right.Text = officer ? "统 / 武 / 智 / 政 = 已有 / 需要的成长点 · 点表头排序 · 双击 → 专长详情"
+                                  : "本势力练成 = 已练成人数 / 该类型人数 · 点表头排序 · 双击 → 专长详情";
+            t.SetRows(list.Select((x, i) => new Row
+            {
+                Id = x.Sid + ":" + i, Tag = x,
+                T = officer
+                    ? new[] { (x.Goal ? "◎ " : "") + x.Name, x.Rank, x.Cond, x.State,
+                              Cell(x, 0), Cell(x, 1), Cell(x, 2), Cell(x, 3), x.Exp > 0 ? x.Exp.ToString("N0") : "",
+                              x.Sys, x.Rate, x.Effect, x.Desc }
+                    : new[] { x.Name, x.Rank, x.Cond, x.State, x.Sys, x.Rate, x.Effect, x.Desc },
+            }));
         }
 
-        public int Count => _grid.Children.Count;
+        static readonly string[] Short = { "统", "武", "智", "政" };
 
-        FrameworkElement Build(SkillTile t)
+        /// <summary>没满足的那几维「统 9/15 · 武 10/15」；已满足或无法判断 = 空。</summary>
+        public static string GapText(Officer o, int val)
         {
-            var name = Kit.Txt((t.Goal ? "◎ " : "") + t.Name, 15.5, "Fg", false, true);
-            name.FontWeight = FontWeights.SemiBold;
-            name.TextTrimming = TextTrimming.CharacterEllipsis;
-            if (t.Goal) name.Foreground = Kit.B("Gold");
-
-            var rank = new Border
-            {
-                CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 0, 6, 1), Margin = new Thickness(6, 0, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-                Background = (Brush)new RankConv(true).Convert(t.Rank, null, null, null),
-                Child = new TextBlock
-                {
-                    Text = t.Rank, FontSize = 11.5, FontWeight = FontWeights.SemiBold, FontFamily = Kit.UiFont,
-                    Foreground = (Brush)new RankConv(false).Convert(t.Rank, null, null, null),
-                },
-                Visibility = string.IsNullOrEmpty(t.Rank) ? Visibility.Collapsed : Visibility.Visible,
-            };
-            var top = Kit.Cols(Kit.Star, Kit.Auto);
-            top.Children.Add(name.At(0, 0));
-            top.Children.Add(rank.At(0, 1));
-
-            var cond = Kit.Txt(t.Cond, 12.5, "CondFg");
-            cond.TextTrimming = TextTrimming.CharacterEllipsis;
-            var state = Kit.Txt(t.State, 12, t.Tone == 0 ? "Fg" : "Muted");
-            if (t.Tone == 0) state.Foreground = OkFg;
-            state.Margin = new Thickness(8, 0, 0, 0);
-            var mid = Kit.Cols(Kit.Star, Kit.Auto);
-            mid.Margin = new Thickness(0, 3, 0, 0);
-            mid.Children.Add(cond.At(0, 0));
-            mid.Children.Add(state.At(0, 1));
-
-            var body = new StackPanel();
-            body.Children.Add(top);
-            body.Children.Add(mid);
-            if (t.Frac >= 0)
-            {
-                var track = new Border { Height = 3, CornerRadius = new CornerRadius(1.5), Background = Kit.B("BarTrack"), Margin = new Thickness(0, 7, 0, 0) };
-                var fill = new Border { CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Left, Background = t.Tone == 0 ? OkBar : Kit.B("BarFill") };
-                double f = Math.Max(0, Math.Min(1, t.Frac));
-                track.Child = fill;
-                track.SizeChanged += (s, e) => fill.Width = f * track.ActualWidth;
-                body.Children.Add(track);
-            }
-
-            var card = new Border
-            {
-                Background = TileBg, BorderBrush = t.Goal ? GoalLine : Kit.B("Line"), BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(7), Padding = new Thickness(12, 8, 12, 10), Margin = new Thickness(0, 0, 8, 8),
-                Child = body, Cursor = Cursors.Hand, Tag = t.Sid,
-            };
-            AutomationProperties_Name(card, t.Name + " " + t.Cond + " " + t.State);
-            card.MouseEnter += (s, e) => { card.Background = TileHover; Hover?.Invoke(t); };
-            card.MouseLeave += (s, e) => card.Background = TileBg;
-            card.MouseLeftButtonDown += (s, e) => { if (e.ClickCount == 2) { Open?.Invoke(t.Sid); e.Handled = true; } };
-            return card;
+            var need = StaticData.NeedOf(val);
+            if (need == null) return "";
+            return string.Join(" · ", Enumerable.Range(0, 4).Where(k => need[k] > o.Grow(k)).Select(k => $"{Short[k]} {o.Grow(k)}/{need[k]}"));
         }
 
-        static void AutomationProperties_Name(DependencyObject d, string name) =>
-            System.Windows.Automation.AutomationProperties.SetName(d, name);
+        static string Cell(SkillTile x, int k) => x.Need == null || x.Need[k] == 0 ? "" : x.Have[k] + "/" + x.Need[k];
 
         // ---------------- 常用构造 ----------------
-        /// <summary>某武将在这条专长上的进度卡。</summary>
+        /// <summary>某武将在这条专长上的进度。</summary>
         public static SkillTile ForOfficer(StaticData s, Officer o, int sid, int val, bool goal)
         {
             var (ok, pts, exp) = StaticData.Progress(o, val);
@@ -162,24 +145,32 @@ namespace Nobu14Viewer.Ui
                 frac = tot == 0 ? 1 : (double)have / tot;
             }
             s.SkillById.TryGetValue(sid, out var sk);
-            return new SkillTile
-            {
-                Sid = sid, Name = s.SkillName(sid), Cond = s.ConditionShort(val), Rank = sk?.Rank ?? "",
-                State = ok ? "✓ 已解锁" : $"差 {pts} 点", Frac = frac, Tone = ok ? 0 : 1, Goal = goal,
-                Tip = Tip(sk, ok ? "已解锁" : $"还差 {pts} 点（{exp} 经验）"),
-            };
+            var t = Base(s, sk, sid, val);
+            t.Need = need; t.Have = Enumerable.Range(0, 4).Select(o.Grow).ToArray();
+            t.Points = pts; t.Exp = ok ? 0 : exp;
+            t.State = need == null ? "" : ok ? "已解锁" : $"差 {pts} 点";
+            t.Frac = frac; t.Tone = ok ? 0 : 1; t.Goal = goal;
+            string detail = need == null ? null : ok ? "已解锁" : $"还差 {pts} 点（{exp:N0} 经验）：" + string.Join("、",
+                Enumerable.Range(0, 4).Where(k => need[k] > o.Grow(k)).Select(k => $"{StatNames[k]} {o.Grow(k)}/{need[k]}"));
+            t.Tip = Tip(sk, detail);
+            return t;
         }
 
-        /// <summary>不针对某个武将：显示条件 + 一段统计（如「本势力 10 / 35」）。</summary>
+        /// <summary>不针对某个武将：显示条件 + 一段统计（如「10 / 35」）。</summary>
         public static SkillTile Plain(StaticData s, int sid, int val, string state, double frac)
         {
             s.SkillById.TryGetValue(sid, out var sk);
-            return new SkillTile
-            {
-                Sid = sid, Name = s.SkillName(sid), Cond = s.ConditionShort(val), Rank = sk?.Rank ?? "",
-                State = state ?? "", Frac = frac, Tone = frac >= 1 ? 0 : frac >= 0 ? 1 : 2, Tip = Tip(sk, null),
-            };
+            var t = Base(s, sk, sid, val);
+            t.State = state ?? ""; t.Frac = frac; t.Tone = frac >= 1 ? 0 : frac >= 0 ? 1 : 2;
+            t.Tip = Tip(sk, null);
+            return t;
         }
+
+        static SkillTile Base(StaticData s, Skill sk, int sid, int val) => new SkillTile
+        {
+            Sid = sid, Name = s.SkillName(sid), Cond = s.ConditionShort(val), Rank = sk?.Rank ?? "",
+            Sys = sk?.Sys ?? "", Rate = sk?.Rate ?? "", Effect = sk?.Effect ?? "", Desc = sk?.Desc ?? "",
+        };
 
         /// <summary>专长说明一段话：描述 + 「系统 · 等级 · 发动率 · 效果」。</summary>
         public static string Describe(Skill sk)
@@ -196,7 +187,7 @@ namespace Nobu14Viewer.Ui
         static string Tip(Skill sk, string extra)
         {
             if (sk == null) return extra;
-            return Describe(sk) + (extra != null ? "　·　" + extra : "");
+            return Describe(sk) + (extra != null ? "\n" + extra : "");
         }
     }
 }

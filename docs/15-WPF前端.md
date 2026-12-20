@@ -22,7 +22,7 @@ Data/     Models.cs（Officer / Castle / GrowthType…；Officer 带成长经验
 Core/     Store.cs（一次刷新的全部数据 + 标记 / 城池角色 + 旧版 teams 迁移源）
           Plan.cs（配队 Squad、部署 CastlePlan、对账 Reconcile）· Training.cs（培养目标 Goal）
 Ui/       Table.cs（虚拟化表格：多列排序、表头筛选、分段、状态胶囊、等级徽标、成长小字）
-          SkillBoard.cs（专长卡片墙：武将详情 / 成长类型详情）
+          SkillBoard.cs（专长表：武将详情 / 成长类型详情；四维「已有/需要」用 CellKind.Need 格子）
           Kit.cs（布局/控件小工具、InfoCard、Reserve、各表的标准列）· FilterPopup.cs · Dialogs.cs
           Pages/：PageBase · BrowsePages（武将/成长类型/专长列表与详情）· CastlePages
                   TrainPage · TeamPage（含 TeamSkillsDialog）· DeployPage · DispatchPage · PlanKit（这三页共用）
@@ -66,7 +66,8 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 - 滚动条一律叠在内容上（不占行 / 列），悬停变宽也不挤压内容。
 - `Table.MaxRows = N` 是**固定** N 行高（不是「最多 N 行」）：增删成员、切换选中时表格高度不变，下面的内容不跟着跳。
 - 表头：没有可点的筛选按钮（容易误触）——左键只排序，右键才筛选；已筛选的列在标题后挂一个不可点的小漏斗。标题放不下时末尾省略，悬停提示完整标题和操作方式。列宽按「标题 + 排序徽标」留够（中文每字约 14 px）。
-- 专长卡片墙按宽度自适应列数（每列约 232 px，2..6 列），卡片高度固定。
+- 专长表（SkillBoard）：有武将时列出统 / 武 / 智 / 政四格「已有/需要 + 进度条」和差的经验；没有武将时换成「本势力练成」列。
+  信息优先：效果、说明直接成列，不靠悬停；表格整表展开随页面滚动。
 
 ## 存档（nobu14viewer_userdata.json）
 
