@@ -375,6 +375,23 @@ namespace Nobu14Viewer
                 var tp = (TrainPage)w.Page("train");
                 tp.Types.Select("g" + trainee.Growth); await Idle();
                 Check("培养页：成员表只列该类型本势力已标记武将", tp.Members.Rows.Count(r => !r.IsSection) == st.CorpsMembers().Count(x => x.Growth == trainee.Growth && x.DebutText == "是" && st.Marked.Contains(x.Idx)));
+                {
+                    // 四维列 = 目标专长的「已有成长点/需要」，不要求的维留空，和 Goal 的差点数对得上
+                    var bad = tp.Members.Rows.Where(r => !r.IsSection && r.Tag is Officer).Where(r =>
+                    {
+                        var oo = (Officer)r.Tag; var gg = st.GoalOf(oo);
+                        var need = gg != null && gg.Reachable ? StaticData.NeedOf(gg.Cond) : null;
+                        int gap = 0;
+                        for (int k = 0; k < 4; k++)
+                        {
+                            string want = need == null || need[k] == 0 ? "" : oo.Grow(k) + "/" + need[k];
+                            if (r.T[1 + k] != want) return true;
+                            if (need != null) gap += Math.Max(0, need[k] - oo.Grow(k));
+                        }
+                        return gg != null && gg.Reachable && gap != gg.Points;
+                    }).Count();
+                    Check("培养页：四维列 = 目标专长的已有/需要，差值之和 = 差的点数", bad == 0, bad + " 行不符");
+                }
                 var unmarked = st.CorpsMembers().FirstOrDefault(x => !st.Marked.Contains(x.Idx) && st.GrowthGoal.ContainsKey(x.Growth));
                 Check("培养：没标记的武将不参与（类型有默认目标也不算）", unmarked == null || st.GoalOf(unmarked) == null);
                 w.OnTab("team"); await Idle();

@@ -82,8 +82,12 @@ namespace Nobu14Viewer.Ui.Pages
             Members = new Table(new List<Col>
             {
                 new Col("name", "武将", 96, CellKind.Name, TextAlignment.Left),
-                Rows.C("lead", "统率", 68, CellKind.Stat, num: true), Rows.C("valor", "武勇", 68, CellKind.Stat, num: true),
-                Rows.C("intel", "智略", 68, CellKind.Stat, num: true), Rows.C("politics", "政治", 68, CellKind.Stat, num: true),
+                // 四维换成目标专长的「已有成长点 / 需要」（同专长详情）：金 = 还差，绿 = 够了，目标不要求的那维留空。
+                // 培养页关心的是差在哪一维；原四维在武将列表 / 详情里看。
+                new Col("n0", "统＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
+                new Col("n1", "武＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
+                new Col("n2", "智＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
+                new Col("n3", "政＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
                 new Col("goal", "目标专长", 96, CellKind.Text, TextAlignment.Left),
                 new Col("src", "来源", 68, CellKind.Muted),
                 new Col("state", "进度", 80, CellKind.Status),
@@ -109,7 +113,7 @@ namespace Nobu14Viewer.Ui.Pages
         }
 
         public override FrameworkElement View => _root;
-        public override string Hint => "专长表「培养」列 = 设类型默认目标 · 选武将 + 选专长 →「单独设为所选专长」· 武将行「操作」= 不培养 / 恢复默认 · 目标改了立即保存";
+        public override string Hint => "「培养」列 = 设类型默认目标 · 统＋武＋智＋政＋ = 目标专长已有 / 需要的成长点 · 选武将 + 选专长 →「单独设为所选专长」·「操作」= 不培养 / 恢复默认";
         public override IEnumerable<Table> Tables { get { yield return Types; yield return Skills; yield return Members; } }
         public override void FocusMain() => Types.FocusSelectedOrList();
 
@@ -194,17 +198,24 @@ namespace Nobu14Viewer.Ui.Pages
             bool off = St.OfficerGoal.TryGetValue(o.Idx, out var v) && v == Store.NoGoal;
             return new Row
             {
-                Id = "o" + o.Idx, Tag = o, G = Rows.Grows(o, 12, 1),
+                Id = "o" + o.Idx, Tag = o,
                 ProgTip = St.OfficerGoal.ContainsKey(o.Idx) ? "去掉单独设置，恢复用成长类型默认目标" : "这名武将不培养（类型默认不再算他）",
                 T = new[]
                 {
-                    o.Name, o.Shown(0).ToString(), o.Shown(1).ToString(), o.Shown(2).ToString(), o.Shown(3).ToString(),
+                    o.Name, Need(o, g, 0), Need(o, g, 1), Need(o, g, 2), Need(o, g, 3),
                     g == null ? (off ? "不培养" : "—") : St.S.SkillName(g.Skill), g == null ? (off ? "单独" : "") : g.Own ? "单独" : "类型",
                     g?.StateText ?? "", g == null || g.Ok || !g.Reachable ? "" : g.Exp.ToString(),
                     PlanKit.Where(St, o), St.PlanText(o),
                     St.OfficerGoal.ContainsKey(o.Idx) ? "恢复默认" : "不培养",
                 },
             };
+        }
+
+        /// <summary>目标专长在第 k 维的「已有成长点/需要」；没目标 / 不要求这一维 = 空。</summary>
+        static string Need(Officer o, Goal g, int k)
+        {
+            var n = g != null && g.Reachable ? StaticData.NeedOf(g.Cond) : null;
+            return n == null || n[k] == 0 ? "" : o.Grow(k) + "/" + n[k];
         }
 
         void ToggleDefault(Row r)
