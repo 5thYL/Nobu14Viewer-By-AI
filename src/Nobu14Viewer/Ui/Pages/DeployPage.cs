@@ -126,8 +126,7 @@ namespace Nobu14Viewer.Ui.Pages
                 if (!kv.Value.IsEmpty && !list.Any(c => c.Idx == kv.Key) && St.CastleByIdx(kv.Key) is Castle extra) list.Add(extra);
             CastleTable.SetRows(list.Select(c =>
             {
-                St.Plan.TryGetValue(c.Idx, out var p);
-                string plan = p == null || p.IsEmpty ? "" : (p.Squads.Count > 0 ? p.Squads.Count + "队" : "") + (p.Loose.Count > 0 ? p.Loose.Count + "散" : "");
+                string plan = CastleListPage.PlanText(St, c);
                 return new Row
                 {
                     Id = c.Id, Tag = c, Style = St.RoleOf(c),

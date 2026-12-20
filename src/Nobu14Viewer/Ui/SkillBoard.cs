@@ -70,7 +70,7 @@ namespace Nobu14Viewer.Ui
         public Table Table => _host.Content as Table;
         public int Count => Table?.Rows.Count ?? 0;
 
-        static long Deficit(string t)
+        internal static long Deficit(string t)
         {
             if (string.IsNullOrEmpty(t)) return -1;
             var p = t.Split('/');
@@ -129,15 +129,6 @@ namespace Nobu14Viewer.Ui
             }));
         }
 
-        static readonly string[] Short = { "统", "武", "智", "政" };
-
-        /// <summary>没满足的那几维「统 9/15 · 武 10/15」；已满足或无法判断 = 空。</summary>
-        public static string GapText(Officer o, int val)
-        {
-            var need = StaticData.NeedOf(val);
-            if (need == null) return "";
-            return string.Join(" · ", Enumerable.Range(0, 4).Where(k => need[k] > o.Grow(k)).Select(k => $"{Short[k]} {o.Grow(k)}/{need[k]}"));
-        }
 
         static string Cell(SkillTile x, int k) => x.Need == null || x.Need[k] == 0 ? "" : x.Have[k] + "/" + x.Need[k];
 

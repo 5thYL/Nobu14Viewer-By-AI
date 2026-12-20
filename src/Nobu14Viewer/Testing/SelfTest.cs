@@ -64,6 +64,11 @@ namespace Nobu14Viewer
                 list.Filters["growth"] = new HashSet<string> { g.Key };
                 list.Apply();
                 Check($"筛选：成长类型 = {g.Key}", list.Shown.Count == g.Count() && list.Shown.All(r => r.T[5] == g.Key), $"{list.Shown.Count} 行");
+                {
+                    var lp = (OfficerListPage)w.Page("list");
+                    var cnt = ((System.Windows.Controls.TextBlock)typeof(OfficerListPage).GetField("_count", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(lp)).Text;
+                    Check("筛选：表头计数写「筛出 / 全部」", cnt == $"{g.Count()} / {list.Rows.Count} 人", cnt);
+                }
                 var uni = st.FilterUniverse("growth");
                 Check("筛选候选 = 全部可能值（含当前不可见值）", list.Rows.Select(r => r.T[5]).Distinct().All(uni.Contains) && uni.Count >= list.Rows.Select(r => r.T[5]).Distinct().Count(), $"{uni.Count} 个");
                 list.ClearSortAndFilters();
@@ -88,7 +93,7 @@ namespace Nobu14Viewer
                     var gs = st.S.Skills.FirstOrDefault(k => k.Id == 84);
                     Check("专长：22 个合战专长带合战触发效果，军神 = 混战/射击 +50%、混战致混乱 20%",
                           trig.Count == 22 && gs != null && gs.Trigger.Contains("混战攻击 +50%") && gs.Trigger.Contains("混战致混乱 20%")
-                          && gs.EffectCell.EndsWith("＋合战触发") && SkillBoard.Describe(gs).Contains("合战触发（发动率 10%）："));
+                          && gs.EffectCell.StartsWith("〔触发〕") && SkillBoard.Describe(gs).Contains("合战触发（发动率 10%）："));
                     Check("效果持续值照原数写「持续 N」，不换算成秒",
                           gs != null && gs.Trigger.EndsWith("（持续 1000）") && !st.S.Skills.Any(k => k.Trigger.Contains("秒"))
                           && st.S.TacticFullText("雷神").Contains("敌军速度 -50%（持续 2000）；敌军防御力 -50%（持续 1000）"));

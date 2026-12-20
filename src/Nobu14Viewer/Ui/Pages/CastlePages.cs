@@ -29,9 +29,12 @@ namespace Nobu14Viewer.Ui.Pages
                 Rows.C("standing", "最大常备兵", 120, num: true),
                 Rows.C("cur", "当前兵数", 104, num: true),
                 Rows.C("loyal", "民忠", 80, num: true),
+                Rows.C("marked", "已标记", 84, num: true),     // 城里已标记（要培养 / 要用）的武将数
+                Rows.C("plan", "部署计划", 104),               // 部署页给这座城排的配队 / 散将：「1队2散」
                 Rows.C("role", "定位", 190, CellKind.Role),   // 操作类按钮列统一放最后
             }) { EmptyText = "当前势力没有城池" };
             Table.Activated += r => { if (r.Tag is Castle c) Shell.ShowCastle(c); };
+            PageKit.Follow(_count, Table, "座");
             Table.RoleClicked += (r, role) =>
             {
                 if (!(r.Tag is Castle c)) return;
@@ -57,15 +60,22 @@ namespace Nobu14Viewer.Ui.Pages
             {
                 Id = c.Id, Tag = c, Role = role, Style = role,
                 T = new[] { c.Name, c.Kind, c.NOfficers.ToString(), c.Population.ToString(), c.Troops.ToString(),
-                            c.MaxLevy.ToString(), c.MaxStanding.ToString(), c.CurrentSoldiers.ToString(), c.Loyalty.ToString(), Store.RoleText(role) },
+                            c.MaxLevy.ToString(), c.MaxStanding.ToString(), c.CurrentSoldiers.ToString(), c.Loyalty.ToString(),
+                            c.Officers.Count(i => st.Marked.Contains(i) && st.ByIdx.ContainsKey(i)).ToString(), PlanText(st, c), Store.RoleText(role) },
             };
+        }
+
+        /// <summary>部署计划的简写「1队2散」；没排 = 空。</summary>
+        public static string PlanText(Store st, Castle c)
+        {
+            if (!st.Plan.TryGetValue(c.Idx, out var p) || p == null || p.IsEmpty) return "";
+            return (p.Squads.Count > 0 ? p.Squads.Count + "队" : "") + (p.Loose.Count > 0 ? p.Loose.Count + "散" : "");
         }
 
         public override void Render(PageState s)
         {
             var list = St.CastlesInScope();
             Table.SetRows(list.Select(c => CastleRow(St, c)));
-            _count.Text = list.Count + " 座";
             ((TextBlock)_scope.Child).Text = "当前势力：" + St.ScopeLabel;
             bool snap = St.Source?.IsSnapshot ?? false;
             ((TextBlock)_src.Child).Text = snap ? "游戏快照" : "实时内存数据";
@@ -118,7 +128,12 @@ namespace Nobu14Viewer.Ui.Pages
             head.Margin = new Thickness(0, 0, 0, 12);
             _tiles.Margin = new Thickness(0, 0, -10, 14);
 
-            Table = new Table(Rows.ListCols(St)) { Universe = St.FilterUniverse, EmptyText = "这座城里没有武将", FitAll = true };
+            // 城内武将：「所属城池」全是这座城，去掉；空出的宽度给「势力」
+            var cols = Rows.ListCols(St);
+            _castleCol = cols.FindIndex(x => x.Key == "castle");
+            cols.RemoveAt(_castleCol);
+            cols.First(x => x.Key == "corps").Fill = true;
+            Table = new Table(cols) { Universe = St.FilterUniverse, EmptyText = "这座城里没有武将", FitAll = true };
             Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Table.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
             Table.Status += Shell.Status;
@@ -184,7 +199,15 @@ namespace Nobu14Viewer.Ui.Pages
                 PageKit.NumTile("当前兵数", c.CurrentSoldiers.ToString("N0")));
             SyncRole();
             var offs = c.Officers.Where(i => St.ByIdx.ContainsKey(i)).Select(i => St.ByIdx[i]).ToList();
-            Table.SetRows(offs.Select(o => Rows.Officer(St, o, "o" + o.Addr, true)));
+            Table.SetRows(offs.Select(o =>
+            {
+                var r = Rows.Officer(St, o, "o" + o.Addr, true);
+                r.T = r.T.Where((_, k) => k != _castleCol).ToArray();
+                r.G = r.G.Where((_, k) => k != _castleCol).ToArray();
+                return r;
+            }));
         }
+
+        readonly int _castleCol;
     }
 }

@@ -180,7 +180,7 @@ namespace Nobu14Viewer.Ui
         /// <summary>武将标准列（11 列，不含标记）。</summary>
         public static List<Col> OfficerCols(Store st, bool name = true) => new List<Col>
         {
-            C("name", "武将", 128, CellKind.Name, TextAlignment.Left),
+            C("name", "武将", 128, CellKind.Trainee, TextAlignment.Left),   // 名字下带培养进度细条（没有目标不画）
             C("lead", "统率", 76, CellKind.Stat, num: true), C("valor", "武勇", 76, CellKind.Stat, num: true),
             C("intel", "智略", 76, CellKind.Stat, num: true), C("politics", "政治", 76, CellKind.Stat, num: true),
             C("growth", "成长类型", 140), C("tactic", "战法", 104), Debut(st),
@@ -215,7 +215,9 @@ namespace Nobu14Viewer.Ui
             var t = OfficerCells(o).ToList();
             bool m = st.Marked.Contains(o.Idx);
             if (mark) t.Add(m ? Marks.On : Marks.Off);
-            return new Row { Id = id, T = t.ToArray(), Tag = o, HasMark = mark, Marked = m, G = Grows(o, t.Count, 1) };
+            var r = new Row { Id = id, T = t.ToArray(), Tag = o, HasMark = mark, Marked = m, G = Grows(o, t.Count, 1) };
+            Nobu14Viewer.Ui.Pages.TeamPage.Train(st, r, o);
+            return r;
         }
 
     }

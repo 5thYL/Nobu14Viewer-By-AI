@@ -84,8 +84,8 @@ namespace Nobu14Viewer.Data
         public string Sys = "", Rank = "", Rate = "", Effect = "";
         /// <summary>合战专长发动时另外放出的同名「特性战法」效果（日文 atwiki 叫特性系）；没有 = 空。</summary>
         public string Trigger = "";
-        /// <summary>表格「效果」列：效果 + 有触发效果时的「＋合战触发」记号（全文在悬停 / 详情里）。</summary>
-        public string EffectCell => Trigger.Length == 0 ? Effect : (Effect.Length > 0 ? Effect + "　" : "") + "＋合战触发";
+        /// <summary>表格「效果」列：有触发效果时前面加「〔触发〕」记号（放前面，效果长被截断也看得到；全文在悬停 / 详情里）。</summary>
+        public string EffectCell => Trigger.Length == 0 ? Effect : "〔触发〕" + Effect;
     }
 
     public sealed class GrowthType

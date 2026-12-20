@@ -138,6 +138,7 @@ namespace Nobu14Viewer.Ui
         public event Action<Row, Col> CellClicked;
         public event Action<string> Status;
 
+
         string _emptyText = "";
         public string EmptyText { get => _emptyText; set { _emptyText = value ?? ""; _empty.Text = _emptyText; } }
 
