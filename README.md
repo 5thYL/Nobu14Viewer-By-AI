@@ -68,38 +68,76 @@ python tests/verify_tactics.py           # 在线：战法链路 2365/2365
 - 文档、界面、提交信息用中文；版本号在 `src/Nobu14Viewer/Nobu14Viewer.csproj`，变更记录在 [`CHANGELOG.md`](CHANGELOG.md)。
 - 公开仓库不收录任何逆向资料（`re/` 目录、反编译产物、修改器的脱壳副本），`.gitignore` 已把这些挡在外面。
 
-## 致谢 / Credits
+## 致谢 / 开发历程
 
-这个项目由几代 AI 接力完成，按时间顺序：
+这个项目几乎全部由 AI 写成，前后经过五个阶段，每一代都建立在前一代的工作之上。
+下面按时间记下各自的贡献；各阶段的具体成果是按提交时间整理的。
 
-1. **起点：DeepSeek-V4.1-Flash-1017**（DeepSeek，2026 年 10 月版）。
-   它是通过反编译、照抄 **Van 大**的修改器（`Nobu14EditorPKTC.exe`，信长之野望·创造 威力加强版修改器）
-   来学会读取游戏内存的。这是事实，在这里如实写明。
-   读内存这件事最初的做法来自 Van 大的修改器，Van 大是那款修改器的原作者，本项目在此致谢。
-   我们没能联系上 Van 大，这个项目也没有得到他的授权或认可。
-   **本仓库不包含任何反编译出的代码**，也不包含修改器本身或它的脱壳副本；
-   后来战法等关键数据改为直接读游戏内存，查看器运行时完全不依赖修改器。
-   `viewer/data/officer_meta.json` 的部分静态字段（身分、生卒年、军团长等）最初整理自 Van 大修改器里显示的武将数据，
-   `viewer/data/koei_chars.json` 的自造字对照也是拿修改器显示的姓名核对游戏原始字节建立的。
-   如果 Van 大对此有任何意见，请开 issue，我们会照办。
-2. **技术攻关：DeepSeek-V4-Pro**（DeepSeek）。战法链路、势力 / 城池定位等主要的内存结构都是这一阶段打通的。
-3. **后续维护：DeepSeek「1217」版本**（DeepSeek）。
-4. **界面优化：Claude Code**（Anthropic）。WPF 主程序的页面重构与打磨。
-5. **GitHub 维护：Claude Duet**（Anthropic）。整理公开版本、维护本仓库。
+### 关于 Van 大的修改器
 
-另外参考了这些公开资料（只作对照，运行时不读取）：
+项目读取游戏内存的最初做法，学自 **Van 大**的修改器（`Nobu14EditorPKTC.exe`，信长之野望·创造 威力加强版修改器）：
+第一代模型是通过反编译、照抄这款修改器学会的。这是事实，在这里如实写明。
+Van 大是那款修改器的原作者，本项目在此致谢。我们没能联系上 Van 大，这个项目也没有得到他的授权或认可。
+
+- **本仓库不包含任何反编译出的代码**，也不包含修改器本身或它的脱壳副本。
+- 后来所有关键数据都改为直接读游戏内存，查看器运行时完全不依赖修改器。
+- `viewer/data/officer_meta.json` 的部分静态字段（身分、生卒年、军团长等）最初整理自修改器里显示的武将数据；
+  `viewer/data/koei_chars.json` 的自造字对照，是拿修改器显示的姓名核对游戏原始字节建立的。
+
+如果 Van 大对此有任何意见，请开 issue，我们会照办。
+
+### 1. 起步 · DeepSeek-V4.1-Flash-1017（DeepSeek）
+
+项目的起点。它学会了读取游戏进程内存，并写出第一版查看器：
+武将、成长类型、专长三个页签，排序与筛选，武将标记与配队。
+
+### 2. 技术攻关 · DeepSeek-V4-Pro（DeepSeek）
+
+把项目从「依赖修改器」带到「直接读游戏内存」的关键阶段。最难的是战法：
+经过几十轮假设与否证，确认战法不是武将记录里的字段，而是记录 `+0x84` 处的一条链表，
+最终 2365 名武将的战法全部读对（见 [`docs/09-战法链路.md`](docs/09-战法链路.md)）。
+这一阶段还整理出战法与专长的实际效果数值，并解析出武将所在城池和出征部队的所属据点。
+
+### 3. 后续维护 · DeepSeek-V4.1-Flash-1214（DeepSeek）
+
+在已打通的内存结构上继续扩展：特典武将的登场判断、国人众首领的势力显示、
+城池与部署页签（真实城池数据，设施与政策对最大兵力的修正）、城池的前线 / 后方定位，
+以及拼音筛选对多音字首字母的支持。
+
+### 4. 界面优化 · Claude Code（Anthropic）
+
+WPF 主程序的页面重构：专长改成卡片墙，详情页整页滚动，表格、表头筛选和滚动条的细节打磨，
+启动时的连接状态提示等（见 [`CHANGELOG.md`](CHANGELOG.md) 2.3.0）。
+
+### 5. GitHub 维护 · Claude Duet（Anthropic）
+
+整理出这份公开版本：去掉逆向资料与个人信息，按仓库名统一改名，补上许可与本致谢，并维护本仓库。
+
+### 参考资料
+
+以下公开资料只作对照，运行时不读取：
 
 - 3DM 单机攻略《信长之野望14：创造威力加强版 全战法效果数据一览》（作者 wsyang），整理在 `docs/reference/3dm_tactics.json`。
 - 信長の野望・創造PK 攻略 wiki（atwiki）「武将特性」页面，整理在 `docs/reference/atwiki_skills.json`。
 
 游戏本体、游戏数据与其中的名称版权归 KOEI TECMO 所有。
 
-**English summary.** Nobu14Viewer-By-AI is an unofficial, read-only viewer for *Nobunaga's Ambition: Souzou with Power Up Kit*.
-It was written almost entirely by AI models, in this order: DeepSeek-V4.1-Flash-1017 started it and learned how to read
-the game's memory by decompiling and copying from Van's trainer (`Nobu14EditorPKTC.exe`); Van is the original author of
-that trainer, we could not reach him, and this project is not endorsed by him. **No decompiled code is included in this
-repository.** DeepSeek-V4-Pro did the main technical breakthroughs, a later DeepSeek version ("1217") maintained it,
-Claude Code (Anthropic) refined the UI, and Claude Duet (Anthropic) maintains this GitHub repository.
+### English summary
+
+Nobu14Viewer-By-AI is an unofficial, read-only viewer for *Nobunaga's Ambition: Souzou with Power Up Kit*,
+written almost entirely by AI models in five stages:
+
+1. **DeepSeek-V4.1-Flash-1017** (DeepSeek) started the project and wrote the first viewer. It learned how to read the
+   game's memory by decompiling and copying from Van's trainer (`Nobu14EditorPKTC.exe`). Van is the original author of
+   that trainer; we could not reach him, and this project is not endorsed by him. **No decompiled code is included in
+   this repository**, and the viewer does not depend on the trainer at runtime.
+2. **DeepSeek-V4-Pro** (DeepSeek) made the key breakthroughs that let the viewer read everything straight from game
+   memory, most notably tracing each officer's tactic through a linked list (2365 of 2365 correct).
+3. **DeepSeek-V4.1-Flash-1214** (DeepSeek) maintained and extended it: special officers, castle and deployment pages,
+   front-line / rear castle marks, and more.
+4. **Claude Code** (Anthropic) refined the WPF interface.
+5. **Claude Duet** (Anthropic) prepared this public release and maintains the GitHub repository.
+
 Game data and names are © KOEI TECMO.
 
 ## 许可 / License
