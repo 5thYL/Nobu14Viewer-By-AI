@@ -10,3 +10,4 @@
 testdata/*.json -text
 *.exe binary
 *.zip binary
+tools/git-hooks/* text eol=lf

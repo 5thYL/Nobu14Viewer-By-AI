@@ -71,7 +71,8 @@ python tests/verify_tactics.py           # 在线：战法链路 2365/2365
   每次保存先读回文件、只改自己负责的键，其它键原样保留。
 - **测试不碰真数据**：自测一律用 `--userdata` 指向副本。
 - 文档、界面、提交信息用中文；版本号在 `src/Nobu14Viewer/Nobu14Viewer.csproj`，变更记录在 [`CHANGELOG.md`](CHANGELOG.md)。
-- 公开仓库不收录任何逆向资料（`re/` 目录、反编译产物、修改器的脱壳副本），`.gitignore` 已把这些挡在外面。
+- 公开仓库不收录任何逆向资料（`re/` 目录、反编译产物、修改器的脱壳副本），`.gitignore` 已把这些挡在外面；
+  clone 后跑一次 `tools\install-git-hooks.ps1` 装上 pre-push 钩子，只放 `main` 出去（见 docs/17 第三节）。
 
 ## 致谢 / 开发历程
 

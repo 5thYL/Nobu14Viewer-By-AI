@@ -1,0 +1,34 @@
+#!/bin/sh
+# Nobu14Viewer-By-AI 的 pre-push 守门（安装：tools/install-git-hooks.ps1，会复制到 .git/hooks/）。
+# 公开仓库只收 main（和 v* 版本标签）。本地还有不能上网的东西：
+#   · archive/* 分支 = 公开前的旧历史，里面有修改器反编译产物（re/）
+#   · re/、archive/ 目录、exe、反编译导出文件、CLAUDE.local.md（面向 AI 的本地交接）
+# 规则（任一条不满足就拒绝整个推送，包括 git push --all / --mirror / --tags）：
+#   1. 远端只能是 refs/heads/main 或 refs/tags/v*；不许删远端分支
+#   2. 推上去的提交不能和任何 archive/* 分支共享历史（防止把旧历史 merge / rebase 进 main）
+#   3. 推上去的新提交不能碰逆向资料路径
+# 真有必要绕过（例如推到自己的私有备份仓库）：先问用户，再用 N14_ALLOW_PUSH=1 git push ...
+[ "$N14_ALLOW_PUSH" = "1" ] && { echo "pre-push: N14_ALLOW_PUSH=1，跳过检查" >&2; exit 0; }
+
+remote="$1"
+zero=0000000000000000000000000000000000000000
+bad='(^|/)(re|archive|dumps|memdumps|unpack|_oc|_trash)/|(^|/)ghidra|\.gpr$|\.rep/|(^|/)fun_[^/]*\.c$|(^|/)dec[^/]*\.txt$|_decomp|\.pkl$|\.scandata2$|Nobu14Editor|NobuEditor|editor_[^/]*\.exe$|\.(exe|dll|zip)$|(^|/)CLAUDE\.local\.md$'
+fail() { echo "pre-push 拒绝：$1" >&2; echo "（规则见 tools/git-hooks/pre-push；公开仓库只推 main）" >&2; exit 1; }
+
+while read lref lsha rref rsha; do
+  case "$rref" in
+    refs/heads/main|refs/tags/v*) ;;
+    *) fail "不允许推送到 $rref（来自 $lref）" ;;
+  esac
+  [ "$lsha" = "$zero" ] && fail "不允许删除远端的 $rref"
+  # 2. 不能和旧历史分支沾边
+  for a in $(git for-each-ref --format='%(objectname)' refs/heads/archive refs/remotes/*/archive 2>/dev/null); do
+    git merge-base "$a" "$lsha" >/dev/null 2>&1 && fail "$lref 和本地旧历史分支（archive/*）有共同提交，旧历史里有反编译资料"
+  done
+  # 3. 新提交里不能有逆向资料路径
+  if [ "$rsha" = "$zero" ]; then range="$lsha --not --remotes=$remote"; else range="$rsha..$lsha"; fi
+  hit=$(git log --format= --name-only $range 2>/dev/null | grep -E "$bad" | sort -u | head -5)
+  [ -n "$hit" ] && fail "$lref 的新提交里有不能公开的文件：
+$hit"
+done
+exit 0
