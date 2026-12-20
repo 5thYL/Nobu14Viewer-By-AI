@@ -15,9 +15,12 @@
 
 另外两种非任务对象状态：
 
-  · `state == 5`（所在=任務中，命令对象 → 军团）有两种：
-      移动：命令对象 `+0x80` 是目标城指针（稻葉一鐵 → 石岡城）→「去<城名>」；
-      返回：`+0x80` 不是有效的城池指针 →「返回」。
+  · `state == 5`（所在=任務中）：武将的所在指针是一个命令节点，节点 +0x10/+0x14 是行军对象
+    （vtable 与军团相同）。行军对象 +0x18 = 出发城，+0x0C → 目标据点对象，其 +0x18 = 目标城。
+      目标城 ≠ 出发城 → 游戏命令列「移動」→ 显示「去<城名>」；
+      目标城 = 出发城 → 做完任务回本城 →「返回」。
+    （2026-12-20 实测 56 人全部解出；松永久秀等 3 人 備中高松城 → 吉田郡山城，与游戏一致。
+      旧版用节点 +0x80 判断是错的：那是树的另一个节点，偶尔碰巧指向城。）
   · `state == 4`（部队对象）：没有任务时，部队对象的 `+0x11C/+0x7C/+0x04`
     是目标城（见 castles.py），有目标时记作「去<城名>」。
 
@@ -26,6 +29,7 @@
 
 import struct
 
+from . import castles as castles_mod
 from .textcodec import decode as koei_decode
 
 OFF_TASK = 0xB0             # 武将记录里的当前任务对象指针
@@ -33,6 +37,9 @@ TASK_ID_SLOT = 9            # 任务对象 vtable 第 9 个虚函数返回命令
 COMMAND_LABEL_TABLE_RVA = 0xC95DE8   # 模块 .data 中的文字表（指针数组）
 STATE_UNIT = 4
 STATE_COMMAND = 5
+PARTY_OFF_TARGET = 0x0C     # 行军对象 → 目标据点对象
+PARTY_OFF_ORIGIN = 0x18     # 行军对象 → 出发城
+TARGET_OFF_CASTLE = 0x18    # 目标据点对象 → 城池对象
 
 # 任务对象 vtable 实测 RVA → 游戏「命令」列文字（繁体转简体）。
 # 这个兜底表记录了 1543 年 2 月实际核对过的 14 个任务类。
@@ -129,20 +136,33 @@ class ActionResolver:
         return label
 
     def _command_target_name(self, loc_ptr):
-        """state5 命令对象 → 移动目标城名（+0x80 是城池对象指针）。
-
-        实测 1543 年 51 个 state5 中 7 个的 +0x80 可解成城名，这些是游戏
-        命令列的「移動」；其余 44 个该位置不是城池指针，是「返回」。
-        """
+        """state5 命令节点 → 移动目标城名；返回本城（目标 = 出发城）或解不出时为空串。"""
         if not loc_ptr:
             return ""
         try:
-            ptr = self.pm.u32(loc_ptr + 0x80)
+            d = self.pm.read(loc_ptr, 0x18)
+            if not d or len(d) < 0x18:
+                return ""
+            corps_vts = (self.base + castles_mod.CORPS_VT_RVA, self.base + castles_mod.DAIMYO_CORPS_VT_RVA)
+            party = 0
+            for off in (0x10, 0x14):
+                p = struct.unpack_from("<I", d, off)[0]
+                if p and self.castles._vtable(p) in corps_vts:
+                    party = p
+                    break
+            if not party:
+                return ""
+            pd = self.pm.read(party, 0x1C)
+            tgt = struct.unpack_from("<I", pd, PARTY_OFF_TARGET)[0]
+            org = struct.unpack_from("<I", pd, PARTY_OFF_ORIGIN)[0]
+            if tgt < 0x10000:
+                return ""
+            dst = self.pm.u32(tgt + TARGET_OFF_CASTLE)
         except Exception:
             return ""
-        if not ptr:
+        if not dst or dst == org:
             return ""
-        return self.castles.castle_name(ptr)
+        return self.castles.castle_name(dst)
 
     def _unit_target_name(self, loc_ptr):
         """部队对象 → 目标城名（+0x11C / 0x7C / 0x04，空则试下一个）。"""
@@ -183,8 +203,8 @@ class ActionResolver:
                 return label
         state = o.get("state")
         if state == STATE_COMMAND:
-            # state5（所在=任務中）有两种：「移動」与「返回」。
-            # 移動时命令对象 +0x80 是目标城；用户明确要显示成「去<城名>」。
+            # state5（所在=任務中）有两种：「移動」（去别的城）与「返回」（回本城）。
+            # 移動显示成「去<城名>」（用户要求），调度按目的地判断。
             target = self._command_target_name(o.get("loc_ptr", 0))
             if target:
                 return "去" + target

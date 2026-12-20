@@ -245,6 +245,8 @@ namespace Nobu14Viewer.Data
         const long ForceVtRva = 0xB457B4;
         // ---- 城池 ----
         const long CastleVtRva = 0xB45158, NameVtRva = 0xB45268, UnitVtRva = 0xB46EB8, CorpsVtRva = 0xB47108, DaimyoCorpsVtRva = 0xB47218;
+        /// <summary>state5 行军对象（命令节点 +0x10/+0x14，vtable 同军团）：+0x0C → 目标据点对象，其 +0x18 = 目标城；+0x18 = 出发城。</summary>
+        const int PartyOffTarget = 0x0C, PartyOffOrigin = 0x18, TargetOffCastle = 0x18;
         const int CastleStep = 0x2E4C, CastleCount = 601;
         const long PolicyMgrAbs = 0x42B5E08, GDivNumAbs = 0xCACE84, GDivDenAbs = 0xCACE8C, GStandAbs = 0xCACFCC;
         // ---- 国人众 ----
@@ -470,6 +472,39 @@ namespace Nobu14Viewer.Data
             return CastleName(p).Length > 0 ? p : 0;
         }
 
+        /// <summary>state5 命令节点 → 行军对象（+0x10/+0x14 里 vtable 是军团类的那个）；没有返回 0。</summary>
+        long PartyOf(long node)
+        {
+            var d = UserPtr(node) ? _pm.Read(node, 0x18) : null;
+            if (d == null || d.Length < 0x18) return 0;
+            uint vt1 = (uint)(_base + CorpsVtRva), vt2 = (uint)(_base + DaimyoCorpsVtRva);
+            foreach (int off in new[] { 0x10, 0x14 })
+            {
+                long p = U32(d, off);
+                long vt = Vtable(p);
+                if (vt == vt1 || vt == vt2) return p;
+            }
+            return 0;
+        }
+
+        /// <summary>
+        /// state5（任務中）的目的地：行军对象 +0x0C → 目标据点 +0x18。目的地 = 出发城就是「返回」（做完任务回本城），
+        /// 不同就是「移動」到别的城。2026-12-20 实测 56 人全部能解出；用户截图核对：松永久秀等 3 人 備中高松城 → 吉田郡山城（游戏命令列「移動」）。
+        /// 旧版用命令节点 +0x80 判断目标是错的（那是树的另一个节点，偶尔碰巧是城）。
+        /// </summary>
+        string MoveTarget(long node)
+        {
+            long party = PartyOf(node);
+            if (party == 0) return "";
+            var d = _pm.Read(party, 0x1C);
+            if (d == null || d.Length < 0x1C) return "";
+            long tgt = U32(d, PartyOffTarget), org = U32(d, PartyOffOrigin);
+            if (!UserPtr(tgt)) return "";
+            long dst = _pm.U32(tgt + TargetOffCastle);
+            if (dst == 0 || dst == org) return "";
+            return CastleName(dst);
+        }
+
         long CorpsCastlePtr(long obj)
         {
             var d = UserPtr(obj) ? _pm.Read(obj, 0x200) : null;
@@ -566,8 +601,7 @@ namespace Nobu14Viewer.Data
             }
             if (o.State == 5)
             {
-                long ptr = o.LocPtr != 0 ? _pm.U32(o.LocPtr + 0x80) : 0;
-                var target = ptr != 0 ? CastleName(ptr) : "";
+                var target = MoveTarget(o.LocPtr);
                 return target.Length > 0 ? "去" + target : "返回";
             }
             if (o.State == 4 && o.LocPtr != 0)

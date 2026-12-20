@@ -34,6 +34,8 @@ PAIRS = [
     ("kokujin", "STEP", "KStep"), ("kokujin", "COUNT", "KCount"), ("kokujin", "OFF_HEAD", "KOffHead"),
     ("kokujin", "OFF_NAME", "KOffName"), ("kokujin", "_FORCE_TO_TABLE", "KForceToTable"),
     ("actions", "COMMAND_LABEL_TABLE_RVA", "CommandLabelRva"),
+    ("actions", "PARTY_OFF_TARGET", "PartyOffTarget"), ("actions", "PARTY_OFF_ORIGIN", "PartyOffOrigin"),
+    ("actions", "TARGET_OFF_CASTLE", "TargetOffCastle"),
 ]
 
 NUM = r"(0x[0-9A-Fa-f]+|\d+)"
