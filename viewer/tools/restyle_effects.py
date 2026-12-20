@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """重排战法/专长的效果文案，提升可读性（并统一为简体）。
 
-旧：敌军 速度 −50%・2.0 秒；敌军 防御力 −50%・2.0 秒
-新：敌军速度 -50%（2 秒）、敌军防御力 -50%（2 秒）
+例：雷神 → 敌军速度 -50%（持续 2000）；敌军防御力 -50%（持续 1000）
+持续值不换算成秒（单位没有资料可考），见 fmt_effects 的说明。
 """
 import json
 import sys
@@ -31,32 +31,43 @@ RATE = {21, 22}                       # 数值是致混乱概率
 TARGET = {0: "", 1: "友军", 2: "敌军"}
 
 
-def secs(ms):
-    s = ms / 1000.0
-    return ("%g" % s) + " 秒"
-
-
 def fmt_slot(s):
-    t, dur, flag, val = s["type"], s["duration"], s["flag"], s["value"]
+    """一个效果槽的文字（不含持续值）。"""
+    t, flag, val = s["type"], s["flag"], s["value"]
     who = TARGET.get(flag, "")
     name = TYPE.get(t)
     if name:
         if val and t in PCT:
             sign = "-" if t in DOWN else "+"
-            txt = "%s%s %s%d%%" % (who, name, sign, val)
-        elif val and t in RATE:
-            txt = "%s%s %d%%" % (who, name, val)
-        elif val:
-            txt = "%s%s 值%d" % (who, name, val)
-        else:
-            txt = who + name
-    else:
-        txt = "特殊效果(%d)" % t
+            return "%s%s %s%d%%" % (who, name, sign, val)
+        if val and t in RATE:
+            return "%s%s %d%%" % (who, name, val)
         if val:
-            txt += " 值%d" % val
-    if dur:
-        txt += "（%s）" % secs(dur)
-    return txt
+            return "%s%s 值%d" % (who, name, val)
+        return who + name
+    return "特殊效果(%d)" % t + (" 值%d" % val if val else "")
+
+
+def fmt_effects(raw):
+    """整条战法的效果文字。
+
+    持续值（槽位第 2 个字段）照游戏数据原样写成「持续 1000」，不换算成秒：
+    atwiki / 3DM 也都只给这个数（atwiki：「数字越大持续越久」），没有任何资料给出单位，
+    早先按毫秒写成「1 秒」是我们自己的推断，和实战（軍神只持续 1 秒？）对不上。
+    写法：没有持续值的（强制后退、目标重置这类一次性效果）放前面；
+    其余按持续值分组，同组共用一个「（持续 N）」，组间用「；」分开，组内保持槽位顺序。
+    """
+    instant = [fmt_slot(s) for s in raw if not s["duration"]]
+    groups = {}
+    for s in raw:
+        if s["duration"]:
+            groups.setdefault(s["duration"], []).append(fmt_slot(s))
+    parts = []
+    if instant:
+        parts.append("、".join(instant))
+    for dur, items in groups.items():
+        parts.append("%s（持续 %d）" % ("、".join(items), dur))
+    return "；".join(parts)
 
 
 path = W + r"\tactic_effects.json"
@@ -65,7 +76,7 @@ changed = 0
 for r in rows:
     raw = r.get("raw") or []
     if raw:
-        new = "、".join(fmt_slot(s) for s in raw)
+        new = fmt_effects(raw)
         if new != "、".join(r.get("effects") or []):
             r["effects"] = [new] if new else []
             changed += 1

@@ -89,6 +89,9 @@ namespace Nobu14Viewer
                     Check("专长：22 个合战专长带合战触发效果，军神 = 混战/射击 +50%、混战致混乱 20%",
                           trig.Count == 22 && gs != null && gs.Trigger.Contains("混战攻击 +50%") && gs.Trigger.Contains("混战致混乱 20%")
                           && gs.EffectCell.EndsWith("＋合战触发") && SkillBoard.Describe(gs).Contains("合战触发（发动率 10%）："));
+                    Check("效果持续值照原数写「持续 N」，不换算成秒",
+                          gs != null && gs.Trigger.EndsWith("（持续 1000）") && !st.S.Skills.Any(k => k.Trigger.Contains("秒"))
+                          && st.S.TacticFullText("雷神").Contains("敌军速度 -50%（持续 2000）；敌军防御力 -50%（持续 1000）"));
                     Check("战法：效果类型都有名字（没有「特殊效果(N)」）",
                           st.S.Skills.All(k => !k.Trigger.Contains("特殊效果")) && !st.S.TacticFullText("谋神").Contains("特殊效果") && st.S.TacticFullText("谋神").Contains("攻击友军"));
                 }
