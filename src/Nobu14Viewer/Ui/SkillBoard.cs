@@ -86,7 +86,6 @@ namespace Nobu14Viewer.Ui
                 new Col("name", "专长", 128, CellKind.Name, TextAlignment.Left),
                 new Col("rank", "等级", 56, CellKind.Rank) { SortKey = x => (object)(long)(4 - RankConv.Tone(x)) },
                 new Col("cond", "条件", 96, CellKind.Cond, TextAlignment.Left),
-                new Col("pick", "培养", 92, CellKind.Pick) { Sortable = false, Filterable = false },
             };
             if (officer)
             {
@@ -100,6 +99,7 @@ namespace Nobu14Viewer.Ui
             cols.Add(new Col("rate", "发动率", 70, CellKind.Text) { SortKey = x => (object)(long)(int.TryParse((x ?? "").TrimEnd('%'), out var n) ? n : -1) });
             cols.Add(new Col("eff", "效果", 290, CellKind.Cond, TextAlignment.Left));
             cols.Add(new Col("desc", "说明", 240, CellKind.Muted, TextAlignment.Left) { Fill = true });
+            cols.Add(new Col("pick", "培养", 92, CellKind.Pick) { Sortable = false, Filterable = false });   // 操作类按钮列统一放最后
             var t = new Table(cols) { FitAll = true, EmptyText = "这个成长类型没有专长" };
             t.Hover += r => Hover?.Invoke(r?.Tag as SkillTile);
             t.Activated += r => { if (r.Tag is SkillTile x) Open?.Invoke(x.Sid); };
@@ -122,10 +122,10 @@ namespace Nobu14Viewer.Ui
             {
                 Id = x.Sid + ":" + i, Tag = x, Role = x.PickLit ? "pick-on" : null, ProgTip = x.PickTip,
                 T = officer
-                    ? new[] { (x.Goal ? "◎ " : "") + x.Name, x.Rank, x.Cond, x.Pick, x.State,
+                    ? new[] { (x.Goal ? "◎ " : "") + x.Name, x.Rank, x.Cond, x.State,
                               Cell(x, 0), Cell(x, 1), Cell(x, 2), Cell(x, 3), x.Exp > 0 ? x.Exp.ToString("N0") : "",
-                              x.Sys, x.Rate, x.Effect, x.Desc }
-                    : new[] { x.Name, x.Rank, x.Cond, x.Pick, x.State, x.Sys, x.Rate, x.Effect, x.Desc },
+                              x.Sys, x.Rate, x.Effect, x.Desc, x.Pick }
+                    : new[] { x.Name, x.Rank, x.Cond, x.State, x.Sys, x.Rate, x.Effect, x.Desc, x.Pick },
             }));
         }
 

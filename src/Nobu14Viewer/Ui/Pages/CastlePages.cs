@@ -25,11 +25,11 @@ namespace Nobu14Viewer.Ui.Pages
                 Rows.C("n", "武将", 84, num: true),
                 Rows.C("pop", "人口", 104, num: true),
                 Rows.C("troops", "兵力", 96, num: true),
-                Rows.C("role", "定位", 190, CellKind.Role),
                 Rows.C("levy", "最大领民兵", 120, num: true),
                 Rows.C("standing", "最大常备兵", 120, num: true),
                 Rows.C("cur", "当前兵数", 104, num: true),
                 Rows.C("loyal", "民忠", 80, num: true),
+                Rows.C("role", "定位", 190, CellKind.Role),   // 操作类按钮列统一放最后
             }) { EmptyText = "当前势力没有城池" };
             Table.Activated += r => { if (r.Tag is Castle c) Shell.ShowCastle(c); };
             Table.RoleClicked += (r, role) =>
@@ -56,8 +56,8 @@ namespace Nobu14Viewer.Ui.Pages
             return new Row
             {
                 Id = c.Id, Tag = c, Role = role, Style = role,
-                T = new[] { c.Name, c.Kind, c.NOfficers.ToString(), c.Population.ToString(), c.Troops.ToString(), Store.RoleText(role),
-                            c.MaxLevy.ToString(), c.MaxStanding.ToString(), c.CurrentSoldiers.ToString(), c.Loyalty.ToString() },
+                T = new[] { c.Name, c.Kind, c.NOfficers.ToString(), c.Population.ToString(), c.Troops.ToString(),
+                            c.MaxLevy.ToString(), c.MaxStanding.ToString(), c.CurrentSoldiers.ToString(), c.Loyalty.ToString(), Store.RoleText(role) },
             };
         }
 
@@ -81,7 +81,7 @@ namespace Nobu14Viewer.Ui.Pages
                 {
                     var role = St.RoleOf(c);
                     r.Role = role; r.Style = role;
-                    r.T[5] = Store.RoleText(role);
+                    r.T[r.T.Length - 1] = Store.RoleText(role);   // 定位在最后一列
                 }
         }
     }

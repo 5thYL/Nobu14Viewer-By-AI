@@ -108,26 +108,6 @@ namespace Nobu14Viewer.Ui.Pages
 
         static readonly string[] PlanOfficerKeys = { "name", "lead", "valor", "intel", "politics", "growth", "tactic", "castle", "action" };
 
-        /// <summary>
-        /// 部署页的短说明：这页只看一座城，状态 / 所在 / 命令三列已经说清的不再重复（「从 A 调到 本城」「正在前往」之类）；
-        /// 只留表格里看不出来的：计划在别的城、会离开本城、冲突和失踪的原因。调度页仍用完整的 ReconItem.Note。
-        /// </summary>
-        static string ShortNote(ReconItem it)
-        {
-            if (it == null) return "";
-            switch (it.Kind)
-            {
-                case ReconKind.Ok:
-                case ReconKind.Moving: return "";
-                case ReconKind.Off:
-                    return it.Dest == null ? "" : it.Actual != null && it.Plan != null && it.Actual.Idx == it.Plan.Idx ? "会离开本城" : "去的不是本城";
-                case ReconKind.Extra:
-                    int k = it.Note.IndexOf("计划在", StringComparison.Ordinal);
-                    return k >= 0 ? it.Note.Substring(k) : "";
-                default: return it.Note;   // 冲突 / 失踪：原因要写全
-            }
-        }
-
         public override FrameworkElement View => _root;
         public override string Hint => "双击配队 = 整队部署到本城（当前 + 候补）· 双击配队标题行 = 撤下 · 双击已标记 = 散将 · 双击散将移出 · 双击计划外 = 补进计划 · Ctrl+S 保存";
         public override IEnumerable<Table> Tables { get { yield return MarkPanel.Table; yield return _plan; } }
@@ -207,7 +187,7 @@ namespace Nobu14Viewer.Ui.Pages
                     {
                         _r.Planned.TryGetValue(idx, out var it);
                         St.ByIdx.TryGetValue(idx, out var o);
-                        rows.Add(R($"q{sid}:{idx}", o, idx, s.Current.Contains(idx) ? "当前" : "候补", it?.StatusText ?? "", ShortNote(it)));
+                        rows.Add(R($"q{sid}:{idx}", o, idx, s.Current.Contains(idx) ? "当前" : "候补", it?.StatusText ?? "", PlanKit.ShortNote(it)));
                         plannedN++;
                     }
                 }
@@ -218,7 +198,7 @@ namespace Nobu14Viewer.Ui.Pages
                     {
                         _r.Planned.TryGetValue(idx, out var it);
                         St.ByIdx.TryGetValue(idx, out var o);
-                        rows.Add(R("l" + idx, o, idx, "散将", it?.StatusText ?? "", ShortNote(it)));
+                        rows.Add(R("l" + idx, o, idx, "散将", it?.StatusText ?? "", PlanKit.ShortNote(it)));
                         plannedN++;
                     }
                 }
@@ -229,7 +209,7 @@ namespace Nobu14Viewer.Ui.Pages
                 if (extras.Count > 0)
                 {
                     rows.Add(Row.Sec("hx", $"计划外（{extras.Count}）　·　双击补进计划（作为散将）"));
-                    rows.AddRange(extras.Select(i => R("x" + i.Idx, i.O, i.Idx, i.Squad?.Name ?? "—", i.StatusText, ShortNote(i))));
+                    rows.AddRange(extras.Select(i => R("x" + i.Idx, i.O, i.Idx, i.Squad?.Name ?? "—", i.StatusText, PlanKit.ShortNote(i))));
                 }
             }
             else

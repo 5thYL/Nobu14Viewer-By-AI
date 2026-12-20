@@ -41,9 +41,9 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("status", "状态", 84, CellKind.Status),
                 new Col("owner", "所属", 110, CellKind.Text, TextAlignment.Left),
                 new Col("plan", "计划城", 110, CellKind.Text, TextAlignment.Left),
-                new Col("actual", "实际所在", 176, CellKind.Text, TextAlignment.Left),   // 移动中显示「所在→目的地」
+                new Col("actual", "所在", 110, CellKind.Text, TextAlignment.Left),   // 只写城名，目的地看命令列
                 new Col("action", "当前命令", 120, CellKind.Action, TextAlignment.Left),
-                new Col("note", "说明", 300, CellKind.Muted, TextAlignment.Left) { Fill = true },
+                new Col("note", "说明", 240, CellKind.Muted, TextAlignment.Left) { Fill = true },
             }) { EmptyText = "没有待办：所有计划都和游戏一致\n（在「配队」建配队、在「部署」把配队和散将挂到城上，这里就会出现对账结果）" };
             Table.Activated += r => { if (r.Tag is ReconItem it && it.O != null) Shell.ShowOfficer(it.O); };
             Table.Status += Shell.Status;
@@ -67,7 +67,7 @@ namespace Nobu14Viewer.Ui.Pages
                 rows.AddRange(items.Select(i => new Row
                 {
                     Id = (int)k + ":" + i.Idx + ":" + (i.Squad?.Id ?? "") + ":" + (i.Plan?.Idx ?? -1), Tag = i,
-                    T = new[] { i.Name, i.StatusText, i.OwnerText, i.Plan?.Name ?? "—", PlanKit.Where(St, i.O), i.O?.ActionText ?? "—", i.Note },
+                    T = new[] { i.Name, i.StatusText, i.OwnerText, i.Plan?.Name ?? "—", i.O == null ? "—" : St.CastleOfOfficer(i.O)?.Name ?? i.O.CastleText, i.O?.ActionText ?? "—", PlanKit.ShortNote(i, "计划城") },
                 }));
             }
             Table.SetRows(rows);

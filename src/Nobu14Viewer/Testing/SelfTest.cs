@@ -97,12 +97,12 @@ namespace Nobu14Viewer
                         int sum = 0;
                         for (int k = 0; k < 4; k++)
                         {
-                            var cell = r.T[5 + k];
+                            var cell = r.T[4 + k];
                             if (t.Need[k] == 0) { if (cell != "") return false; continue; }
                             if (cell != o.Grow(k) + "/" + t.Need[k]) return false;
                             sum += Math.Max(0, t.Need[k] - o.Grow(k));
                         }
-                        return sum == t.Points && (r.T[4] == "已解锁") == (sum == 0);
+                        return sum == t.Points && (r.T[3] == "已解锁") == (sum == 0);
                     });
                     Check("武将详情：专长表四维「已有/需要」与差的点数一致", odp.Board.Count > 0 && okRows);
                 }

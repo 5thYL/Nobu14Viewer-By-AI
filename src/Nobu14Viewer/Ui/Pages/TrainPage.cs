@@ -54,7 +54,7 @@ namespace Nobu14Viewer.Ui.Pages
             var info = Kit.Cols(Kit.Auto, Kit.Star);
             info.Children.Add(_title.At(0, 0));
             info.Children.Add(_summary.Margin(14, 1, 12, 0).At(0, 1));
-            _hint = Kit.Txt("双击专长 = 设为默认目标（再双击取消）", 12, "Muted");
+            _hint = Kit.Txt("「培养」列或双击专长 = 设为默认目标（再点取消）", 12, "Muted");
             _hint.VerticalAlignment = VerticalAlignment.Center;
             right.Children.Add(PlanKit.Head(info, _hint).At(0));
 
@@ -65,36 +65,43 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("cond", "条件", 110, CellKind.Cond, TextAlignment.Left),
                 new Col("rank", "等级", 72, CellKind.Rank) { SortKey = t => (object)(long)(4 - RankConv.Tone(t)) },
                 new Col("done", "本势力已练成", 120),
-                new Col("goal", "", 90, CellKind.Status) { Sortable = false, Filterable = false },
                 new Col("eff", "效果", 200, CellKind.Cond, TextAlignment.Left),
                 new Col("desc", "说明", 220, CellKind.Muted, TextAlignment.Left) { Fill = true },
+                new Col("goal", "培养", 104, CellKind.Pick) { Sortable = false, Filterable = false },   // 操作类按钮列统一放最后
             }) { MaxRows = 6 };
             Skills.Activated += r => ToggleDefault(r);
+            Skills.PickClicked += r => ToggleDefault(r);
             Skills.EnterPressed += r => { if (r.Tag is Skill s) Shell.ShowSkill(s.Id); };
             Skills.Status += Shell.Status;
             sb.Children.Add(Skills.At(0));
             _skillBox = sb;
             right.Children.Add(sb.At(1));
 
-            right.Children.Add(PlanKit.Head(Kit.H3("武将进度"), Kit.Row(6,
-                PlanKit.Small("单独设为所选专长", SetOwn, "所选武将改用上方选中的专长作为目标（覆盖类型默认）"),
-                PlanKit.Small("不培养", () => SetSelected(Store.NoGoal), "所选武将不设目标（例如已经定岗、不再练）"),
-                PlanKit.Small("恢复类型默认", () => SetSelected(null), "去掉所选武将的单独设置")), 16).At(2));
+            right.Children.Add(PlanKit.Head(Kit.H3("武将进度"),
+                PlanKit.Small("单独设为所选专长", SetOwn, "所选武将改用上方选中的专长作为目标（覆盖类型默认）"), 16).At(2));
             Members = new Table(new List<Col>
             {
                 new Col("name", "武将", 96, CellKind.Name, TextAlignment.Left),
-                Rows.C("lead", "统率", 88, CellKind.Stat, num: true), Rows.C("valor", "武勇", 88, CellKind.Stat, num: true),
-                Rows.C("intel", "智略", 88, CellKind.Stat, num: true), Rows.C("politics", "政治", 88, CellKind.Stat, num: true),
+                Rows.C("lead", "统率", 68, CellKind.Stat, num: true), Rows.C("valor", "武勇", 68, CellKind.Stat, num: true),
+                Rows.C("intel", "智略", 68, CellKind.Stat, num: true), Rows.C("politics", "政治", 68, CellKind.Stat, num: true),
                 new Col("goal", "目标专长", 96, CellKind.Text, TextAlignment.Left),
                 new Col("src", "来源", 68, CellKind.Muted),
                 new Col("state", "进度", 80, CellKind.Status),
                 new Col("exp", "还差经验", 96) { Numeric = true },
-                new Col("castle", "所在城", 96, CellKind.Text, TextAlignment.Left),
-                new Col("plan", "配队 / 部署", 200, CellKind.Muted, TextAlignment.Left) { Fill = true },
+                new Col("castle", "所在城", 92, CellKind.Text, TextAlignment.Left),
+                new Col("plan", "配队 / 部署", 140, CellKind.Muted, TextAlignment.Left) { Fill = true },
+                new Col("op", "操作", 96, CellKind.Pick) { Sortable = false, Filterable = false },   // 不培养 / 恢复默认
             }) { EmptyText = "左边选一个成长类型，再在上方双击专长设默认目标\n（只有已标记的武将参与培养）" };
             Members.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Members.EnterPressed += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Members.Status += Shell.Status;
+            Members.PickClicked += r =>
+            {
+                if (!(r.Tag is Officer o)) return;
+                bool own = St.OfficerGoal.ContainsKey(o.Idx);
+                St.SetOfficerGoal(o.Idx, own ? (int?)null : Store.NoGoal);
+                Done(o, own ? $"{o.Name} 恢复用类型默认目标" : $"{o.Name} 设为不培养");
+            };
             right.Children.Add(Members.At(3));
 
             _root.Children.Add(left.At(0, 0));
@@ -102,7 +109,7 @@ namespace Nobu14Viewer.Ui.Pages
         }
 
         public override FrameworkElement View => _root;
-        public override string Hint => "双击专长 = 设类型默认目标 · 选武将 + 选专长 →「单独设为所选专长」· 双击武将看详情 · 目标改了立即保存";
+        public override string Hint => "专长表「培养」列 = 设类型默认目标 · 选武将 + 选专长 →「单独设为所选专长」· 武将行「操作」= 不培养 / 恢复默认 · 目标改了立即保存";
         public override IEnumerable<Table> Tables { get { yield return Types; yield return Skills; yield return Members; } }
         public override void FocusMain() => Types.FocusSelectedOrList();
 
@@ -151,7 +158,8 @@ namespace Nobu14Viewer.Ui.Pages
                     Id = "s" + x.skill, Tag = St.S.SkillById.TryGetValue(x.skill, out var sk) ? sk : null,
                     T = new[] { St.S.SkillName(x.skill), St.S.ConditionShort(x.val), sk?.Rank ?? "",
                                 $"{inType.Count(o => StaticData.Progress(o, x.val).ok)} / {inType.Count}",
-                                St.GrowthGoal.ContainsKey(gt.Id) && def == x.skill ? "默认目标" : "", sk?.Effect ?? "", sk?.Desc ?? "" },
+                                sk?.Effect ?? "", sk?.Desc ?? "", St.GrowthGoal.ContainsKey(gt.Id) && def == x.skill ? "◎ 默认目标" : "设为默认" },
+                    Role = St.GrowthGoal.ContainsKey(gt.Id) && def == x.skill ? "pick-on" : null,
                 }));
                 _title.Text = gt.Name;
                 _summary.Text = St.GrowthGoal.ContainsKey(gt.Id) ? $"默认目标：{St.S.SkillName(def)}（{St.S.ConditionOf(St.CondIn(gt.Id, def))}）" : "还没有默认目标：在下方专长表双击一个";
@@ -186,13 +194,15 @@ namespace Nobu14Viewer.Ui.Pages
             bool off = St.OfficerGoal.TryGetValue(o.Idx, out var v) && v == Store.NoGoal;
             return new Row
             {
-                Id = "o" + o.Idx, Tag = o, G = Rows.Grows(o, 11, 1),
+                Id = "o" + o.Idx, Tag = o, G = Rows.Grows(o, 12, 1),
+                ProgTip = St.OfficerGoal.ContainsKey(o.Idx) ? "去掉单独设置，恢复用成长类型默认目标" : "这名武将不培养（类型默认不再算他）",
                 T = new[]
                 {
                     o.Name, o.Shown(0).ToString(), o.Shown(1).ToString(), o.Shown(2).ToString(), o.Shown(3).ToString(),
                     g == null ? (off ? "不培养" : "—") : St.S.SkillName(g.Skill), g == null ? (off ? "单独" : "") : g.Own ? "单独" : "类型",
                     g?.StateText ?? "", g == null || g.Ok || !g.Reachable ? "" : g.Exp.ToString(),
                     PlanKit.Where(St, o), St.PlanText(o),
+                    St.OfficerGoal.ContainsKey(o.Idx) ? "恢复默认" : "不培养",
                 },
             };
         }
@@ -215,13 +225,6 @@ namespace Nobu14Viewer.Ui.Pages
             if (St.CondIn(o.Growth, sk.Id) < 0) { Shell.Status($"{o.Name} 的成长类型没有「{sk.Name}」"); return; }
             St.SetOfficerGoal(o.Idx, sk.Id);
             Done(o, $"{o.Name} 的目标 → {sk.Name}（单独设置，已保存）");
-        }
-
-        void SetSelected(int? skill)
-        {
-            if (!(Members.Selected?.Tag is Officer o)) { Shell.Status("先在下方选中一名武将"); return; }
-            St.SetOfficerGoal(o.Idx, skill);
-            Done(o, skill == null ? $"{o.Name} 恢复用类型默认目标" : $"{o.Name} 设为不培养");
         }
 
         void Done(Officer o, string msg)

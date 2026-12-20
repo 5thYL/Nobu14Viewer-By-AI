@@ -37,6 +37,26 @@ namespace Nobu14Viewer.Ui.Pages
             Id = id, Tag = o, T = new[] { o.Name, Stats(o), o.GrowthName, Where(st, o), status ?? "" },
         };
 
+        /// <summary>
+        /// 部署 / 调度的短说明：状态 / 计划城 / 所在 / 命令几列已经说清的不再重复（「从 A 调到 B」「正在前往」「当前命令」之类）；
+        /// 只留表格里看不出来的：计划在别的城、会离开计划城、冲突和失踪的原因。完整说明仍在 ReconItem.Note。
+        /// </summary>
+        public static string ShortNote(ReconItem it, string here = "本城")
+        {
+            if (it == null) return "";
+            switch (it.Kind)
+            {
+                case ReconKind.Ok:
+                case ReconKind.Moving: return "";
+                case ReconKind.Off:
+                    return it.Dest == null ? "" : it.Actual != null && it.Plan != null && it.Actual.Idx == it.Plan.Idx ? "会离开" + here : "去的不是" + here;
+                case ReconKind.Extra:
+                    int k = it.Note.IndexOf("计划在", StringComparison.Ordinal);
+                    return k >= 0 ? it.Note.Substring(k) : "";
+                default: return it.Note;   // 冲突 / 失踪：原因要写全
+            }
+        }
+
         // ---------------- 培养（武将详情 / 成长类型详情的专长表「培养」列） ----------------
 
         /// <summary>
