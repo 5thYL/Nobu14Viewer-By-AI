@@ -1,0 +1,350 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Threading;
+using Nobu14Viewer.Core;
+using Nobu14Viewer.Data;
+using Nobu14Viewer.Infra;
+using Nobu14Viewer.Ui;
+using Nobu14Viewer.Ui.Pages;
+using System.Collections;
+
+namespace Nobu14Viewer
+{
+    /// <summary>--selftest：开发用逻辑自检（存档格式 / 排序 / 筛选 / 标记 / 导航 / 城池角色 / 配队迁移 / 部署对账 / 保存 / 成长经验与条件码 / 培养目标 / 拼音）。
+    /// 必须配合 --userdata 副本运行：会改写并恢复存档里的标记、配队等字段。</summary>
+    static class SelfTest
+    {
+        public static async Task Run(MainWindow w, string report)
+        {
+            var sb = new StringBuilder();
+            int pass = 0, fail = 0;
+            void Check(string name, bool ok, string detail = "")
+            {
+                if (ok) pass++; else fail++;
+                sb.AppendLine((ok ? "PASS  " : "FAIL  ") + name + (detail.Length > 0 ? "　" + detail : ""));
+            }
+            async Task Idle() => await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            var st = w.Store;
+            var path = UserData.DataPath;
+            string Disk() => File.ReadAllText(path, new UTF8Encoding(false));
+            JObj DiskObj() => (JObj)Json.Parse(Disk());
+            string J(object v) => Json.Write(v);
+
+            try
+            {
+                var original = Disk();
+                // ---------- 存档格式 ----------
+                Check("存档：解析后原样写回与 Python json.dump(indent=1) 逐字节一致", J(Json.Parse(original)).Replace("\n", "\r\n") == original);
+
+                // ---------- 排序 ----------
+                w.OnTab("list"); await Idle();
+                var list = ((OfficerListPage)w.Page("list")).Table;
+                int Lead(Row r) => int.Parse(r.T[1]);
+                var origOrder = list.Shown.Select(r => r.Id).ToList();
+                list.ToggleSort("lead");
+                Check("排序：第一次点 = 降序", Pairs(list.Shown).All(p => Lead(p.a) >= Lead(p.b)));
+                list.ToggleSort("lead");
+                Check("排序：第二次点 = 升序", Pairs(list.Shown).All(p => Lead(p.a) <= Lead(p.b)));
+                list.ToggleSort("lead");
+                Check("排序：第三次点 = 取消（恢复原顺序）", list.Shown.Select(r => r.Id).SequenceEqual(origOrder));
+                list.ToggleSort("growth");
+                list.ToggleSort("lead");
+                Check("多列排序：最新点的列优先级 1", list.SortStack.Count == 2 && list.SortStack[0].col == "lead" && Pairs(list.Shown).All(p => Lead(p.a) >= Lead(p.b)));
+                var inLead = list.Shown.Where(r => r.T[1] == list.Shown[0].T[1]).ToList();
+                Check("多列排序：同统率内按成长类型降序", Pairs(inLead).All(p => Table.Compare(p.a.T[5], p.b.T[5]) >= 0));
+                list.ClearSortAndFilters();
+                Check("清空排序筛选后恢复原顺序", list.Shown.Select(r => r.Id).SequenceEqual(origOrder));
+
+                // ---------- 筛选 ----------
+                var g = list.Rows.GroupBy(r => r.T[5]).OrderByDescending(x => x.Count()).First();
+                list.Filters["growth"] = new HashSet<string> { g.Key };
+                list.Apply();
+                Check($"筛选：成长类型 = {g.Key}", list.Shown.Count == g.Count() && list.Shown.All(r => r.T[5] == g.Key), $"{list.Shown.Count} 行");
+                var uni = st.FilterUniverse("growth");
+                Check("筛选候选 = 全部可能值（含当前不可见值）", list.Rows.Select(r => r.T[5]).Distinct().All(uni.Contains) && uni.Count >= list.Rows.Select(r => r.T[5]).Distinct().Count(), $"{uni.Count} 个");
+                list.ClearSortAndFilters();
+
+                // ---------- 标记 ----------
+                var o = st.CorpsMembers().First(x => !st.Marked.Contains(x.Idx));
+                var before = DiskObj();
+                w.ToggleMark(o); await Idle();
+                var after = DiskObj();
+                Check("标记：立即写入 marked", after.Arr("marked").Select(x => Json.ToLong(x)).Contains(o.Idx));
+                Check("标记：只写 marked，其它字段不动", after.Keys.Where(k => k != "marked").All(k => J(after[k]) == J(before[k])) && after.Keys.SequenceEqual(before.Keys));
+                var row = list.Rows.First(r => r.Tag == o);
+                Check("标记：列表行勾选同步", row.Marked && row.T[11] == Marks.On);
+                Check("标记：已标记面板同步", ((TeamPage)w.Page("team")).MarkPanel.Table.Rows.Any(r => r.Tag == o));
+                w.ToggleMark(o); await Idle();
+                Check("标记：取消后文件与原来逐字节一致", Disk() == original);
+
+                // ---------- 导航 ----------
+                w.ShowOfficer(o); await Idle();
+                Check("导航：双击武将 → 武将详情", w.Current.Page == "officer" && w.Current.Officer == o);
+                var odp = (OfficerDetailPage)w.Page("officer");
+                st.S.GrowthById.TryGetValue(o.Growth, out var gt);
+                Check("武将详情：专长卡数 = 成长类型专长数", odp.Board.Count == (gt?.Skills.Count ?? 0));
+                Check("武将详情：同类型武将 = 当前势力同成长类型人数", odp.Table.Rows.Count == st.CorpsMembers().Count(x => x.Growth == o.Growth));
+                {
+                    // 详情页整表展开：表格高度 = 全部行，页面本身可滚动（不再是表内小窗口滚动）
+                    var big = st.S.Skills.Select(k => k.Id).OrderByDescending(id => st.CorpsMembers().Count(x => st.S.GrowthById.TryGetValue(x.Growth, out var gg) && gg.Skills.Any(v => v.skill == id))).First();
+                    w.ShowSkill(big); await Idle();
+                    var sdp = (SkillDetailPage)w.Page("skill");
+                    int shown = sdp.Members.Shown.Count;
+                    Check("详情页：表格整表展开（高度 = 全部行）、整页滚动",
+                        shown > 20 && sdp.Members.List.ActualHeight >= 36 + 32 * shown && sdp.View is System.Windows.Controls.ScrollViewer
+                        && sdp.Members.List.Template.FindName("sv", sdp.Members.List) is System.Windows.Controls.ScrollViewer isv && isv.ScrollableHeight == 0 && isv.VerticalScrollBarVisibility == System.Windows.Controls.ScrollBarVisibility.Disabled,
+                        $"{shown} 行");
+                    w.GoBack(); await Idle();
+                }
+                w.ShowGrowthOfOfficer(o); await Idle();
+                Check("导航：成长类型（带武将）", w.Current.Page == "growth" && w.Current.Tab == "allgrowth" && w.Current.Officer == o);
+                w.GoBack(); await Idle();
+                Check("导航：返回 → 武将详情", w.Current.Page == "officer");
+                w.GoBack(); await Idle();
+                Check("导航：再返回 → 武将列表", w.Current.Page == "list");
+                w.ShowOfficer(o); await Idle();
+                w.OnTab("castles"); await Idle();
+                w.OnTab("list"); await Idle();
+                Check("页签：切回后恢复该页签上次的页面", w.Current.Page == "officer");
+                w.OnTab("list"); await Idle();
+                Check("页签：再点当前页签 → 回到根页面", w.Current.Page == "list");
+
+                // ---------- 城池角色 ----------
+                var c = st.CastlesInScope().First();
+                var role0 = st.RoleOf(c);
+                before = DiskObj();
+                st.SetRole(c, "rear"); w.RolesChanged(); await Idle();
+                after = DiskObj();
+                Check("城池：设为后方立即保存", after.Arr("rear_castles").Select(x => Json.ToLong(x)).Contains(c.Idx) && !after.Arr("frontline_castles").Select(x => Json.ToLong(x)).Contains(c.Idx));
+                Check("城池：只写前线/后方字段", after.Keys.Where(k => k != "rear_castles" && k != "frontline_castles").All(k => J(after[k]) == J(before[k])));
+                st.SetRole(c, "front"); w.RolesChanged(); await Idle();
+                Check("城池：前线与后方互斥", st.FrontIds.Contains(c.Idx) && !st.RearIds.Contains(c.Idx));
+                var dep = ((DeployPage)w.Page("deploy")).CastleTable;
+                var ranks = dep.Shown.Select(r => st.RoleOf((Castle)r.Tag) == "front" ? 0 : st.RoleOf((Castle)r.Tag) == "rear" ? 2 : 1).ToList();
+                Check("部署：城池按 前线 → 未标 → 后方 分组", Pairs(ranks).All(p => p.a <= p.b));
+                st.SetRole(c, role0); w.RolesChanged(); await Idle();
+                Check("城池：恢复原角色后文件与原来逐字节一致", Disk() == original);
+
+                // ---------- 配队：旧版迁移 ----------
+                var legacy = DiskObj();
+                var legacyTeams = (legacy.Arr("teams") ?? new List<object>()).OfType<JObj>().ToList();
+                Check("迁移：旧版 teams → 配队（数量一致）", legacy.Arr("squads") == null && st.Squads.Count == Math.Max(1, legacyTeams.Count), $"{st.Squads.Count} 队");
+                if (legacyTeams.Count > 0)
+                {
+                    var lm = (legacyTeams[0].Arr("members") ?? new List<object>()).Select(x => (int)Json.ToLong(x)).ToList();
+                    Check("迁移：旧配队成员全部进候补，当前 / 目标留空",
+                        st.Squads[0].Bench.SequenceEqual(lm) && st.Squads.All(q => q.Current.Count == 0 && q.Target.Count == 0));
+                }
+                // 旧版 deployments：每个人的计划位置和旧版一样（整队都在一城的挂成配队，其余作散将）
+                var legacyDep = legacy.Obj("deployments");
+                if (legacyDep != null)
+                {
+                    bool same = true;
+                    foreach (var k in legacyDep.Keys)
+                        foreach (var x in (legacyDep.Arr(k) ?? new List<object>()))
+                        {
+                            var pl = st.PlacesOf((int)Json.ToLong(x));
+                            if (pl.Count != 1 || pl[0].castle.ToString() != k) same = false;
+                        }
+                    int placed = st.Plan.Values.Sum(p => p.Squads.Count);
+                    Check("迁移：旧部署里每个人的计划城不变（整队同城的挂成配队）", same && placed > 0, $"挂成配队 {placed} 个");
+                }
+                Check("迁移：每个配队都有唯一 id", st.Squads.Select(q => q.Id).Distinct().Count() == st.Squads.Count && st.Squads.All(q => !string.IsNullOrEmpty(q.Id)));
+
+                // ---------- 部署 + 对账 ----------
+                w.OnTab("deploy"); await Idle();
+                bool MineOf(Officer x) => st.PlayerCid == null || x.Force == st.PlayerCid;
+                List<Officer> Here(Castle cc) => cc.Officers.Where(i => st.ByIdx.ContainsKey(i)).Select(i => st.ByIdx[i]).Where(x => x.DebutText == "是" && MineOf(x)).ToList();
+                // 清空计划，从零搭一个
+                st.Plan.Clear();
+                var home = st.CastlesInScope().Where(cc => Here(cc).Count >= 5).OrderBy(cc => Here(cc).Count).First();
+                var homeOffs = Here(home);
+                var sq = Squad.New(st.NewSquadId(), "测试队");
+                sq.Current.AddRange(homeOffs.Take(3).Select(x => x.Idx));
+                st.Squads.Add(sq);
+                st.PlaceSquad(sq, home.Idx);
+                var rec = st.Reconcile();
+                Check("对账：整队都在计划城 → 已就位", sq.Current.All(i => rec.Planned[i].Kind == ReconKind.Ok));
+                // 计划外按目的地算：正在离开的不算，正在赶来的算
+                int expExtra = homeOffs.Count(x => st.DestOf(x) == null || st.DestOf(x) == home) - 3
+                             + st.Offs.Count(x => MineOf(x) && x.DebutText == "是" && st.DestOf(x) == home && st.CastleOfOfficer(x) != home);
+                Check("对账：计划过的城里其他人 → 计划外（按目的地）", rec.Items.Count(i => i.Kind == ReconKind.Extra && i.Plan.Idx == home.Idx) == expExtra, $"{expExtra} 人");
+
+                var other = st.CastlesInScope().First(cc => cc.Idx != home.Idx && Here(cc).Count > 0);
+                var stray = Here(other)[0];
+                st.PlanOf(home.Idx).Loose.Add(stray.Idx);
+                rec = st.Reconcile();
+                Check("对账：人在别的城 → 需调动（说明里写从哪调到哪）", rec.Planned[stray.Idx].Kind == ReconKind.Off && rec.Planned[stray.Idx].Note.Contains(other.Name) && rec.Planned[stray.Idx].Note.Contains(home.Name));
+
+                var mover = st.Offs.FirstOrDefault(x => MineOf(x) && x.DebutText == "是" && x.Action.StartsWith("去") && st.Castles.Any(cc => "去" + cc.Name == x.Action));
+                if (mover != null)
+                {
+                    var dest = st.Castles.First(cc => "去" + cc.Name == mover.Action);
+                    st.PlanOf(dest.Idx).Loose.Add(mover.Idx);
+                    rec = st.Reconcile();
+                    Check("对账：命令是「去计划城」 → 调动中", rec.Planned[mover.Idx].Kind == ReconKind.Moving, mover.Name + " " + mover.Action);
+                }
+                else Check("对账：调动中（快照里没有正在调动的武将，跳过）", true);
+                // 目的地优先：人还在计划城、但命令是去别处 → 需调动（会离开）
+                var leaver = st.Offs.FirstOrDefault(x => MineOf(x) && x.DebutText == "是" && st.DestOf(x) != null && st.CastleOfOfficer(x) != null && st.DestOf(x) != st.CastleOfOfficer(x) && !st.PlacesOf(x.Idx).Any());
+                if (leaver != null)
+                {
+                    var at = st.CastleOfOfficer(leaver);
+                    st.PlanOf(at.Idx).Loose.Add(leaver.Idx);
+                    rec = st.Reconcile();
+                    Check("对账：在计划城但正前往别处 → 需调动（按目的地判断）", rec.Planned[leaver.Idx].Kind == ReconKind.Off && rec.Planned[leaver.Idx].Note.Contains(st.DestOf(leaver).Name), leaver.Name + " " + leaver.Action);
+                    st.PlanOf(at.Idx).Loose.Remove(leaver.Idx);
+                    Check("显示：移动中的人「实际所在」写成 所在→目的地", PlanKit.Where(st, leaver) == at.Name + "→" + st.DestOf(leaver).Name);
+                }
+                else Check("对账：目的地优先（快照里没有正在离开的武将，跳过）", true);
+
+                var foreign = st.Offs.First(x => st.PlayerCid != null && x.Force != 0 && x.Force != st.PlayerCid && x.DebutText == "是");
+                st.PlanOf(home.Idx).Loose.Add(foreign.Idx);
+                rec = st.Reconcile();
+                Check("对账：别的势力的人 → 失踪", rec.Planned[foreign.Idx].Kind == ReconKind.Missing && rec.Planned[foreign.Idx].Note.Contains("现属"));
+
+                st.PlanOf(other.Idx).Loose.Add(sq.Current[0]);
+                rec = st.Reconcile();
+                Check("对账：同一人计划在两座城 → 冲突", rec.Planned[sq.Current[0]].Kind == ReconKind.Conflict);
+                st.PlanOf(other.Idx).Loose.Remove(sq.Current[0]);
+
+                // 目标阵容不进调度：人可能还在别处练级
+                var far = st.CastlesInScope().Where(cc => cc.Idx != home.Idx && cc.Idx != other.Idx && Here(cc).Count > 0).SelectMany(cc => Here(cc)).First(x => !st.PlacesOf(x.Idx).Any() && !st.InAnySquad().Contains(x.Idx));
+                sq.Target.AddRange(sq.Current.Take(2));
+                sq.Target.Add(far.Idx);
+                rec = st.Reconcile();
+                Check("对账：只在目标阵容里的人不进调度", !rec.Items.Any(i => i.Idx == far.Idx));
+                // 候补随配队部署：在别的城 → 需调动
+                sq.Bench.Add(far.Idx); sq.Target.Remove(far.Idx);
+                rec = st.Reconcile();
+                Check("对账：已部署配队的候补也要到位（在别处 → 需调动）", rec.Planned.TryGetValue(far.Idx, out var fb) && fb.Kind == ReconKind.Off && fb.Squad == sq);
+                sq.Bench.Remove(far.Idx);
+                rec = st.Reconcile();
+                Check("对账：城的偏差计数 = 需调动 + 失踪（计划外不算）", rec.CastleIssues[home.Idx] == 2 && rec.Issues == rec.Items.Count(i => i.Kind == ReconKind.Off || i.Kind == ReconKind.Missing || i.Kind == ReconKind.Conflict));
+
+                st.PlaceSquad(sq, other.Idx);
+                Check("部署：一个配队只能在一座城（挂到新城会从原城撤下）", !st.Plan[home.Idx].Squads.Contains(sq.Id) && st.Plan[other.Idx].Squads.Contains(sq.Id));
+                st.PlaceSquad(sq, home.Idx);
+
+                // 校验：一个人只能在一个当前；在当前里不能当散将；反之散将不能进当前
+                var sq2 = Squad.New(st.NewSquadId(), "测试队2");
+                st.Squads.Add(sq2);
+                int c0 = sq.Current[0];
+                Check("校验：已在别的当前阵容 → 不能再进当前（目标 / 未部署的候补可以）",
+                    st.CheckJoin(sq2, "current", c0) != null && st.CheckJoin(sq2, "target", c0) == null && st.CheckJoin(sq2, "bench", c0) == null);
+                Check("校验：在当前阵容里 → 不能作为散将", st.CheckLoose(c0, other.Idx) != null && st.CheckLoose(far.Idx, other.Idx) == null);
+                Check("校验：已是散将 → 不能进当前", st.CheckJoin(sq2, "current", stray.Idx) != null);
+                sq2.Target.Add(far.Idx);
+                Check("划线：只在目标里的人，加入当前时不划线、加入目标 / 候补时划线",
+                    !st.TeamStrike("current").Contains(far.Idx) && st.TeamStrike("target").Contains(far.Idx) && st.TeamStrike("bench").Contains(far.Idx));
+                Check("划线：在当前里的人，任何去向都划线", new[] { "current", "target", "bench" }.All(d => st.TeamStrike(d).Contains(c0)));
+                Check("划线：部署页不把只在目标里的人当已部署", !st.InAnyPlan().Contains(far.Idx) && st.InAnyPlan().Contains(c0));
+                st.Squads.Remove(sq2);
+
+                // 页面能画出来
+                st.TeamDirty = st.DeployDirty = true;
+                ((DeployPage)w.Page("deploy")).RefreshCastles(); await Idle();
+                w.OnTab("dispatch"); await Idle();
+                var disp = ((DispatchPage)w.Page("dispatch")).Table;
+                Check("调度页：按类型分段列出待办", disp.Rows.Any(r => r.Id == "h" + (int)ReconKind.Off) && disp.Rows.Any(r => r.Id == "h" + (int)ReconKind.Extra) && disp.Rows.Count(r => !r.IsSection) == rec.Items.Count);
+                w.OnTab("team"); await Idle();
+                st.ActiveSquadId = sq.Id; ((TeamPage)w.Page("team")).RefreshAll(); await Idle();
+
+                // ---------- 保存 ----------
+                before = DiskObj();
+                ((DeployPage)w.Page("deploy")).Save(); await Idle();
+                after = DiskObj();
+                Check("保存部署：写入 deploy_plan（并顺带写入还没保存过的配队）", after.Obj("deploy_plan") != null && after.Arr("squads") != null && !st.DeployDirty && !st.TeamDirty);
+                Check("保存部署：旧版 teams / deployments / marked 原样不动", new[] { "teams", "deployments", "marked", "active_team" }.All(k => !before.Has(k) || J(after[k]) == J(before[k])));
+                var planJson = J(after["deploy_plan"]);
+                st.ResetDeployPlanFromDisk();
+                st.ResetSquadsFromDisk();
+                Check("读回：配队与部署和保存前一致", J(DiskObj()["deploy_plan"]) == planJson && st.SquadById(sq.Id)?.Current.SequenceEqual(sq.Current) == true && st.Plan[home.Idx].Loose.Contains(stray.Idx));
+                sq = st.SquadById(sq.Id);
+                sq.Bench.Add(homeOffs[3].Idx); st.TeamDirty = true;
+                before = DiskObj();
+                ((TeamPage)w.Page("team")).Save(); await Idle();
+                after = DiskObj();
+                Check("保存配队：只写 squads / active_squad", after.Keys.Where(k => k != "squads" && k != "active_squad").All(k => J(after[k]) == J(before[k])) && ((JObj)after.Arr("squads").Last()).Arr("bench").Count == 1);
+
+                // ---------- 成长经验 / 条件码 ----------
+                bool Eq(int[] x, params int[] y) => x != null && x.SequenceEqual(y);
+                Check("条件码：初期 / 智略+20 / 统武+16 / 四维+15 / 女性版 / 无效",
+                    Eq(StaticData.NeedOf(0), 0, 0, 0, 0) && Eq(StaticData.NeedOf(9), 0, 0, 20, 0) && Eq(StaticData.NeedOf(15), 16, 16, 0, 0)
+                    && Eq(StaticData.NeedOf(18), 0, 0, 16, 16) && Eq(StaticData.NeedOf(21), 15, 15, 15, 15) && Eq(StaticData.NeedOf(43), 15, 15, 15, 15)
+                    && StaticData.NeedOf(0xFF) == null);
+                var mats = st.Offs.FirstOrDefault(x => x.Name == "松永久秀");
+                if (mats != null && mats.Exp[0] > 0)
+                {
+                    Check("成长：松永久秀 1308/1673/1594/1050 → +13/+16/+15/+10，当前 95/83/108/100",
+                        mats.Exp.SequenceEqual(new[] { 1308, 1673, 1594, 1050 }) && mats.Grow(0) == 13 && mats.Grow(3) == 10 && mats.Now(0) == 95 && mats.Now(2) == 108 && mats.ToNext(0) == 92);
+                    var pr = StaticData.Progress(mats, 21);   // 四维 +15：统 13→差2，政 10→差5
+                    Check("进度：四维+15 还差 7 点 / 642 经验", !pr.ok && pr.points == 7 && pr.exp == (1500 - 1308) + (1500 - 1050), $"{pr.points} 点 {pr.exp} 经验");
+                    w.OnTab("list"); await Idle();
+                    var lt = ((OfficerListPage)w.Page("list")).Table;
+                    var mrow = lt.Rows.First(r => r.Tag == mats);
+                    Check("属性基准：格子显示 82，小字 +13", mrow.T[1] == "82" && mrow.G[1] == "+13");
+                    lt.Filters["lead"] = new HashSet<string> { "82" };
+                    w.SetStatMode(true); await Idle();
+                    mrow = lt.Rows.First(r => r.Tag == mats);
+                    Check("属性当前：格子显示 95，四维筛选被清掉", mrow.T[1] == "95" && !lt.Filters.ContainsKey("lead"));
+                    w.SetStatMode(false); await Idle();
+                }
+                else Check("成长：快照没有成长经验（旧快照），跳过", true);
+
+                // ---------- 培养目标 ----------
+                var trainee = st.CorpsMembers().First(x => x.DebutText == "是" && st.Marked.Contains(x.Idx) && st.S.GrowthById.TryGetValue(x.Growth, out var gg) && gg.Skills.Count > 1);
+                var tgt = st.S.GrowthById[trainee.Growth].Skills.OrderByDescending(x => x.val % 22).First();
+                before = DiskObj();
+                st.SetGrowthGoal(trainee.Growth, tgt.skill);
+                after = DiskObj();
+                var gl = st.GoalOf(trainee);
+                Check("培养：类型默认目标立即保存，只写 training", after.Obj("training")?.Obj("growth") != null && after.Keys.Where(k => k != "training").All(k => J(after[k]) == J(before[k])));
+                Check("培养：武将沿用类型默认，进度与条件一致", gl != null && !gl.Own && gl.Skill == tgt.skill && gl.Ok == StaticData.Progress(trainee, tgt.val).ok);
+                var own = st.S.GrowthById[trainee.Growth].Skills.First(x => x.skill != tgt.skill);
+                st.SetOfficerGoal(trainee.Idx, own.skill);
+                Check("培养：武将单独目标优先", st.GoalOf(trainee)?.Skill == own.skill && st.GoalOf(trainee).Own);
+                st.SetOfficerGoal(trainee.Idx, Store.NoGoal);
+                Check("培养：不培养 = 没有目标", st.GoalOf(trainee) == null && st.GoalText(trainee) == "不培养");
+                st.SetOfficerGoal(trainee.Idx, null);
+                st.GrowthGoal.Clear(); st.OfficerGoal.Clear();
+                st.ResetTrainingFromDisk();
+                Check("培养：读回与保存一致", st.GrowthGoal.TryGetValue(trainee.Growth, out var back) && back == tgt.skill && !st.OfficerGoal.ContainsKey(trainee.Idx));
+                w.OnTab("train"); await Idle();
+                var tp = (TrainPage)w.Page("train");
+                tp.Types.Select("g" + trainee.Growth); await Idle();
+                Check("培养页：成员表只列该类型本势力已标记武将", tp.Members.Rows.Count(r => !r.IsSection) == st.CorpsMembers().Count(x => x.Growth == trainee.Growth && x.DebutText == "是" && st.Marked.Contains(x.Idx)));
+                var unmarked = st.CorpsMembers().FirstOrDefault(x => !st.Marked.Contains(x.Idx) && st.GrowthGoal.ContainsKey(x.Growth));
+                Check("培养：没标记的武将不参与（类型有默认目标也不算）", unmarked == null || st.GoalOf(unmarked) == null);
+                w.OnTab("team"); await Idle();
+                var mp = ((TeamPage)w.Page("team")).MarkPanel;
+                var inSq = st.InAnySquad();
+                Check("标记列表：练成目标标绿、入队加删除线，两者叠加", mp.Table.Rows.Count > 0 &&
+                    mp.Table.Rows.All(r => r.Style == MarkedPanel.RowStyle(inSq.Contains(((Officer)r.Tag).Idx), st.GoalOf((Officer)r.Tag)?.Ok == true)) &&
+                    MarkedPanel.RowStyle(true, true) == "strike-done" && MarkedPanel.RowStyle(false, true) == "done");
+
+                // ---------- 拼音 ----------
+                Check("拼音：全拼 / 首字母 / 原文", Pinyin.Matches("zhilue", "智略型") && Pinyin.Matches("zlx", "智略型") && Pinyin.Matches("略型", "智略型") && !Pinyin.Matches("wuyong", "智略型"));
+            }
+            catch (Exception ex)
+            {
+                fail++;
+                sb.AppendLine("EXCEPTION " + ex);
+            }
+            sb.Insert(0, $"通过 {pass}　失败 {fail}\r\n\r\n");
+            File.WriteAllText(report, sb.ToString(), new UTF8Encoding(true));
+            st.TeamDirty = st.DeployDirty = false;
+            w.Close();
+        }
+
+        static IEnumerable<(T a, T b)> Pairs<T>(IEnumerable<T> s)
+        {
+            var l = s.ToList();
+            for (int i = 0; i + 1 < l.Count; i++) yield return (l[i], l[i + 1]);
+        }
+    }
+}

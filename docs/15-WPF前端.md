@@ -1,0 +1,132 @@
+# 15 · WPF 前端（src/Nobu14Viewer）
+
+2.0 起主程序从 Tkinter 改为原生 WPF。本篇说明代码怎么分层、数据怎么流、存档怎么写、怎么测。
+交互规格仍以 [11-前端重构交接](11-前端重构交接.md) 为准，内存偏移以 [02-内存结构](02-内存结构.md) 为准。
+
+## 技术选择
+
+- .NET Framework 4.8 + WPF：Windows 10/11 自带运行时，单个 exe（约 1.2 MB），无第三方依赖。
+- SDK 风格 csproj（`LangVersion latest`），用 .NET SDK 8+ 编译。
+- 界面全部用代码构建；模板/样式在 `Themes/Theme.xaml`（嵌入资源，启动时加载）。
+- 静态数据直接嵌入 `viewer/data/*.json`（与 Python 版共用一份，`game_snapshot.json` 除外）。
+- DPI：manifest 声明 PerMonitorV2；跨显示器缩放开关在 `App.Main` 里用 `AppContext.SetSwitch` 设置（省掉 .config）。
+
+## 分层
+
+```
+Infra/    Json.cs（保序 JObj，写出与 Python json.dump(indent=1, ensure_ascii=False) 逐字节一致）
+          Native.cs（OpenProcess / ReadProcessMemory / VirtualQueryEx，只读）
+Data/     Models.cs（Officer / Castle / GrowthType…；Officer 带成长经验与 Base/Grow/Now/Shown）
+          IGameSource：LiveGame.cs（读运行中的 NOBU14PK.exe）/ GameSource.cs（读快照 JSON）
+          StaticData.cs（嵌入的静态表、条件码 NeedOf/Progress）· UserData.cs（存档路径、读写、CRLF）
+Core/     Store.cs（一次刷新的全部数据 + 标记 / 城池角色 + 旧版 teams 迁移源）
+          Plan.cs（配队 Squad、部署 CastlePlan、对账 Reconcile）· Training.cs（培养目标 Goal）
+Ui/       Table.cs（虚拟化表格：多列排序、表头筛选、分段、状态胶囊、等级徽标、成长小字）
+          SkillBoard.cs（专长卡片墙：武将详情 / 成长类型详情）
+          Kit.cs（布局/控件小工具、InfoCard、Reserve、各表的标准列）· FilterPopup.cs · Dialogs.cs
+          Pages/：PageBase · BrowsePages（武将/成长类型/专长列表与详情）· CastlePages
+                  TrainPage · TeamPage · DeployPage · DispatchPage · PlanKit（这三页共用）· MarkedPanel
+MainWindow.cs  页签、导航历史、刷新、顶栏（势力 / ★ / 属性 基准|当前 / 刷新）、关闭时保存提示
+App.cs         入口、命令行、截图模式
+Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导出对比数据）
+```
+
+数据流：`RefreshAsync` 在后台线程 `Store.ReadAll(LiveGame | SnapshotGame)` → 主线程 `Store.Commit` → 当前页 `Render`。
+页面只读 `Store`；改计划的操作改 `Store` 后调用 `IShell.PlanChanged()`（刷新调度页签计数）。
+
+## 连接与刷新
+
+| 情况 | 界面 | 之后 |
+|---|---|---|
+| 启动中 / 首次读取 | 「正在连接游戏…」+ 进度条（不显示按钮） | 1～2 秒（全内存扫描定位五张表约 0.8 秒） |
+| 没有 NOBU14PK.exe 进程 | 「等待游戏启动」 | 每 2 秒看一眼进程（不扫内存） |
+| 有进程但找不到武将表 | 「等待载入存档」 | 每 5 秒重试 |
+| 标题 / 读档画面（内存里是剧本默认数据，识别不出玩家势力） | 「等待载入存档」，不提交数据 | 定位好的表留在 `_pending`，5 秒后复用重读 |
+| 已连上 | 正常页面 | F5 复用已定位的表（`LiveGame.Revalidate`，约 50 ms） |
+
+- 「未载入」判定：实时模式下 `snap.GamePlayer == null`。已连上后回到标题画面时，后台每 5 秒静默重读，数据没变就不提交（不打断正在看的页面）。
+- `Revalidate`：进程还活着、武将表首条仍是「蠣崎」且四维合法、城池 / 势力表 vtable 没变。实测读档后表的地址不变、内容被新存档覆盖，所以沿用即可读到新存档；对不上就整套重新定位。
+- 只有快照打不开、或用户手动 F5 时才弹出错误卡片；自动重试的失败只写状态栏。
+
+## 布局约定（防止「悬停 / 切换时页面跳动」）
+
+- 内容会随悬停变化的信息条用 `Reserve` 包住：对父布局只报固定高度（`PageKit.InfoH`），说明超长时省略号截断、悬停看全文。
+- 详情页（武将 / 成长类型 / 专长 / 城池）：表格 `FitAll = true` 整表展开（关掉表内竖向滚动，按内容撑开），
+  页面外面包 `PageKit.PageScroll` 整页滚动；滚轮在表格上也转给页面。换了实体回到顶部，同一实体刷新保持位置。
+  宽度比高度珍贵：多张表上下排，不左右分栏。
+- 工作页（培养 / 配队 / 部署 / 调度）不整页滚动，高度留给表格：区块标题、概况、操作提示尽量压在一行
+  （概况放不下时末尾省略，悬停看全文），不为一句说明单占一行。
+- 部署规则（Core/Plan.cs）：实际部署 = 已部署配队的当前 + 候补（`Squad.Deployed()`）+ 散将；目标阵容只是规划，不进对账。
+  校验在 `Store.CheckJoin` / `CheckLoose`（UI 拦截）和 `Reconcile` 第 2 步（旧数据违规显示为冲突）。对账按目的地（`DestOf`，命令「去 X」）优先。
+- 状态尽量用颜色 / 样式表达，不另加列：已标记列表里删除线 = 已在阵容 / 计划，绿色 = 培养目标已练成，两者可叠加（暗绿删除线）。
+- 滚动条一律叠在内容上（不占行 / 列），悬停变宽也不挤压内容。
+- `Table.MaxRows = N` 是**固定** N 行高（不是「最多 N 行」）：增删成员、切换选中时表格高度不变，下面的内容不跟着跳。
+- 表头：没有可点的筛选按钮（容易误触）——左键只排序，右键才筛选；已筛选的列在标题后挂一个不可点的小漏斗。标题放不下时末尾省略，悬停提示完整标题和操作方式。列宽按「标题 + 排序徽标」留够（中文每字约 14 px）。
+- 专长卡片墙按宽度自适应列数（每列约 232 px，2..6 列），卡片高度固定。
+
+## 存档（nobu14viewer_userdata.json）
+
+路径：exe 同目录；`--userdata` 可覆盖。每次保存先读回文件、只替换自己负责的键，其余原样保留。
+
+| 键 | 谁写 | 何时写 |
+|---|---|---|
+| `marked` | 标记 | 立即 |
+| `frontline_castles` / `rear_castles` | 城池角色 | 立即 |
+| `player_cid` | ★ 我的势力 | 立即 |
+| `squads` / `active_squad` | 配队页 | 点保存（Ctrl+S；关闭时提示） |
+| `deploy_plan` | 部署页 | 点保存（若文件还没有 `squads` 会一并写入，保证 id 对得上） |
+| `training` | 培养页 | 立即 |
+| `teams` / `active_team` / `deployments` | 旧版 | 只读（用于迁移），不再写入 |
+
+格式：
+
+```json
+"squads": [{"id": "s1", "name": "谋神", "current": [idx…≤3], "target": [idx…≤3], "bench": [idx…]}],
+"deploy_plan": {"<城 idx>": {"squads": ["s1"], "loose": [idx…]}},
+"training": {"growth": {"<成长类型 id>": 专长id}, "officer": {"<武将 idx>": 专长id | -1(不培养)}}
+```
+
+## 成长与条件
+
+- 成长经验 `exp`（0..2000）：成长 = `min(20, exp // 100)`，下一点还差 `100 - exp % 100`；当前四维 = 原四维 + 成长。
+- 条件码（成长类型里每个专长的 val）→ 四维各需成长点数：`StaticData.NeedOf`。
+  0 初期所有；1–3 统率 +5/10/20；4–6 武勇；7–9 智略；10–12 政治；13–15 统武各 +4/8/16；
+  16–18 智政各 +4/8/16；19–21 四维各 +3/8/15；22–43 同 0–21（女性版本）。
+
+## 对账（Reconcile）
+
+武将实际所在城 = 地址等于其 `castle_ptr` 的城；目的地 = 命令「去 X」的 X（`Store.DestOf`，移动中所属城池不变，到了才变）。
+对账对象 = 已部署配队的当前 + 候补 + 散将；目标阵容不进对账（「待替换」只在配队页显示）。只对「做过计划的城」报计划外。
+判断按**目的地优先**：有目的地就按目的地算，没有才看所在城。
+
+| 状态 | 条件 | 算偏差 |
+|---|---|---|
+| 已就位 | 没在移动，且在计划城 | |
+| 调动中 | 目的地 = 计划城 | |
+| 需调动 | 目的地是别处（哪怕人还在计划城），或没在移动且在别的城 | ✓ |
+| 失踪 | 不在本势力 / 未登场 | ✓ |
+| 冲突 | 被计划在两座城 / 在多个当前阵容 / 既在当前又是散将 | ✓ |
+| 计划外 | 在（或正前往）计划过的城、但不在计划里（只提示；正在离开的不算） | |
+
+## 命令行（开发用）
+
+| 参数 | 作用 |
+|---|---|
+| `--snapshot <json>` | 读快照而不是游戏（也可设环境变量 `NOBU14VIEWER_SNAPSHOT`） |
+| `--userdata <json>` | 存档路径（测试一律指向副本） |
+| `--selftest <report>` | 离线自测后退出，第一行「通过 N　失败 M」 |
+| `--livetest <report>` | 连运行中的游戏自测，并在同目录写 `live_dump.json` |
+| `--shot <dir>` | 逐页截图到目录后退出 |
+| `--no-window-state` | 不读写窗口位置 |
+
+带 `--selftest / --livetest / --shot` 时为无头模式：出错写 `启动错误.log` 并以非 0 退出，不弹框。
+
+## 测试
+
+`build.ps1` 串起来：
+
+- 离线自测（69 项，`SelfTest.cs`，必须配 `--userdata` 副本）：存档逐字节兼容、排序/筛选、标记、导航、城池角色、旧数据迁移、对账状态（含目的地优先）、部署校验与划线规则、
+  保存只写自己的键、条件码、成长换算（松永久秀 1308→+13/95）、属性模式切换、培养目标保存与读回、拼音。
+- 偏移核对（每次构建，不需要游戏）：`tools/check_offsets.py` 比对 Python 采集端与 `LiveGame.cs` 的 39 个内存偏移常量。
+- 在线（`-Live`）：连游戏只读自测（含各表定位耗时、战法覆盖率），然后用 Python 采集端导出同一时刻的数据，`tools/compare_live.py` 逐字段对比
+  （名字、四维、成长经验、成长类型、势力、所在城、命令、战法）。对比时游戏请暂停，避免两次读取之间数值变化。

@@ -1,0 +1,2587 @@
+[
+ {
+  "id": 0,
+  "name": "叫阵",
+  "desc": "稍微加强攻击。",
+  "effects": [
+   "混战攻击 +25%（2 秒）、射击攻击 +25%（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 2000,
+    "flag": 0,
+    "value": 25
+   },
+   {
+    "type": 4,
+    "duration": 2000,
+    "flag": 0,
+    "value": 25
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 1,
+  "name": "鼓舞",
+  "desc": "强化守备。",
+  "effects": [
+   "防御力 +25%（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 6,
+    "duration": 2000,
+    "flag": 0,
+    "value": 25
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 2,
+  "name": "神速",
+  "desc": "强化速度。",
+  "effects": [
+   "速度 +50%（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 0,
+    "duration": 2000,
+    "flag": 0,
+    "value": 50
+   }
+  ],
+  "system": "强化",
+  "cost": 500
+ },
+ {
+  "id": 3,
+  "name": "急袭",
+  "desc": "强化乱战。",
+  "effects": [
+   "混战攻击 +50%（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 2000,
+    "flag": 0,
+    "value": 50
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 4,
+  "name": "连环射击",
+  "desc": "强化射击。",
+  "effects": [
+   "射击攻击 +50%（2 秒）、特殊效果(28)（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 4,
+    "duration": 2000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 28,
+    "duration": 2000,
+    "flag": 0,
+    "value": 0
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 5,
+  "name": "狙击",
+  "desc": "使攻击中的敌弱化，强化射击。",
+  "effects": [
+   "射击攻击 +25%（2 秒）、敌军防御力 -25%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 4,
+    "duration": 2000,
+    "flag": 0,
+    "value": 25
+   },
+   {
+    "type": 7,
+    "duration": 1000,
+    "flag": 2,
+    "value": 25
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 6,
+  "name": "戒备",
+  "desc": "虽然速度降低，但强化守备。",
+  "effects": [
+   "防御力 +50%（1 秒）、速度 -50%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 6,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 1,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 7,
+  "name": "咆哮",
+  "desc": "强化乱战，偶尔会使敌方混乱。",
+  "effects": [
+   "混战攻击 +20%（2 秒）、混乱时混战攻击 +15%（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 2000,
+    "flag": 0,
+    "value": 20
+   },
+   {
+    "type": 21,
+    "duration": 2000,
+    "flag": 0,
+    "value": 15
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 8,
+  "name": "贯穿",
+  "desc": "在短暂时间内，大幅强化乱战。",
+  "effects": [
+   "混战攻击 +200%（0.3 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 300,
+    "flag": 0,
+    "value": 200
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 9,
+  "name": "钓野伏",
+  "desc": "限制敌方动作，并强化射击。",
+  "effects": [
+   "射击攻击 +50%（2 秒）、敌军速度 -50%（0.3 秒）、特殊效果(8)（0.3 秒）、敌军限制行动、敌军引诱"
+  ],
+  "raw": [
+   {
+    "type": 4,
+    "duration": 2000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 1,
+    "duration": 300,
+    "flag": 2,
+    "value": 50
+   },
+   {
+    "type": 8,
+    "duration": 300,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 13,
+    "duration": 0,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 12,
+    "duration": 0,
+    "flag": 2,
+    "value": 0
+   }
+  ],
+  "system": "强化",
+  "cost": 1500
+ },
+ {
+  "id": 10,
+  "name": "追击",
+  "desc": "限制敌方动作，并强化乱战。",
+  "effects": [
+   "混战攻击 +50%（2 秒）、敌军速度 -50%（0.5 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 2000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 1,
+    "duration": 500,
+    "flag": 2,
+    "value": 50
+   }
+  ],
+  "system": "强化",
+  "cost": 1500
+ },
+ {
+  "id": 11,
+  "name": "车悬",
+  "desc": "大幅强化我军部队的攻击。",
+  "effects": [
+   "友军混战攻击 +50%（1 秒）、友军混乱时混战攻击 +20%（1 秒）、友军速度 +50%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 1,
+    "value": 50
+   },
+   {
+    "type": 21,
+    "duration": 1000,
+    "flag": 1,
+    "value": 20
+   },
+   {
+    "type": 0,
+    "duration": 1000,
+    "flag": 1,
+    "value": 50
+   }
+  ],
+  "system": "强化",
+  "cost": 2000
+ },
+ {
+  "id": 12,
+  "name": "啄木鸟",
+  "desc": "引诱敌人，并强化自身。",
+  "effects": [
+   "混战攻击 +100%（1 秒）、特殊效果(8)（0.3 秒）、敌军限制行动、敌军引诱"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 100
+   },
+   {
+    "type": 8,
+    "duration": 300,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 13,
+    "duration": 0,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 12,
+    "duration": 0,
+    "flag": 2,
+    "value": 0
+   }
+  ],
+  "system": "强化",
+  "cost": 2000
+ },
+ {
+  "id": 13,
+  "name": "三段射击",
+  "desc": "大幅强化我军部队的射击。",
+  "effects": [
+   "友军射击攻击 +50%（1 秒）、友军三段射击（1 秒）、友军混乱强化（1 秒）、特殊效果(28)（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 4,
+    "duration": 1000,
+    "flag": 1,
+    "value": 50
+   },
+   {
+    "type": 19,
+    "duration": 1000,
+    "flag": 1,
+    "value": 0
+   },
+   {
+    "type": 22,
+    "duration": 1000,
+    "flag": 1,
+    "value": 0
+   },
+   {
+    "type": 28,
+    "duration": 1000,
+    "flag": 1,
+    "value": 0
+   }
+  ],
+  "system": "强化",
+  "cost": 2000
+ },
+ {
+  "id": 14,
+  "name": "三河魂",
+  "desc": "虽然速度下降但大幅强化自身。",
+  "effects": [
+   "混战攻击 +50%（2 秒）、防御力 +50%（2 秒）、混乱时混战攻击 +10%（2 秒）、速度 -50%（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 2000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 6,
+    "duration": 2000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 21,
+    "duration": 2000,
+    "flag": 0,
+    "value": 10
+   },
+   {
+    "type": 1,
+    "duration": 2000,
+    "flag": 0,
+    "value": 50
+   }
+  ],
+  "system": "强化",
+  "cost": 2000
+ },
+ {
+  "id": 15,
+  "name": "奥义一闪",
+  "desc": "在乱战中以高确率使敌方混乱。",
+  "effects": [
+   "混乱时混战攻击 +100%（0.3 秒）"
+  ],
+  "raw": [
+   {
+    "type": 21,
+    "duration": 300,
+    "flag": 0,
+    "value": 100
+   }
+  ],
+  "system": "强化",
+  "cost": 1500
+ },
+ {
+  "id": 16,
+  "name": "八咫乌",
+  "desc": "强化自军部队的射击。",
+  "effects": [
+   "友军射击攻击 +50%（1 秒）、特殊效果(25) 值30（1 秒）、特殊效果(30)（1 秒）、特殊效果(28)（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 4,
+    "duration": 1000,
+    "flag": 1,
+    "value": 50
+   },
+   {
+    "type": 25,
+    "duration": 1000,
+    "flag": 1,
+    "value": 30
+   },
+   {
+    "type": 30,
+    "duration": 1000,
+    "flag": 1,
+    "value": 0
+   },
+   {
+    "type": 28,
+    "duration": 2000,
+    "flag": 1,
+    "value": 0
+   }
+  ],
+  "system": "强化",
+  "cost": 2000
+ },
+ {
+  "id": 17,
+  "name": "雷神",
+  "desc": "弱化敌方的速度与守备。",
+  "effects": [
+   "敌军速度 -50%（2 秒）、敌军防御力 -50%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 1,
+    "duration": 2000,
+    "flag": 2,
+    "value": 50
+   },
+   {
+    "type": 7,
+    "duration": 1000,
+    "flag": 2,
+    "value": 50
+   }
+  ],
+  "system": "妨害",
+  "cost": 1500
+ },
+ {
+  "id": 18,
+  "name": "搅乱",
+  "desc": "弱化攻击中的敌方速度。",
+  "effects": [
+   "敌军速度 -50%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 1,
+    "duration": 1000,
+    "flag": 2,
+    "value": 50
+   }
+  ],
+  "system": "妨害",
+  "cost": 500
+ },
+ {
+  "id": 19,
+  "name": "阻挠",
+  "desc": "弱化前方敌人的速度。",
+  "effects": [
+   "敌军速度 -50%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 1,
+    "duration": 1000,
+    "flag": 2,
+    "value": 50
+   }
+  ],
+  "system": "妨害",
+  "cost": 1000
+ },
+ {
+  "id": 20,
+  "name": "挑釁",
+  "desc": "引诱敌人。",
+  "effects": [
+   "特殊效果(8)（0.3 秒）、敌军限制行动、敌军引诱"
+  ],
+  "raw": [
+   {
+    "type": 8,
+    "duration": 300,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 13,
+    "duration": 0,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 12,
+    "duration": 0,
+    "flag": 2,
+    "value": 0
+   }
+  ],
+  "system": "妨害",
+  "cost": 1000
+ },
+ {
+  "id": 21,
+  "name": "煽动",
+  "desc": "将攻击中敌人的强化效果无效化。",
+  "effects": [
+   "特殊效果(24) 值2"
+  ],
+  "raw": [
+   {
+    "type": 24,
+    "duration": 0,
+    "flag": 2,
+    "value": 2
+   }
+  ],
+  "system": "妨害",
+  "cost": 1000
+ },
+ {
+  "id": 22,
+  "name": "離间",
+  "desc": "使前方敌人内哄。",
+  "effects": [
+   "特殊效果(27)（0.3 秒）"
+  ],
+  "raw": [
+   {
+    "type": 27,
+    "duration": 300,
+    "flag": 2,
+    "value": 0
+   }
+  ],
+  "system": "妨害",
+  "cost": 2000
+ },
+ {
+  "id": 23,
+  "name": "瓦解气势",
+  "desc": "弱化前方敌人的攻击。",
+  "effects": [
+   "敌军混战攻击 -25%（1 秒）、敌军射击攻击 -25%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 3,
+    "duration": 1000,
+    "flag": 2,
+    "value": 25
+   },
+   {
+    "type": 5,
+    "duration": 1000,
+    "flag": 2,
+    "value": 25
+   }
+  ],
+  "system": "妨害",
+  "cost": 1000
+ },
+ {
+  "id": 24,
+  "name": "触怒",
+  "desc": "弱化前方敌人的守备。",
+  "effects": [
+   "敌军防御力 -25%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 7,
+    "duration": 1000,
+    "flag": 2,
+    "value": 25
+   }
+  ],
+  "system": "妨害",
+  "cost": 1000
+ },
+ {
+  "id": 25,
+  "name": "诡计百出",
+  "desc": "大幅弱化前方敌人。",
+  "effects": [
+   "敌军混战攻击 -25%（1 秒）、敌军射击攻击 -25%（1 秒）、敌军防御力 -25%（1 秒）、敌军速度 -25%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 3,
+    "duration": 1000,
+    "flag": 2,
+    "value": 25
+   },
+   {
+    "type": 5,
+    "duration": 1000,
+    "flag": 2,
+    "value": 25
+   },
+   {
+    "type": 7,
+    "duration": 1000,
+    "flag": 2,
+    "value": 25
+   },
+   {
+    "type": 1,
+    "duration": 1000,
+    "flag": 2,
+    "value": 25
+   }
+  ],
+  "system": "妨害",
+  "cost": 2000
+ },
+ {
+  "id": 26,
+  "name": "叱吒",
+  "desc": "强化前方我军的攻击。",
+  "effects": [
+   "友军混战攻击 +25%（1 秒）、友军射击攻击 +25%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 1,
+    "value": 25
+   },
+   {
+    "type": 4,
+    "duration": 1000,
+    "flag": 1,
+    "value": 25
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 27,
+  "name": "激励",
+  "desc": "强化前方我军的守备。",
+  "effects": [
+   "友军防御力 +25%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 6,
+    "duration": 1000,
+    "flag": 1,
+    "value": 25
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 28,
+  "name": "怒号",
+  "desc": "将周围的混乱回复。",
+  "effects": [
+   "特殊效果(26)"
+  ],
+  "raw": [
+   {
+    "type": 26,
+    "duration": 0,
+    "flag": 1,
+    "value": 0
+   }
+  ],
+  "system": "回复",
+  "cost": 1000
+ },
+ {
+  "id": 29,
+  "name": "临战",
+  "desc": "稍加强攻击、守备、速度。",
+  "effects": [
+   "速度 +10%（2 秒）、混战攻击 +10%（2 秒）、射击攻击 +10%（2 秒）、防御力 +10%（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 0,
+    "duration": 2000,
+    "flag": 0,
+    "value": 10
+   },
+   {
+    "type": 2,
+    "duration": 2000,
+    "flag": 0,
+    "value": 10
+   },
+   {
+    "type": 4,
+    "duration": 2000,
+    "flag": 0,
+    "value": 10
+   },
+   {
+    "type": 6,
+    "duration": 2000,
+    "flag": 0,
+    "value": 10
+   }
+  ],
+  "system": "强化",
+  "cost": 500
+ },
+ {
+  "id": 30,
+  "name": "毅力",
+  "desc": "将周围的妨害效果无效化。",
+  "effects": [
+   "友军消除妨害 +2%"
+  ],
+  "raw": [
+   {
+    "type": 23,
+    "duration": 0,
+    "flag": 1,
+    "value": 2
+   }
+  ],
+  "system": "回复",
+  "cost": 1000
+ },
+ {
+  "id": 31,
+  "name": "冲锋",
+  "desc": "",
+  "effects": [
+   "常时型（无持续时间）"
+  ],
+  "raw": [],
+  "cost": 500
+ },
+ {
+  "id": 32,
+  "name": "方阵",
+  "desc": "",
+  "effects": [
+   "常时型（无持续时间）"
+  ],
+  "raw": [],
+  "cost": 500
+ },
+ {
+  "id": 33,
+  "name": "猛攻",
+  "desc": "",
+  "effects": [
+   "常时型（无持续时间）"
+  ],
+  "raw": [],
+  "cost": 500
+ },
+ {
+  "id": 34,
+  "name": "铁壁",
+  "desc": "",
+  "effects": [
+   "常时型（无持续时间）"
+  ],
+  "raw": [],
+  "cost": 500
+ },
+ {
+  "id": 35,
+  "name": "鬼谋",
+  "desc": "",
+  "effects": [
+   "常时型（无持续时间）"
+  ],
+  "raw": [],
+  "cost": 500
+ },
+ {
+  "id": 36,
+  "name": "神算",
+  "desc": "",
+  "effects": [
+   "常时型（无持续时间）"
+  ],
+  "raw": [],
+  "cost": 500
+ },
+ {
+  "id": 37,
+  "name": "马术",
+  "desc": "",
+  "effects": [
+   "常时型（无持续时间）"
+  ],
+  "raw": [],
+  "cost": 500
+ },
+ {
+  "id": 38,
+  "name": "赤备",
+  "desc": "强化装备军马时的乱战与速度。",
+  "effects": [
+   "混战攻击 +50%（2 秒）、速度 +50%（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 2000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 0,
+    "duration": 2000,
+    "flag": 0,
+    "value": 50
+   }
+  ]
+ },
+ {
+  "id": 39,
+  "name": "枪术",
+  "desc": "",
+  "effects": [
+   "常时型（无持续时间）"
+  ],
+  "raw": [],
+  "cost": 500
+ },
+ {
+  "id": 40,
+  "name": "枪弹正",
+  "desc": "强化装备铁炮时的射击与射程。",
+  "effects": [
+   "混战攻击 +50%（2 秒）、防御力 +25%（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 2000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 6,
+    "duration": 2000,
+    "flag": 0,
+    "value": 25
+   }
+  ]
+ },
+ {
+  "id": 41,
+  "name": "长射程",
+  "desc": "",
+  "effects": [
+   "常时型（无持续时间）"
+  ],
+  "raw": [],
+  "cost": 500
+ },
+ {
+  "id": 42,
+  "name": "神弹",
+  "desc": "强化铁炮装备时的射击与射程。",
+  "effects": [
+   "射击攻击 +50%（2 秒）、特殊效果(25) 值50（2 秒）、特殊效果(30)（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 4,
+    "duration": 2000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 25,
+    "duration": 2000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 30,
+    "duration": 2000,
+    "flag": 0,
+    "value": 0
+   }
+  ]
+ },
+ {
+  "id": 43,
+  "name": "公主武者",
+  "desc": "在短时间内无敌。",
+  "effects": [
+   "无敌（0.3 秒）"
+  ],
+  "raw": [
+   {
+    "type": 11,
+    "duration": 300,
+    "flag": 0,
+    "value": 0
+   }
+  ]
+ },
+ {
+  "id": 44,
+  "name": "急躁",
+  "desc": "",
+  "effects": [
+   "常时型（无持续时间）"
+  ],
+  "raw": [],
+  "cost": 500
+ },
+ {
+  "id": 45,
+  "name": "夜叉",
+  "desc": "发挥力量，强化攻击与守备。",
+  "effects": [
+   "混战攻击 +30%（1 秒）、射击攻击 +30%（1 秒）、防御力 +30%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   },
+   {
+    "type": 4,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   },
+   {
+    "type": 6,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   }
+  ]
+ },
+ {
+  "id": 46,
+  "name": "鬼",
+  "desc": "发挥力量，强化攻击与守备。",
+  "effects": [
+   "混战攻击 +50%（1 秒）、射击攻击 +50%（1 秒）、防御力 +50%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 4,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 6,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   }
+  ]
+ },
+ {
+  "id": 47,
+  "name": "抢快",
+  "desc": "",
+  "effects": [
+   "常时型（无持续时间）"
+  ],
+  "raw": [],
+  "cost": 500
+ },
+ {
+  "id": 48,
+  "name": "地黄八幡",
+  "desc": "会战开始时强化乱战与速度。",
+  "effects": [
+   "混战攻击 +50%（1 秒）、速度 +50%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 0,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   }
+  ]
+ },
+ {
+  "id": 49,
+  "name": "封杀",
+  "desc": "",
+  "effects": [
+   "常时型（无持续时间）"
+  ],
+  "raw": [],
+  "cost": 500
+ },
+ {
+  "id": 50,
+  "name": "忍者",
+  "desc": "",
+  "effects": [
+   "常时型（无持续时间）"
+  ],
+  "raw": [],
+  "cost": 500
+ },
+ {
+  "id": 51,
+  "name": "倾奇者",
+  "desc": "虽大幅强化自身但无法命令。",
+  "effects": [
+   "速度 +100%（1 秒）、混战攻击 +100%（1 秒）、防御力 +50%（1 秒）、特殊效果(8)（1 秒）、特殊效果(10)、混乱时混战攻击 +20%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 0,
+    "duration": 1000,
+    "flag": 0,
+    "value": 100
+   },
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 100
+   },
+   {
+    "type": 6,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 8,
+    "duration": 1000,
+    "flag": 0,
+    "value": 0
+   },
+   {
+    "type": 10,
+    "duration": 0,
+    "flag": 0,
+    "value": 0
+   },
+   {
+    "type": 21,
+    "duration": 1000,
+    "flag": 0,
+    "value": 20
+   }
+  ]
+ },
+ {
+  "id": 52,
+  "name": "慧眼",
+  "desc": "",
+  "effects": [
+   "常时型（无持续时间）"
+  ],
+  "raw": [],
+  "cost": 500
+ },
+ {
+  "id": 53,
+  "name": "军神",
+  "desc": "发挥力量，大幅强化自身。",
+  "effects": [
+   "混战攻击 +50%（1 秒）、射击攻击 +50%（1 秒）、混乱时混战攻击 +20%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 4,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 21,
+    "duration": 1000,
+    "flag": 0,
+    "value": 20
+   }
+  ]
+ },
+ {
+  "id": 54,
+  "name": "剑豪",
+  "desc": "发挥力量，强化乱战。",
+  "effects": [
+   "混战攻击 +100%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 100
+   }
+  ]
+ },
+ {
+  "id": 55,
+  "name": "独眼龙",
+  "desc": "发挥力量，强化攻击与速度。",
+  "effects": [
+   "速度 +30%（1 秒）、混战攻击 +30%（1 秒）、射击攻击 +30%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 0,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   },
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   },
+   {
+    "type": 4,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   }
+  ]
+ },
+ {
+  "id": 56,
+  "name": "才貌兼备",
+  "desc": "发挥力量，强化乱战与守备。",
+  "effects": [
+   "速度 +30%（1 秒）、混战攻击 +30%（1 秒）、防御力 +30%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 0,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   },
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   },
+   {
+    "type": 6,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   }
+  ]
+ },
+ {
+  "id": 57,
+  "name": "西国无双",
+  "desc": "发挥力量，强化乱战与守备。",
+  "effects": [
+   "速度 +30%（1 秒）、混战攻击 +30%（1 秒）、防御力 +30%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 0,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   },
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   },
+   {
+    "type": 6,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   }
+  ]
+ },
+ {
+  "id": 58,
+  "name": "七难八苦",
+  "desc": "虽然守备下降但攻击大幅上升。",
+  "effects": [
+   "混战攻击 +75%（1 秒）、射击攻击 +75%（1 秒）、防御力 -30%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 75
+   },
+   {
+    "type": 4,
+    "duration": 1000,
+    "flag": 0,
+    "value": 75
+   },
+   {
+    "type": 7,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   }
+  ]
+ },
+ {
+  "id": 59,
+  "name": "奋不顾身",
+  "desc": "虽然守备下降但攻击大幅上升。",
+  "effects": [
+   "混战攻击 +75%（1 秒）、射击攻击 +75%（1 秒）、防御力 -30%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 75
+   },
+   {
+    "type": 4,
+    "duration": 1000,
+    "flag": 0,
+    "value": 75
+   },
+   {
+    "type": 7,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   }
+  ]
+ },
+ {
+  "id": 60,
+  "name": "风林火山",
+  "desc": "发挥力量，大幅强化自身。",
+  "effects": [
+   "友军速度 +25%（1 秒）、友军混战攻击 +25%（1 秒）、友军射击攻击 +25%（1 秒）、友军防御力 +25%（1 秒）、特殊效果(26)"
+  ],
+  "raw": [
+   {
+    "type": 0,
+    "duration": 1000,
+    "flag": 1,
+    "value": 25
+   },
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 1,
+    "value": 25
+   },
+   {
+    "type": 4,
+    "duration": 1000,
+    "flag": 1,
+    "value": 25
+   },
+   {
+    "type": 6,
+    "duration": 1000,
+    "flag": 1,
+    "value": 25
+   },
+   {
+    "type": 26,
+    "duration": 0,
+    "flag": 1,
+    "value": 0
+   }
+  ]
+ },
+ {
+  "id": 61,
+  "name": "真武士",
+  "desc": "发挥力量，大幅强化守备。",
+  "effects": [
+   "防御力 +50%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 6,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   }
+  ]
+ },
+ {
+  "id": 62,
+  "name": "一之太刀",
+  "desc": "在乱战中以高确率使敌方混乱。",
+  "effects": [
+   "混乱时混战攻击 +100%（0.3 秒）"
+  ],
+  "raw": [
+   {
+    "type": 21,
+    "duration": 300,
+    "flag": 0,
+    "value": 100
+   }
+  ],
+  "system": "强化",
+  "cost": 1500
+ },
+ {
+  "id": 63,
+  "name": "赤手夺刃",
+  "desc": "在乱战中以高确率使敌方混乱。",
+  "effects": [
+   "混乱时混战攻击 +100%（0.3 秒）"
+  ],
+  "raw": [
+   {
+    "type": 21,
+    "duration": 300,
+    "flag": 0,
+    "value": 100
+   }
+  ],
+  "system": "强化",
+  "cost": 1500
+ },
+ {
+  "id": 64,
+  "name": "神祕之歌",
+  "desc": "回复混乱，强化我军部队。",
+  "effects": [
+   "特殊效果(26)、友军速度 +25%（1 秒）、友军混战攻击 +25%（1 秒）、友军射击攻击 +25%（1 秒）、友军防御力 +25%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 26,
+    "duration": 0,
+    "flag": 1,
+    "value": 0
+   },
+   {
+    "type": 0,
+    "duration": 1000,
+    "flag": 1,
+    "value": 25
+   },
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 1,
+    "value": 25
+   },
+   {
+    "type": 4,
+    "duration": 1000,
+    "flag": 1,
+    "value": 25
+   },
+   {
+    "type": 6,
+    "duration": 1000,
+    "flag": 1,
+    "value": 25
+   }
+  ],
+  "system": "回复",
+  "cost": 2000
+ },
+ {
+  "id": 65,
+  "name": "谋神",
+  "desc": "发挥力量，使敌方大幅弱化。",
+  "effects": [
+   "特殊效果(8)（0.3 秒）、特殊效果(10)、敌军防御力 -50%（0.3 秒）、特殊效果(27)（0.3 秒）"
+  ],
+  "raw": [
+   {
+    "type": 8,
+    "duration": 300,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 10,
+    "duration": 0,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 7,
+    "duration": 300,
+    "flag": 2,
+    "value": 50
+   },
+   {
+    "type": 27,
+    "duration": 300,
+    "flag": 2,
+    "value": 0
+   }
+  ]
+ },
+ {
+  "id": 66,
+  "name": "自军强化",
+  "desc": "强化攻击与守备。",
+  "effects": [
+   "混战攻击 +30%（1 秒）、射击攻击 +30%（1 秒）、防御力 +30%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   },
+   {
+    "type": 4,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   },
+   {
+    "type": 6,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   }
+  ],
+  "cost": 500
+ },
+ {
+  "id": 67,
+  "name": "敌军强化",
+  "desc": "强化攻击与守备。",
+  "effects": [
+   "混战攻击 +30%（1 秒）、射击攻击 +30%（1 秒）、防御力 +30%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   },
+   {
+    "type": 4,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   },
+   {
+    "type": 6,
+    "duration": 1000,
+    "flag": 0,
+    "value": 30
+   }
+  ],
+  "cost": 500
+ },
+ {
+  "id": 68,
+  "name": "突击",
+  "desc": "以军马突击，偶尔造成混乱。",
+  "effects": [
+   "混战攻击 +15%（0.3 秒）、特殊效果(8)（0.3 秒）、特殊效果(9)（0.3 秒）、引诱、突击（0.3 秒）、特殊效果(20)（0.3 秒）、混乱时混战攻击 +30%（0.3 秒）、速度 +100%（0.3 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 300,
+    "flag": 0,
+    "value": 15
+   },
+   {
+    "type": 8,
+    "duration": 300,
+    "flag": 0,
+    "value": 0
+   },
+   {
+    "type": 9,
+    "duration": 300,
+    "flag": 0,
+    "value": 0
+   },
+   {
+    "type": 12,
+    "duration": 0,
+    "flag": 0,
+    "value": 0
+   },
+   {
+    "type": 14,
+    "duration": 300,
+    "flag": 0,
+    "value": 0
+   },
+   {
+    "type": 20,
+    "duration": 300,
+    "flag": 0,
+    "value": 0
+   },
+   {
+    "type": 21,
+    "duration": 300,
+    "flag": 0,
+    "value": 30
+   },
+   {
+    "type": 0,
+    "duration": 300,
+    "flag": 0,
+    "value": 100
+   }
+  ],
+  "system": "突击",
+  "cost": 1000
+ },
+ {
+  "id": 69,
+  "name": "齐射",
+  "desc": "以铁炮射击，偶尔造成混乱。",
+  "effects": [
+   "射击攻击 +15%（0.6 秒）、特殊效果(8)（0.6 秒）、引诱、齐射（0.2 秒）、三段射击（0.6 秒）、混乱强化 +30%（0.6 秒）、齐射（0.6 秒）"
+  ],
+  "raw": [
+   {
+    "type": 4,
+    "duration": 600,
+    "flag": 0,
+    "value": 15
+   },
+   {
+    "type": 8,
+    "duration": 600,
+    "flag": 0,
+    "value": 0
+   },
+   {
+    "type": 12,
+    "duration": 0,
+    "flag": 0,
+    "value": 0
+   },
+   {
+    "type": 15,
+    "duration": 200,
+    "flag": 0,
+    "value": 0
+   },
+   {
+    "type": 19,
+    "duration": 600,
+    "flag": 0,
+    "value": 0
+   },
+   {
+    "type": 22,
+    "duration": 600,
+    "flag": 0,
+    "value": 30
+   },
+   {
+    "type": 15,
+    "duration": 600,
+    "flag": 0,
+    "value": 0
+   }
+  ],
+  "system": "齐射",
+  "cost": 1000
+ },
+ {
+  "id": 70,
+  "name": "瞄準射击",
+  "desc": "短暂的时间内，射击大幅强化。",
+  "effects": [
+   "射击攻击 +200%（0.3 秒）、特殊效果(25) 值50（0.3 秒）、特殊效果(30)（0.3 秒）"
+  ],
+  "raw": [
+   {
+    "type": 4,
+    "duration": 300,
+    "flag": 0,
+    "value": 200
+   },
+   {
+    "type": 25,
+    "duration": 300,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 30,
+    "duration": 300,
+    "flag": 0,
+    "value": 0
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 71,
+  "name": "瓶割",
+  "desc": "消除妨害效果，大幅强化乱战。",
+  "effects": [
+   "混战攻击 +200%（0.3 秒）、消除妨害 +5%、特殊效果(29)（0.3 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 300,
+    "flag": 0,
+    "value": 200
+   },
+   {
+    "type": 23,
+    "duration": 0,
+    "flag": 0,
+    "value": 5
+   },
+   {
+    "type": 29,
+    "duration": 300,
+    "flag": 0,
+    "value": 0
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 72,
+  "name": "千成瓢箪",
+  "desc": "强化乱战与速度，破坏栅栏。",
+  "effects": [
+   "友军速度 +25%（1 秒）、友军混战攻击 +25%（1 秒）、特殊效果(29)（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 0,
+    "duration": 1000,
+    "flag": 1,
+    "value": 25
+   },
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 1,
+    "value": 25
+   },
+   {
+    "type": 29,
+    "duration": 1000,
+    "flag": 1,
+    "value": 0
+   }
+  ],
+  "system": "强化",
+  "cost": 2000
+ },
+ {
+  "id": 73,
+  "name": "枪之又左",
+  "desc": "强化自身的乱战、守备、速度。",
+  "effects": [
+   "速度 +25%（2 秒）、混战攻击 +50%（2 秒）、防御力 +25%（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 0,
+    "duration": 2000,
+    "flag": 0,
+    "value": 25
+   },
+   {
+    "type": 2,
+    "duration": 2000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 6,
+    "duration": 2000,
+    "flag": 0,
+    "value": 25
+   }
+  ],
+  "system": "强化",
+  "cost": 1500
+ },
+ {
+  "id": 74,
+  "name": "表里比兴",
+  "desc": "使前方敌人内哄。",
+  "effects": [
+   "敌军引诱、特殊效果(10)、特殊效果(8)（0.3 秒）、特殊效果(27)（0.3 秒）"
+  ],
+  "raw": [
+   {
+    "type": 12,
+    "duration": 0,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 10,
+    "duration": 0,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 8,
+    "duration": 300,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 27,
+    "duration": 300,
+    "flag": 2,
+    "value": 0
+   }
+  ],
+  "system": "妨害",
+  "cost": 2000
+ },
+ {
+  "id": 75,
+  "name": "六文钱",
+  "desc": "虽然守备下降但攻击大幅强化。",
+  "effects": [
+   "混战攻击 +100%（1 秒）、射击攻击 +100%（1 秒）、防御力 -25%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 100
+   },
+   {
+    "type": 4,
+    "duration": 1000,
+    "flag": 0,
+    "value": 100
+   },
+   {
+    "type": 7,
+    "duration": 1000,
+    "flag": 0,
+    "value": 25
+   }
+  ],
+  "system": "强化",
+  "cost": 1500
+ },
+ {
+  "id": 76,
+  "name": "空蝉",
+  "desc": "使敌方变更目标并降低守备。",
+  "effects": [
+   "特殊效果(8)（0.3 秒）、特殊效果(10)、敌军防御力 -25%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 8,
+    "duration": 300,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 10,
+    "duration": 0,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 7,
+    "duration": 1000,
+    "flag": 2,
+    "value": 25
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 77,
+  "name": "蜻蛉切",
+  "desc": "于短暂时间内，强化乱战、守备。",
+  "effects": [
+   "防御力 +250%（0.3 秒）、混战攻击 +200%（0.3 秒）"
+  ],
+  "raw": [
+   {
+    "type": 6,
+    "duration": 300,
+    "flag": 0,
+    "value": 250
+   },
+   {
+    "type": 2,
+    "duration": 300,
+    "flag": 0,
+    "value": 200
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 78,
+  "name": "赤鬼",
+  "desc": "于短暂时间内，强化乱战、速度。",
+  "effects": [
+   "速度 +100%（0.3 秒）、混战攻击 +250%（0.3 秒）"
+  ],
+  "raw": [
+   {
+    "type": 0,
+    "duration": 300,
+    "flag": 0,
+    "value": 100
+   },
+   {
+    "type": 2,
+    "duration": 300,
+    "flag": 0,
+    "value": 250
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 79,
+  "name": "七本枪",
+  "desc": "长时间强化攻击与速度。",
+  "effects": [
+   "混战攻击 +25%（4 秒）、射击攻击 +25%（4 秒）、速度 +25%（4 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 4000,
+    "flag": 0,
+    "value": 25
+   },
+   {
+    "type": 4,
+    "duration": 4000,
+    "flag": 0,
+    "value": 25
+   },
+   {
+    "type": 0,
+    "duration": 4000,
+    "flag": 0,
+    "value": 25
+   }
+  ],
+  "system": "强化",
+  "cost": 1500
+ },
+ {
+  "id": 80,
+  "name": "先悬之众",
+  "desc": "长时间强化守备与速度。",
+  "effects": [
+   "速度 +25%（4 秒）、防御力 +25%（4 秒）"
+  ],
+  "raw": [
+   {
+    "type": 0,
+    "duration": 4000,
+    "flag": 0,
+    "value": 25
+   },
+   {
+    "type": 6,
+    "duration": 4000,
+    "flag": 0,
+    "value": 25
+   }
+  ],
+  "system": "强化",
+  "cost": 1500
+ },
+ {
+  "id": 81,
+  "name": "死兵",
+  "desc": "虽然守备下降但攻击大幅上升。",
+  "effects": [
+   "混战攻击 +100%（1 秒）、射击攻击 +100%（1 秒）、防御力 -25%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 100
+   },
+   {
+    "type": 4,
+    "duration": 1000,
+    "flag": 0,
+    "value": 100
+   },
+   {
+    "type": 7,
+    "duration": 1000,
+    "flag": 0,
+    "value": 25
+   }
+  ],
+  "system": "强化",
+  "cost": 1500
+ },
+ {
+  "id": 82,
+  "name": "猎虎",
+  "desc": "引诱敌人，并强化自身。",
+  "effects": [
+   "特殊效果(8)（0.3 秒）、敌军限制行动、混战攻击 +50%（1 秒）、防御力 +50%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 8,
+    "duration": 300,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 13,
+    "duration": 0,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 6,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 83,
+  "name": "镇西一",
+  "desc": "短暂时间内大幅强化乱战、守备。",
+  "effects": [
+   "防御力 +100%（0.3 秒）、混战攻击 +250%（0.3 秒）"
+  ],
+  "raw": [
+   {
+    "type": 6,
+    "duration": 300,
+    "flag": 0,
+    "value": 100
+   },
+   {
+    "type": 2,
+    "duration": 300,
+    "flag": 0,
+    "value": 250
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 84,
+  "name": "今孔明",
+  "desc": "弱化敌方攻击，封锁其动作。",
+  "effects": [
+   "特殊效果(8)（0.3 秒）、敌军引诱、敌军混战攻击 -25%（2 秒）、敌军射击攻击 -25%（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 8,
+    "duration": 300,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 12,
+    "duration": 0,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 3,
+    "duration": 2000,
+    "flag": 2,
+    "value": 25
+   },
+   {
+    "type": 5,
+    "duration": 2000,
+    "flag": 2,
+    "value": 25
+   }
+  ],
+  "system": "妨害",
+  "cost": 1500
+ },
+ {
+  "id": 85,
+  "name": "今张良",
+  "desc": "弱化敌方防御，封锁其动作。",
+  "effects": [
+   "特殊效果(8)（0.3 秒）、敌军引诱、敌军防御力 -25%（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 8,
+    "duration": 300,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 12,
+    "duration": 0,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 7,
+    "duration": 2000,
+    "flag": 2,
+    "value": 25
+   }
+  ],
+  "system": "妨害",
+  "cost": 1500
+ },
+ {
+  "id": 86,
+  "name": "三日月",
+  "desc": "虽然守备下降但攻击大幅上升。",
+  "effects": [
+   "混战攻击 +100%（1 秒）、射击攻击 +100%（1 秒）、防御力 -25%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 100
+   },
+   {
+    "type": 4,
+    "duration": 1000,
+    "flag": 0,
+    "value": 100
+   },
+   {
+    "type": 7,
+    "duration": 1000,
+    "flag": 0,
+    "value": 25
+   }
+  ],
+  "system": "强化",
+  "cost": 1500
+ },
+ {
+  "id": 87,
+  "name": "五色备",
+  "desc": "强化自军部队的能力。",
+  "effects": [
+   "友军混战攻击 +25%（2 秒）、友军射击攻击 +25%（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 2000,
+    "flag": 1,
+    "value": 25
+   },
+   {
+    "type": 4,
+    "duration": 2000,
+    "flag": 1,
+    "value": 25
+   }
+  ],
+  "system": "强化",
+  "cost": 2000
+ },
+ {
+  "id": 88,
+  "name": "伊达者",
+  "desc": "在攻击中偶尔使敌方混乱。",
+  "effects": [
+   "混战攻击 +25%（2 秒）、射击攻击 +25%（2 秒）、混乱时混战攻击 +20%（2 秒）、混乱强化 +20%（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 2000,
+    "flag": 0,
+    "value": 25
+   },
+   {
+    "type": 4,
+    "duration": 2000,
+    "flag": 0,
+    "value": 25
+   },
+   {
+    "type": 21,
+    "duration": 2000,
+    "flag": 0,
+    "value": 20
+   },
+   {
+    "type": 22,
+    "duration": 2000,
+    "flag": 0,
+    "value": 20
+   }
+  ],
+  "system": "强化",
+  "cost": 1500
+ },
+ {
+  "id": 89,
+  "name": "肥前之熊",
+  "desc": "强化攻击，破坏栅栏。",
+  "effects": [
+   "友军混战攻击 +25%（2 秒）、友军射击攻击 +25%（2 秒）、特殊效果(29)（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 2000,
+    "flag": 1,
+    "value": 25
+   },
+   {
+    "type": 4,
+    "duration": 2000,
+    "flag": 1,
+    "value": 25
+   },
+   {
+    "type": 29,
+    "duration": 2000,
+    "flag": 0,
+    "value": 0
+   }
+  ],
+  "system": "强化",
+  "cost": 1500
+ },
+ {
+  "id": 90,
+  "name": "坂东太郎",
+  "desc": "阻止敌方动作，强化乱战。",
+  "effects": [
+   "防御力 +50%（2 秒）、混战攻击 +25%（2 秒）、特殊效果(8)（0.3 秒）、敌军引诱"
+  ],
+  "raw": [
+   {
+    "type": 6,
+    "duration": 2000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 2,
+    "duration": 2000,
+    "flag": 0,
+    "value": 25
+   },
+   {
+    "type": 8,
+    "duration": 300,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 12,
+    "duration": 0,
+    "flag": 2,
+    "value": 0
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 91,
+  "name": "鬼小岛",
+  "desc": "引诱敌人，并强化自身。",
+  "effects": [
+   "特殊效果(8)（0.3 秒）、敌军限制行动、混战攻击 +50%（1 秒）、防御力 +50%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 8,
+    "duration": 300,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 13,
+    "duration": 0,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 6,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 92,
+  "name": "笹之才藏",
+  "desc": "在乱战中偶尔使敌方混乱。",
+  "effects": [
+   "混战攻击 +50%（2 秒）、混乱时混战攻击 +15%（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 2000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 21,
+    "duration": 2000,
+    "flag": 0,
+    "value": 15
+   }
+  ],
+  "system": "强化",
+  "cost": 1500
+ },
+ {
+  "id": 93,
+  "name": "仁王门",
+  "desc": "虽然速度下降但守备大幅上升。",
+  "effects": [
+   "防御力 +100%（2 秒）、速度 -50%（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 6,
+    "duration": 2000,
+    "flag": 0,
+    "value": 100
+   },
+   {
+    "type": 1,
+    "duration": 2000,
+    "flag": 0,
+    "value": 50
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 94,
+  "name": "三支箭",
+  "desc": "在射击中偶尔使敌方混乱。",
+  "effects": [
+   "射击攻击 +25%（2 秒）、混乱强化 +15%（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 4,
+    "duration": 2000,
+    "flag": 0,
+    "value": 25
+   },
+   {
+    "type": 22,
+    "duration": 2000,
+    "flag": 0,
+    "value": 15
+   }
+  ],
+  "system": "强化",
+  "cost": 1500
+ },
+ {
+  "id": 95,
+  "name": "老练",
+  "desc": "回复混乱，强化自身。",
+  "effects": [
+   "特殊效果(26)、混战攻击 +25%（1 秒）、射击攻击 +25%（1 秒）、防御力 +25%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 26,
+    "duration": 0,
+    "flag": 0,
+    "value": 0
+   },
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 25
+   },
+   {
+    "type": 4,
+    "duration": 1000,
+    "flag": 0,
+    "value": 25
+   },
+   {
+    "type": 6,
+    "duration": 1000,
+    "flag": 0,
+    "value": 25
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 96,
+  "name": "黑田武士",
+  "desc": "在乱战中偶尔使敌方混乱。",
+  "effects": [
+   "混战攻击 +50%（2 秒）、混乱时混战攻击 +15%（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 2000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 21,
+    "duration": 2000,
+    "flag": 0,
+    "value": 15
+   }
+  ],
+  "system": "强化",
+  "cost": 1500
+ },
+ {
+  "id": 97,
+  "name": "全红之枪",
+  "desc": "引诱敌人，并强化自身。",
+  "effects": [
+   "特殊效果(8)（0.3 秒）、敌军限制行动、混战攻击 +50%（1 秒）、防御力 +50%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 8,
+    "duration": 300,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 13,
+    "duration": 0,
+    "flag": 2,
+    "value": 0
+   },
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 6,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   }
+  ],
+  "system": "强化",
+  "cost": 1000
+ },
+ {
+  "id": 98,
+  "name": "虎",
+  "desc": "发挥力量，强化攻击与守备。",
+  "effects": [
+   "混战攻击 +50%（1 秒）、射击攻击 +50%（1 秒）、防御力 +50%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 4,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 6,
+    "duration": 1000,
+    "flag": 0,
+    "value": 50
+   }
+  ],
+  "cost": 100
+ },
+ {
+  "id": 99,
+  "name": "上忍",
+  "desc": "发挥力量，强化守备与速度。",
+  "effects": [
+   "速度 +50%（2 秒）、防御力 +25%（2 秒）"
+  ],
+  "raw": [
+   {
+    "type": 0,
+    "duration": 2000,
+    "flag": 0,
+    "value": 50
+   },
+   {
+    "type": 6,
+    "duration": 2000,
+    "flag": 0,
+    "value": 25
+   }
+  ],
+  "cost": 105
+ },
+ {
+  "id": 100,
+  "name": "倾城",
+  "desc": "使敌方守备大幅下降。",
+  "effects": [
+   "敌军防御力 -50%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 7,
+    "duration": 1000,
+    "flag": 2,
+    "value": 50
+   }
+  ],
+  "cost": 108
+ },
+ {
+  "id": 101,
+  "name": "下剋上",
+  "desc": "发挥力量，大幅强化自身。",
+  "effects": [
+   "混战攻击 +100%（1 秒）、射击攻击 +100%（1 秒）、防御力 +25%（1 秒）"
+  ],
+  "raw": [
+   {
+    "type": 2,
+    "duration": 1000,
+    "flag": 0,
+    "value": 100
+   },
+   {
+    "type": 4,
+    "duration": 1000,
+    "flag": 0,
+    "value": 100
+   },
+   {
+    "type": 6,
+    "duration": 1000,
+    "flag": 0,
+    "value": 25
+   }
+  ],
+  "cost": 109
+ },
+ {
+  "id": 102,
+  "name": "",
+  "desc": "",
+  "effects": [
+   "常时型（无持续时间）"
+  ],
+  "raw": []
+ }
+]

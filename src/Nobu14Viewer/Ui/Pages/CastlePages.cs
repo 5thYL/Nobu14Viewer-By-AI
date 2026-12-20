@@ -1,0 +1,190 @@
+﻿using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Nobu14Viewer.Core;
+using Nobu14Viewer.Data;
+
+namespace Nobu14Viewer.Ui.Pages
+{
+    // ============================== 城池列表 ==============================
+    public sealed class CastleListPage : PageBase
+    {
+        readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Star);
+        readonly TextBlock _count = PageKit.Count();
+        readonly Border _scope = Kit.Pill(""), _src = Kit.Pill("");
+        public readonly Table Table;
+
+        public CastleListPage(IShell shell) : base(shell)
+        {
+            Table = new Table(new List<Col>
+            {
+                Rows.C("name", "城池", 150, CellKind.Name, TextAlignment.Left),
+                Rows.C("kind", "种类", 84),
+                Rows.C("n", "武将", 84, num: true),
+                Rows.C("pop", "人口", 104, num: true),
+                Rows.C("troops", "兵力", 96, num: true),
+                Rows.C("role", "定位", 190, CellKind.Role),
+                Rows.C("levy", "最大领民兵", 120, num: true),
+                Rows.C("standing", "最大常备兵", 120, num: true),
+                Rows.C("cur", "当前兵数", 104, num: true),
+                Rows.C("loyal", "民忠", 80, num: true),
+            }) { EmptyText = "当前势力没有城池" };
+            Table.Activated += r => { if (r.Tag is Castle c) Shell.ShowCastle(c); };
+            Table.RoleClicked += (r, role) =>
+            {
+                if (!(r.Tag is Castle c)) return;
+                var msg = St.SetRole(c, role);
+                if (msg == null) return;
+                Shell.Status(msg);
+                Shell.RolesChanged();
+            };
+            Table.Status += Shell.Status;
+            _root.Children.Add(PageKit.Head(Kit.H1("城池"), _count, _scope, _src).At(0));
+            _root.Children.Add(Table.At(1));
+        }
+
+        public override FrameworkElement View => _root;
+        public override string Hint => "双击看城内武将 · 点「定位」直接设前线 / 后方（立即保存）· 武将数量只算已登场";
+        public override IEnumerable<Table> Tables { get { yield return Table; } }
+        public override void FocusMain() => Table.FocusSelectedOrList();
+
+        public static Row CastleRow(Store st, Castle c)
+        {
+            var role = st.RoleOf(c);
+            return new Row
+            {
+                Id = c.Id, Tag = c, Role = role, Style = role,
+                T = new[] { c.Name, c.Kind, c.NOfficers.ToString(), c.Population.ToString(), c.Troops.ToString(), Store.RoleText(role),
+                            c.MaxLevy.ToString(), c.MaxStanding.ToString(), c.CurrentSoldiers.ToString(), c.Loyalty.ToString() },
+            };
+        }
+
+        public override void Render(PageState s)
+        {
+            var list = St.CastlesInScope();
+            Table.SetRows(list.Select(c => CastleRow(St, c)));
+            _count.Text = list.Count + " 座";
+            ((TextBlock)_scope.Child).Text = "当前势力：" + St.ScopeLabel;
+            bool snap = St.Source?.IsSnapshot ?? false;
+            ((TextBlock)_src.Child).Text = snap ? "游戏快照" : "实时内存数据";
+            _src.Background = snap ? Kit.B("Bg3") : new SolidColorBrush(Color.FromRgb(0x1D, 0x2A, 0x1A));
+            ((TextBlock)_src.Child).Foreground = snap ? Kit.B("Muted") : new SolidColorBrush(Color.FromRgb(0xA7, 0xCF, 0x93));
+        }
+
+        /// <summary>角色变了：原地更新行（保留选中与排序）。</summary>
+        public void SyncRoles()
+        {
+            foreach (var r in Table.Rows)
+                if (r.Tag is Castle c)
+                {
+                    var role = St.RoleOf(c);
+                    r.Role = role; r.Style = role;
+                    r.T[5] = Store.RoleText(role);
+                }
+        }
+    }
+
+    // ============================== 城池详情 ==============================
+    public sealed class CastleDetailPage : PageBase
+    {
+        readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto);
+        readonly PageKit.PageScroll _scroll;
+        readonly TextBlock _title = Kit.H1("");
+        readonly Border _kind = Kit.Pill("");
+        readonly TextBlock _sub = Kit.Txt("", 13, "Muted");
+        readonly ContentControl _tiles = new ContentControl();
+        readonly Button _bFront, _bNone, _bRear;
+        public readonly Table Table;
+        Castle _cur;
+
+        public CastleDetailPage(IShell shell) : base(shell)
+        {
+            _title.FontFamily = Kit.GameFont; _title.FontSize = 24; _title.Foreground = Kit.B("Gold");
+            _bFront = Kit.Btn("前线", () => SetRole("front"), "Btn.Small", "设为前线（立即保存）");
+            _bNone = Kit.Btn("未标", () => SetRole(null), "Btn.Small", "取消前线 / 后方");
+            _bRear = Kit.Btn("后方", () => SetRole("rear"), "Btn.Small", "设为后方（立即保存）");
+            var seg = Kit.Row(4, _bFront, _bNone, _bRear);
+
+            var head = Kit.Cols(Kit.Star, Kit.Auto);
+            var left = new StackPanel();
+            left.Children.Add(Kit.Row(12, _title, _kind));
+            _sub.Margin = new Thickness(0, 6, 0, 0);
+            _sub.TextWrapping = TextWrapping.Wrap;
+            left.Children.Add(_sub);
+            head.Children.Add(left.At(0, 0));
+            head.Children.Add(seg.At(0, 1));
+            head.Margin = new Thickness(0, 0, 0, 12);
+            _tiles.Margin = new Thickness(0, 0, -10, 14);
+
+            Table = new Table(Rows.ListCols(St)) { Universe = St.FilterUniverse, EmptyText = "这座城里没有武将", FitAll = true };
+            Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
+            Table.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
+            Table.Status += Shell.Status;
+            _root.Children.Add(head.At(0));
+            _root.Children.Add(_tiles.At(1));
+            _root.Children.Add(Table.At(2));
+            _scroll = new PageKit.PageScroll(_root);
+        }
+
+        public override FrameworkElement View => _scroll;
+        public override string Hint => "双击武将看详情 · 右上角可直接改定位";
+        public override IEnumerable<Table> Tables { get { yield return Table; } }
+        public override List<string> Crumbs(PageState s) => new List<string> { s.Castle?.Name ?? "" };
+        public override void FocusMain() => Table.FocusSelectedOrList();
+
+        void SetRole(string role)
+        {
+            if (_cur == null) return;
+            var msg = St.SetRole(_cur, role);
+            if (msg == null) return;
+            Shell.Status(msg);
+            Shell.RolesChanged();
+        }
+
+        public void SyncRole()
+        {
+            if (_cur == null) return;
+            var role = St.RoleOf(_cur);
+            void Look(Button b, bool on, string bg, string fg)
+            {
+                b.Background = on ? Kit.B(bg) : Kit.B("Bg3");
+                b.Foreground = on ? Kit.B(fg) : Kit.B("Muted");
+                b.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
+            }
+            Look(_bFront, role == "front", "HeadA", "Gold");
+            Look(_bNone, role == null, "Bg4", "Fg");
+            Look(_bRear, role == "rear", "RearBgA", "RearFg");
+            _sub.Text = SubText(_cur);
+        }
+
+        string SubText(Castle c)
+        {
+            int present = c.NOfficers, hidden = c.Officers.Count(i => St.ByIdx.ContainsKey(i)) - present;
+            var t = $"已登场武将 {present} 人";
+            if (hidden > 0) t += $"　·　未登场 {hidden} 人";
+            return t + $"　·　{Store.RoleText(St.RoleOf(c))}";
+        }
+
+        public override void Render(PageState s)
+        {
+            var c = s.Castle;
+            if (c == null) return;
+            _cur = c;
+            _scroll.TopIfNew(c.Idx);
+            _title.Text = c.Name;
+            ((TextBlock)_kind.Child).Text = c.Kind;
+            _tiles.Content = PageKit.Tiles(6,
+                PageKit.NumTile("人口", c.Population.ToString("N0")),
+                PageKit.NumTile("兵力", c.Troops.ToString("N0"), "Gold"),
+                PageKit.NumTile("最大领民兵", c.MaxLevy.ToString("N0")),
+                PageKit.NumTile("最大常备兵", c.MaxStanding.ToString("N0")),
+                PageKit.NumTile("民忠", c.Loyalty.ToString()),
+                PageKit.NumTile("当前兵数", c.CurrentSoldiers.ToString("N0")));
+            SyncRole();
+            var offs = c.Officers.Where(i => St.ByIdx.ContainsKey(i)).Select(i => St.ByIdx[i]).ToList();
+            Table.SetRows(offs.Select(o => Rows.Officer(St, o, "o" + o.Addr, true)));
+        }
+    }
+}

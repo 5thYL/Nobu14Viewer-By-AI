@@ -1,0 +1,536 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using Nobu14Viewer.Data;
+using Nobu14Viewer.Infra;
+
+namespace Nobu14Viewer.Core
+{
+    /// <summary>
+    /// 配队（存档 squads[]）：固定 id，供部署引用。
+    /// 当前阵容 ≤3（现在实际出征）· 目标阵容 ≤3（最优组合）· 候补（不限）。
+    /// 实际部署只认「当前 + 候补」（随配队整队部署）；目标只是规划，人可能还在别处练级，不进部署 / 调度。
+    /// 规则：一个人只能在一个配队的当前里；在当前里就不能再作为散将（见 Store.CheckJoin / CheckLoose）。
+    /// </summary>
+    public sealed class Squad
+    {
+        public const int MaxLineup = 3;
+        public readonly JObj Raw;
+        public readonly List<int> Current, Target, Bench;
+
+        public Squad(JObj raw)
+        {
+            Raw = raw ?? new JObj();
+            Current = Store.Ints(Raw.Arr("current"));
+            Target = Store.Ints(Raw.Arr("target"));
+            Bench = Store.Ints(Raw.Arr("bench"));
+        }
+
+        public static Squad New(string id, string name)
+        {
+            var o = new JObj();
+            o["id"] = id; o["name"] = name;
+            return new Squad(o);
+        }
+
+        public string Id { get => Raw.Str("id"); set => Raw["id"] = value; }
+        public string Name { get => Raw.Str("name"); set => Raw["name"] = value; }
+
+        public List<int> Lineup(string which) => which == "target" ? Target : which == "bench" ? Bench : Current;
+        public static string LineupText(string which) => which == "target" ? "目标阵容" : which == "bench" ? "候补" : "当前阵容";
+
+        /// <summary>目标里有、当前还没有的人。</summary>
+        public List<int> TargetPending() => Target.Where(x => !Current.Contains(x)).ToList();
+        public IEnumerable<int> All() => Current.Concat(Target).Concat(Bench).Distinct();
+        /// <summary>配队部署到城时一起去的人：当前 + 候补（不含只在目标里的人）。</summary>
+        public IEnumerable<int> Deployed() => Current.Concat(Bench).Distinct();
+
+        public JObj ToJson()
+        {
+            Raw["current"] = Current.Select(x => (object)(long)x).ToList();
+            Raw["target"] = Target.Select(x => (object)(long)x).ToList();
+            Raw["bench"] = Bench.Select(x => (object)(long)x).ToList();
+            return Raw;
+        }
+    }
+
+    /// <summary>一座城的部署计划（存档 deploy_plan["城序号"]）：挂哪些配队 + 哪些散将。</summary>
+    public sealed class CastlePlan
+    {
+        public readonly List<string> Squads = new List<string>();
+        public readonly List<int> Loose = new List<int>();
+        public bool IsEmpty => Squads.Count == 0 && Loose.Count == 0;
+    }
+
+    public enum ReconKind { Ok, Moving, Off, Missing, Extra, Conflict }
+
+    /// <summary>对账结果的一条：计划 vs 游戏实际。</summary>
+    public sealed class ReconItem
+    {
+        public ReconKind Kind;
+        public int Idx;
+        public Officer O;
+        public Castle Plan, Actual;
+        public Castle Dest;          // 正在移动去的城（命令「去 X」）；没在移动 = null
+        public Squad Squad;          // null = 散将 / 计划外
+        public string Note = "";
+
+        public string OwnerText => Squad != null ? Squad.Name : Kind == ReconKind.Extra ? "（不在计划）" : "散将";
+        public string Name => O?.Name ?? ("#" + Idx);
+
+        public static string KindText(ReconKind k)
+        {
+            switch (k)
+            {
+                case ReconKind.Ok: return "已就位";
+                case ReconKind.Moving: return "调动中";
+                case ReconKind.Off: return "需调动";
+                case ReconKind.Missing: return "失踪";
+                case ReconKind.Extra: return "计划外";
+                default: return "冲突";
+            }
+        }
+        public string StatusText => KindText(Kind);
+        /// <summary>需要你处理的（会进页签计数和城池偏差数）。计划外只是提示：计划通常只写关键人物，其余守城的人不算偏差。</summary>
+        public bool IsIssue => Kind == ReconKind.Off || Kind == ReconKind.Missing || Kind == ReconKind.Conflict;
+    }
+
+    public sealed class Recon
+    {
+        public readonly List<ReconItem> Items = new List<ReconItem>();
+        /// <summary>有计划位置的武将 → 其状态（冲突者也在这里）。</summary>
+        public readonly Dictionary<int, ReconItem> Planned = new Dictionary<int, ReconItem>();
+        /// <summary>城序号 → 该城需要处理的条数。</summary>
+        public readonly Dictionary<int, int> CastleIssues = new Dictionary<int, int>();
+        public int Count(ReconKind k) => Items.Count(i => i.Kind == k);
+        public int Issues => Items.Count(i => i.IsIssue);
+    }
+
+    public sealed partial class Store
+    {
+        public List<Squad> Squads = new List<Squad>();
+        public string ActiveSquadId;
+        public Dictionary<int, CastlePlan> Plan = new Dictionary<int, CastlePlan>();
+        /// <summary>本次启动是从旧版 teams / deployments 迁移来的（还没以新格式保存过）。</summary>
+        public bool SquadsMigrated, PlanMigrated;
+
+        internal static List<int> Ints(List<object> arr)
+        {
+            var l = new List<int>();
+            foreach (var x in arr ?? new List<object>())
+            {
+                long v = Json.ToLong(x, long.MinValue);
+                if (v != long.MinValue && !l.Contains((int)v)) l.Add((int)v);
+            }
+            return l;
+        }
+
+        // ======================= 读取 / 迁移 =======================
+        void LoadSquads(JObj d)
+        {
+            Squads = new List<Squad>();
+            SquadsMigrated = false;
+            if (d.Arr("squads") is List<object> arr)
+            {
+                foreach (var o in arr.OfType<JObj>()) Squads.Add(new Squad(o));
+            }
+            else
+            {
+                // 旧版 teams：成员全部进候补（当前 / 目标留空，由你自己挑），不替你塞满阵容
+                foreach (var t in Teams)
+                {
+                    var s = Squad.New("", t.Name);
+                    s.Bench.AddRange(t.Members);
+                    Squads.Add(s);
+                }
+                SquadsMigrated = Teams.Any(t => t.Members.Count > 0);
+            }
+            // id 补齐 / 去重
+            var seen = new HashSet<string>();
+            foreach (var s in Squads)
+                if (string.IsNullOrEmpty(s.Id) || !seen.Add(s.Id)) { s.Id = NewSquadId(); seen.Add(s.Id); }
+            if (Squads.Count == 0) Squads.Add(Squad.New(NewSquadId(), "配队 1"));
+            ActiveSquadId = d.Str("active_squad", null);
+            if (SquadById(ActiveSquadId) == null)
+                ActiveSquadId = Squads[Math.Max(0, Math.Min(d.Int("active_team"), Squads.Count - 1))].Id;
+            TeamDirty = false;
+        }
+
+        void LoadDeployPlan(JObj d)
+        {
+            Plan = new Dictionary<int, CastlePlan>();
+            PlanMigrated = false;
+            if (d.Obj("deploy_plan") is JObj dp)
+            {
+                foreach (var k in dp.Keys)
+                {
+                    if (!int.TryParse(k, out int cid) || !(dp[k] is JObj e)) continue;
+                    var p = new CastlePlan();
+                    foreach (var x in e.Arr("squads") ?? new List<object>())
+                        if (x is string sid && SquadById(sid) != null && !p.Squads.Contains(sid) && SquadCastle(SquadById(sid)) == null) p.Squads.Add(sid);
+                    p.Loose.AddRange(Ints(e.Arr("loose")));
+                    if (!p.IsEmpty) Plan[cid] = p;
+                }
+            }
+            else
+            {
+                // 旧版 deployments（城 → 武将）：配队全体成员（迁移后都在候补）都部署在同一座城 → 整队挂到这座城；
+                // 其余部署过的人作为散将留在原城。这样每个人的计划位置和旧版完全一样。
+                foreach (var kv in Deployments)
+                {
+                    var left = kv.Value.ToList();
+                    var p = new CastlePlan();
+                    foreach (var s in Squads)
+                    {
+                        var members = s.Deployed().ToList();
+                        if (members.Count > 0 && members.All(left.Contains) && SquadCastle(s) == null)
+                        {
+                            p.Squads.Add(s.Id);
+                            left.RemoveAll(members.Contains);
+                        }
+                    }
+                    p.Loose.AddRange(left);
+                    if (!p.IsEmpty) Plan[kv.Key] = p;
+                }
+                PlanMigrated = Plan.Count > 0;
+            }
+            DeployDirty = false;
+        }
+
+        public string NewSquadId()
+        {
+            int n = 1;
+            foreach (var s in Squads)
+                if (s.Id != null && s.Id.StartsWith("s") && int.TryParse(s.Id.Substring(1), out int v)) n = Math.Max(n, v + 1);
+            return "s" + n;
+        }
+
+        // ======================= 保存 =======================
+        public bool PersistSquads()
+        {
+            var d = FileData();
+            d["squads"] = Squads.Select(s => (object)s.ToJson()).ToList();
+            d["active_squad"] = ActiveSquadId;
+            bool ok = Save(d);
+            if (ok) { TeamDirty = false; SquadsMigrated = false; }
+            return ok;
+        }
+
+        public bool PersistDeployPlan()
+        {
+            var d = FileData();
+            bool wroteSquads = false;
+            var dp = new JObj();
+            foreach (var kv in Plan.OrderBy(k => k.Key))
+            {
+                if (kv.Value.IsEmpty) continue;
+                var e = new JObj();
+                e["squads"] = kv.Value.Squads.Select(x => (object)x).ToList();
+                e["loose"] = kv.Value.Loose.Select(x => (object)(long)x).ToList();
+                dp[kv.Key.ToString()] = e;
+            }
+            d["deploy_plan"] = dp;
+            // 部署引用了配队：配队若还是迁移来的（文件里没有 squads），一起写入，避免 id 对不上
+            if (!(d.Arr("squads") is List<object>))
+            {
+                d["squads"] = Squads.Select(s => (object)s.ToJson()).ToList();
+                d["active_squad"] = ActiveSquadId;
+                wroteSquads = true;
+            }
+            bool ok = Save(d);
+            if (ok) { DeployDirty = false; PlanMigrated = false; if (wroteSquads) { TeamDirty = false; SquadsMigrated = false; } }
+            return ok;
+        }
+
+        public void ResetSquadsFromDisk()
+        {
+            var d = UserData.Load();
+            UserDataObj = d;
+            LoadTeamsAndMarks(d);
+            LoadSquads(d);
+            // 配队变了，部署里引用不到的配队要剔掉
+            foreach (var p in Plan.Values) p.Squads.RemoveAll(id => SquadById(id) == null);
+        }
+
+        public void ResetDeployPlanFromDisk()
+        {
+            var d = FileData();
+            LoadCastlePlan(d);
+            LoadDeployPlan(d);
+        }
+
+        // ======================= 查询 / 编辑 =======================
+        public Squad SquadById(string id) => id == null ? null : Squads.FirstOrDefault(s => s.Id == id);
+
+        public Squad ActiveSquad
+        {
+            get
+            {
+                var s = SquadById(ActiveSquadId);
+                if (s == null)
+                {
+                    if (Squads.Count == 0) Squads.Add(Squad.New(NewSquadId(), "配队 1"));
+                    s = Squads[0];
+                    ActiveSquadId = s.Id;
+                }
+                return s;
+            }
+        }
+
+        /// <summary>配队部署在哪座城（城序号）；没部署 = null。</summary>
+        public int? SquadCastle(Squad s)
+        {
+            if (s == null) return null;
+            foreach (var kv in Plan) if (kv.Value.Squads.Contains(s.Id)) return kv.Key;
+            return null;
+        }
+
+        public CastlePlan PlanOf(int castleIdx)
+        {
+            if (!Plan.TryGetValue(castleIdx, out var p)) Plan[castleIdx] = p = new CastlePlan();
+            return p;
+        }
+
+        /// <summary>把配队挂到某城（一个配队只能在一座城：从原城撤下）。返回原城序号。</summary>
+        public int? PlaceSquad(Squad s, int castleIdx)
+        {
+            var from = SquadCastle(s);
+            if (from == castleIdx) return from;
+            if (from.HasValue) Plan[from.Value].Squads.Remove(s.Id);
+            PlanOf(castleIdx).Squads.Add(s.Id);
+            DeployDirty = true;
+            return from;
+        }
+
+        public void UnplaceSquad(Squad s)
+        {
+            foreach (var p in Plan.Values) if (p.Squads.Remove(s.Id)) DeployDirty = true;
+        }
+
+        public void DeleteSquad(Squad s)
+        {
+            Squads.Remove(s);
+            foreach (var p in Plan.Values) if (p.Squads.Remove(s.Id)) DeployDirty = true;
+            TeamDirty = true;
+        }
+
+        public Castle CastleByIdx(int idx) => Castles.FirstOrDefault(c => c.Idx == idx);
+        public Castle CastleOfOfficer(Officer o) => o == null || o.CastlePtr == 0 ? null : Castles.FirstOrDefault(c => c.Addr == o.CastlePtr);
+
+        public HashSet<int> InAnySquad() { var s = new HashSet<int>(); foreach (var q in Squads) s.UnionWith(q.All()); return s; }
+
+        /// <summary>武将的计划位置：(城序号, 所属配队或 null=散将)。可能多个 = 冲突。</summary>
+        public List<(int castle, Squad squad)> PlacesOf(int idx)
+        {
+            var l = new List<(int, Squad)>();
+            foreach (var kv in Plan)
+            {
+                foreach (var sid in kv.Value.Squads)
+                {
+                    var s = SquadById(sid);
+                    if (s != null && s.Deployed().Contains(idx)) l.Add((kv.Key, s));
+                }
+                if (kv.Value.Loose.Contains(idx)) l.Add((kv.Key, null));
+            }
+            return l;
+        }
+
+        /// <summary>
+        /// 部署页「已标记武将」划线的人（不能 / 不必再作为散将加入）：
+        /// 已部署配队的当前 + 候补、任何配队的当前（规则：在当前里就不能当散将）、已经是散将的人。只在目标里的人不算。
+        /// </summary>
+        public HashSet<int> InAnyPlan()
+        {
+            var set = new HashSet<int>();
+            foreach (var q in Squads) set.UnionWith(q.Current);
+            foreach (var kv in Plan)
+            {
+                set.UnionWith(kv.Value.Loose);
+                foreach (var sid in kv.Value.Squads) { var s = SquadById(sid); if (s != null) set.UnionWith(s.Deployed()); }
+            }
+            return set;
+        }
+
+        /// <summary>
+        /// 配队页「已标记武将」划线的人，随「加入到」变：当前 / 候补影响所有去向；目标只影响加入目标和候补；
+        /// 散将影响加入当前和候补（人已经被部署在别处）。只是提示，真正拦截的是 CheckJoin。
+        /// </summary>
+        public HashSet<int> TeamStrike(string dest)
+        {
+            var set = new HashSet<int>();
+            foreach (var q in Squads)
+            {
+                set.UnionWith(q.Current);
+                set.UnionWith(q.Bench);
+                if (dest != "current") set.UnionWith(q.Target);
+            }
+            if (dest != "target") foreach (var p in Plan.Values) set.UnionWith(p.Loose);
+            return set;
+        }
+
+        /// <summary>武将作为散将部署在哪座城（城序号）；不是散将 = null。</summary>
+        public int? LooseCastle(int idx)
+        {
+            foreach (var kv in Plan) if (kv.Value.Loose.Contains(idx)) return kv.Key;
+            return null;
+        }
+
+        string CastleNameOf(int ci) => CastleByIdx(ci)?.Name ?? "城#" + ci;
+
+        /// <summary>能否把武将加入某配队的某阵容；不能则返回原因（null = 可以）。</summary>
+        public string CheckJoin(Squad s, string dest, int idx)
+        {
+            if (dest == "target") return null;
+            if (dest == "current")
+            {
+                var other = Squads.FirstOrDefault(q => q != s && q.Current.Contains(idx));
+                if (other != null) return $"已在「{other.Name}」的当前阵容（一个人只能在一个当前里）";
+            }
+            var lc = LooseCastle(idx);
+            if (lc.HasValue && (dest == "current" || SquadCastle(s).HasValue))
+                return $"已作为散将部署在 {CastleNameOf(lc.Value)}（先在「部署」页把他移出）";
+            return null;
+        }
+
+        /// <summary>能否把武将作为散将加入（城序号 castleIdx）；不能则返回原因（null = 可以）。</summary>
+        public string CheckLoose(int idx, int castleIdx)
+        {
+            var cur = Squads.FirstOrDefault(q => q.Current.Contains(idx));
+            if (cur != null) return $"在「{cur.Name}」的当前阵容里，不能再作为散将";
+            foreach (var kv in Plan)
+                foreach (var sid in kv.Value.Squads)
+                    if (SquadById(sid) is Squad q && q.Bench.Contains(idx))
+                        return $"是「{q.Name}」的候补，已随配队部署在 {CastleNameOf(kv.Key)}";
+            return null;
+        }
+
+        /// <summary>命令是「去 X」时的目的地城（移动中所属城池不变，到了才变，调度要按目的地判断）。</summary>
+        public Castle DestOf(Officer o)
+        {
+            if (o == null || string.IsNullOrEmpty(o.Action) || !o.Action.StartsWith("去")) return null;
+            var name = o.Action.Substring(1);
+            return Castles.FirstOrDefault(c => c.Name == name);
+        }
+
+        // ======================= 对账 =======================
+        bool Mine(Officer o) => PlayerCid == null || o.Force == PlayerCid;
+
+        /// <summary>
+        /// 计划（部署）对照游戏实际：谁在该在的城、谁在路上、谁跑偏了、谁是计划外的。
+        /// 只管实际部署的人（已部署配队的当前 + 候补、散将），目标阵容不进调度。
+        /// 判断按「目的地优先」：命令是「去 X」时按 X 算（所属城池要到了才变）。
+        /// </summary>
+        public Recon Reconcile()
+        {
+            var r = new Recon();
+            var byIdx = new Dictionary<int, Castle>();
+            foreach (var c in Castles) byIdx[c.Idx] = c;
+            string CName(int ci) => byIdx.TryGetValue(ci, out var c) ? c.Name : "城#" + ci;
+
+            // 1) 每个有计划位置的武将
+            var planned = new Dictionary<int, List<(int castle, Squad squad)>>();
+            foreach (var kv in Plan)
+            {
+                foreach (var sid in kv.Value.Squads)
+                {
+                    var s = SquadById(sid);
+                    if (s == null) continue;
+                    foreach (var idx in s.Deployed()) Add(idx, kv.Key, s);
+                }
+                foreach (var idx in kv.Value.Loose) Add(idx, kv.Key, null);
+            }
+            void Add(int idx, int ci, Squad s)
+            {
+                if (!planned.TryGetValue(idx, out var l)) planned[idx] = l = new List<(int, Squad)>();
+                if (!l.Any(x => x.castle == ci && x.squad == s)) l.Add((ci, s));
+            }
+
+            foreach (var kv in planned)
+            {
+                ByIdx.TryGetValue(kv.Key, out var o);
+                var places = kv.Value;
+                var first = places[0];
+                var it = new ReconItem { Idx = kv.Key, O = o, Squad = first.squad, Plan = byIdx.TryGetValue(first.castle, out var pc) ? pc : null, Actual = CastleOfOfficer(o), Dest = DestOf(o) };
+                if (places.Select(p => p.castle).Distinct().Count() > 1)
+                {
+                    it.Kind = ReconKind.Conflict;
+                    it.Note = "同时计划在：" + string.Join("、", places.Select(p => CName(p.castle) + (p.squad != null ? "（" + p.squad.Name + "）" : "（散将）")));
+                }
+                else if (o == null) { it.Kind = ReconKind.Missing; it.Note = "找不到这名武将"; }
+                else if (!Mine(o)) { it.Kind = ReconKind.Missing; it.Note = o.Force == 0 ? "已不属于任何势力" : "现属 " + o.CorpsLabel; }
+                else if (o.DebutText != "是") { it.Kind = ReconKind.Missing; it.Note = "未登场"; }
+                else if (it.Dest != null && it.Plan != null && it.Dest.Idx == it.Plan.Idx) { it.Kind = ReconKind.Moving; it.Note = "正在前往，到了就算就位"; }
+                else if (it.Dest != null)
+                {
+                    it.Kind = ReconKind.Off;
+                    it.Note = $"正在前往 {it.Dest.Name}，计划在 {CName(first.castle)}" + (it.Actual != null && it.Plan != null && it.Actual.Idx == it.Plan.Idx ? "（会离开计划城）" : "");
+                }
+                else if (it.Actual != null && it.Plan != null && it.Actual.Idx == it.Plan.Idx) it.Kind = ReconKind.Ok;
+                else
+                {
+                    it.Kind = ReconKind.Off;
+                    it.Note = it.Actual != null ? $"从 {it.Actual.Name} 调到 {CName(first.castle)}" : $"调到 {CName(first.castle)}";
+                    if (!string.IsNullOrEmpty(o.Action)) it.Note += "（当前命令：" + o.Action + "）";
+                }
+                r.Items.Add(it);
+                r.Planned[kv.Key] = it;
+                if (it.IsIssue) foreach (var ci in places.Select(p => p.castle).Distinct()) Bump(ci);
+            }
+
+            // 2) 规则校验：一个人只能在一个当前；在当前里就不能当散将（配队没部署也算）
+            foreach (var idx in Squads.SelectMany(q => q.Current).Distinct())
+            {
+                var curs = Squads.Where(q => q.Current.Contains(idx)).ToList();
+                var lc = LooseCastle(idx);
+                if (curs.Count < 2 && !lc.HasValue) continue;
+                var why = (curs.Count >= 2 ? "同时在多个当前阵容：" + string.Join("、", curs.Select(q => q.Name)) : "在「" + curs[0].Name + "」的当前阵容里，又是 " + CName(lc.Value) + " 的散将");
+                if (r.Planned.TryGetValue(idx, out var ex))
+                {
+                    if (ex.Kind != ReconKind.Conflict) { ex.Kind = ReconKind.Conflict; ex.Note = why; foreach (var ci in planned[idx].Select(p => p.castle).Distinct()) Bump(ci); }
+                    continue;
+                }
+                ByIdx.TryGetValue(idx, out var o);
+                var it = new ReconItem { Kind = ReconKind.Conflict, Idx = idx, O = o, Squad = curs[0], Actual = CastleOfOfficer(o), Dest = DestOf(o), Note = why };
+                r.Items.Add(it);
+                r.Planned[idx] = it;
+            }
+
+            // 3) 计划外：只看做过计划的城；按目的地算——正在离开的人不算在这里，正在赶来的人算
+            foreach (var kv in Plan)
+            {
+                if (kv.Value.IsEmpty || !byIdx.TryGetValue(kv.Key, out var c)) continue;
+                var here = c.Officers.Where(i => ByIdx.TryGetValue(i, out var oo) && (DestOf(oo) == null || DestOf(oo).Idx == c.Idx))
+                    .Concat(Offs.Where(oo => DestOf(oo)?.Idx == c.Idx).Select(oo => oo.Idx)).Distinct();
+                foreach (var idx in here)
+                {
+                    if (!ByIdx.TryGetValue(idx, out var o) || o.DebutText != "是" || !Mine(o)) continue;
+                    if (planned.TryGetValue(idx, out var pl) && pl.Any(p => p.castle == kv.Key)) continue;
+                    var it = new ReconItem { Kind = ReconKind.Extra, Idx = idx, O = o, Plan = c, Actual = CastleOfOfficer(o), Dest = DestOf(o) };
+                    string coming = it.Dest != null ? "正在前往这里，" : "";
+                    if (pl != null) { it.Squad = pl[0].squad; it.Note = coming + "计划在 " + CName(pl[0].castle); }
+                    else it.Note = coming + (string.IsNullOrEmpty(o.Action) || it.Dest != null ? "不在计划里" : "不在计划里（当前命令：" + o.Action + "）");
+                    r.Items.Add(it);
+                }
+            }
+
+            return r;
+
+            void Bump(int ci) => r.CastleIssues[ci] = (r.CastleIssues.TryGetValue(ci, out var n) ? n : 0) + 1;
+        }
+
+        /// <summary>武将在计划里的一句话（详情页用）。</summary>
+        public string PlanText(Officer o)
+        {
+            var parts = new List<string>();
+            foreach (var s in Squads)
+            {
+                if (s.Current.Contains(o.Idx)) parts.Add(s.Name + "·当前" + (s.Target.Contains(o.Idx) ? "+目标" : ""));
+                else if (s.Target.Contains(o.Idx)) parts.Add(s.Name + "·目标");
+                else if (s.Bench.Contains(o.Idx)) parts.Add(s.Name + "·候补");
+            }
+            foreach (var (ci, sq) in PlacesOf(o.Idx))
+                if (sq == null) parts.Add("散将@" + (CastleByIdx(ci)?.Name ?? "城#" + ci));
+            return string.Join("　", parts);
+        }
+    }
+}

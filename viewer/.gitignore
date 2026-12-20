@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# PyInstaller 中间产物
+build/
+dist/
+build_*/
+dist_*/
+*.spec.bak
+
+# 本地缓存 / 日志
+*.log
+启动错误.log
+
+# 用户数据（标记/配队/我的势力）
+nobu14viewer_userdata.json
+nobu14viewer_userdata.json.tmp
+
+# 一次性逆向脚本回放产物
+*.scandata2
+mem.pkl

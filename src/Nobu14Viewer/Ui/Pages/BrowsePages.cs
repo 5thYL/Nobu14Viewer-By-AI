@@ -1,0 +1,610 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using Nobu14Viewer.Core;
+using Nobu14Viewer.Data;
+
+namespace Nobu14Viewer.Ui.Pages
+{
+    static class PageKit
+    {
+        /// <summary>页面标题行：大标题 + 金色计数 + 若干标签。</summary>
+        public static StackPanel Head(TextBlock title, TextBlock count, params UIElement[] tags)
+        {
+            var p = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+            p.Children.Add(title);
+            count.Margin = new Thickness(12, 4, 0, 0);
+            p.Children.Add(count);
+            foreach (var t in tags) { if (t is FrameworkElement fe) fe.Margin = new Thickness(12, 3, 0, 0); p.Children.Add(t); }
+            return p;
+        }
+
+        public static TextBlock Count() => Kit.Txt("", 15, "Gold");
+
+        public static Border StatTile(string label, Officer o, int k)
+        {
+            int value = o.Shown(k), grow = o.Grow(k);
+            var g = new StackPanel();
+            var head = Kit.Cols(Kit.Star, Kit.Auto);
+            head.Children.Add(Kit.Txt(label, 12, "Muted").At(0, 0));
+            if (o.Exp[k] > 0)
+                head.Children.Add(Kit.Txt(grow >= Officer.MaxGrow ? "成长已满" : $"下一点差 {o.ToNext(k)}", 11.5, "Dim").At(0, 1));
+            g.Children.Add(head);
+            var v = Kit.Txt(value.ToString(), 24, value >= 90 ? "Tier3" : value >= 80 ? "Tier2" : value < 60 ? "Muted" : "Fg", true, true);
+            v.FontWeight = FontWeights.Bold;
+            var line = Kit.Row(6, v);
+            if (grow > 0)
+            {
+                var gt = Kit.Txt("+" + grow, 14, "Gold", true);
+                gt.Foreground = new SolidColorBrush(grow >= Officer.MaxGrow ? Color.FromRgb(0x7F, 0xC0, 0x7A) : Color.FromRgb(0xC8, 0xA8, 0x60));
+                gt.VerticalAlignment = VerticalAlignment.Bottom;
+                gt.Margin = new Thickness(0, 0, 0, 4);
+                gt.ToolTip = $"成长 +{grow}（经验 {o.Exp[k]} / 2000）　基准 {o.Base(k)} → 当前 {o.Now(k)}";
+                line.Children.Add(gt);
+            }
+            g.Children.Add(line);
+            var track = new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = Kit.B("BarTrack"), Margin = new Thickness(0, 5, 0, 0) };
+            var fill = new Border { CornerRadius = new CornerRadius(2), Background = Kit.B("BarFill"), HorizontalAlignment = HorizontalAlignment.Left };
+            track.Child = fill;
+            track.SizeChanged += (s, e) => fill.Width = Math.Max(0, Math.Min(100, value)) / 100.0 * track.ActualWidth;
+            g.Children.Add(track);
+            return new Border
+            {
+                Padding = new Thickness(12, 8, 12, 10), CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.FromArgb(0x38, 0, 0, 0)),
+                BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1), Child = g,
+            };
+        }
+
+        public static Border NumTile(string label, string value, string brush = "Fg")
+        {
+            var g = new StackPanel();
+            g.Children.Add(Kit.Txt(label, 12, "Muted"));
+            var v = Kit.Txt(value, 20, brush, true, true);
+            g.Children.Add(v);
+            return new Border
+            {
+                Padding = new Thickness(12, 7, 12, 8), CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.FromArgb(0x38, 0, 0, 0)),
+                BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1), Child = g,
+            };
+        }
+
+        public static UniformGrid Tiles(int cols, params UIElement[] tiles)
+        {
+            var u = new UniformGrid { Columns = cols };
+            foreach (var t in tiles) { if (t is FrameworkElement fe) fe.Margin = new Thickness(0, 0, 10, 0); u.Children.Add(t); }
+            return u;
+        }
+
+        /// <summary>
+        /// 详情页的整页滚动：页面内容（含整表展开的表格）放进一个竖向滚动区。
+        /// 滚动条挪到主区域右侧留白里（-14 / +14），不压在表格最右一列上。
+        /// </summary>
+        public sealed class PageScroll : ScrollViewer
+        {
+            object _key;
+            public PageScroll(FrameworkElement content)
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
+                Focusable = false;
+                Margin = new Thickness(0, 0, -14, 0);
+                content.Margin = new Thickness(0, 0, 14, 0);
+                Content = content;
+            }
+            /// <summary>换了一个实体（另一个武将 / 专长…）就回到顶部；同一实体刷新时保持滚动位置。</summary>
+            public void TopIfNew(object key)
+            {
+                if (Equals(key, _key)) return;
+                _key = key;
+                ScrollToTop();
+            }
+        }
+
+        /// <summary>专长信息条的固定高度：名称一行 + 说明两行。</summary>
+        public const double InfoH = 90;
+
+        public const string SkillPlaceholder = "把鼠标移到下面的专长卡上，这里显示它的说明和还差多少";
+
+        /// <summary>悬停专长卡 → 信息条显示说明（离开时回到提示）。</summary>
+        public static void ShowTile(InfoCard card, SkillTile t)
+        {
+            if (t == null) card.Placeholder(SkillPlaceholder);
+            else card.ShowNormal(t.Name, t.Tip ?? "");
+        }
+
+        /// <summary>区块小标题：标题 + 金色计数 + 灰色说明。</summary>
+        public static FrameworkElement SubHead(string title, TextBlock count, string hint)
+        {
+            var t = Kit.Txt(title, 15, "Fg", true);
+            count.FontSize = 13.5;
+            count.Margin = new Thickness(10, 1, 0, 0);
+            count.VerticalAlignment = VerticalAlignment.Center;
+            var p = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 0, 0, 8) };
+            p.Children.Add(t);
+            p.Children.Add(count);
+            if (!string.IsNullOrEmpty(hint))
+            {
+                var h = Kit.Txt(hint, 12, "Dim");
+                h.Margin = new Thickness(12, 2, 0, 0);
+                h.VerticalAlignment = VerticalAlignment.Center;
+                p.Children.Add(h);
+            }
+            return p;
+        }
+
+        /// <summary>金色小按钮（成长类型 ›）。</summary>
+        public static Button Chip(Action click, string tip)
+        {
+            var b = Kit.Btn("", click, "Btn.Small", tip);
+            b.Background = Kit.B("Head"); b.BorderBrush = new SolidColorBrush(Color.FromRgb(0x5A, 0x4A, 0x28)); b.Foreground = Kit.B("Gold");
+            return b;
+        }
+
+        public static Border RankBadge(string rank) => new Border
+        {
+            CornerRadius = new CornerRadius(5), Padding = new Thickness(9, 1, 9, 2), Margin = new Thickness(0, 4, 8, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = (Brush)new RankConv(true).Convert(rank, null, null, null),
+            Child = new TextBlock
+            {
+                Text = "等级 " + rank, FontSize = 13, FontWeight = FontWeights.SemiBold, FontFamily = Kit.UiFont,
+                Foreground = (Brush)new RankConv(false).Convert(rank, null, null, null),
+            },
+        };
+
+        public static FrameworkElement KeyVal(string k, string v)
+        {
+            var p = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 4, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+            p.Children.Add(Kit.Txt(k, 12.5, "Dim"));
+            var t = Kit.Txt(v, 14, "Fg");
+            t.Margin = new Thickness(6, 0, 0, 0);
+            p.Children.Add(t);
+            return p;
+        }
+    }
+
+    // ============================== 武将列表 ==============================
+    public sealed class OfficerListPage : PageBase
+    {
+        readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Star);
+        readonly TextBlock _count = PageKit.Count();
+        readonly Border _scope = Kit.Pill("");
+        public readonly Table Table;
+
+        public OfficerListPage(IShell shell) : base(shell)
+        {
+            Table = new Table(Rows.ListCols(St)) { Universe = St.FilterUniverse, EmptyText = "当前势力没有武将" };
+            Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
+            Table.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
+            Table.Status += Shell.Status;
+            _root.Children.Add(PageKit.Head(Kit.H1("武将列表"), _count, _scope).At(0));
+            _root.Children.Add(Table.At(1));
+        }
+
+        public override FrameworkElement View => _root;
+        public override string Hint => "双击或 Enter 看详情 · 点表头排序（降→升→取消，可多列）· 右键表头筛选 · Ctrl+C 复制";
+        public override IEnumerable<Table> Tables { get { yield return Table; } }
+        public override void FocusMain() => Table.FocusSelectedOrList();
+
+        public override void Render(PageState s)
+        {
+            var members = St.CorpsMembers();
+            Table.SetRows(members.Select(o => Rows.Officer(St, o, o.Addr.ToString(), true)));
+            _count.Text = members.Count + " 人";
+            ((TextBlock)_scope.Child).Text = St.CurCorpsItem?.Label ?? "全部势力";
+        }
+    }
+
+    // ============================== 武将详情 ==============================
+    public sealed class OfficerDetailPage : PageBase
+    {
+        readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto);
+        readonly PageKit.PageScroll _scroll;
+        readonly TextBlock _name = Kit.Txt("", 28, "Gold", true, true);
+        readonly Button _gchip;
+        readonly TextBlock _meta = Kit.Txt("", 13, "Muted");
+        readonly ContentControl _tiles = new ContentControl();
+        readonly InfoCard _tactic = new InfoCard("战法"), _skill = new InfoCard("专长");
+        readonly TextBlock _sameCount = PageKit.Count();
+        public readonly SkillBoard Board = new SkillBoard { Legend = "悬停看说明 · 双击 → 专长详情" };
+        public readonly Table Table;
+        Officer _cur;
+
+        public OfficerDetailPage(IShell shell) : base(shell)
+        {
+            _name.FontWeight = FontWeights.Bold;
+            _name.Cursor = Cursors.Hand;
+            _name.ToolTip = "双击查看该武将的成长类型";
+            _name.MouseLeftButtonDown += (s, e) => { if (e.ClickCount == 2 && _cur != null) Shell.ShowGrowthOfOfficer(_cur); };
+            _gchip = PageKit.Chip(() => { if (_cur != null) Shell.ShowGrowthOfOfficer(_cur); }, "查看该武将的成长类型与专长条件");
+            _meta.TextWrapping = TextWrapping.Wrap;
+            _meta.LineHeight = 21;
+
+            var who = new StackPanel();
+            who.Children.Add(Kit.Row(14, _name, _gchip));
+            _tiles.Margin = new Thickness(0, 12, -10, 10);
+            who.Children.Add(_tiles);
+            who.Children.Add(_meta);
+            var whoCard = new Border { Style = (Style)Application.Current.Resources["Card"], Background = Kit.B("HeroBg"), Padding = new Thickness(18, 16, 18, 14), Child = who };
+
+            var infos = Kit.Rows(Kit.Auto, Kit.Star);
+            infos.Children.Add(_tactic.At(0));
+            infos.Children.Add(new Reserve(_skill, PageKit.InfoH) { Margin = new Thickness(0, 10, 0, 0) }.At(1));
+
+            var hero = Kit.Cols(new GridLength(1.2, GridUnitType.Star), Kit.Star);
+            hero.Margin = new Thickness(0, 0, 0, 12);
+            hero.Children.Add(whoCard.At(0, 0));
+            hero.Children.Add(infos.Margin(12, 0, 0, 0).At(0, 1));
+
+            Board.Margin = new Thickness(0, 0, 0, 14);
+            Board.Open += sid => Shell.ShowSkill(sid);
+            Board.Hover += t => PageKit.ShowTile(_skill, t);
+
+            Table = new Table(Rows.ListCols(St)) { Universe = St.FilterUniverse, EmptyText = "当前势力没有同类型武将", FitAll = true };
+            Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
+            Table.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
+            Table.Status += Shell.Status;
+
+            _root.Children.Add(hero.At(0));
+            _root.Children.Add(Board.At(1));
+            _root.Children.Add(PageKit.SubHead("同类型武将", _sameCount, "当前势力里和他同一成长类型的人").At(2));
+            _root.Children.Add(Table.At(3));
+            _scroll = new PageKit.PageScroll(_root);
+        }
+
+        public override FrameworkElement View => _scroll;
+        public override string Hint => "双击专长卡 → 专长详情 · 双击武将 → 武将详情 · 双击姓名 → 成长类型";
+        public override IEnumerable<Table> Tables { get { yield return Table; } }
+        public override List<string> Crumbs(PageState s) => new List<string> { s.Officer?.Name ?? "" };
+        public override void FocusMain() => Table.FocusSelectedOrList();
+
+        public override void Render(PageState s)
+        {
+            var o = s.Officer;
+            if (o == null) return;
+            _cur = o;
+            _scroll.TopIfNew(o.Idx);
+            St.S.GrowthById.TryGetValue(o.Growth, out var g);
+            _name.Text = o.Name;
+            _gchip.Content = (g?.Name ?? "#" + o.Growth) + "  ›";
+            _tiles.Content = PageKit.Tiles(4, PageKit.StatTile("统率", o, 0), PageKit.StatTile("武勇", o, 1),
+                PageKit.StatTile("智略", o, 2), PageKit.StatTile("政治", o, 3));
+
+            var parts = new List<string>();
+            if (o.CorpsLabel != "—") parts.Add("势力　" + o.CorpsLabel);
+            var stt = o.Meta?.Status ?? "";
+            if (stt.Length > 0 && stt != "-") parts.Add("身分　" + stt);
+            parts.Add("登场　" + o.DebutText);
+            int b = St.MetaYear(o, true), d = St.MetaYear(o, false);
+            if (b != 0) parts.Add($"{b} - {(d != 0 ? d.ToString() : "?")}");
+            if (o.CastleText != "—") parts.Add("所属　" + o.CastleText);
+            if (o.ActionText != "—") parts.Add("命令　" + o.ActionText);
+            var plan = St.PlanText(o);
+            if (plan.Length > 0) parts.Add("计划　" + plan);
+            var goal = St.GoalText(o);
+            if (goal.Length > 0) parts.Add("目标　" + goal);
+            _meta.Text = string.Join("　·　", parts);
+
+            if (o.TacticName != "—") _tactic.ShowNormal(o.TacticName, St.S.TacticFullText(o.TacticName));
+            else _tactic.ShowNormal("—", "没有取到这名武将的战法");
+            _skill.Placeholder(PageKit.SkillPlaceholder);
+
+            var skills = g?.Skills ?? new List<(int, int)>();
+            int goalSid = St.GoalOf(o)?.Skill ?? -1;
+            var tiles = skills.Select(x => SkillBoard.ForOfficer(St.S, o, x.skill, x.val, x.skill == goalSid)).ToList();
+            int got = tiles.Count(t => t.Tone == 0);
+            Board.Set("专长", $"{skills.Count} 种 · 已解锁 {got}" + (goalSid >= 0 ? " · ◎ = 培养目标" : ""), tiles);
+
+            var same = St.CorpsMembers().Where(x => x.Growth == o.Growth).ToList();
+            _sameCount.Text = same.Count + " 人";
+            Table.SetRows(same.Select(x => Rows.Officer(St, x, x.Addr.ToString(), true)));
+        }
+    }
+
+    // ============================== 全部成长类型 ==============================
+    public sealed class GrowthListPage : PageBase
+    {
+        readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Star);
+        readonly TextBlock _count = PageKit.Count();
+        public readonly Table Table;
+
+        public GrowthListPage(IShell shell) : base(shell)
+        {
+            Table = new Table(new List<Col>
+            {
+                Rows.C("id", "ID", 70, num: true),
+                Rows.C("name", "成长类型", 170, CellKind.Name, TextAlignment.Left),
+                Rows.C("n", "专长数", 90, num: true),
+                new Col("skills", "专长一览", 600, CellKind.Muted, TextAlignment.Left) { Fill = true },
+            }) { Universe = k => k == "name" ? St.FilterUniverse("growth") : null };
+            Table.Activated += r => { if (r.Tag is GrowthType g) Shell.ShowGrowthType(g.Id); };
+            Table.Status += Shell.Status;
+            _root.Children.Add(PageKit.Head(Kit.H1("全部成长类型"), _count, Kit.Pill("静态数据 · 不随势力变化")).At(0));
+            _root.Children.Add(Table.At(1));
+        }
+
+        public override FrameworkElement View => _root;
+        public override string Hint => "双击查看该成长类型的专长与获得条件";
+        public override IEnumerable<Table> Tables { get { yield return Table; } }
+        public override void FocusMain() => Table.FocusSelectedOrList();
+
+        public override void Render(PageState s)
+        {
+            var gs = St.S.GrowthTypes;
+            Table.SetRows(gs.Select(g => new Row
+            {
+                Id = g.Id.ToString(), Tag = g,
+                T = new[] { g.Id.ToString(), g.Name, g.Skills.Count.ToString(), string.Join("　", g.Skills.Select(e => St.S.SkillName(e.skill))) },
+            }));
+            _count.Text = gs.Count + " 种";
+        }
+    }
+
+    // ============================== 成长类型详情 ==============================
+    public sealed class GrowthDetailPage : PageBase
+    {
+        readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto);
+        readonly PageKit.PageScroll _scroll;
+        readonly TextBlock _title = Kit.H1(""), _sub = Kit.Txt("", 15, "Gold", false, true);
+        readonly InfoCard _tactic = new InfoCard("战法"), _skill = new InfoCard("专长");
+        readonly Grid _infos = Kit.Cols(Kit.Star, Kit.Star);
+        readonly Reserve _skillBox;
+        readonly TextBlock _memCount = PageKit.Count();
+        public readonly SkillBoard Board = new SkillBoard { Legend = "悬停看说明 · 双击 → 专长详情" };
+        public readonly Table Table;
+        Officer _from;
+
+        public GrowthDetailPage(IShell shell) : base(shell)
+        {
+            _title.FontFamily = Kit.GameFont;
+            _title.FontSize = 24;
+            _title.Foreground = Kit.B("Gold");
+            _sub.VerticalAlignment = VerticalAlignment.Bottom;
+            _sub.Margin = new Thickness(16, 0, 0, 3);
+            var head = Kit.Row(16, _title, _sub);
+            head.Margin = new Thickness(0, 0, 0, 12);
+            _infos.Margin = new Thickness(0, 0, 0, 12);
+            _infos.Children.Add(_tactic.At(0, 0));
+            _skillBox = new Reserve(_skill, PageKit.InfoH);
+            _infos.Children.Add(_skillBox.At(0, 1));
+
+            Board.Margin = new Thickness(0, 0, 0, 14);
+            Board.Open += sid => Shell.ShowSkill(sid);
+            Board.Hover += t => PageKit.ShowTile(_skill, t);
+
+            Table = new Table(Rows.ListCols(St)) { Universe = St.FilterUniverse, EmptyText = "当前势力没有这个成长类型的武将", FitAll = true };
+            Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
+            Table.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
+            Table.Status += Shell.Status;
+
+            _root.Children.Add(head.At(0));
+            _root.Children.Add(_infos.At(1));
+            _root.Children.Add(Board.At(2));
+            _root.Children.Add(PageKit.SubHead("拥有此成长类型的武将", _memCount, "当前势力").At(3));
+            _root.Children.Add(Table.At(4));
+            _scroll = new PageKit.PageScroll(_root);
+        }
+
+        public override FrameworkElement View => _scroll;
+        public override string Hint => "双击专长卡 → 专长详情 · 双击武将 → 武将详情";
+        public override IEnumerable<Table> Tables { get { yield return Table; } }
+        public override void FocusMain() => Table.FocusSelectedOrList();
+
+        public override List<string> Crumbs(PageState s)
+        {
+            var l = new List<string> { s.Growth?.Name ?? "" };
+            if (s.Officer != null) l.Add(s.Officer.Name);
+            return l;
+        }
+
+        public override void Render(PageState s)
+        {
+            var g = s.Growth;
+            if (g == null) return;
+            var o = _from = s.Officer;
+            _scroll.TopIfNew((g.Id, o?.Idx));
+            _title.Text = g.Name;
+            _sub.Text = o == null ? "" : $"{o.Name}　{o.Shown(0)} / {o.Shown(1)} / {o.Shown(2)} / {o.Shown(3)}";
+
+            // 战法条：只在「从某个武将进来」且有战法时显示
+            bool showTac = o != null && o.TacticName != "—";
+            _tactic.Visibility = showTac ? Visibility.Visible : Visibility.Collapsed;
+            if (showTac) _tactic.ShowNormal(o.TacticName, St.S.TacticFullText(o.TacticName));
+            Grid.SetColumn(_skillBox, showTac ? 1 : 0);
+            Grid.SetColumnSpan(_skillBox, showTac ? 1 : 2);
+            _skillBox.Margin = new Thickness(showTac ? 12 : 0, 0, 0, 0);
+            _skill.Placeholder(PageKit.SkillPlaceholder);
+
+            var members = St.CorpsMembers().Where(x => x.Growth == g.Id).ToList();
+            List<SkillTile> tiles;
+            string sub;
+            if (o != null)
+            {
+                int goalSid = St.GoalOf(o)?.Skill ?? -1;
+                tiles = g.Skills.Select(x => SkillBoard.ForOfficer(St.S, o, x.skill, x.val, x.skill == goalSid)).ToList();
+                sub = $"{g.Skills.Count} 种 · {o.Name} 已解锁 {tiles.Count(t => t.Tone == 0)}";
+            }
+            else
+            {
+                tiles = g.Skills.Select(x =>
+                {
+                    int n = members.Count(m => StaticData.Progress(m, x.val).ok);
+                    return SkillBoard.Plain(St.S, x.skill, x.val, members.Count > 0 ? $"本势力 {n} / {members.Count}" : "",
+                        members.Count > 0 ? (double)n / members.Count : -1);
+                }).ToList();
+                sub = $"{g.Skills.Count} 种" + (members.Count > 0 ? " · 右侧数字 = 本势力已练成人数" : "");
+            }
+            Board.Set("专长", sub, tiles);
+            _memCount.Text = members.Count + " 人";
+            Table.SetRows(members.Select(x => Rows.Officer(St, x, x.Addr.ToString(), true)));
+        }
+    }
+
+    // ============================== 全部专长 ==============================
+    public sealed class SkillListPage : PageBase
+    {
+        readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Star);
+        readonly TextBlock _count = PageKit.Count();
+        public readonly Table Table;
+
+        public SkillListPage(IShell shell) : base(shell)
+        {
+            Table = new Table(new List<Col>
+            {
+                Rows.C("id", "ID", 64, num: true),
+                Rows.C("name", "专长", 132, CellKind.Name, TextAlignment.Left),
+                Rows.C("sys", "系统", 80),
+                Rows.C("rank", "等级", 72, CellKind.Rank),
+                Rows.C("rate", "发动率", 84, num: true),
+                Rows.C("eff", "效果", 250, CellKind.Cond, TextAlignment.Left),
+                new Col("desc", "说明", 360, CellKind.Muted, TextAlignment.Left) { Fill = true },
+            });
+            Table.Cols.First(c => c.Key == "rate").SortKey = t => long.TryParse(t.TrimEnd('%'), out var v) ? (object)v : t;
+            Table.Cols.First(c => c.Key == "rank").SortKey = t => (object)(long)(4 - RankConv.Tone(t));
+            Table.Activated += r => { if (r.Tag is Skill sk) Shell.ShowSkill(sk.Id); };
+            Table.Status += Shell.Status;
+            _root.Children.Add(PageKit.Head(Kit.H1("全部专长"), _count, Kit.Pill("静态数据 · 不随势力变化")).At(0));
+            _root.Children.Add(Table.At(1));
+        }
+
+        public override FrameworkElement View => _root;
+        public override string Hint => "双击查看该专长出现在哪些成长类型、谁会 · 系统 / 等级可筛选";
+        public override IEnumerable<Table> Tables { get { yield return Table; } }
+        public override void FocusMain() => Table.FocusSelectedOrList();
+
+        public override void Render(PageState s)
+        {
+            Table.SetRows(St.S.Skills.Select(k => new Row { Id = k.Id.ToString(), Tag = k, T = new[] { k.Id.ToString(), k.Name, k.Sys, k.Rank, k.Rate, k.Effect, k.Desc } }));
+            _count.Text = St.S.Skills.Count + " 种";
+        }
+    }
+
+    // ============================== 专长详情 ==============================
+    public sealed class SkillDetailPage : PageBase
+    {
+        readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto);
+        readonly PageKit.PageScroll _scroll;
+        readonly TextBlock _title = Kit.H1(""), _desc = new TextBlock(), _eff = new TextBlock();
+        readonly StackPanel _attrs = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        readonly TextBlock _gCount = PageKit.Count(), _mCount = PageKit.Count();
+        public readonly Table Growths, Members;
+
+        public SkillDetailPage(IShell shell) : base(shell)
+        {
+            _title.FontFamily = Kit.GameFont; _title.FontSize = 26; _title.Foreground = Kit.B("Gold");
+            var head = Kit.Row(16, _title, _attrs);
+            head.Margin = new Thickness(0, 0, 0, 10);
+
+            _desc.TextWrapping = TextWrapping.Wrap; _desc.FontSize = 14.5; _desc.Foreground = Kit.B("Fg"); _desc.LineHeight = 23;
+            _eff.TextWrapping = TextWrapping.Wrap; _eff.FontSize = 14; _eff.Foreground = Kit.B("CondFg"); _eff.Margin = new Thickness(0, 4, 0, 0);
+            var dp = new StackPanel();
+            dp.Children.Add(_desc);
+            dp.Children.Add(_eff);
+            var card = Kit.Card(dp, 14);
+            card.Padding = new Thickness(16, 12, 16, 12);
+            card.Margin = new Thickness(0, 0, 0, 14);
+
+            Growths = new Table(new List<Col>
+            {
+                Rows.C("name", "成长类型", 150, CellKind.Name, TextAlignment.Left),
+                Rows.C("n", "本势力", 80, num: true),
+                new Col("cond", "条件", 130, CellKind.Cond, TextAlignment.Left) { Fill = true },
+            }) { EmptyText = "没有成长类型带这个专长", FitAll = true };
+            Growths.Activated += r => { if (r.Tag is GrowthType g) Shell.ShowGrowthType(g.Id); };
+            Growths.Status += Shell.Status;
+
+            Members = new Table(new List<Col>
+            {
+                Rows.C("name", "武将", 116, CellKind.Name, TextAlignment.Left),
+                Rows.C("lead", "统率", 70, CellKind.Stat, num: true), Rows.C("valor", "武勇", 70, CellKind.Stat, num: true),
+                Rows.C("intel", "智略", 70, CellKind.Stat, num: true), Rows.C("politics", "政治", 70, CellKind.Stat, num: true),
+                Rows.C("growth", "成长类型", 130),
+                Rows.C("cond", "条件", 104, CellKind.Cond, TextAlignment.Left),
+                new Col("prog", "进度", 104, CellKind.Status) { SortKey = t => t.StartsWith("已") ? (object)0L : long.TryParse(new string(t.Where(char.IsDigit).ToArray()), out var v) ? (object)v : t },
+                new Col("castle", "所属城池", 112, CellKind.Text, TextAlignment.Left) { Fill = true },
+                Rows.C("action", "命令", 110, CellKind.Action, TextAlignment.Left),
+                Rows.C("mark", "标记", 66, CellKind.Mark),
+            }) { Universe = St.FilterUniverse, EmptyText = "当前势力没有人能练成这个专长", FitAll = true };
+            Members.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
+            Members.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
+            Members.Status += Shell.Status;
+
+            var left = Kit.Rows(Kit.Auto, Kit.Auto);
+            left.Children.Add(PageKit.SubHead("出现于成长类型", _gCount, null).At(0));
+            left.Children.Add(Growths.At(1));
+            var right = Kit.Rows(Kit.Auto, Kit.Auto);
+            right.Children.Add(PageKit.SubHead("当前势力可练成的武将", _mCount, "按进度排序").At(0));
+            right.Children.Add(Members.At(1));
+            // 上下排列（宽度比高度珍贵）：先看能练成的武将，再看哪些成长类型带这个专长
+            var split = Kit.Rows(Kit.Auto, Kit.Auto);
+            split.Children.Add(right.At(0));
+            split.Children.Add(left.Margin(0, 18, 0, 0).At(1));
+
+            _root.Children.Add(head.At(0));
+            _root.Children.Add(card.At(1));
+            _root.Children.Add(split.At(2));
+            _scroll = new PageKit.PageScroll(_root);
+        }
+
+        public override FrameworkElement View => _scroll;
+        public override string Hint => "双击成长类型 → 成长类型详情 · 双击武将 → 武将详情";
+        public override IEnumerable<Table> Tables { get { yield return Growths; yield return Members; } }
+        public override void FocusMain() => Members.FocusSelectedOrList();
+        public override List<string> Crumbs(PageState s) => new List<string> { St.S.SkillName(s.SkillId ?? -1) };
+
+        public override void Render(PageState s)
+        {
+            if (s.SkillId == null) return;
+            int sid = s.SkillId.Value;
+            _scroll.TopIfNew(sid);
+            St.S.SkillById.TryGetValue(sid, out var sk);
+            _title.Text = St.S.SkillName(sid);
+            _attrs.Children.Clear();
+            if (sk != null)
+            {
+                if (sk.Rank.Length > 0) _attrs.Children.Add(PageKit.RankBadge(sk.Rank));
+                foreach (var (k, v) in new[] { ("系统", sk.Sys), ("发动率", sk.Rate) })
+                    if (v.Length > 0) _attrs.Children.Add(PageKit.KeyVal(k, v));
+            }
+            _desc.Text = sk?.Desc ?? "";
+            _eff.Text = sk == null || sk.Effect.Length == 0 ? "" : "效果　" + sk.Effect;
+            _eff.Visibility = _eff.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            var corps = St.CorpsMembers();
+            var grows = new List<(GrowthType g, int val)>();
+            foreach (var g in St.S.GrowthTypes)
+                foreach (var e in g.Skills)
+                    if (e.skill == sid) { grows.Add((g, e.val)); break; }
+            var gv = grows.ToDictionary(x => x.g.Id, x => x.val);
+            var members = corps.Where(o => gv.ContainsKey(o.Growth)).ToList();
+
+            _gCount.Text = grows.Count + " 种";
+            Growths.SetRows(grows.Select(x => new Row
+            {
+                Id = "g" + x.g.Id, Tag = x.g,
+                T = new[] { x.g.Name, members.Count(o => o.Growth == x.g.Id).ToString(), St.S.ConditionShort(x.val) },
+            }));
+
+            int got = 0;
+            var rows = new List<Row>();
+            foreach (var o in members)
+            {
+                int val = gv[o.Growth];
+                var (ok, pts, _) = StaticData.Progress(o, val);
+                if (ok) got++;
+                bool m = St.Marked.Contains(o.Idx);
+                var t = new[] { o.Name, o.Shown(0).ToString(), o.Shown(1).ToString(), o.Shown(2).ToString(), o.Shown(3).ToString(),
+                    o.GrowthName, St.S.ConditionShort(val), ok ? "已解锁" : $"差 {pts} 点", o.CastleText, o.ActionText, m ? Marks.On : Marks.Off };
+                rows.Add(new Row { Id = "o" + o.Addr, Tag = o, T = t, HasMark = true, Marked = m, G = Rows.Grows(o, t.Length, 1) });
+            }
+            _mCount.Text = $"{members.Count} 人 · 已解锁 {got}";
+            if (Members.SortStack.Count == 0) Members.SortStack.Add(("prog", false));
+            Members.SetRows(rows);
+        }
+    }
+}

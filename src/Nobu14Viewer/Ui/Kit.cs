@@ -1,0 +1,222 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Nobu14Viewer.Core;
+using Nobu14Viewer.Data;
+
+namespace Nobu14Viewer.Ui
+{
+    /// <summary>界面小部件工厂（统一字号/颜色/间距）。</summary>
+    public static class Kit
+    {
+        public static Brush B(string key) => (Brush)Application.Current.Resources[key];
+        public static FontFamily UiFont => (FontFamily)Application.Current.Resources["UiFont"];
+        public static FontFamily GameFont => (FontFamily)Application.Current.Resources["GameFont"];
+
+        public static TextBlock Txt(string text, double size = 14, string brush = "Fg", bool bold = false, bool game = false)
+            => new TextBlock
+            {
+                Text = text, FontSize = size, Foreground = B(brush),
+                FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
+                FontFamily = game ? GameFont : UiFont, VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+
+        public static TextBlock H1(string text) { var t = Txt(text, 21, "Fg", true); t.FontWeight = FontWeights.Bold; return t; }
+        public static TextBlock H3(string text) { var t = Txt(text, 15, "Fg", true); return t; }
+
+        public static Border Pill(string text, string bg = "Bg3", string fg = "Muted", string line = "BorderB")
+            => new Border
+            {
+                Background = B(bg), BorderBrush = B(line), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(99),
+                Padding = new Thickness(8, 1, 8, 2), VerticalAlignment = VerticalAlignment.Center,
+                Child = Txt(text, 12, fg),
+            };
+
+        public static Border DirtyPill() => Pill("未保存", "DirtyBg", "DirtyFg", "DirtyLine");
+
+        public static Button Btn(string text, Action click, string style = null, string tip = null, string name = null)
+        {
+            var b = new Button { Content = text };
+            if (style != null) b.Style = (Style)Application.Current.Resources[style];
+            if (tip != null) b.ToolTip = tip;
+            AutomationProperties.SetName(b, name ?? tip ?? text);
+            b.Click += (s, e) => click();
+            return b;
+        }
+
+        public static Button IconBtn(string glyph, Action click, string tip, string style = "Btn.Small")
+        {
+            var b = Btn(glyph, click, style, tip, tip);
+            b.Width = 30; b.Padding = new Thickness(0);
+            b.FontSize = 15;
+            return b;
+        }
+
+        public static StackPanel Row(double gap, params UIElement[] kids)
+        {
+            var p = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            for (int i = 0; i < kids.Length; i++)
+            {
+                if (kids[i] == null) continue;
+                if (i > 0 && kids[i] is FrameworkElement fe && fe.Margin == default(Thickness)) fe.Margin = new Thickness(gap, 0, 0, 0);
+                p.Children.Add(kids[i]);
+            }
+            return p;
+        }
+
+        public static Grid Rows(params GridLength[] heights)
+        {
+            var g = new Grid();
+            foreach (var h in heights) g.RowDefinitions.Add(new RowDefinition { Height = h });
+            return g;
+        }
+
+        public static Grid Cols(params GridLength[] widths)
+        {
+            var g = new Grid();
+            foreach (var w in widths) g.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
+            return g;
+        }
+
+        public static GridLength Auto => GridLength.Auto;
+        public static GridLength Star => new GridLength(1, GridUnitType.Star);
+        public static GridLength Px(double v) => new GridLength(v);
+
+        public static T At<T>(this T e, int row, int col = 0) where T : UIElement { Grid.SetRow(e, row); Grid.SetColumn(e, col); return e; }
+        public static T Margin<T>(this T e, double l, double t, double r, double b) where T : FrameworkElement { e.Margin = new Thickness(l, t, r, b); return e; }
+
+        public static Border Card(UIElement child, double pad = 14) => new Border
+        {
+            Style = (Style)Application.Current.Resources["Card"], Padding = new Thickness(pad), Child = child,
+        };
+    }
+
+    /// <summary>
+    /// 固定占位高度的容器：向父布局只报 Reserve 的高度，实际按分到的大小摆放子元素。
+    /// 用于「悬停时内容会变」的信息条，内容变长也不会把下面的页面顶下去（超出的部分省略号截断）。
+    /// </summary>
+    public sealed class Reserve : Decorator
+    {
+        public double Height_;
+        public Reserve(UIElement child, double height) { Child = child; Height_ = height; ClipToBounds = true; }
+        protected override Size MeasureOverride(Size avail)
+        {
+            Child?.Measure(new Size(avail.Width, Height_));
+            return new Size(Child?.DesiredSize.Width ?? 0, Height_);
+        }
+        protected override Size ArrangeOverride(Size final)
+        {
+            Child?.Arrange(new Rect(final));
+            return final;
+        }
+    }
+
+    /// <summary>信息条：标签块 + 名称 + 说明（战法 / 专长）。</summary>
+    public sealed class InfoCard : Border
+    {
+        readonly TextBlock _tag = new TextBlock(), _name = new TextBlock(), _desc = new TextBlock();
+
+        public InfoCard(string tag)
+        {
+            Style = (Style)Application.Current.Resources["Card"];
+            Padding = new Thickness(14, 11, 16, 12);
+            MinHeight = 74;
+            var g = Kit.Cols(Kit.Auto, Kit.Star);
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            var tagBox = new Border
+            {
+                Background = Kit.B("Head"), CornerRadius = new CornerRadius(5), Padding = new Thickness(8, 2, 8, 3),
+                VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 12, 0), Child = _tag,
+            };
+            Grid.SetRowSpan(tagBox, 2);
+            _tag.Text = tag; _tag.FontSize = 12; _tag.Foreground = Kit.B("Gold");
+            _name.FontFamily = Kit.GameFont; _name.FontSize = 16; _name.FontWeight = FontWeights.SemiBold; _name.Foreground = Kit.B("Gold");
+            _desc.FontSize = 13.5; _desc.Foreground = Kit.B("Fg"); _desc.TextWrapping = TextWrapping.Wrap; _desc.LineHeight = 21;
+            _desc.TextTrimming = TextTrimming.CharacterEllipsis;
+            g.Children.Add(tagBox);
+            g.Children.Add(_name.At(0, 1));
+            g.Children.Add(_desc.At(1, 1));
+            Child = g;
+        }
+
+        public void Show(string name, string desc)
+        {
+            _name.Text = name ?? "";
+            _name.Visibility = string.IsNullOrEmpty(name) ? Visibility.Collapsed : Visibility.Visible;
+            _desc.Text = desc ?? "";
+            ToolTip = string.IsNullOrEmpty(desc) ? null : desc;   // 被截断时悬停可看全文
+        }
+
+        public void Placeholder(string text)
+        {
+            _name.Text = "";
+            _name.Visibility = Visibility.Collapsed;
+            _desc.Text = text;
+            _desc.Foreground = Kit.B("Muted");
+            ToolTip = null;
+        }
+
+        public void ShowNormal(string name, string desc)
+        {
+            _desc.Foreground = Kit.B("Fg");
+            Show(name, desc);
+        }
+    }
+
+    /// <summary>列定义与行构造（所有页面共用，保证表头/列宽/对齐一致）。</summary>
+    public static class Rows
+    {
+        public static Col C(string key, string title, double w, CellKind kind = CellKind.Text, TextAlignment a = TextAlignment.Center, bool num = false)
+            => new Col(key, title, w, kind, a) { Numeric = num };
+
+        static Col Debut(Store st) => new Col("service", "登场", 84) { SortKey = s => st.DebutSortKey(s) };
+
+        /// <summary>武将标准列（11 列，不含标记）。</summary>
+        public static List<Col> OfficerCols(Store st, bool name = true) => new List<Col>
+        {
+            C("name", "武将", 128, CellKind.Name, TextAlignment.Left),
+            C("lead", "统率", 76, CellKind.Stat, num: true), C("valor", "武勇", 76, CellKind.Stat, num: true),
+            C("intel", "智略", 76, CellKind.Stat, num: true), C("politics", "政治", 76, CellKind.Stat, num: true),
+            C("growth", "成长类型", 140), C("tactic", "战法", 104), Debut(st),
+            C("corps", "势力", 120, a: TextAlignment.Left), new Col("castle", "所属城池", 120, CellKind.Text, TextAlignment.Left) { Fill = true },
+            C("action", "命令", 132, CellKind.Action, TextAlignment.Left),
+        };
+
+        /// <summary>武将列表：标准列 + 标记（12 列）。</summary>
+        public static List<Col> ListCols(Store st)
+        {
+            var l = OfficerCols(st);
+            l.Add(C("mark", "标记", 66, CellKind.Mark));
+            return l;
+        }
+
+        /// <summary>和 T 对齐的成长小字（「+13」），只填四维那四格。</summary>
+        public static string[] Grows(Officer o, int n, int first)
+        {
+            var g = new string[n];
+            for (int k = 0; k < 4; k++) g[first + k] = Data.Officer.GrowText(o.Grow(k));
+            return g;
+        }
+
+        static string[] OfficerCells(Officer o) => new[]
+        {
+            o.Name, o.Shown(0).ToString(), o.Shown(1).ToString(), o.Shown(2).ToString(), o.Shown(3).ToString(),
+            o.GrowthName, o.TacticName, o.DebutText, o.CorpsLabel, o.CastleText, o.ActionText,
+        };
+
+        public static Row Officer(Store st, Officer o, string id, bool mark)
+        {
+            var t = OfficerCells(o).ToList();
+            bool m = st.Marked.Contains(o.Idx);
+            if (mark) t.Add(m ? Marks.On : Marks.Off);
+            return new Row { Id = id, T = t.ToArray(), Tag = o, HasMark = mark, Marked = m, G = Grows(o, t.Count, 1) };
+        }
+
+    }
+}

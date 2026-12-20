@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>Nobu14Viewer</AssemblyName>
+    <RootNamespace>Nobu14Viewer</RootNamespace>
+    <StartupObject>Nobu14Viewer.App</StartupObject>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon></ApplicationIcon>
+    <Product>Nobu14Viewer-By-AI</Product>
+    <AssemblyTitle>信长之野望·创造 PK 成长类型查看器</AssemblyTitle>
+    <Version>2.3.0</Version>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 静态数据与 Python 版共用一份：viewer/data（离线快照只用于测试，不打进 exe） -->
+    <EmbeddedResource Include="..\..\viewer\data\*.json" Exclude="..\..\viewer\data\game_snapshot.json" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Themes\Theme.xaml" LogicalName="Theme.xaml" />
+  </ItemGroup>
+</Project>

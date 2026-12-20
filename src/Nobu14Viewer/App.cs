@@ -1,0 +1,161 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Nobu14Viewer.Core;
+using Nobu14Viewer.Data;
+using Nobu14Viewer.Ui;
+using Nobu14Viewer.Ui.Pages;
+
+namespace Nobu14Viewer
+{
+    public sealed class App : Application
+    {
+        static string LogPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "启动错误.log");
+
+        [STAThread]
+        public static int Main(string[] args)
+        {
+            // 跨显示器拖动时按新 DPI 重新缩放（等同 App.config 里的 AppContextSwitchOverrides，省掉 .config 文件）
+            AppContext.SetSwitch("Switch.System.Windows.DoNotScaleForDpiChanges", false);
+            string snapshot = Environment.GetEnvironmentVariable("NOBU14VIEWER_SNAPSHOT"), shot = null, selftest = null, livetest = null;
+            for (int i = 0; i < args.Length; i++)
+            {
+                var a = args[i];
+                string Next() => i + 1 < args.Length ? args[++i] : null;
+                if (a == "--snapshot") snapshot = Next();
+                else if (a == "--userdata") UserData.OverridePath = Next();
+                else if (a == "--shot") shot = Next();
+                else if (a == "--selftest") { selftest = Next(); }
+                else if (a == "--livetest") { livetest = Next(); }
+                else if (a == "--no-window-state") WindowPlacement.Disabled = true;
+            }
+            if (string.IsNullOrWhiteSpace(snapshot)) snapshot = null;
+            bool headless = shot != null || selftest != null || livetest != null;
+
+            var app = new App { ShutdownMode = ShutdownMode.OnMainWindowClose };
+            app.DispatcherUnhandledException += (s, e) =>
+            {
+                Log(e.Exception);
+                if (headless) { e.Handled = true; Environment.Exit(3); }
+                MessageBox.Show(e.Exception.Message + "\n\n详细信息已写入：\n" + LogPath, "程序出错", MessageBoxButton.OK, MessageBoxImage.Error);
+                e.Handled = true;
+            };
+            try
+            {
+                app.Resources.MergedDictionaries.Add((ResourceDictionary)System.Windows.Markup.XamlReader.Load(
+                    typeof(App).Assembly.GetManifestResourceStream("Theme.xaml")));
+                Converters.Register(app.Resources);
+
+                var store = new Store();
+                if (headless) WindowPlacement.Disabled = true;
+                var w = new MainWindow(store) { SnapshotPath = snapshot };
+                if (shot != null)
+                {
+                    w.Width = 1480; w.Height = 860;
+                    w.AfterFirstRefresh = () => Shots(w, shot);
+                }
+                else if (selftest != null) w.AfterFirstRefresh = () => SelfTest.Run(w, selftest);
+                else if (livetest != null) w.AfterFirstRefresh = () => LiveTest.Run(w, livetest);
+                return app.Run(w);
+            }
+            catch (Exception ex)
+            {
+                Log(ex);
+                if (headless) return 2;
+                MessageBox.Show(ex.Message + "\n\n详细信息已写入：\n" + LogPath, "启动失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                return 1;
+            }
+        }
+
+        static void Log(Exception ex)
+        {
+            try { File.AppendAllText(LogPath, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}\r\n\r\n", new UTF8Encoding(true)); } catch { }
+        }
+
+        // ===================== --shot：逐页截图自检（只用于开发） =====================
+        static async Task Shots(MainWindow w, string dir)
+        {
+            Directory.CreateDirectory(dir);
+            var st = w.Store;
+            async Task Snap(string name)
+            {
+                await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                await Task.Delay(120);
+                await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                var root = (FrameworkElement)w.Content;
+                var dpi = VisualTreeHelper.GetDpi(root);
+                var bmp = new RenderTargetBitmap((int)(root.ActualWidth * dpi.DpiScaleX), (int)(root.ActualHeight * dpi.DpiScaleY),
+                    96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Pbgra32);
+                bmp.Render(root);
+                var enc = new PngBitmapEncoder();
+                enc.Frames.Add(BitmapFrame.Create(bmp));
+                using (var f = File.Create(Path.Combine(dir, name + ".png"))) enc.Save(f);
+            }
+            try
+            {
+                await Snap("01_list");
+                var o = st.CorpsMembers().OrderByDescending(x => x.Lead + x.Valor + x.Intel + x.Politics).FirstOrDefault();
+                if (o != null)
+                {
+                    w.ShowOfficer(o); await Snap("02_officer");
+                    w.ShowGrowthOfOfficer(o); await Snap("03_growth_of_officer");
+                }
+                w.Navigate(new PageState("allgrowth", "allgrowth")); await Snap("04_allgrowth");
+                w.Navigate(new PageState("allskill", "allskill")); await Snap("05_allskill");
+                var sk = st.S.Skills.FirstOrDefault();
+                if (sk != null) { w.ShowSkill(sk.Id); await Snap("06_skill"); }
+                w.Navigate(new PageState("castles", "allcastles")); await Snap("07_castles");
+                var c = st.CastlesInScope().OrderByDescending(x => x.NOfficers).FirstOrDefault();
+                if (c != null) { w.ShowCastle(c); await Snap("08_castle"); }
+                var busy = st.Squads.OrderByDescending(q => q.TargetPending().Count * 10 + q.Current.Count + (st.SquadCastle(q) != null ? 5 : 0)).First();
+                st.ActiveSquadId = busy.Id;
+                w.Navigate(new PageState("team", "team")); await Snap("09_team");
+                w.Navigate(new PageState("deploy", "deploy"));
+                var rc = st.Reconcile();
+                var hot = st.Plan.Keys.OrderByDescending(k => rc.CastleIssues.TryGetValue(k, out var n) ? n : 0).Select(k => st.CastleByIdx(k)).FirstOrDefault(x => x != null);
+                if (hot != null) ((DeployPage)w.Page("deploy")).CastleTable.Select(hot.Id);
+                await Snap("10_deploy");
+                w.Navigate(new PageState("dispatch", "dispatch")); await Snap("11_dispatch");
+                // 培养：只在内存里给最大的成长类型设一个默认目标（截图模式不写存档）
+                var big = st.CorpsMembers().Where(x => x.DebutText == "是" && st.Marked.Contains(x.Idx)).GroupBy(x => x.Growth).OrderByDescending(g => g.Count()).First().Key;
+                if (st.S.GrowthById.TryGetValue(big, out var bg) && bg.Skills.Count > 0)
+                {
+                    // 选「已有人练成、但还没全练成」的专长，截图里「还在练 / 已练成」两段和标记列表的绿色名字都看得到
+                    var mk = st.CorpsMembers().Where(x => x.DebutText == "是" && st.Marked.Contains(x.Idx) && x.Growth == big).ToList();
+                    st.GrowthGoal[big] = bg.Skills.OrderByDescending(x => { int ok = mk.Count(o => StaticData.Progress(o, x.val).ok); return ok > 0 && ok < mk.Count ? ok : -1; }).First().skill;
+                }
+                w.Navigate(new PageState("train", "train"));
+                ((TrainPage)w.Page("train")).RefreshAll();
+                ((TrainPage)w.Page("train")).Types.Select("g" + big);
+                await Snap("12_train");
+                w.Navigate(new PageState("team", "team"));
+                var mpt = ((TeamPage)w.Page("team")).MarkPanel.Table;
+                var trained = mpt.Rows.FirstOrDefault(r => r.Style == "done" || r.Style == "strike-done");
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                if (trained != null) mpt.Reveal(trained.Id, focus: false);
+                await Snap("15_team_trained");
+                w.SetStatMode(true);
+                w.Navigate(new PageState("list", "list")); await Snap("13_list_current");
+                // 已筛选的列：标题后的小漏斗（只看样子，截图后清掉）
+                var lt = ((OfficerListPage)w.Page("list")).Table;
+                lt.Filters["growth"] = new HashSet<string>(lt.Rows.Select(r => r.T[lt.Cols.FindIndex(c => c.Key == "growth")]).Take(1));
+                lt.Apply(); await Snap("14_list_filtered");
+                lt.Filters.Clear(); lt.Apply();
+                File.WriteAllText(Path.Combine(dir, "status.txt"), "OK\r\n" + w.StatusText, new UTF8Encoding(true));
+            }
+            catch (Exception ex)
+            {
+                File.WriteAllText(Path.Combine(dir, "status.txt"), ex.ToString(), new UTF8Encoding(true));
+            }
+            st.TeamDirty = st.DeployDirty = false;
+            w.Close();
+        }
+    }
+}

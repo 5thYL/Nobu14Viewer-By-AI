@@ -1,0 +1,53 @@
+# ---- 逆向资料：公开仓库一律不收 ----
+# 对修改器（Nobu14EditorPKTC.exe）的反编译产物、脱壳副本、Ghidra 项目与脚本都只留在本地。
+re/
+dumps/
+memdumps/
+unpack/
+ghidra*/
+*.gpr
+*.rep/
+fun_*.c
+dec*.txt
+ghidra_*.txt
+*_decomp*.txt
+*.pkl
+*.scandata2
+Nobu14Editor*
+editor_*.exe
+
+# ---- 二进制与打包产物（exe 不入库，发布走 Releases）----
+*.exe
+*.dll
+*.zip
+dist*/
+
+# ---- 第三方库的本地副本（如 OpenCC），需要时随发布包附带其许可证 ----
+_oc/
+
+# ---- 归档：旧版 exe、交付包、用户数据原件（本地保留，不入库）----
+archive/
+_trash/
+
+# ---- 交付物（由 build.ps1 -Release 生成；使用说明的源文件在 docs/使用说明.txt）----
+release/
+deliverables/
+
+# ---- 用户数据（各自机器上的）----
+nobu14viewer_userdata.json
+!testdata/*.json
+
+# ---- .NET ----
+bin/
+obj/
+.vs/
+*.user
+启动错误.log
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+viewer/build/
+viewer/dist/
+*.log
+out/

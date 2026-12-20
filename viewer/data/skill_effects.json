@@ -1,0 +1,4501 @@
+[
+ {
+  "id": 0,
+  "name": "疾行",
+  "desc": "部队移动速度略微上升。",
+  "cat": 0,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "統率",
+  "rank": "D",
+  "rate": "100",
+  "effect_text": "移動↑3",
+  "effect": [
+   {
+    "key": "移動",
+    "dir": "↑",
+    "val": 3
+   }
+  ],
+  "desc_jp": "部隊の移動速度がわずかに上昇する",
+  "name_jp": "疾走",
+  "match": "values"
+ },
+ {
+  "id": 1,
+  "name": "電光石火",
+  "desc": "部队移动速度上升。",
+  "cat": 0,
+  "catidx": 2,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "統率",
+  "rank": "C",
+  "rate": "100",
+  "effect_text": "移動↑5",
+  "effect": [
+   {
+    "key": "移動",
+    "dir": "↑",
+    "val": 5
+   }
+  ],
+  "desc_jp": "部隊の移動速度が上昇する",
+  "name_jp": "電光石火",
+  "match": "values"
+ },
+ {
+  "id": 2,
+  "name": "神速",
+  "desc": "部队移动速度大幅上升。",
+  "cat": 0,
+  "catidx": 3,
+  "amount": 50,
+  "level": 0,
+  "system_jp": "統率",
+  "rank": "B",
+  "rate": "100",
+  "effect_text": "移動↑7",
+  "effect": [
+   {
+    "key": "移動",
+    "dir": "↑",
+    "val": 7
+   }
+  ],
+  "desc_jp": "部隊の移動速度が大幅に上昇する",
+  "name_jp": "神速",
+  "match": "values"
+ },
+ {
+  "id": 3,
+  "name": "衝鋒",
+  "desc": "部队攻击力偶尔会因敌我统率差距而上升。",
+  "cat": 0,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "統率",
+  "rank": "B",
+  "rate": "20",
+  "effect_text": "発攻↑10 常攻↑20",
+  "effect": [
+   {
+    "key": "発攻",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "敵との統率差に応じて部隊の攻撃力が上昇することがある",
+  "name_jp": "突貫",
+  "match": "values"
+ },
+ {
+  "id": 4,
+  "name": "槍衾",
+  "desc": "部队守备力偶尔会因敌我统率差距而上升。",
+  "cat": 0,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "統率",
+  "rank": "B",
+  "rate": "20",
+  "effect_text": "発守↑10 常守↑20",
+  "effect": [
+   {
+    "key": "発守",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "敵との統率差に応じて部隊の守備力が上昇することがある",
+  "name_jp": "槍衾",
+  "match": "values"
+ },
+ {
+  "id": 5,
+  "name": "名將",
+  "desc": "更改形态时间会偶尔增加，相对的则是守备力大幅上升。",
+  "cat": 0,
+  "catidx": 4,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "統率",
+  "rank": "A",
+  "rate": "5",
+  "effect_text": "常守↑20 形態↓20",
+  "effect": [
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 20
+   },
+   {
+    "key": "形態",
+    "dir": "↓",
+    "val": 20
+   }
+  ],
+  "desc_jp": "形態変更時間が増加し、守備力が大幅に上昇することがある",
+  "name_jp": "名将",
+  "match": "values"
+ },
+ {
+  "id": 6,
+  "name": "氣勢",
+  "desc": "部队兵数不满４成时，攻击力略微上升。",
+  "cat": 1,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "武勇",
+  "rank": "D",
+  "rate": "100",
+  "effect_text": "常攻↑10",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 10
+   }
+  ],
+  "desc_jp": "部隊の兵数が４割未満で、攻撃力がわずかに上昇する",
+  "name_jp": "気合",
+  "match": "values"
+ },
+ {
+  "id": 7,
+  "name": "捨身",
+  "desc": "部队兵数不满４成时，攻击力上升。",
+  "cat": 1,
+  "catidx": 2,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "武勇",
+  "rank": "C",
+  "rate": "100",
+  "effect_text": "常攻↑15",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 15
+   }
+  ],
+  "desc_jp": "部隊の兵数が４割未満で、攻撃力が上昇する",
+  "name_jp": "捨て身",
+  "match": "values"
+ },
+ {
+  "id": 8,
+  "name": "背水",
+  "desc": "部队兵数不满４成时，攻击力大幅上升。",
+  "cat": 1,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "武勇",
+  "rank": "B",
+  "rate": "100",
+  "effect_text": "常攻↑20",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "部隊の兵数が４割未満で、攻撃力が大幅に上昇する",
+  "name_jp": "背水",
+  "match": "values"
+ },
+ {
+  "id": 9,
+  "name": "猛攻",
+  "desc": "部队攻击力偶尔会因敌我武勇差距而上升。",
+  "cat": 1,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "武勇",
+  "rank": "B",
+  "rate": "20",
+  "effect_text": "発攻↑10 常攻↑20",
+  "effect": [
+   {
+    "key": "発攻",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "敵との武勇差に応じて部隊の攻撃力が上昇することがある",
+  "name_jp": "猛攻",
+  "match": "values"
+ },
+ {
+  "id": 10,
+  "name": "鐵壁",
+  "desc": "部队守备力偶尔会因敌我武勇差距而上升。",
+  "cat": 1,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "武勇",
+  "rank": "B",
+  "rate": "20",
+  "effect_text": "発守↑10 常守↑20",
+  "effect": [
+   {
+    "key": "発守",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "敵との武勇差に応じて部隊の守備力が上昇することがある",
+  "name_jp": "鉄壁",
+  "match": "values"
+ },
+ {
+  "id": 11,
+  "name": "猛將",
+  "desc": "部队移动速度会偶尔降低，相对的则是攻击力大幅上升。",
+  "cat": 1,
+  "catidx": 4,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "武勇",
+  "rank": "A",
+  "rate": "5",
+  "effect_text": "常攻↑20 移動↓20",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 20
+   },
+   {
+    "key": "移動",
+    "dir": "↓",
+    "val": 20
+   }
+  ],
+  "desc_jp": "移動速度が低下し、攻撃力が大幅に上昇することがある",
+  "name_jp": "猛将",
+  "match": "values"
+ },
+ {
+  "id": 12,
+  "name": "策士",
+  "desc": "更改形态时间略微减少。",
+  "cat": 2,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "知略",
+  "rank": "D",
+  "rate": "100",
+  "effect_text": "形態↑10",
+  "effect": [
+   {
+    "key": "形態",
+    "dir": "↑",
+    "val": 10
+   }
+  ],
+  "desc_jp": "形態変更時間がわずかに減少する",
+  "name_jp": "策士",
+  "match": "values"
+ },
+ {
+  "id": 13,
+  "name": "兵家",
+  "desc": "部队夹击效果上升。",
+  "cat": 2,
+  "catidx": 2,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "知略",
+  "rank": "C",
+  "rate": "100",
+  "effect_text": "挟撃↑5",
+  "effect": [
+   {
+    "key": "挟撃",
+    "dir": "↑",
+    "val": 5
+   }
+  ],
+  "desc_jp": "部隊の挟撃効果が上昇する",
+  "name_jp": "兵家",
+  "match": "values"
+ },
+ {
+  "id": 14,
+  "name": "軍略家",
+  "desc": "更改形态时间减少。",
+  "cat": 2,
+  "catidx": 3,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "知略",
+  "rank": "B",
+  "rate": "100",
+  "effect_text": "形態↑20",
+  "effect": [
+   {
+    "key": "形態",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "形態変更時間が減少する",
+  "name_jp": "軍略家",
+  "match": "values"
+ },
+ {
+  "id": 15,
+  "name": "鬼謀",
+  "desc": "部队攻击力偶尔会因敌我智略差距而上升。",
+  "cat": 2,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "知略",
+  "rank": "B",
+  "rate": "20",
+  "effect_text": "発攻↑10 常攻↑20",
+  "effect": [
+   {
+    "key": "発攻",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "敵との知略差に応じて部隊の攻撃力が上昇することがある",
+  "name_jp": "鬼謀",
+  "match": "values"
+ },
+ {
+  "id": 16,
+  "name": "神算",
+  "desc": "部队守备力偶尔会因敌我智略差距而上升。",
+  "cat": 2,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "知略",
+  "rank": "B",
+  "rate": "20",
+  "effect_text": "発守↑10 常守↑20",
+  "effect": [
+   {
+    "key": "発守",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "敵との知略差に応じて部隊の守備力が上昇することがある",
+  "name_jp": "神算",
+  "match": "values"
+ },
+ {
+  "id": 17,
+  "name": "智將",
+  "desc": "部队守备力会偶尔降低，相对的则是夹击效果上升。",
+  "cat": 2,
+  "catidx": 4,
+  "amount": 10,
+  "level": 0,
+  "system_jp": "知略",
+  "rank": "A",
+  "rate": "5",
+  "effect_text": "常守↓10 挟撃↑20",
+  "effect": [
+   {
+    "key": "常守",
+    "dir": "↓",
+    "val": 10
+   },
+   {
+    "key": "挟撃",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "守備力が低下することがあるが、挟撃効果が上昇する",
+  "name_jp": "知将",
+  "match": "values"
+ },
+ {
+  "id": 18,
+  "name": "幹練",
+  "desc": "普请的需要劳力有时会略微减少。",
+  "cat": 3,
+  "catidx": 1,
+  "amount": 30,
+  "level": 1,
+  "system_jp": "政治",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "労力↓1",
+  "effect": [
+   {
+    "key": "労力",
+    "dir": "↓",
+    "val": 1
+   }
+  ],
+  "desc_jp": "普請で必要労力がわずかに減少することがある",
+  "name_jp": "敏腕",
+  "match": "values"
+ },
+ {
+  "id": 19,
+  "name": "能吏",
+  "desc": "普请的需要劳力有时会减少。",
+  "cat": 3,
+  "catidx": 2,
+  "amount": 30,
+  "level": 1,
+  "system_jp": "政治",
+  "rank": "C",
+  "rate": "",
+  "effect_text": "労力↓2",
+  "effect": [
+   {
+    "key": "労力",
+    "dir": "↓",
+    "val": 2
+   }
+  ],
+  "desc_jp": "普請で必要労力が減少することがある",
+  "name_jp": "能吏",
+  "match": "values"
+ },
+ {
+  "id": 20,
+  "name": "宰相",
+  "desc": "普请的需要劳力有时会大幅减少。",
+  "cat": 3,
+  "catidx": 3,
+  "amount": 40,
+  "level": 1,
+  "system_jp": "政治",
+  "rank": "B",
+  "rate": "",
+  "effect_text": "労力↓3",
+  "effect": [
+   {
+    "key": "労力",
+    "dir": "↓",
+    "val": 3
+   }
+  ],
+  "desc_jp": "普請で必要労力が大幅に減少することがある",
+  "name_jp": "宰相",
+  "match": "values"
+ },
+ {
+  "id": 21,
+  "name": "沾潤",
+  "desc": "在原本可获得的经验值之外，偶尔会获得其他能力的经验值。",
+  "cat": 3,
+  "catidx": 4,
+  "amount": 60,
+  "level": 2,
+  "system_jp": "政治",
+  "rank": "A",
+  "rate": "",
+  "effect_text": "経験↑12",
+  "effect": [
+   {
+    "key": "経験",
+    "dir": "↑",
+    "val": 12
+   }
+  ],
+  "desc_jp": "通常の経験値に加え、他能力の経験値を獲得することがある",
+  "name_jp": "余禄",
+  "match": "values"
+ },
+ {
+  "id": 22,
+  "name": "民心掌握",
+  "desc": "任城主时，据点的最大民忠和民忠恢复量会增加。",
+  "cat": 3,
+  "catidx": 2,
+  "amount": 50,
+  "level": 2,
+  "system_jp": "政治",
+  "rank": "C",
+  "rate": "",
+  "effect_text": "民忠↑5",
+  "effect": [
+   {
+    "key": "民忠",
+    "dir": "↑",
+    "val": 5
+   }
+  ],
+  "desc_jp": "城主のときに拠点の最大民忠と民忠回復量が増加する",
+  "name_jp": "民心掌握",
+  "match": "values"
+ },
+ {
+  "id": 23,
+  "name": "土木名人",
+  "desc": "执行营造，阵会上升２段，执行修缮，街道会上升２段。",
+  "cat": 3,
+  "catidx": 3,
+  "amount": 40,
+  "level": 1,
+  "system_jp": "政治",
+  "rank": "B",
+  "rate": "",
+  "effect_text": "整備↑200",
+  "effect": [
+   {
+    "key": "整備",
+    "dir": "↑",
+    "val": 200
+   }
+  ],
+  "desc_jp": "設営すると陣が２段階、整備すると街道が２段階上昇する",
+  "name_jp": "土木名人",
+  "match": "values"
+ },
+ {
+  "id": 24,
+  "name": "治水巧者",
+  "desc": "任奉行时，执行开发时容易上升石高。",
+  "cat": 4,
+  "catidx": 1,
+  "amount": 30,
+  "level": 1,
+  "system_jp": "内政",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "開発↑20",
+  "effect": [
+   {
+    "key": "開発",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "奉行のときに開発で石高が上昇しやすくなる",
+  "name_jp": "治水巧者",
+  "match": "values"
+ },
+ {
+  "id": 25,
+  "name": "牟利專家",
+  "desc": "任奉行时，执行开发时容易上升商业。",
+  "cat": 4,
+  "catidx": 1,
+  "amount": 30,
+  "level": 1,
+  "system_jp": "内政",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "開発↑20",
+  "effect": [
+   {
+    "key": "開発",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "奉行のときに開発で商業が上昇しやすくなる",
+  "name_jp": "利殖達人",
+  "match": "values"
+ },
+ {
+  "id": 26,
+  "name": "築城名手",
+  "desc": "筑好城时，会成为高耐久的据点。",
+  "cat": 4,
+  "catidx": 4,
+  "amount": 30,
+  "level": 1,
+  "system_jp": "内政",
+  "rank": "C",
+  "rate": "",
+  "effect_text": "築城↑110",
+  "effect": [
+   {
+    "key": "築城",
+    "dir": "↑",
+    "val": 110
+   }
+  ],
+  "desc_jp": "築城すると拠点の耐久が高くなる",
+  "name_jp": "築城名手",
+  "match": "values"
+ },
+ {
+  "id": 27,
+  "name": "外交術",
+  "desc": "执行工作时容易上升信用。",
+  "cat": 4,
+  "catidx": 2,
+  "amount": 20,
+  "level": 2,
+  "system_jp": "内政",
+  "rank": "C",
+  "rate": "",
+  "effect_text": "信用↑3",
+  "effect": [
+   {
+    "key": "信用",
+    "dir": "↑",
+    "val": 3
+   }
+  ],
+  "desc_jp": "工作で信用が増加しやすくなる",
+  "name_jp": "外交術",
+  "match": "values"
+ },
+ {
+  "id": 28,
+  "name": "數寄者",
+  "desc": "偶尔能获得家宝。",
+  "cat": 4,
+  "catidx": 4,
+  "amount": 40,
+  "level": 2,
+  "system_jp": "内政",
+  "rank": "A",
+  "rate": "",
+  "effect_text": "獲得↑27",
+  "effect": [
+   {
+    "key": "獲得",
+    "dir": "↑",
+    "val": 27
+   }
+  ],
+  "desc_jp": "家宝を獲得できることがある",
+  "name_jp": "数寄者",
+  "match": "values"
+ },
+ {
+  "id": 29,
+  "name": "八面玲瓏",
+  "desc": "任大名或城主时，家臣的忠诚会上升。",
+  "cat": 4,
+  "catidx": 3,
+  "amount": 40,
+  "level": 2,
+  "system_jp": "内政",
+  "rank": "B",
+  "rate": "",
+  "effect_text": "忠誠↑2",
+  "effect": [
+   {
+    "key": "忠誠",
+    "dir": "↑",
+    "val": 2
+   }
+  ],
+  "desc_jp": "大名や城主のときに配下の忠誠が上昇する",
+  "name_jp": "人たらし",
+  "match": "values"
+ },
+ {
+  "id": 30,
+  "name": "創造",
+  "desc": "不受限于创造性而可实施所有政策。",
+  "cat": 4,
+  "catidx": 5,
+  "amount": 70,
+  "level": 2,
+  "system_jp": "内政",
+  "rank": "S",
+  "rate": "",
+  "effect_text": "特殊",
+  "effect": [],
+  "desc_jp": "創造性によらず、すべての政策を実施できる",
+  "name_jp": "創造",
+  "match": "name"
+ },
+ {
+  "id": 31,
+  "name": "馬術",
+  "desc": "部队配有军马时，攻击力偶尔上升。",
+  "cat": 5,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "D",
+  "rate": "20",
+  "effect_text": "発攻↑10",
+  "effect": [
+   {
+    "key": "発攻",
+    "dir": "↑",
+    "val": 10
+   }
+  ],
+  "desc_jp": "部隊に軍馬を配備すると攻撃力が上昇することがある",
+  "name_jp": "馬術",
+  "match": "values"
+ },
+ {
+  "id": 32,
+  "name": "赤備",
+  "desc": "部队配有军马时，攻击力偶尔大幅上升。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "20",
+  "effect_text": "発攻↑20",
+  "effect": [
+   {
+    "key": "発攻",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "部隊に軍馬を配備すると攻撃力が大幅に上昇することがある",
+  "name_jp": "赤備え",
+  "match": "values"
+ },
+ {
+  "id": 33,
+  "name": "槍術",
+  "desc": "部队未配有军马及铁炮时，攻击力偶尔上升。",
+  "cat": 5,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "D",
+  "rate": "20",
+  "effect_text": "発攻↑10",
+  "effect": [
+   {
+    "key": "発攻",
+    "dir": "↑",
+    "val": 10
+   }
+  ],
+  "desc_jp": "部隊に軍馬と鉄砲の配備がないと攻撃力が上昇することがある",
+  "name_jp": "槍術",
+  "match": "values"
+ },
+ {
+  "id": 34,
+  "name": "槍彈正",
+  "desc": "部队未配有军马及铁炮时，攻击力偶尔大幅上升。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "20",
+  "effect_text": "発攻↑20",
+  "effect": [
+   {
+    "key": "発攻",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "部隊に軍馬と鉄砲の配備がないと攻撃力が大幅に上昇することがある",
+  "name_jp": "槍弾正",
+  "match": "values"
+ },
+ {
+  "id": 35,
+  "name": "長射程",
+  "desc": "部队配有铁炮时，攻击力偶尔上升。",
+  "cat": 5,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "D",
+  "rate": "20",
+  "effect_text": "発攻↑10",
+  "effect": [
+   {
+    "key": "発攻",
+    "dir": "↑",
+    "val": 10
+   }
+  ],
+  "desc_jp": "部隊に鉄砲を配備すると攻撃力が上昇することがある",
+  "name_jp": "遠当て",
+  "match": "values"
+ },
+ {
+  "id": 36,
+  "name": "神彈",
+  "desc": "部队配有铁炮时，攻击力偶尔大幅上升。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "20",
+  "effect_text": "発攻↑20",
+  "effect": [
+   {
+    "key": "発攻",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "部隊に鉄砲を配備すると攻撃力が大幅に上昇することがある",
+  "name_jp": "神弾",
+  "match": "values"
+ },
+ {
+  "id": 37,
+  "name": "不屈",
+  "desc": "部队兵数不满３成时，在特定时间内偶尔守备力上升，更改形态时间减少。",
+  "cat": 5,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "D",
+  "rate": "10",
+  "effect_text": "常守↑10 形態↑20",
+  "effect": [
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "形態",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "部隊の兵数が３割未満で、一定時間守備力が上昇、形態変更時間が減少することがある",
+  "name_jp": "不屈",
+  "match": "values"
+ },
+ {
+  "id": 38,
+  "name": "堅守",
+  "desc": "部队所滞留的要冲，营造效果上升。",
+  "cat": 5,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "D",
+  "rate": "100",
+  "effect_text": "設営↑20",
+  "effect": [
+   {
+    "key": "設営",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "部隊が滞在している要所の設営効果が上昇する",
+  "name_jp": "堅守",
+  "match": "values"
+ },
+ {
+  "id": 39,
+  "name": "識破",
+  "desc": "部队在行军形态时，移动速度上升，更改形态时间减少，守备力降低。",
+  "cat": 5,
+  "catidx": 1,
+  "amount": 10,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "D",
+  "rate": "100",
+  "effect_text": "常守↓10 形態↑20",
+  "effect": [
+   {
+    "key": "常守",
+    "dir": "↓",
+    "val": 10
+   },
+   {
+    "key": "形態",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "部隊が行軍形態のとき、移動速度が上昇、形態変更時間が減少、守備力が低下する",
+  "name_jp": "見切り",
+  "match": "order"
+ },
+ {
+  "id": 40,
+  "name": "堅陣",
+  "desc": "兵数比敌方部队多时，部队的守备力上升。",
+  "cat": 5,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "D",
+  "rate": "100",
+  "effect_text": "常守↑10",
+  "effect": [
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 10
+   }
+  ],
+  "desc_jp": "敵部隊より兵数が多いとき、部隊の守備力が上昇する",
+  "name_jp": "堅陣",
+  "match": "values"
+ },
+ {
+  "id": 41,
+  "name": "波狀攻擊",
+  "desc": "我方部队为３人编制时，攻击力和夹击效果上升。",
+  "cat": 5,
+  "catidx": 2,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "C",
+  "rate": "100",
+  "effect_text": "常攻↑10 挟撃↑20",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "挟撃",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "部隊が３武将で編制されていると攻撃力と挟撃効果が上昇する",
+  "name_jp": "波状攻撃",
+  "match": "values"
+ },
+ {
+  "id": 42,
+  "name": "公主武者",
+  "desc": "敌方部队武将是男性时，交战偶尔不受损伤。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "5",
+  "effect_text": "発守↑255",
+  "effect": [
+   {
+    "key": "発守",
+    "dir": "↑",
+    "val": 255
+   }
+  ],
+  "desc_jp": "敵部隊の武将が男性のとき、交戦時の被害が無効になることがある",
+  "name_jp": "姫武者",
+  "match": "values"
+ },
+ {
+  "id": 43,
+  "name": "俘虜",
+  "desc": "容易俘虏敌方武将。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 50,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "100",
+  "effect_text": "捕縛率↑10",
+  "effect": [
+   {
+    "key": "捕縛率",
+    "dir": "↑",
+    "val": 10
+   }
+  ],
+  "desc_jp": "敵武将を捕縛しやすくなる",
+  "name_jp": "捕縛",
+  "match": "values"
+ },
+ {
+  "id": 44,
+  "name": "幸運",
+  "desc": "不容易被俘虏。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 50,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "100",
+  "effect_text": "逃走率↑10",
+  "effect": [
+   {
+    "key": "逃走率",
+    "dir": "↑",
+    "val": 10
+   }
+  ],
+  "desc_jp": "捕縛されにくくなる",
+  "name_jp": "幸運",
+  "match": "values"
+ },
+ {
+  "id": 45,
+  "name": "背運",
+  "desc": "容易被俘虏。",
+  "cat": 5,
+  "catidx": 0,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "E",
+  "rate": "100",
+  "effect_text": "逃走率↓10",
+  "effect": [
+   {
+    "key": "逃走率",
+    "dir": "↓",
+    "val": 10
+   }
+  ],
+  "desc_jp": "捕縛されやすくなる",
+  "name_jp": "不運",
+  "match": "values"
+ },
+ {
+  "id": 46,
+  "name": "毅力",
+  "desc": "战斗开始的特定时间内，部队的攻击力和守备力会渐渐上升。",
+  "cat": 5,
+  "catidx": 2,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "C",
+  "rate": "100",
+  "effect_text": "特殊↑20",
+  "effect": [
+   {
+    "key": "特殊",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "戦闘開始から一定時間、徐々に部隊の攻撃力と守備力が上昇する",
+  "name_jp": "根気",
+  "match": "values"
+ },
+ {
+  "id": 47,
+  "name": "急躁",
+  "desc": "战斗开始的特定时间内，部队的攻击力和守备力会渐渐降低。",
+  "cat": 5,
+  "catidx": 0,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "E",
+  "rate": "100",
+  "effect_text": "特殊↓20",
+  "effect": [
+   {
+    "key": "特殊",
+    "dir": "↓",
+    "val": 20
+   }
+  ],
+  "desc_jp": "戦闘開始から一定時間、徐々に部隊の攻撃力と守備力が低下する",
+  "name_jp": "短気",
+  "match": "values"
+ },
+ {
+  "id": 48,
+  "name": "夜叉",
+  "desc": "部队攻击力和守备力会偶尔上升。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "30",
+  "effect_text": "発攻↑15 発守↑15",
+  "effect": [
+   {
+    "key": "発攻",
+    "dir": "↑",
+    "val": 15
+   },
+   {
+    "key": "発守",
+    "dir": "↑",
+    "val": 15
+   }
+  ],
+  "desc_jp": "部隊の攻撃力と守備力が上昇することがある",
+  "name_jp": "夜叉",
+  "match": "values"
+ },
+ {
+  "id": 49,
+  "name": "鬼",
+  "desc": "部队攻击力和守备力会偶尔大幅上升。",
+  "cat": 5,
+  "catidx": 4,
+  "amount": 50,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "A",
+  "rate": "30",
+  "effect_text": "発攻↑20 発守↑20",
+  "effect": [
+   {
+    "key": "発攻",
+    "dir": "↑",
+    "val": 20
+   },
+   {
+    "key": "発守",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "部隊の攻撃力と守備力が大幅に上昇することがある",
+  "name_jp": "鬼",
+  "match": "values"
+ },
+ {
+  "id": 50,
+  "name": "快奔",
+  "desc": "部队移动速度不受修缮和大雪影响。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "A",
+  "rate": "100",
+  "effect_text": "特殊",
+  "effect": [],
+  "desc_jp": "大将として出陣したとき、副将の能力を完全に引き出せる",
+  "name_jp": "君臣分禄",
+  "match": "order"
+ },
+ {
+  "id": 51,
+  "name": "韋馱天",
+  "desc": "部队移动速度上升，且不受修缮和大雪影响。",
+  "cat": 5,
+  "catidx": 4,
+  "amount": 50,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "A",
+  "rate": "100",
+  "effect_text": "影響↑1 移動↑5",
+  "effect": [
+   {
+    "key": "影響",
+    "dir": "↑",
+    "val": 1
+   },
+   {
+    "key": "移動",
+    "dir": "↑",
+    "val": 5
+   }
+  ],
+  "desc_jp": "部隊の移動速度が上昇し、整備と豪雪の影響を受けなくなる",
+  "name_jp": "韋駄天",
+  "match": "values"
+ },
+ {
+  "id": 52,
+  "name": "攻城拙劣",
+  "desc": "包围敌方据点时，士气计量表减少速度降低。",
+  "cat": 5,
+  "catidx": 0,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "E",
+  "rate": "100",
+  "effect_text": "包囲↓20",
+  "effect": [
+   {
+    "key": "包囲",
+    "dir": "↓",
+    "val": 20
+   }
+  ],
+  "desc_jp": "敵拠点包囲時に士気ゲージの減少速度が低下する",
+  "name_jp": "攻城下手",
+  "match": "values"
+ },
+ {
+  "id": 53,
+  "name": "攻城",
+  "desc": "包围敌方据点时，士气计量表减少速度上升。",
+  "cat": 5,
+  "catidx": 2,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "C",
+  "rate": "100",
+  "effect_text": "包囲↑20",
+  "effect": [
+   {
+    "key": "包囲",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "敵拠点包囲時に士気ゲージの減少速度が上昇する",
+  "name_jp": "攻城",
+  "match": "values"
+ },
+ {
+  "id": 54,
+  "name": "攻城專家",
+  "desc": "包围敌方据点时，士气计量表的减少速度大幅上升，猛攻敌方据点时的攻击力上升。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "100",
+  "effect_text": "常攻↑10 包囲↑20",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "包囲",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "敵拠点包囲時に士気ゲージの減少速度が大幅に上昇し、強攻時の攻撃力が上昇する",
+  "name_jp": "攻城達人",
+  "match": "values"
+ },
+ {
+  "id": 55,
+  "name": "進攻彈正",
+  "desc": "包围敌方据点时，士气计量表的减少速度超大幅上升，猛攻敌方据点时的攻击力上升。",
+  "cat": 5,
+  "catidx": 4,
+  "amount": 50,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "A",
+  "rate": "100",
+  "effect_text": "常攻↑10 包囲↑30",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "包囲",
+    "dir": "↑",
+    "val": 30
+   }
+  ],
+  "desc_jp": "敵拠点包囲時に士気ゲージの減少速度が極めて大幅に上昇し、強攻時の攻撃力が上昇する",
+  "name_jp": "攻め弾正",
+  "match": "values"
+ },
+ {
+  "id": 56,
+  "name": "謀神",
+  "desc": "偶尔会让敌方部队混乱。",
+  "cat": 5,
+  "catidx": 5,
+  "amount": 70,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "S",
+  "rate": "10",
+  "effect_text": "混乱↑1",
+  "effect": [
+   {
+    "key": "混乱",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "敵部隊を混乱させることがある",
+  "name_jp": "謀神",
+  "match": "values"
+ },
+ {
+  "id": 57,
+  "name": "守城",
+  "desc": "守城时，我方据点的士气计量表减少速度降低，不会投降。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "100",
+  "effect_text": "包囲↑20",
+  "effect": [
+   {
+    "key": "包囲",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "籠城時に士気ゲージの減少速度が低下し、降伏しなくなる",
+  "name_jp": "籠城",
+  "match": "values"
+ },
+ {
+  "id": 58,
+  "name": "守城專家",
+  "desc": "守城时，我方据点的士气计量表减少速度降低，攻击力上升，不会投降。",
+  "cat": 5,
+  "catidx": 4,
+  "amount": 50,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "A",
+  "rate": "100",
+  "effect_text": "常攻↑10 包囲↑20",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "包囲",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "籠城時に士気ゲージの減少速度が低下、攻撃力が上昇し、降伏しなくなる",
+  "name_jp": "籠城達人",
+  "match": "values"
+ },
+ {
+  "id": 59,
+  "name": "先驅",
+  "desc": "战斗时，第一击的攻击力略微上升。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "100",
+  "effect_text": "発攻↑10",
+  "effect": [
+   {
+    "key": "発攻",
+    "dir": "↑",
+    "val": 10
+   }
+  ],
+  "desc_jp": "一撃目の攻撃力がわずかに上昇する",
+  "name_jp": "先駆け",
+  "match": "values"
+ },
+ {
+  "id": 60,
+  "name": "地黃八幡",
+  "desc": "战斗时，第一击的攻击力上升。",
+  "cat": 5,
+  "catidx": 4,
+  "amount": 50,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "A",
+  "rate": "100",
+  "effect_text": "発攻↑20",
+  "effect": [
+   {
+    "key": "発攻",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "一撃目の攻撃力が上昇する",
+  "name_jp": "地黄八幡",
+  "match": "values"
+ },
+ {
+  "id": 61,
+  "name": "殿軍",
+  "desc": "撤退时，部队的移动速度上升。",
+  "cat": 5,
+  "catidx": 2,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "C",
+  "rate": "100",
+  "effect_text": "移動↑10",
+  "effect": [
+   {
+    "key": "移動",
+    "dir": "↑",
+    "val": 10
+   }
+  ],
+  "desc_jp": "退却時に部隊の移動速度が上昇する",
+  "name_jp": "殿軍",
+  "match": "values"
+ },
+ {
+  "id": 62,
+  "name": "逃走彈正",
+  "desc": "撤退时，部队的移动速度、攻击力、守备力、更改形态时间减少上升。",
+  "cat": 5,
+  "catidx": 4,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "A",
+  "rate": "100",
+  "effect_text": "常攻↑10 常守↑10 移動↑10 形態↑10",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "移動",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "形態",
+    "dir": "↑",
+    "val": 10
+   }
+  ],
+  "desc_jp": "退却時に部隊の移動速度、攻撃力、守備力が上昇し、形態変更時間が減少する",
+  "name_jp": "逃げ弾正",
+  "match": "values"
+ },
+ {
+  "id": 63,
+  "name": "捨奸",
+  "desc": "撤退时，部队的移动速度、攻击力、守备力上升。",
+  "cat": 5,
+  "catidx": 4,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "A",
+  "rate": "100",
+  "effect_text": "常攻↑20 常守↑20 移動↑5",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 20
+   },
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 20
+   },
+   {
+    "key": "移動",
+    "dir": "↑",
+    "val": 5
+   }
+  ],
+  "desc_jp": "退却時に部隊の移動速度、攻撃力、守備力が上昇する",
+  "name_jp": "捨て奸",
+  "match": "values"
+ },
+ {
+  "id": 64,
+  "name": "殿軍佐久間",
+  "desc": "撤退时，部队的移动速度、守备力上升。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "100",
+  "effect_text": "常守↑20 移動↑5",
+  "effect": [
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 20
+   },
+   {
+    "key": "移動",
+    "dir": "↑",
+    "val": 5
+   }
+  ],
+  "desc_jp": "退却時に部隊の移動速度、守備力が上昇する",
+  "name_jp": "退き佐久間",
+  "match": "values"
+ },
+ {
+  "id": 65,
+  "name": "副將",
+  "desc": "任副将出征时，部队攻击力上升。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "100",
+  "effect_text": "常攻↑20",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "副将として出陣すると部隊の攻撃力が上昇する",
+  "name_jp": "副将",
+  "match": "values"
+ },
+ {
+  "id": 66,
+  "name": "百萬一心",
+  "desc": "部队内有同血缘族人时，攻击力上升，更改形态时间减少。",
+  "cat": 5,
+  "catidx": 4,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "A",
+  "rate": "100",
+  "effect_text": "常攻↑10 形態↑20",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "形態",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "部隊に同じ血族がいると、攻撃力が上昇し、形態変更時間が減少する",
+  "name_jp": "百万一心",
+  "match": "values"
+ },
+ {
+  "id": 67,
+  "name": "信仰心",
+  "desc": "兵数比敌方部队少时，部队的攻击力降低，守备力上升。",
+  "cat": 5,
+  "catidx": 2,
+  "amount": 20,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "C",
+  "rate": "100",
+  "effect_text": "常攻↓20 常守↑20",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↓",
+    "val": 20
+   },
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "敵部隊より兵数が少ないと、部隊の攻撃力が低下し、守備力が上昇する",
+  "name_jp": "信仰心",
+  "match": "values"
+ },
+ {
+  "id": 68,
+  "name": "奮起",
+  "desc": "部队兵数不满６成时，攻击力上升。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "100",
+  "effect_text": "常攻↑15",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 15
+   }
+  ],
+  "desc_jp": "部隊の兵数が６割未満で、攻撃力が上昇する",
+  "name_jp": "奮迅",
+  "match": "values"
+ },
+ {
+  "id": 69,
+  "name": "七難八苦",
+  "desc": "部队兵数不满６成时，攻击力上升，守备力降低。",
+  "cat": 5,
+  "catidx": 4,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "A",
+  "rate": "100",
+  "effect_text": "常攻↑20 常守↓10",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 20
+   },
+   {
+    "key": "常守",
+    "dir": "↓",
+    "val": 10
+   }
+  ],
+  "desc_jp": "部隊の兵数が６割未満で、攻撃力が上昇し、守備力が低下する",
+  "name_jp": "七難八苦",
+  "match": "values"
+ },
+ {
+  "id": 70,
+  "name": "奮不顧身",
+  "desc": "部队兵数不满６成时，攻击力大幅上升，守备力降低。",
+  "cat": 5,
+  "catidx": 4,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "A",
+  "rate": "100",
+  "effect_text": "常攻↑25 常守↓10",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 25
+   },
+   {
+    "key": "常守",
+    "dir": "↓",
+    "val": 10
+   }
+  ],
+  "desc_jp": "部隊の兵数が６割未満で、攻撃力が大幅に上昇し、守備力が低下する",
+  "name_jp": "不惜身命",
+  "match": "values"
+ },
+ {
+  "id": 71,
+  "name": "野戰名人",
+  "desc": "部队所在地形是平地、山地，攻击力和守备力上升。",
+  "cat": 5,
+  "catidx": 4,
+  "amount": 60,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "A",
+  "rate": "100",
+  "effect_text": "常攻↑20 常守↑20",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 20
+   },
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "部隊が平地・山の地形にいるとき、攻撃力と守備力が上昇する",
+  "name_jp": "野戦名人",
+  "match": "values"
+ },
+ {
+  "id": 72,
+  "name": "海戰名人",
+  "desc": "部队所在地形是海时，攻击力和守备力上升。",
+  "cat": 5,
+  "catidx": 4,
+  "amount": 60,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "A",
+  "rate": "100",
+  "effect_text": "常攻↑30 常守↑30",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 30
+   },
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 30
+   }
+  ],
+  "desc_jp": "部隊が海の地形にいるとき、攻撃力と守備力が上昇する",
+  "name_jp": "海戦名人",
+  "match": "values"
+ },
+ {
+  "id": 73,
+  "name": "風林火山",
+  "desc": "部队守备力大幅上升，各种能力上升。",
+  "cat": 5,
+  "catidx": 5,
+  "amount": 70,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "S",
+  "rate": "10",
+  "effect_text": "発守↑50 常攻↑50 常守↑20 移動↑5 形態↑20",
+  "effect": [
+   {
+    "key": "発守",
+    "dir": "↑",
+    "val": 50
+   },
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 50
+   },
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 20
+   },
+   {
+    "key": "移動",
+    "dir": "↑",
+    "val": 5
+   },
+   {
+    "key": "形態",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "部隊の能力が複数上昇し、守備力が大幅に上昇する",
+  "name_jp": "風林火山",
+  "match": "values"
+ },
+ {
+  "id": 74,
+  "name": "大筒",
+  "desc": "部队所在地形是平地、山地，攻击力会偶尔大幅上升。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "20",
+  "effect_text": "発攻↑20",
+  "effect": [
+   {
+    "key": "発攻",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "部隊が平地・山の地形にいるとき、攻撃力が大幅に上昇することがある",
+  "name_jp": "大筒",
+  "match": "values"
+ },
+ {
+  "id": 75,
+  "name": "鐵甲船",
+  "desc": "部队所在地形是海时，攻击力偶尔大幅上升。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "20",
+  "effect_text": "発攻↑20",
+  "effect": [
+   {
+    "key": "発攻",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "部隊が海の地形にいるとき、攻撃力が大幅に上昇することがある",
+  "name_jp": "鉄甲船",
+  "match": "values"
+ },
+ {
+  "id": 76,
+  "name": "封殺",
+  "desc": "智略比敌方部队高时，偶尔会让敌方部队的攻击力大幅降低。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "30",
+  "effect_text": "常攻↓20",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↓",
+    "val": 20
+   }
+  ],
+  "desc_jp": "敵より知略が高いと、敵部隊の攻撃力を大幅に低下させることがある",
+  "name_jp": "封殺",
+  "match": "values"
+ },
+ {
+  "id": 77,
+  "name": "忍者",
+  "desc": "偶尔会让敌方部队的更改形态时间增加。",
+  "cat": 5,
+  "catidx": 2,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "C",
+  "rate": "20",
+  "effect_text": "形態↓20",
+  "effect": [
+   {
+    "key": "形態",
+    "dir": "↓",
+    "val": 20
+   }
+  ],
+  "desc_jp": "敵部隊の形態変更時間を増加させることがある",
+  "name_jp": "忍",
+  "match": "values"
+ },
+ {
+  "id": 78,
+  "name": "名人",
+  "desc": "复数能力略微上升。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "100",
+  "effect_text": "常攻↑5 常守↑5 移動↑5 形態↑5 設営↑5 挟撃↑5",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 5
+   },
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 5
+   },
+   {
+    "key": "移動",
+    "dir": "↑",
+    "val": 5
+   },
+   {
+    "key": "形態",
+    "dir": "↑",
+    "val": 5
+   },
+   {
+    "key": "設営",
+    "dir": "↑",
+    "val": 5
+   },
+   {
+    "key": "挟撃",
+    "dir": "↑",
+    "val": 5
+   }
+  ],
+  "desc_jp": "複数の能力がわずかに上昇する",
+  "name_jp": "名人",
+  "match": "values"
+ },
+ {
+  "id": 79,
+  "name": "跋涉長途",
+  "desc": "口粮的消耗量略微减少。",
+  "cat": 5,
+  "catidx": 2,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "100",
+  "effect_text": "腰兵↓15",
+  "effect": [
+   {
+    "key": "腰兵",
+    "dir": "↓",
+    "val": 15
+   }
+  ],
+  "desc_jp": "腰兵糧の消費量が減少する",
+  "name_jp": "兵站上手",
+  "match": "values"
+ },
+ {
+  "id": 80,
+  "name": "善用輜重",
+  "desc": "口粮的消耗量减少。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "C",
+  "rate": "100",
+  "effect_text": "腰兵↓10",
+  "effect": [
+   {
+    "key": "腰兵",
+    "dir": "↓",
+    "val": 10
+   }
+  ],
+  "desc_jp": "腰兵糧の消費量がわずかに減少する",
+  "name_jp": "遠路踏破",
+  "match": "values"
+ },
+ {
+  "id": 81,
+  "name": "傾奇者",
+  "desc": "偶尔无法下令，但此时攻击力和守备力大幅上升。",
+  "cat": 5,
+  "catidx": 4,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "A",
+  "rate": "30",
+  "effect_text": "常攻↑50 常守↑50 混乱↓1",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 50
+   },
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 50
+   },
+   {
+    "key": "混乱",
+    "dir": "↓",
+    "val": 1
+   }
+  ],
+  "desc_jp": "大将として出陣すると、部隊の攻撃力と守備力が上昇することがある",
+  "name_jp": "傾奇者",
+  "match": "name"
+ },
+ {
+  "id": 82,
+  "name": "慧眼",
+  "desc": "战斗开始时，特定时间内敌方部队无法行动。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 50,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "100",
+  "effect_text": "行動不能↑1",
+  "effect": [
+   {
+    "key": "行動不能",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "戦闘開始から一定時間、敵部隊を行動できなくする",
+  "name_jp": "慧眼",
+  "match": "values"
+ },
+ {
+  "id": 83,
+  "name": "真武士",
+  "desc": "部队兵数不满６成时，守备力大幅上升。",
+  "cat": 5,
+  "catidx": 4,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "A",
+  "rate": "100",
+  "effect_text": "常守↑50",
+  "effect": [
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 50
+   }
+  ],
+  "desc_jp": "部隊の兵数が６割未満で、守備力が大幅に上昇する",
+  "name_jp": "真の武士",
+  "match": "values"
+ },
+ {
+  "id": 84,
+  "name": "軍神",
+  "desc": "特定时间内攻击力上升，并重创敌方部队。",
+  "cat": 5,
+  "catidx": 5,
+  "amount": 70,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "S",
+  "rate": "10",
+  "effect_text": "発攻↑100 常攻↑50",
+  "effect": [
+   {
+    "key": "発攻",
+    "dir": "↑",
+    "val": 100
+   },
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 50
+   }
+  ],
+  "desc_jp": "一定時間、攻撃力が上昇し続け、敵部隊に大ダメージを与える",
+  "name_jp": "軍神",
+  "match": "values"
+ },
+ {
+  "id": 85,
+  "name": "劍豪",
+  "desc": "战斗时的第１击攻击力大幅上升。",
+  "cat": 5,
+  "catidx": 4,
+  "amount": 60,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "A",
+  "rate": "100",
+  "effect_text": "発攻↑30",
+  "effect": [
+   {
+    "key": "発攻",
+    "dir": "↑",
+    "val": 30
+   }
+  ],
+  "desc_jp": "一撃目の攻撃力が大幅に上昇する",
+  "name_jp": "剣豪",
+  "match": "values"
+ },
+ {
+  "id": 86,
+  "name": "獨眼龍",
+  "desc": "战斗开始起的特定时间内，更改形态时间会渐渐减少，攻击力和移动速度渐渐上升。",
+  "cat": 5,
+  "catidx": 5,
+  "amount": 60,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "S",
+  "rate": "100",
+  "effect_text": "特殊 移動↑5",
+  "effect": [
+   {
+    "key": "移動",
+    "dir": "↑",
+    "val": 5
+   }
+  ],
+  "desc_jp": "戦闘開始から一定時間、形態変更時間が減少し続け、攻撃力と移動速度が上昇し続ける",
+  "name_jp": "独眼竜",
+  "match": "order"
+ },
+ {
+  "id": 87,
+  "name": "才貌雙全",
+  "desc": "偶尔部队攻击力和守备力上升，更改形态时间减少。",
+  "cat": 5,
+  "catidx": 5,
+  "amount": 60,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "S",
+  "rate": "20",
+  "effect_text": "常攻↑20 常守↑20 形態↑20",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 20
+   },
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 20
+   },
+   {
+    "key": "形態",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "部隊の攻撃力と守備力が上昇し、形態変更時間が減少することがある",
+  "name_jp": "花実兼備",
+  "match": "values"
+ },
+ {
+  "id": 88,
+  "name": "西國無雙",
+  "desc": "偶尔部队攻击力和守备力上升，更改形态时间减少。",
+  "cat": 5,
+  "catidx": 5,
+  "amount": 60,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "S",
+  "rate": "20",
+  "effect_text": "常攻↑20 常守↑20 形態↑20",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 20
+   },
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 20
+   },
+   {
+    "key": "形態",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "部隊の攻撃力と守備力が上昇し、形態変更時間が減少することがある",
+  "name_jp": "西国無双",
+  "match": "values"
+ },
+ {
+  "id": 89,
+  "name": "信長之野望",
+  "desc": "其野心无可计量。",
+  "cat": 5,
+  "catidx": 5,
+  "amount": 60,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "S",
+  "rate": "10",
+  "effect_text": "常攻↑10 常守↑10 移動↑5 形態↑10 包囲↑10 設営↑10 挟撃↑10",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "移動",
+    "dir": "↑",
+    "val": 5
+   },
+   {
+    "key": "形態",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "包囲",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "設営",
+    "dir": "↑",
+    "val": 10
+   },
+   {
+    "key": "挟撃",
+    "dir": "↑",
+    "val": 10
+   }
+  ],
+  "desc_jp": "その野望は果てしない",
+  "name_jp": "信長の野望",
+  "match": "values"
+ },
+ {
+  "id": 90,
+  "name": "守護",
+  "desc": "【正六位上】包围敌方据点时士气计量表的减少速度会上升。",
+  "cat": 6,
+  "catidx": 0,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "役職",
+  "rank": "E",
+  "rate": "20",
+  "effect_text": "包囲↑30",
+  "effect": [
+   {
+    "key": "包囲",
+    "dir": "↑",
+    "val": 30
+   }
+  ],
+  "desc_jp": "【正六位上】敵拠点包囲時に士気ゲージの減少速度が上昇することがある",
+  "name_jp": "守護",
+  "match": "values"
+ },
+ {
+  "id": 91,
+  "name": "探題",
+  "desc": "【正五位上】包围敌方据点时士气计量表的减少速度会大幅上升。",
+  "cat": 6,
+  "catidx": 1,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "役職",
+  "rank": "D",
+  "rate": "20",
+  "effect_text": "包囲↑40",
+  "effect": [
+   {
+    "key": "包囲",
+    "dir": "↑",
+    "val": 40
+   }
+  ],
+  "desc_jp": "【正五位上】敵拠点包囲時に士気ゲージの減少速度が大幅に上昇することがある",
+  "name_jp": "探題",
+  "match": "values"
+ },
+ {
+  "id": 92,
+  "name": "關東管領",
+  "desc": "【从三位】敌方部队的移动速度偶尔会降低，敌方据点的士气计量表的减少速度会上升。",
+  "cat": 6,
+  "catidx": 3,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "役職",
+  "rank": "B",
+  "rate": "20",
+  "effect_text": "移動↓20 包囲↑20",
+  "effect": [
+   {
+    "key": "移動",
+    "dir": "↓",
+    "val": 20
+   },
+   {
+    "key": "包囲",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "【従三位】まれに敵部隊の移動速度が低下、敵拠点の士気ゲージの減少速度が上昇する",
+  "name_jp": "関東管領",
+  "match": "values"
+ },
+ {
+  "id": 93,
+  "name": "管領",
+  "desc": "【从二位】敌方部队的移动速度偶尔会降低，敌方据点的士气计量表的减少速会上升。",
+  "cat": 6,
+  "catidx": 4,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "役職",
+  "rank": "A",
+  "rate": "20",
+  "effect_text": "移動↓20 包囲↑30",
+  "effect": [
+   {
+    "key": "移動",
+    "dir": "↓",
+    "val": 20
+   },
+   {
+    "key": "包囲",
+    "dir": "↑",
+    "val": 30
+   }
+  ],
+  "desc_jp": "【従二位】まれに敵部隊の移動速度が低下、敵拠点の士気ゲージの減少速度が上昇する",
+  "name_jp": "管領",
+  "match": "values"
+ },
+ {
+  "id": 94,
+  "name": "征夷大將軍",
+  "desc": "【正一位】敌方部队无法行动，使其攻击力与守备力降低。",
+  "cat": 6,
+  "catidx": 5,
+  "amount": 60,
+  "level": 0,
+  "system_jp": "役職",
+  "rank": "S",
+  "rate": "20",
+  "effect_text": "常攻↓20 常守↓200 行動不能↑1",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↓",
+    "val": 20
+   },
+   {
+    "key": "常守",
+    "dir": "↓",
+    "val": 200
+   },
+   {
+    "key": "行動不能",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【正一位】敵部隊を行動できなくし、攻撃力と守備力を低下させることがある",
+  "name_jp": "征夷大将軍",
+  "match": "name"
+ },
+ {
+  "id": 95,
+  "name": "右大臣",
+  "desc": "【正二位】礼物的效果期间巨幅增加，在工作上的信用变为容易增加。",
+  "cat": 7,
+  "catidx": 4,
+  "amount": 20,
+  "level": 2,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑4",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 4
+   }
+  ],
+  "desc_jp": "【正五位上】工作で信用が増加しやすくなる",
+  "name_jp": "大宰少弐",
+  "match": "values"
+ },
+ {
+  "id": 96,
+  "name": "左大臣",
+  "desc": "【从一位】礼物的效果期间巨幅增加，在工作上的信用变为容易增加。",
+  "cat": 7,
+  "catidx": 5,
+  "amount": 20,
+  "level": 2,
+  "system_jp": "官位",
+  "rank": "C",
+  "rate": "",
+  "effect_text": "工作↑6",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 6
+   }
+  ],
+  "desc_jp": "【従四位上】工作で信用が増加しやすくなる",
+  "name_jp": "大蔵卿",
+  "match": "values"
+ },
+ {
+  "id": 97,
+  "name": "關白",
+  "desc": "【正一位】礼物的效果期间巨幅增加，在工作上的信用变为容易增加。",
+  "cat": 7,
+  "catidx": 5,
+  "amount": 20,
+  "level": 2,
+  "system_jp": "官位",
+  "rank": "C",
+  "rate": "",
+  "effect_text": "工作↑6",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 6
+   }
+  ],
+  "desc_jp": "【従四位上】工作で信用が増加しやすくなる",
+  "name_jp": "宮内卿",
+  "match": "values"
+ },
+ {
+  "id": 98,
+  "name": "補給補正1",
+  "desc": "dummy",
+  "cat": 9,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0
+ },
+ {
+  "id": 99,
+  "name": "補給補正2",
+  "desc": "dummy",
+  "cat": 9,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0
+ },
+ {
+  "id": 100,
+  "name": "虎",
+  "desc": "部队的攻击力与守备力偶尔会大幅上升。",
+  "cat": 5,
+  "catidx": 4,
+  "amount": 50,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "A",
+  "rate": "30",
+  "effect_text": "発攻↑20 発守↑20",
+  "effect": [
+   {
+    "key": "発攻",
+    "dir": "↑",
+    "val": 20
+   },
+   {
+    "key": "発守",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "まれに部隊の攻撃力と守備力が大きく上昇",
+  "name_jp": "虎",
+  "match": "values"
+ },
+ {
+  "id": 101,
+  "name": "改修創造補正",
+  "desc": "dummy",
+  "cat": 9,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0
+ },
+ {
+  "id": 102,
+  "name": "改修中道補正",
+  "desc": "dummy",
+  "cat": 9,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0
+ },
+ {
+  "id": 103,
+  "name": "改修保守補正",
+  "desc": "dummy",
+  "cat": 9,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0
+ },
+ {
+  "id": 104,
+  "name": "無法行動",
+  "desc": "dummy",
+  "cat": 9,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0
+ },
+ {
+  "id": 105,
+  "name": "上忍",
+  "desc": "包围敌方据点时使射击台的反击效果无效化。",
+  "cat": 5,
+  "catidx": 4,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "A",
+  "rate": "100",
+  "effect_text": "特殊",
+  "effect": [],
+  "desc_jp": "敵拠点包囲時に射撃台による反撃効果を無効にする",
+  "name_jp": "上忍",
+  "match": "name"
+ },
+ {
+  "id": 106,
+  "name": "君臣分祿",
+  "desc": "以大将出征时，副降的能力会上升。",
+  "cat": 5,
+  "catidx": 4,
+  "amount": 40,
+  "level": 1,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "100",
+  "effect_text": "影響↑1",
+  "effect": [
+   {
+    "key": "影響",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "部隊の移動速度が整備と豪雪の影響を受けない",
+  "name_jp": "早駆",
+  "match": "values"
+ },
+ {
+  "id": 107,
+  "name": "內助之功",
+  "desc": "以副将出征时，部队的守备力会上升。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "100",
+  "effect_text": "常守↑20",
+  "effect": [
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 20
+   }
+  ],
+  "desc_jp": "副将として出陣すると、部隊の守備力が上昇する",
+  "name_jp": "内助の功",
+  "match": "values"
+ },
+ {
+  "id": 108,
+  "name": "傾城",
+  "desc": "敌方部队的武将为男性时，在交战时敌方的攻击力偶尔会下降。",
+  "cat": 5,
+  "catidx": 3,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "B",
+  "rate": "30",
+  "effect_text": "発攻↓30",
+  "effect": [
+   {
+    "key": "発攻",
+    "dir": "↓",
+    "val": 30
+   }
+  ],
+  "desc_jp": "敵部隊の武将が男性の場合に、まれに交戦時に敵の攻撃力が低下する",
+  "name_jp": "傾城",
+  "match": "values"
+ },
+ {
+  "id": 109,
+  "name": "下剋上",
+  "desc": "敌军势力较大时，部队的攻击力与守备力会大幅上升。",
+  "cat": 5,
+  "catidx": 4,
+  "amount": 60,
+  "level": 0,
+  "system_jp": "合戦",
+  "rank": "A",
+  "rate": "",
+  "effect_text": "常攻↑50 常守↑50 移動↑5",
+  "effect": [
+   {
+    "key": "常攻",
+    "dir": "↑",
+    "val": 50
+   },
+   {
+    "key": "常守",
+    "dir": "↑",
+    "val": 50
+   },
+   {
+    "key": "移動",
+    "dir": "↑",
+    "val": 5
+   }
+  ],
+  "desc_jp": "敵の勢力が大きい時、部隊の攻撃力と守備力が大きく上昇する",
+  "name_jp": "下剋上",
+  "match": "values"
+ },
+ {
+  "id": 110,
+  "name": "祿壽應穩",
+  "desc": "作为所在据点的城主时，最大民忠与民忠、兵回复量会增加及人口变得容易增加。",
+  "cat": 4,
+  "catidx": 4,
+  "amount": 50,
+  "level": 2,
+  "system_jp": "内政",
+  "rank": "A",
+  "rate": "",
+  "effect_text": "各項目↑10",
+  "effect": [
+   {
+    "key": "各項目",
+    "dir": "↑",
+    "val": 10
+   }
+  ],
+  "desc_jp": "城主である拠点の最大民忠と民忠・兵の回復量が増加し、人口が増加しやすくなる",
+  "name_jp": "禄寿応穏",
+  "match": "values"
+ },
+ {
+  "id": 111,
+  "name": "密使",
+  "desc": "使密谈变得容易增加叛心。",
+  "cat": 4,
+  "catidx": 2,
+  "amount": 20,
+  "level": 2,
+  "system_jp": "内政",
+  "rank": "C",
+  "rate": "",
+  "effect_text": "叛心↑2",
+  "effect": [
+   {
+    "key": "叛心",
+    "dir": "↑",
+    "val": 2
+   }
+  ],
+  "desc_jp": "密談で叛心が増加しやすくなる",
+  "name_jp": "密使",
+  "match": "values"
+ },
+ {
+  "id": 112,
+  "name": "御供眾",
+  "desc": "【从五位下】包围敌方据点时士气计量表的减少速度会上升。",
+  "cat": 6,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0
+ },
+ {
+  "id": 113,
+  "name": "御供眾",
+  "desc": "【从五位下】包围敌方据点时士气计量表的减少速度会上升。",
+  "cat": 6,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0
+ },
+ {
+  "id": 114,
+  "name": "御供眾",
+  "desc": "【从五位下】包围敌方据点时士气计量表的减少速度会上升。",
+  "cat": 6,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "役職",
+  "rank": "D",
+  "rate": "20",
+  "effect_text": "包囲↑30",
+  "effect": [
+   {
+    "key": "包囲",
+    "dir": "↑",
+    "val": 30
+   }
+  ],
+  "desc_jp": "【従五位下】敵拠点包囲時に士気ゲージの減少速度が上昇することがある",
+  "name_jp": "御供衆",
+  "match": "values"
+ },
+ {
+  "id": 115,
+  "name": "外樣眾",
+  "desc": "【从五位下】包围敌方据点时士气计量表的减少速度会上升。",
+  "cat": 6,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0
+ },
+ {
+  "id": 116,
+  "name": "外樣眾",
+  "desc": "【从五位下】包围敌方据点时士气计量表的减少速度会上升。",
+  "cat": 6,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0
+ },
+ {
+  "id": 117,
+  "name": "外樣眾",
+  "desc": "【从五位下】包围敌方据点时士气计量表的减少速度会上升。",
+  "cat": 6,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "役職",
+  "rank": "D",
+  "rate": "20",
+  "effect_text": "包囲↑30",
+  "effect": [
+   {
+    "key": "包囲",
+    "dir": "↑",
+    "val": 30
+   }
+  ],
+  "desc_jp": "【従五位下】敵拠点包囲時に士気ゲージの減少速度が上昇することがある",
+  "name_jp": "外様衆",
+  "match": "values"
+ },
+ {
+  "id": 118,
+  "name": "國持眾",
+  "desc": "【从五位下】包围敌方据点时士气计量表的减少速度会上升。",
+  "cat": 6,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0
+ },
+ {
+  "id": 119,
+  "name": "國持眾",
+  "desc": "【从五位下】包围敌方据点时士气计量表的减少速度会上升。",
+  "cat": 6,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0
+ },
+ {
+  "id": 120,
+  "name": "國持眾",
+  "desc": "【从五位下】包围敌方据点时士气计量表的减少速度会上升。",
+  "cat": 6,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "役職",
+  "rank": "D",
+  "rate": "20",
+  "effect_text": "包囲↑30",
+  "effect": [
+   {
+    "key": "包囲",
+    "dir": "↑",
+    "val": 30
+   }
+  ],
+  "desc_jp": "【従五位下】敵拠点包囲時に士気ゲージの減少速度が上昇することがある",
+  "name_jp": "国持衆",
+  "match": "values"
+ },
+ {
+  "id": 121,
+  "name": "御相伴眾",
+  "desc": "【从五位上】包围敌方据点时士气计量表的减少速度会上升。",
+  "cat": 6,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0
+ },
+ {
+  "id": 122,
+  "name": "御相伴眾",
+  "desc": "【从五位上】包围敌方据点时士气计量表的减少速度会上升。",
+  "cat": 6,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0
+ },
+ {
+  "id": 123,
+  "name": "御相伴眾",
+  "desc": "【从五位上】包围敌方据点时士气计量表的减少速度会上升。",
+  "cat": 6,
+  "catidx": 1,
+  "amount": 30,
+  "level": 0,
+  "system_jp": "役職",
+  "rank": "D",
+  "rate": "20",
+  "effect_text": "包囲↑30",
+  "effect": [
+   {
+    "key": "包囲",
+    "dir": "↑",
+    "val": 30
+   }
+  ],
+  "desc_jp": "【従五位上】敵拠点包囲時に士気ゲージの減少速度が上昇することがある",
+  "name_jp": "御相伴衆",
+  "match": "values"
+ },
+ {
+  "id": 124,
+  "name": "評定眾",
+  "desc": "【从四位上】包围敌方据点时士气计量表的减少速度会大幅上升。",
+  "cat": 6,
+  "catidx": 2,
+  "amount": 40,
+  "level": 0
+ },
+ {
+  "id": 125,
+  "name": "評定眾",
+  "desc": "【从四位上】包围敌方据点时士气计量表的减少速度会大幅上升。",
+  "cat": 6,
+  "catidx": 2,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "役職",
+  "rank": "C",
+  "rate": "20",
+  "effect_text": "包囲↑40",
+  "effect": [
+   {
+    "key": "包囲",
+    "dir": "↑",
+    "val": 40
+   }
+  ],
+  "desc_jp": "【従四位上】敵拠点包囲時に士気ゲージの減少速度が大幅に上昇することがある",
+  "name_jp": "評定衆",
+  "match": "values"
+ },
+ {
+  "id": 126,
+  "name": "引付頭人",
+  "desc": "【正四位下】包围敌方据点时士气计量表的减少速度会大幅上升。",
+  "cat": 6,
+  "catidx": 2,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "役職",
+  "rank": "C",
+  "rate": "20",
+  "effect_text": "包囲↑40",
+  "effect": [
+   {
+    "key": "包囲",
+    "dir": "↑",
+    "val": 40
+   }
+  ],
+  "desc_jp": "【正四位下】敵拠点包囲時に士気ゲージの減少速度が大幅に上昇することがある",
+  "name_jp": "引付頭人",
+  "match": "values"
+ },
+ {
+  "id": 127,
+  "name": "問注所執事",
+  "desc": "【正四位下】包围敌方据点时士气计量表的减少速度会大幅上升。",
+  "cat": 6,
+  "catidx": 2,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "役職",
+  "rank": "C",
+  "rate": "20",
+  "effect_text": "包囲↑40",
+  "effect": [
+   {
+    "key": "包囲",
+    "dir": "↑",
+    "val": 40
+   }
+  ],
+  "desc_jp": "【正四位下】敵拠点包囲時に士気ゲージの減少速度が大幅に上昇することがある",
+  "name_jp": "問注所執事",
+  "match": "values"
+ },
+ {
+  "id": 128,
+  "name": "政所執事",
+  "desc": "【正四位上】包围敌方据点时士气计量表的减少速度会大幅上升。",
+  "cat": 6,
+  "catidx": 2,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "役職",
+  "rank": "C",
+  "rate": "20",
+  "effect_text": "包囲↑40",
+  "effect": [
+   {
+    "key": "包囲",
+    "dir": "↑",
+    "val": 40
+   }
+  ],
+  "desc_jp": "【正四位上】敵拠点包囲時に士気ゲージの減少速度が大幅に上昇することがある",
+  "name_jp": "政所執事",
+  "match": "values"
+ },
+ {
+  "id": 129,
+  "name": "侍所所司",
+  "desc": "【正四位上】包围敌方据点时士气计量表的减少速度会大幅上升。",
+  "cat": 6,
+  "catidx": 2,
+  "amount": 40,
+  "level": 0,
+  "system_jp": "役職",
+  "rank": "C",
+  "rate": "20",
+  "effect_text": "包囲↑40",
+  "effect": [
+   {
+    "key": "包囲",
+    "dir": "↑",
+    "val": 40
+   }
+  ],
+  "desc_jp": "【正四位上】敵拠点包囲時に士気ゲージの減少速度が大幅に上昇することがある",
+  "name_jp": "侍所所司",
+  "match": "values"
+ },
+ {
+  "id": 130,
+  "name": "薩摩守",
+  "desc": "【正六位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 0,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "E",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【正六位上】工作で信用が増加しやすくなる",
+  "name_jp": "薩摩守",
+  "match": "name"
+ },
+ {
+  "id": 131,
+  "name": "大隅守",
+  "desc": "【正六位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 0,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "E",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【正六位上】工作で信用が増加しやすくなる",
+  "name_jp": "大隅守",
+  "match": "name"
+ },
+ {
+  "id": 132,
+  "name": "日向守",
+  "desc": "【正六位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 0,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "E",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【正六位上】工作で信用が増加しやすくなる",
+  "name_jp": "日向守",
+  "match": "name"
+ },
+ {
+  "id": 133,
+  "name": "土佐守",
+  "desc": "【正六位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 0,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "E",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【正六位上】工作で信用が増加しやすくなる",
+  "name_jp": "土佐守",
+  "match": "name"
+ },
+ {
+  "id": 134,
+  "name": "長門守",
+  "desc": "【正六位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 0,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "E",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【正六位上】工作で信用が増加しやすくなる",
+  "name_jp": "長門守",
+  "match": "name"
+ },
+ {
+  "id": 135,
+  "name": "石見守",
+  "desc": "【正六位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 0,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "E",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【正六位上】工作で信用が増加しやすくなる",
+  "name_jp": "石見守",
+  "match": "name"
+ },
+ {
+  "id": 136,
+  "name": "丹後守",
+  "desc": "【正六位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 0,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "E",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【正六位上】工作で信用が増加しやすくなる",
+  "name_jp": "丹後守",
+  "match": "name"
+ },
+ {
+  "id": 137,
+  "name": "佐渡守",
+  "desc": "【正六位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 0,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "E",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【正六位上】工作で信用が増加しやすくなる",
+  "name_jp": "佐渡守",
+  "match": "name"
+ },
+ {
+  "id": 138,
+  "name": "能登守",
+  "desc": "【正六位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 0,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "E",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【正六位上】工作で信用が増加しやすくなる",
+  "name_jp": "能登守",
+  "match": "name"
+ },
+ {
+  "id": 139,
+  "name": "若狹守",
+  "desc": "【正六位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 0,
+  "amount": 0,
+  "level": 0
+ },
+ {
+  "id": 140,
+  "name": "安房守",
+  "desc": "【正六位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 0,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "E",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【正六位上】工作で信用が増加しやすくなる",
+  "name_jp": "安房守",
+  "match": "name"
+ },
+ {
+  "id": 141,
+  "name": "上野介",
+  "desc": "【正六位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 0,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "E",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【正六位上】工作で信用が増加しやすくなる",
+  "name_jp": "上野介",
+  "match": "name"
+ },
+ {
+  "id": 142,
+  "name": "常陸介",
+  "desc": "【正六位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 0,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "E",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【正六位上】工作で信用が増加しやすくなる",
+  "name_jp": "常陸介",
+  "match": "name"
+ },
+ {
+  "id": 143,
+  "name": "上總介",
+  "desc": "【正六位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 0,
+  "amount": 0,
+  "level": 0
+ },
+ {
+  "id": 144,
+  "name": "右近將監",
+  "desc": "【正六位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 0,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "E",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【正六位上】工作で信用が増加しやすくなる",
+  "name_jp": "右近将監",
+  "match": "name"
+ },
+ {
+  "id": 145,
+  "name": "左近將監",
+  "desc": "【正六位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 0,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "E",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【正六位上】工作で信用が増加しやすくなる",
+  "name_jp": "左近将監",
+  "match": "name"
+ },
+ {
+  "id": 146,
+  "name": "豐後守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0
+ },
+ {
+  "id": 147,
+  "name": "豐前守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0
+ },
+ {
+  "id": 148,
+  "name": "肥前守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "肥前守",
+  "match": "name"
+ },
+ {
+  "id": 149,
+  "name": "筑後守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "筑後守",
+  "match": "name"
+ },
+ {
+  "id": 150,
+  "name": "筑前守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "筑前守",
+  "match": "name"
+ },
+ {
+  "id": 151,
+  "name": "伊予守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "伊予守",
+  "match": "name"
+ },
+ {
+  "id": 152,
+  "name": "讚岐守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0
+ },
+ {
+  "id": 153,
+  "name": "阿波守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "阿波守",
+  "match": "name"
+ },
+ {
+  "id": 154,
+  "name": "安藝守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0
+ },
+ {
+  "id": 155,
+  "name": "備後守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "備後守",
+  "match": "name"
+ },
+ {
+  "id": 156,
+  "name": "備中守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "備中守",
+  "match": "name"
+ },
+ {
+  "id": 157,
+  "name": "備前守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "備前守",
+  "match": "name"
+ },
+ {
+  "id": 158,
+  "name": "美作守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "美作守",
+  "match": "name"
+ },
+ {
+  "id": 159,
+  "name": "出雲守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "出雲守",
+  "match": "name"
+ },
+ {
+  "id": 160,
+  "name": "伯耆守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "伯耆守",
+  "match": "name"
+ },
+ {
+  "id": 161,
+  "name": "但馬守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "但馬守",
+  "match": "name"
+ },
+ {
+  "id": 162,
+  "name": "丹波守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "丹波守",
+  "match": "name"
+ },
+ {
+  "id": 163,
+  "name": "越後守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "越後守",
+  "match": "name"
+ },
+ {
+  "id": 164,
+  "name": "越中守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "越中守",
+  "match": "name"
+ },
+ {
+  "id": 165,
+  "name": "加賀守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "加賀守",
+  "match": "name"
+ },
+ {
+  "id": 166,
+  "name": "出羽守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "出羽守",
+  "match": "name"
+ },
+ {
+  "id": 167,
+  "name": "信濃守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "信濃守",
+  "match": "name"
+ },
+ {
+  "id": 168,
+  "name": "美濃守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "美濃守",
+  "match": "name"
+ },
+ {
+  "id": 169,
+  "name": "相模守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "相模守",
+  "match": "name"
+ },
+ {
+  "id": 170,
+  "name": "甲斐守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "甲斐守",
+  "match": "name"
+ },
+ {
+  "id": 171,
+  "name": "駿河守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "駿河守",
+  "match": "name"
+ },
+ {
+  "id": 172,
+  "name": "遠江守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "遠江守",
+  "match": "name"
+ },
+ {
+  "id": 173,
+  "name": "三河守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "三河守",
+  "match": "name"
+ },
+ {
+  "id": 174,
+  "name": "尾張守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "尾張守",
+  "match": "name"
+ },
+ {
+  "id": 175,
+  "name": "攝津守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0
+ },
+ {
+  "id": 176,
+  "name": "山城守",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "山城守",
+  "match": "name"
+ },
+ {
+  "id": 177,
+  "name": "勘解由次官",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "勘解由次官",
+  "match": "name"
+ },
+ {
+  "id": 178,
+  "name": "掃部頭",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "掃部頭",
+  "match": "name"
+ },
+ {
+  "id": 179,
+  "name": "大炊頭",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "大炊頭",
+  "match": "name"
+ },
+ {
+  "id": 180,
+  "name": "修理亮",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "修理亮",
+  "match": "name"
+ },
+ {
+  "id": 181,
+  "name": "大膳亮",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "大膳亮",
+  "match": "name"
+ },
+ {
+  "id": 182,
+  "name": "右京亮",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "右京亮",
+  "match": "name"
+ },
+ {
+  "id": 183,
+  "name": "左京亮",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "左京亮",
+  "match": "name"
+ },
+ {
+  "id": 184,
+  "name": "宮內少輔",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "宮内少輔",
+  "match": "name"
+ },
+ {
+  "id": 185,
+  "name": "刑部少輔",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "刑部少輔",
+  "match": "name"
+ },
+ {
+  "id": 186,
+  "name": "治部少輔",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑1",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 1
+   }
+  ],
+  "desc_jp": "【従五位下】工作で信用が増加しやすくなる",
+  "name_jp": "治部少輔",
+  "match": "name"
+ },
+ {
+  "id": 187,
+  "name": "侍從",
+  "desc": "【从五位下】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0
+ },
+ {
+  "id": 188,
+  "name": "肥後守",
+  "desc": "【从五位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑2",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 2
+   }
+  ],
+  "desc_jp": "【従五位上】工作で信用が増加しやすくなる",
+  "name_jp": "肥後守",
+  "match": "name"
+ },
+ {
+  "id": 189,
+  "name": "播磨守",
+  "desc": "【从五位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑2",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 2
+   }
+  ],
+  "desc_jp": "【従五位上】工作で信用が増加しやすくなる",
+  "name_jp": "播磨守",
+  "match": "name"
+ },
+ {
+  "id": 190,
+  "name": "越前守",
+  "desc": "【从五位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑2",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 2
+   }
+  ],
+  "desc_jp": "【従五位上】工作で信用が増加しやすくなる",
+  "name_jp": "越前守",
+  "match": "name"
+ },
+ {
+  "id": 191,
+  "name": "陸奧守",
+  "desc": "【从五位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0
+ },
+ {
+  "id": 192,
+  "name": "近江守",
+  "desc": "【从五位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑2",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 2
+   }
+  ],
+  "desc_jp": "【従五位上】工作で信用が増加しやすくなる",
+  "name_jp": "近江守",
+  "match": "name"
+ },
+ {
+  "id": 193,
+  "name": "下總守",
+  "desc": "【从五位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0
+ },
+ {
+  "id": 194,
+  "name": "武藏守",
+  "desc": "【从五位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0
+ },
+ {
+  "id": 195,
+  "name": "伊勢守",
+  "desc": "【从五位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑2",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 2
+   }
+  ],
+  "desc_jp": "【従五位上】工作で信用が増加しやすくなる",
+  "name_jp": "伊勢守",
+  "match": "name"
+ },
+ {
+  "id": 196,
+  "name": "河內守",
+  "desc": "【从五位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0
+ },
+ {
+  "id": 197,
+  "name": "大和守",
+  "desc": "【从五位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑2",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 2
+   }
+  ],
+  "desc_jp": "【従五位上】工作で信用が増加しやすくなる",
+  "name_jp": "大和守",
+  "match": "name"
+ },
+ {
+  "id": 198,
+  "name": "右衛門佐",
+  "desc": "【从五位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑2",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 2
+   }
+  ],
+  "desc_jp": "【従五位上】工作で信用が増加しやすくなる",
+  "name_jp": "右衛門佐",
+  "match": "name"
+ },
+ {
+  "id": 199,
+  "name": "左衛門佐",
+  "desc": "【从五位上】工作上信用变得容易增加。",
+  "cat": 7,
+  "catidx": 1,
+  "amount": 0,
+  "level": 0,
+  "system_jp": "官位",
+  "rank": "D",
+  "rate": "",
+  "effect_text": "工作↑2",
+  "effect": [
+   {
+    "key": "工作",
+    "dir": "↑",
+    "val": 2
+   }
+  ],
+  "desc_jp": "【従五位上】工作で信用が増加しやすくなる",
+  "name_jp": "左衛門佐",
+  "match": "name"
+ }
+]

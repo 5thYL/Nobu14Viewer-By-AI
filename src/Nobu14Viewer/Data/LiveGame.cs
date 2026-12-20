@@ -1,0 +1,801 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Text;
+using Nobu14Viewer.Infra;
+
+namespace Nobu14Viewer.Data
+{
+    /// <summary>KOEI 自定义字符 + Big5 解码（同旧版 textcodec.py）。</summary>
+    static class TextCodec
+    {
+        static Dictionary<int, string> _map;
+        static readonly Encoding Cp950 = Encoding.GetEncoding(950, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
+
+        static Dictionary<int, string> Map
+        {
+            get
+            {
+                if (_map != null) return _map;
+                var m = new Dictionary<int, string>();
+                if (StaticData.LoadResource("koei_chars.json") is JObj o && o.Obj("chars") is JObj c)
+                    foreach (var k in c.Keys)
+                        if (k.Length == 4) m[Convert.ToInt32(k, 16)] = Convert.ToString(c[k]);
+                return _map = m;
+            }
+        }
+
+        public static string Decode(byte[] raw, int off = 0, int len = -1)
+        {
+            if (raw == null) return "";
+            int end = len < 0 ? raw.Length : Math.Min(raw.Length, off + len);
+            var sb = new StringBuilder();
+            var map = Map;
+            int i = off;
+            while (i < end)
+            {
+                byte b0 = raw[i];
+                if (b0 == 0) break;
+                if (b0 >= 0x81 && b0 <= 0xFE && i + 1 < end)
+                {
+                    int key = (b0 << 8) | raw[i + 1];
+                    if (map.TryGetValue(key, out var s)) sb.Append(s);
+                    else
+                    {
+                        try { sb.Append(Cp950.GetString(raw, i, 2)); }
+                        catch (DecoderFallbackException) { }
+                    }
+                    i += 2;
+                }
+                else i++;
+            }
+            return sb.ToString();
+        }
+
+        public static byte[] Encode(string s) => Cp950.GetBytes(s);
+    }
+
+    /// <summary>一个进程的只读内存视图（只申请 VM_READ + QUERY_INFORMATION 权限）。</summary>
+    sealed class ProcessMemory : IDisposable
+    {
+        public readonly int Pid;
+        IntPtr _h;
+        long? _base;
+        List<(long b, long s)> _regions;
+        const long MaxUserAddr = 0x7FFFFFFF;
+
+        public ProcessMemory(int pid)
+        {
+            Pid = pid;
+            _h = Native.OpenProcess(Native.PROCESS_VM_READ | Native.PROCESS_QUERY_INFORMATION, false, pid);
+            if (_h == IntPtr.Zero)
+                throw new InvalidOperationException("无法打开游戏进程（权限不足时请用管理员身份运行本程序）");
+        }
+
+        public void Dispose()
+        {
+            if (_h != IntPtr.Zero) { Native.CloseHandle(_h); _h = IntPtr.Zero; }
+        }
+
+        public byte[] Read(long addr, int size)
+        {
+            if (_h == IntPtr.Zero || addr == 0 || size <= 0) return null;
+            var buf = new byte[size];
+            if (!Native.ReadProcessMemory(_h, new IntPtr(addr), buf, new IntPtr(size), out var got)) return null;
+            int n = (int)got.ToInt64();
+            if (n == size) return buf;
+            var r = new byte[n];
+            Buffer.BlockCopy(buf, 0, r, 0, n);
+            return r;
+        }
+
+        public uint U32(long addr)
+        {
+            var d = Read(addr, 4);
+            return d != null && d.Length == 4 ? BitConverter.ToUInt32(d, 0) : 0;
+        }
+
+        public List<(long b, long s)> Regions()
+        {
+            if (_regions != null) return _regions;
+            var outp = new List<(long, long)>();
+            long addr = 0;
+            int sz = System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.MEMORY_BASIC_INFORMATION));
+            while (addr < MaxUserAddr)
+            {
+                if (Native.VirtualQueryEx(_h, new IntPtr(addr), out var mbi, new IntPtr(sz)) == IntPtr.Zero) break;
+                long b = mbi.BaseAddress.ToInt64();
+                long s = mbi.RegionSize.ToInt64();
+                if (mbi.State == Native.MEM_COMMIT && s > 0
+                    && (mbi.Protect & Native.PAGE_GUARD) == 0 && mbi.Protect != Native.PAGE_NOACCESS)
+                    outp.Add((b, s));
+                long nxt = b + s;
+                if (nxt <= addr) break;
+                addr = nxt;
+            }
+            return _regions = outp;
+        }
+
+        public long ModuleBase(string exe = LiveGame.GameExe)
+        {
+            if (_base.HasValue) return _base.Value;
+            long result = 0;
+            var snap = Native.CreateToolhelp32Snapshot(Native.TH32CS_SNAPMODULE | Native.TH32CS_SNAPMODULE32, Pid);
+            if (snap != new IntPtr(-1) && snap != IntPtr.Zero)
+            {
+                try
+                {
+                    var me = new Native.MODULEENTRY32W { dwSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.MODULEENTRY32W)) };
+                    if (Native.Module32FirstW(snap, ref me))
+                        do
+                        {
+                            if (string.Equals(me.szModule, exe, StringComparison.OrdinalIgnoreCase))
+                            { result = me.modBaseAddr.ToInt64(); break; }
+                        } while (Native.Module32NextW(snap, ref me));
+                }
+                finally { Native.CloseHandle(snap); }
+            }
+            _base = result;
+            return result;
+        }
+
+        /// <summary>分块扫描所有已提交区域（块之间保留重叠，跨块的命中也能找到）。</summary>
+        public IEnumerable<long> Scan(byte[] needle, long minRegion = 0)
+        {
+            const int Chunk = 32 * 1024 * 1024;
+            int overlap = needle.Length - 1;
+            foreach (var (b, s) in Regions())
+            {
+                if (s < Math.Max(minRegion, needle.Length)) continue;
+                long off = 0;
+                while (off < s)
+                {
+                    int n = (int)Math.Min(Chunk, s - off);
+                    var data = Read(b + off, n);
+                    if (data == null || data.Length < needle.Length) break;
+                    // 上一块只报完整落在块内的命中，所以重叠区里的命中不会重复
+                    for (int i = IndexOf(data, needle, 0); i >= 0; i = IndexOf(data, needle, i + 1))
+                        yield return b + off + i;
+                    if (off + n >= s) break;
+                    off += Math.Max(1, n - overlap);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 找「从命中点开始每隔 stride 字节都还是同一个 pattern，连续 ≥ minRun 次」的签名，
+        /// 只看 ≥ 0x1000 的区域（同 process.find_pattern）。
+        /// </summary>
+        public long FindRun(byte[] pattern, int minRun, int stride)
+        {
+            foreach (var (b, s) in Regions())
+            {
+                if (s < 0x1000) continue;
+                if (s > int.MaxValue) continue;
+                var data = Read(b, (int)s);
+                if (data == null) continue;
+                int plen = pattern.Length;
+                for (int i = IndexOf(data, pattern, 0); i >= 0; i = IndexOf(data, pattern, i + 1))
+                {
+                    int run = 0, p = i;
+                    while (p + plen <= data.Length && Eq(data, p, pattern)) { run++; p += stride; }
+                    if (run >= minRun) return b + i;
+                }
+            }
+            return 0;
+        }
+
+        /// <summary>
+        /// data 里从 from 起第一次出现 pat 的位置（没有返回 -1）。先用 Array.IndexOf 找一个「支点」字节
+        /// （.NET 对 byte[] 走按字长比较的快速路径，接近 memchr），再逐字节比对整段。
+        /// 支点挑模式里不常见的字节：vtable 指针以 0x20、0x00、0x01 开头的很多，拿它们当支点会频繁误停。
+        /// 整块内存要扫 5 遍（武将 / 城池 / 势力 / 战法 / 国人众），这里决定了首次连接的速度。
+        /// </summary>
+        static int IndexOf(byte[] data, byte[] pat, int from)
+        {
+            int pv = Pivot(pat), last = data.Length - pat.Length;
+            byte b = pat[pv];
+            while (from <= last)
+            {
+                int i = Array.IndexOf(data, b, from + pv, last - from + 1);
+                if (i < 0) return -1;
+                i -= pv;
+                if (Eq(data, i, pat)) return i;
+                from = i + 1;
+            }
+            return -1;
+        }
+
+        static int Pivot(byte[] pat)
+        {
+            for (int k = 0; k < pat.Length; k++)
+            {
+                byte x = pat[k];
+                if (x != 0x00 && x != 0xFF && x != 0x20 && x != 0x01 && x != 0x02) return k;
+            }
+            return 0;
+        }
+
+        static bool Eq(byte[] d, int i, byte[] p)
+        {
+            for (int k = 0; k < p.Length; k++) if (d[i + k] != p[k]) return false;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// 运行中的 NOBU14PK.exe 只读门面（移植自 viewer/memread/，偏移与判定逻辑逐条保留；改动偏移须两边同步并跑 build.ps1 -Live 对比）。
+    /// 只调用 ReadProcessMemory / VirtualQueryEx，从不写游戏内存。
+    /// </summary>
+    public sealed class LiveGame : IGameSource
+    {
+        public const string GameExe = "NOBU14PK.exe";
+
+        // ---- 武将 ----
+        const int Step = 0x150, OffForce = 0xA0, OffStats = 0xC7, OffBirth = 0xBE, OffDebut = 0xC0, OffDeath = 0xC2,
+            OffState = 0xAC, OffService = 0x102, OffExtra = 0x104, OffAppear = 0x136, OffDaimyo = 0x134,
+            OffGrowth = 0x13A, OffGrowthExp = 0xF4, OffLocation = 0xA8, OffTacticLink = 0x84, OffTask = 0xB0;
+        const int TacticStep = 0x94, TacticCount = 103;
+        /// <summary>战法条目类的 vtable RVA（base=0x40000 时的 0x00B86E20）。必须按基址换算，写死绝对值会在基址变化后全部读空。</summary>
+        const long TacticVtRva = 0xB46E20;
+        uint TacticSig => (uint)(_base + TacticVtRva);
+        // ---- 势力 ----
+        const int ForceStep = 0x118, ForceCount = 376;
+        const long ForceVtRva = 0xB457B4;
+        // ---- 城池 ----
+        const long CastleVtRva = 0xB45158, NameVtRva = 0xB45268, UnitVtRva = 0xB46EB8, CorpsVtRva = 0xB47108, DaimyoCorpsVtRva = 0xB47218;
+        const int CastleStep = 0x2E4C, CastleCount = 601;
+        const long PolicyMgrAbs = 0x42B5E08, GDivNumAbs = 0xCACE84, GDivDenAbs = 0xCACE8C, GStandAbs = 0xCACFCC;
+        // ---- 国人众 ----
+        const int KStep = 0x324, KCount = 200, KOffHead = 0x200, KOffName = 0x2FC, KForceToTable = 0x576DC;
+        // ---- 命令 ----
+        const long CommandLabelRva = 0xC95DE8;
+        // 以上常量与 viewer/memread/*.py 一一对应，tools/check_offsets.py 在 build.ps1 里核对两边是否一致
+
+        readonly ProcessMemory _pm;
+        long _base, _start = -1, _forceTable = -1, _tacticTable = -1, _castleTable = -1, _kokujinTable = -1;
+        readonly Dictionary<long, string> _castleName = new Dictionary<long, string>();
+        /// <summary>首次定位各表花的时间（毫秒），供在线自测报告；沿用已定位的表时不再增加。</summary>
+        public readonly Dictionary<string, long> LocateMs = new Dictionary<string, long>();
+        long Timed(string name, Func<long> locate)
+        {
+            var sw = Stopwatch.StartNew();   // 局部计时：定位国人众时会嵌套定位武将 / 势力
+            long r = locate();
+            LocateMs[name] = sw.ElapsedMilliseconds;
+            return r;
+        }
+        readonly Dictionary<long, string> _taskLabel = new Dictionary<long, string>();
+
+        public bool IsSnapshot => false;
+        public string SourceLabel => "PID " + _pm.Pid;
+        public int CurrentYear { get; private set; }
+
+        public static int? FindPid()
+        {
+            var name = System.IO.Path.GetFileNameWithoutExtension(GameExe);
+            var ps = Process.GetProcessesByName(name);
+            try { return ps.Length > 0 ? ps[0].Id : (int?)null; }
+            finally { foreach (var p in ps) p.Dispose(); }
+        }
+
+        public LiveGame(int pid)
+        {
+            _pm = new ProcessMemory(pid);
+            _base = _pm.ModuleBase();
+            if (_base == 0)
+            {
+                _pm.Dispose();
+                throw new InvalidOperationException("读不到游戏模块基址（32/64 位不匹配或权限不足）");
+            }
+        }
+
+        public void Dispose() => _pm.Dispose();
+
+        public int Pid => _pm.Pid;
+
+        /// <summary>
+        /// 再次刷新前调用：已定位的表是否仍然有效（武将表首条仍是「蠣崎」、城池/势力表 vtable 没变）。
+        /// 有效就沿用，省掉整块内存扫描（首次定位五张表约 0.8 秒）。实测读档后表的位置不变、内容被新存档覆盖，所以沿用也能读到新存档；
+        /// 对不上（进程重启、内存被重新分配）返回 false，调用方新建一个实例重新定位。
+        /// </summary>
+        public bool Revalidate()
+        {
+            try
+            {
+                if (!Process.GetProcessesByName(System.IO.Path.GetFileNameWithoutExtension(GameExe)).Any(p => p.Id == Pid)) return false;
+                if (_start < 0) return false;
+                var rec = _pm.Read(_start, Step);
+                if (rec == null || rec.Length < Step || !StatsValid(rec) || !TextCodec.Decode(rec, 0x00, 11).StartsWith("蠣崎")) return false;
+                if (_castleTable >= 0 && _pm.U32(_castleTable) != (uint)(_base + CastleVtRva)) return false;
+                if (_forceTable >= 0 && _forceTable != 0 && _pm.U32(_forceTable) != (uint)(_base + ForceVtRva)) return false;
+                _castleName.Clear();
+                _taskLabel.Clear();
+                return true;
+            }
+            catch { return false; }
+        }
+
+        static uint U32(byte[] d, int off) => d != null && d.Length >= off + 4 ? BitConverter.ToUInt32(d, off) : 0;
+        static ushort U16(byte[] d, int off) => d != null && d.Length >= off + 2 ? BitConverter.ToUInt16(d, off) : (ushort)0;
+        static bool UserPtr(long v) => v >= 0x10000 && v < 0x7FFF0000;
+        static long FloorDiv(long a, long b) { long q = a / b; if (a % b != 0 && ((a < 0) != (b < 0))) q--; return q; }
+        long Rel(long absAt40000) => _base + (absAt40000 - 0x40000);
+
+        // ================= 表定位 =================
+        long OfficerTable()
+        {
+            if (_start >= 0) return _start;
+            return _start = Timed("武将", LocateOfficers);
+        }
+
+        long LocateOfficers()
+        {
+            var anchor = TextCodec.Encode("蠣崎");
+            foreach (var hit in _pm.Scan(anchor))
+            {
+                var rec = _pm.Read(hit, Step);
+                if (rec != null && rec.Length > OffGrowth && StatsValid(rec))
+                    return hit;
+            }
+            throw new InvalidOperationException("找不到武将表（游戏是否已载入进度？）");
+        }
+
+        static bool StatsValid(byte[] rec)
+        {
+            int a = rec[OffStats], b = rec[OffStats + 1], c = rec[OffStats + 2], d = rec[OffStats + 3];
+            if (a < 1 || a > 120 || b < 1 || b > 120 || c < 1 || c > 120 || d < 1 || d > 120) return false;
+            return !(a == b && b == c && c == d);
+        }
+
+        long ForceTable()
+        {
+            if (_forceTable >= 0) return _forceTable;
+            return _forceTable = Timed("势力", () => _pm.FindRun(BitConverter.GetBytes((uint)(_base + ForceVtRva)), 3, ForceStep));
+        }
+
+        long TacticTable()
+        {
+            if (_tacticTable >= 0) return _tacticTable;
+            return _tacticTable = Timed("战法", () => _pm.FindRun(BitConverter.GetBytes(TacticSig), 50, TacticStep));
+        }
+
+        long CastleTable()
+        {
+            if (_castleTable >= 0) return _castleTable;
+            return _castleTable = Timed("城池", () => _pm.FindRun(BitConverter.GetBytes((uint)(_base + CastleVtRva)), 50, CastleStep));
+        }
+
+        int ForceIdxOf(long ptr)
+        {
+            long t = ForceTable();
+            if (t == 0 || ptr == 0 || ptr < t) return 0;
+            long idx = (ptr - t) / ForceStep;
+            return idx >= 0 && idx < ForceCount ? (int)idx : 0;
+        }
+
+        // ================= 武将 =================
+        int? ReadTacticId(byte[] rec, long table)
+        {
+            long p = U32(rec, OffTacticLink);
+            if (!UserPtr(p)) return null;
+            long node = _pm.U32(p);
+            if (node == 0 || !UserPtr(node)) return null;
+            long entry = _pm.U32(node + 8);
+            if (entry == 0 || table == 0) return null;
+            long off = entry - table;
+            if (off < 0 || off % TacticStep != 0) return null;
+            long tid = off / TacticStep;
+            if (tid < 0 || tid >= TacticCount) return null;
+            if (_pm.U32(entry) != TacticSig) return null;
+            return (int)tid;
+        }
+
+        public List<Officer> Officers()
+        {
+            long start = OfficerTable();
+            long tt = TacticTable();
+            var outp = new List<Officer>();
+            int bad = 0;
+            for (int k = 0; k < 6000; k++)
+            {
+                long addr = start + (long)k * Step;
+                var rec = _pm.Read(addr, Step);
+                if (rec == null || rec.Length <= OffGrowth) break;
+                int a = rec[OffStats], b = rec[OffStats + 1], c = rec[OffStats + 2], d = rec[OffStats + 3];
+                if (a < 1 || a > 120 || b < 1 || b > 120 || c < 1 || c > 120 || d < 1 || d > 120)
+                {
+                    if (++bad > 3) break;
+                    outp.Add(new Officer { Addr = addr, Idx = k, Blank = true });
+                    continue;
+                }
+                bad = 0;
+                string nm = TextCodec.Decode(rec, 0x00, 11) + TextCodec.Decode(rec, 0x0B, 11);
+                var o = new Officer
+                {
+                    Addr = addr, Name = nm, Lead = a, Valor = b, Intel = c, Politics = d,
+                    Growth = rec[OffGrowth], ForcePtr = U32(rec, OffForce), LocPtr = U32(rec, OffLocation),
+                    Birth = U16(rec, OffBirth), Debut = U16(rec, OffDebut), Death = U16(rec, OffDeath),
+                    State = U32(rec, OffState), ExtraFlag = U16(rec, OffExtra), AppearStatus = rec[OffAppear],
+                    Service = U16(rec, OffService), Idx = k, IsDaimyo = U16(rec, OffDaimyo) != 0, Blank = nm.Length == 0,
+                };
+                // 四维成长经验：+0xF4 起 4 个 u16（统/武/智/政），= 成长×100 + 经验，正常 0..2000
+                for (int s = 0; s < 4; s++) o.Exp[s] = Math.Min(2000, (int)U16(rec, OffGrowthExp + 2 * s));
+                o.Force = ForceIdxOf(o.ForcePtr);
+                o.TacticId = ReadTacticId(rec, tt);
+                outp.Add(o);
+            }
+            foreach (var o in outp)
+            {
+                if (o.Blank) { o.Action = ""; continue; }
+                o.CastlePtr = ResolvePtr(o.LocPtr);
+                o.Castle = ResolveName(o.LocPtr);
+                o.Action = ActionOf(o);
+            }
+            var yrs = outp.Where(x => x.Service != 0).Select(x => x.Service).ToList();
+            CurrentYear = yrs.Count > 0 ? yrs.Max() : 0;
+            return outp;
+        }
+
+        // ================= 所属城池 =================
+        long Vtable(long addr) => UserPtr(addr) ? _pm.U32(addr) : 0;
+
+        string NameOf(long namePtr)
+        {
+            if (!UserPtr(namePtr) || _pm.U32(namePtr) != (uint)(_base + NameVtRva)) return "";
+            var raw = _pm.Read(namePtr + 4, 24);
+            return raw == null ? "" : TextCodec.Decode(raw);
+        }
+
+        public string CastleName(long castlePtr)
+        {
+            if (castlePtr == 0) return "";
+            if (_castleName.TryGetValue(castlePtr, out var nm)) return nm;
+            nm = "";
+            if (UserPtr(castlePtr))
+            {
+                var d = _pm.Read(castlePtr, 0x90);
+                if (d != null && d.Length >= 0x90 && U32(d, 0) == (uint)(_base + CastleVtRva))
+                    nm = NameOf(U32(d, 0x8C));
+            }
+            _castleName[castlePtr] = nm;
+            return nm;
+        }
+
+        long UnitCastlePtr(long obj)
+        {
+            var d = UserPtr(obj) ? _pm.Read(obj, 0x120) : null;
+            if (d == null || d.Length < 0x3C) return 0;
+            long p = U32(d, 0x38);
+            return CastleName(p).Length > 0 ? p : 0;
+        }
+
+        long CorpsCastlePtr(long obj)
+        {
+            var d = UserPtr(obj) ? _pm.Read(obj, 0x200) : null;
+            if (d == null) return 0;
+            uint vt1 = (uint)(_base + CorpsVtRva), vt2 = (uint)(_base + DaimyoCorpsVtRva);
+            foreach (int off in new[] { 0x10, 0x14 })
+            {
+                if (d.Length < off + 4) continue;
+                long p = U32(d, off);
+                long vt = Vtable(p);
+                if (vt != vt1 && vt != vt2) continue;
+                var cd = _pm.Read(p, 0x1C);
+                if (cd != null && cd.Length >= 0x1C)
+                {
+                    long cp = U32(cd, 0x18);
+                    if (CastleName(cp).Length > 0) return cp;
+                }
+            }
+            return 0;
+        }
+
+        long ResolvePtr(long ptr)
+        {
+            if (ptr == 0) return 0;
+            try
+            {
+                long vt = Vtable(ptr);
+                if (vt == _base + CastleVtRva) return CastleName(ptr).Length > 0 ? ptr : 0;
+                if (vt == _base + UnitVtRva) return UnitCastlePtr(ptr);
+                return CorpsCastlePtr(ptr);
+            }
+            catch { return 0; }
+        }
+
+        string ResolveName(long ptr)
+        {
+            long p = ResolvePtr(ptr);
+            return p == 0 ? "" : CastleName(p);
+        }
+
+        // ================= 当前行为（命令列） =================
+        static readonly Dictionary<long, string> TaskVtLabel = new Dictionary<long, string>
+        {
+            [0xB04130] = "筑城", [0xB041C0] = "侦察", [0xB04248] = "工作", [0xB042C8] = "朝廷",
+            [0xB04350] = "更改", [0xB043E0] = "巡察", [0xB04468] = "改修", [0xB044F8] = "扩张",
+            [0xB04588] = "建设", [0xB04618] = "怀柔", [0xB04698] = "密谈", [0xB04720] = "修缮",
+            [0xB47188] = "营造", [0xB47298] = "修复",
+        };
+        static readonly string[] CommandLabels =
+        {
+            "营造", "修复", "交易", "侦察", "巡察", "举用", "返回", "移动", "建设", "修缮",
+            "怀柔", "工作", "扩张", "更改", "筑城", "改修", "密谈", "朝廷", "军粮", "继续",
+            "街町", "资金", "募款", "解体", "撤退", "迎击", "出征",
+        };
+
+        long? ReadCommandId(long vtable)
+        {
+            long fn = _pm.U32(vtable + 9 * 4);
+            var code = fn != 0 ? _pm.Read(fn, 8) : null;
+            if (code == null || code.Length < 3) return null;
+            if (code[0] == 0xB8 && code.Length >= 6 && code[5] == 0xC3) return BitConverter.ToUInt32(code, 1);
+            if ((code[0] == 0x31 || code[0] == 0x33) && code[1] == 0xC0 && code[2] == 0xC3) return 0;
+            return null;
+        }
+
+        string TaskLabel(long vtable)
+        {
+            if (_taskLabel.TryGetValue(vtable, out var l)) return l;
+            string label = "";
+            var cid = ReadCommandId(vtable);
+            if (cid.HasValue)
+            {
+                if (cid.Value >= 0 && cid.Value < CommandLabels.Length) label = CommandLabels[cid.Value];
+                else
+                {
+                    long ptr = _pm.U32(_base + CommandLabelRva + cid.Value * 4);
+                    var raw = ptr != 0 ? _pm.Read(ptr, 80) : null;
+                    if (raw != null) label = TextCodec.Decode(raw);
+                }
+            }
+            if (label.Length == 0 && TaskVtLabel.TryGetValue(vtable - _base, out var t)) label = t;
+            _taskLabel[vtable] = label;
+            return label;
+        }
+
+        string ActionOf(Officer o)
+        {
+            long task = _pm.U32(o.Addr + OffTask);
+            if (task != 0)
+            {
+                long vt = _pm.U32(task);
+                var label = vt != 0 ? TaskLabel(vt) : "";
+                if (label.Length > 0) return label;
+            }
+            if (o.State == 5)
+            {
+                long ptr = o.LocPtr != 0 ? _pm.U32(o.LocPtr + 0x80) : 0;
+                var target = ptr != 0 ? CastleName(ptr) : "";
+                return target.Length > 0 ? "去" + target : "返回";
+            }
+            if (o.State == 4 && o.LocPtr != 0)
+            {
+                var d = _pm.Read(o.LocPtr, 0x120);
+                if (d != null && d.Length >= 8)
+                    foreach (int off in new[] { 0x11C, 0x7C, 0x04 })
+                    {
+                        if (d.Length < off + 4) continue;
+                        long ptr = U32(d, off);
+                        if (ptr == 0) continue;
+                        var name = CastleName(ptr);
+                        if (name.Length > 0) return "去" + name;
+                    }
+            }
+            return "";
+        }
+
+        // ================= 势力 =================
+        public string ForceName(int idx)
+        {
+            long t = ForceTable();
+            if (t == 0) return "";
+            var rec = _pm.Read(t + (long)idx * ForceStep, 0x24);
+            return ForceNameOfRecord(rec);
+        }
+
+        string ForceNameOfRecord(byte[] rec)
+        {
+            if (rec == null || rec.Length < 0x24) return "";
+            long p = U32(rec, 0x20);
+            if (p == 0) return "";
+            var d = _pm.Read(p + 4, 0x20);
+            return d == null ? "" : TextCodec.Decode(d);
+        }
+
+        public PlayerForce FindPlayerForce()
+        {
+            long t = ForceTable();
+            if (t == 0) return null;
+            for (int idx = 0; idx < ForceCount; idx++)
+            {
+                var rec = _pm.Read(t + (long)idx * ForceStep, 0x24);
+                if (rec == null || rec.Length < 0x24) break;
+                if (U32(rec, 0x1C) != 0) return new PlayerForce { Idx = idx, Name = ForceNameOfRecord(rec) };
+            }
+            return null;
+        }
+
+        // ================= 城池 =================
+        public List<Castle> Castles()
+        {
+            var outp = new List<Castle>();
+            long table = CastleTable();
+            if (table == 0) return outp;
+            uint vt = (uint)(_base + CastleVtRva), nameVt = (uint)(_base + NameVtRva);
+            long mgr = _pm.U32(Rel(PolicyMgrAbs));
+
+            // 政策定义：(序号, e11, e12, e45)
+            var policies = new List<(int pi, int e11, int e12, int e45)>();
+            if (mgr != 0)
+            {
+                long beg = _pm.U32(mgr + 0x1B8), end = _pm.U32(mgr + 0x1BC);
+                if (beg != 0 && end != 0 && end > beg && end - beg <= 0x2000)
+                    for (int pi = 0; pi < (end - beg) / 4; pi++)
+                    {
+                        long p = _pm.U32(beg + pi * 4);
+                        if (p == 0) continue;
+                        var d = _pm.Read(p, 0x154);
+                        if (d == null || d.Length < 0x154) continue;
+                        policies.Add((pi, (sbyte)d[0x111 + 11], (sbyte)d[0x111 + 12], (sbyte)d[0x111 + 45]));
+                    }
+            }
+            var mainObjs = new HashSet<long>();
+            if (mgr != 0)
+            {
+                long tbl = _pm.U32(mgr + 0xF8);
+                if (tbl != 0) for (int i = 0; i < 7; i++) mainObjs.Add(_pm.U32(tbl + i * 4));
+            }
+            long g1 = _pm.U32(Rel(GDivNumAbs)); if (g1 == 0) g1 = 1;
+            long g2 = _pm.U32(Rel(GDivDenAbs)); if (g2 == 0) g2 = 6;
+            long standk = _pm.U32(Rel(GStandAbs)); if (standk == 0) standk = 4;
+            var polCache = new Dictionary<long, (int, int, int)>();
+
+            for (int i = 0; i < CastleCount; i++)
+            {
+                long rec = table + (long)i * CastleStep;
+                var d = _pm.Read(rec, CastleStep);
+                if (d == null || d.Length < 0x100 || U32(d, 0) != vt) break;
+                try
+                {
+                    long p = U32(d, 0x8C);
+                    if (p == 0 || _pm.U32(p) != nameVt) continue;
+                    var nmRaw = _pm.Read(p + 4, 24);
+                    string nm = nmRaw == null ? "" : TextCodec.Decode(nmRaw);
+                    long pop = U32(d, 0xA4);
+                    if (nm.Length == 0 || pop <= 0) continue;
+                    int commercial = U16(d, 0xA8), koku = U16(d, 0xAA), barrack = U16(d, 0xAC);
+                    int cmax = U16(d, 0xAE), kmax = U16(d, 0xB0), bmax = U16(d, 0xB2);
+                    int loyalty = (sbyte)d[0xBA];
+                    int soldiers = U16(d, 0x18);
+
+                    int f8 = 0, f9 = 0;
+                    var detail = new List<(string, int, int)>();
+                    for (int j = 0; j < 7; j++)
+                    {
+                        long fp = U32(d, 0xBC + j * 4);
+                        if (fp == 0) continue;
+                        var fd = _pm.Read(fp, 0xE0);
+                        if (fd == null || fd.Length < 0xE0) continue;
+                        string fnm = TextCodec.Decode(fd, 4, 56);
+                        int v8 = BitConverter.ToInt16(fd, 0xDC), v9 = BitConverter.ToInt16(fd, 0xDE);
+                        f8 += v8; f9 += v9;
+                        if (v8 != 0 || v9 != 0) detail.Add((fnm, v8, v9));
+                    }
+
+                    long forcePtr = U32(d, 0x14);
+                    int fid = forcePtr != 0 ? ForceIdxOf(forcePtr) : 0;
+                    if (!polCache.TryGetValue(forcePtr, out var sums))
+                    {
+                        int s11 = 0, s12 = 0, s45 = 0;
+                        long eff = forcePtr != 0 ? _pm.U32(forcePtr + 0x20) : 0;
+                        if (eff != 0)
+                            foreach (var (pi, e11, e12, e45) in policies)
+                            {
+                                long bits = _pm.U32(eff + 0x34 + (pi / 32) * 4);
+                                if (((bits >> (pi % 32)) & 1) != 0) { s11 += e11; s12 += e12; s45 += e45; }
+                            }
+                        sums = (s11, s12, s45);
+                        polCache[forcePtr] = sums;
+                    }
+                    var (p11, p12, p45) = sums;
+                    long node = _pm.U32(rec + 0x94);
+                    long obj = node != 0 ? _pm.U32(node + 4) : 0;
+                    bool isMain = mainObjs.Contains(obj);
+                    int pStand = isMain ? p12 : p45;
+                    long levyBase = FloorDiv(FloorDiv(pop * g1, g2) * loyalty, 100);
+                    long standingBase = FloorDiv(standk * barrack, 2);
+                    long maxLevy = FloorDiv(levyBase * (f8 + 10 * (p11 + 10)), 100);
+                    long maxStanding = FloorDiv(standingBase * (100 + f9 + 10 * pStand), 100);
+                    outp.Add(new Castle
+                    {
+                        Id = i.ToString(), Idx = i, Addr = rec, Name = nm, Kind = isMain ? "本城" : "分城",
+                        IsMain = isMain, Force = fid, Population = pop, CurrentSoldiers = soldiers, Loyalty = loyalty,
+                        Commercial = commercial, Koku = koku, Barrack = barrack, CommercialMax = cmax, KokuMax = kmax, BarrackMax = bmax,
+                        MaxLevy = maxLevy, MaxStanding = maxStanding, LevyBase = levyBase, StandingBase = standingBase,
+                        F8 = f8, F9 = f9, P11 = p11, P12 = p12, P45 = p45, PolicyModStand = pStand, FacilityDetail = detail,
+                    });
+                }
+                catch { }
+            }
+            return outp;
+        }
+
+        // ================= 国人众 =================
+        string ReadName(long addr)
+        {
+            var raw = _pm.Read(addr, 32);
+            return raw == null ? "" : TextCodec.Decode(raw);
+        }
+
+        static string Norm(string n) => n.Replace("頭領", "").Replace("眾", "").Trim();
+
+        int TableScore(long kbase, long officerTable)
+        {
+            if (kbase <= 0 || officerTable == 0) return 0;
+            int ok = 0;
+            for (int gid = 0; gid < KCount; gid++)
+            {
+                var name = ReadName(kbase + (long)gid * KStep + KOffName);
+                if (name.Length == 0) continue;
+                long p = _pm.U32(kbase + (long)(gid + 1) * KStep + KOffHead);
+                if (p == 0) continue;
+                long delta = p + 4 - officerTable;
+                if (delta < 0 || delta % Step != 0) continue;
+                long idx = delta / Step;
+                if (idx < 0 || idx >= 4000) continue;
+                var rec = _pm.Read(officerTable + idx * Step, Step);
+                if (rec == null) continue;
+                string hn = TextCodec.Decode(rec, 0, 11) + TextCodec.Decode(rec, 0x0B, 11);
+                if (hn.Length > 0 && Norm(hn) == Norm(name)) ok++;
+            }
+            return ok;
+        }
+
+        long KokujinTable()
+        {
+            if (_kokujinTable >= 0) return _kokujinTable;
+            long ot = OfficerTable(), ft = ForceTable();
+            return _kokujinTable = Timed("国人众", () => LocateKokujin(ot, ft));
+        }
+
+        long LocateKokujin(long ot, long ft)
+        {
+            int bestScore = 0; long bestBase = 0;
+            foreach (var hit in _pm.Scan(TextCodec.Encode("津島眾")))
+            {
+                long kb = hit - KOffName;
+                if (kb <= 0 || ReadName(kb + KOffName) != "津島眾") continue;
+                int score = TableScore(kb, ot);
+                if (score > bestScore) { bestScore = score; bestBase = kb; }
+                if (score >= 30) return kb;
+            }
+            if (ft != 0)
+            {
+                long kb = ft + KForceToTable;
+                if (TableScore(kb, ot) >= 20) return kb;
+            }
+            return bestScore >= 20 ? bestBase : 0;
+        }
+
+        public Dictionary<int, string> KokujinHeads()
+        {
+            var outp = new Dictionary<int, string>();
+            long table = KokujinTable(), ot = OfficerTable();
+            if (table == 0 || ot == 0) return outp;
+            for (int gid = 0; gid < KCount; gid++)
+            {
+                long p = _pm.U32(table + (long)(gid + 1) * KStep + KOffHead);
+                if (p == 0) continue;
+                long delta = p + 4 - ot;
+                if (delta < 0 || delta % Step != 0) continue;
+                long idx = delta / Step;
+                if (idx < 0 || idx >= 4000) continue;
+                var name = ReadName(table + (long)gid * KStep + KOffName);
+                if (name.Length > 0) outp[(int)idx] = name;
+            }
+            return outp;
+        }
+    }
+}
