@@ -464,7 +464,7 @@ namespace Nobu14Viewer.Ui.Pages
                 var t = new Table(new List<Col>
                 {
                     new Col("name", "专长", 104, CellKind.Name, TextAlignment.Left),
-                    new Col("have", "练成", 64),
+                    new Col("have", "练成", 64, CellKind.Need) { SortKey = x => (object)(long)(NeedConv.Frac(x) * 1000) },
                     new Col("rank", "等级", 56, CellKind.Rank) { SortKey = x => (object)(long)(4 - RankConv.Tone(x)) },
                     new Col("diff", "变化", 72, CellKind.Status),
                     new Col("eff", "效果", 220, CellKind.Cond, TextAlignment.Left) { Fill = true },
@@ -490,7 +490,7 @@ namespace Nobu14Viewer.Ui.Pages
                 }).OrderBy(r => r.T[3] == "" ? 1 : 0).ThenBy(r => 4 - RankConv.Tone(r.T[2])));
                 t.List.Height = 36 + 32 * Math.Min(14, Math.Max(3, mineSids.Count)) + 14;
                 t.Width = 540;
-                t.Activated += r => { OpenSkill = (int)r.Tag; DialogResult = true; };
+                t.Activated += r => { OpenSkill = (int)r.Tag; Finish(true); };
                 return t;
             }
 

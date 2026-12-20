@@ -814,11 +814,11 @@ namespace Nobu14Viewer.Ui
         public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
     }
 
-    /// <summary>专长条件一维「已有/需要」：满足 = 绿，没满足 = 常规字 + 金色进度条；NeedW 按比例给进度条宽度。</summary>
-    sealed class NeedConv : IValueConverter
+    /// <summary>「已有/需要」格（专长条件一维、配队练成人数）：满足 = 绿，部分 = 金，一点没有 = 灰；NeedW 按比例给进度条宽度。</summary>
+    public sealed class NeedConv : IValueConverter
     {
         static Brush F(byte r, byte g, byte b) => ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(r, g, b)));
-        static readonly Brush OkFg = F(0xA7, 0xCF, 0x93), OkBar = F(0x6F, 0xA8, 0x62), Fg = F(0xD8, 0xD4, 0xCA), Bar = F(0xC9, 0xA4, 0x4C);
+        static readonly Brush OkFg = F(0xA7, 0xCF, 0x93), OkBar = F(0x6F, 0xA8, 0x62), Fg = F(0xE3, 0xC5, 0x7A), Bar = F(0xC9, 0xA4, 0x4C), ZeroFg = F(0x8E, 0x8B, 0x84);
         readonly int _mode;   // 0 前景，1 进度条颜色，2 进度条宽度
         public NeedConv(int mode) { _mode = mode; }
         public static double Frac(string s)
@@ -831,7 +831,8 @@ namespace Nobu14Viewer.Ui
         {
             double f = Frac(v as string);
             if (_mode == 2) return f * double.Parse((p as string) ?? "48", CultureInfo.InvariantCulture);
-            return f >= 1 ? (_mode == 0 ? OkFg : OkBar) : (_mode == 0 ? Fg : Bar);
+            if (f >= 1) return _mode == 0 ? OkFg : OkBar;
+            return _mode == 0 ? (f <= 0 ? ZeroFg : Fg) : Bar;
         }
         public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
     }

@@ -12,7 +12,11 @@ using Nobu14Viewer.Infra;
 
 namespace Nobu14Viewer.Ui
 {
-    /// <summary>深色的标准模态对话框：系统标题栏（深色）、居中于主窗、Enter=确定、Esc=取消。</summary>
+    /// <summary>
+    /// 深色的标准对话框：系统标题栏（深色）、居中于主窗、Enter=确定、Esc=取消。
+    /// 「轻模态」：ShowDialog 和模态一样会等结果，但主窗口不被禁用——在主窗口里点任何地方（或切回主窗口）= 取消并关闭，
+    /// 那一下点击不会落到主窗口上（免得误操作）。用 Finish(true/false) 结束，不要直接设 DialogResult。
+    /// </summary>
     public class DarkDialog : Window
     {
         protected readonly StackPanel Body = new StackPanel { Margin = new Thickness(20, 16, 20, 18) };
@@ -38,7 +42,9 @@ namespace Nobu14Viewer.Ui
             var foot = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(20, 0, 20, 18) };
             OkBtn = new Button { Content = okText, IsDefault = true, Style = (Style)Application.Current.Resources["Btn.Primary"], MinWidth = 84 };
             CancelBtn = new Button { Content = "取消", IsCancel = true, MinWidth = 84, Margin = new Thickness(8, 0, 0, 0) };
-            OkBtn.Click += (s, e) => { if (Accept()) DialogResult = true; };
+            OkBtn.Click += (s, e) => { if (Accept()) Finish(true); };
+            CancelBtn.Click += (s, e) => Finish(false);
+            PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) { e.Handled = true; Finish(false); } };
             foot.Children.Add(OkBtn);
             foot.Children.Add(CancelBtn);
             DockPanel.SetDock(foot, Dock.Bottom);
@@ -48,6 +54,37 @@ namespace Nobu14Viewer.Ui
         }
 
         protected virtual bool Accept() => true;
+
+        bool? _result;
+        bool _done;
+
+        /// <summary>结束对话框：ok = 确定（ShowDialog 返回 true），否则取消。</summary>
+        protected void Finish(bool ok)
+        {
+            if (_done) return;
+            _done = true;
+            _result = ok;
+            Close();
+        }
+
+        /// <summary>等用户结束；期间点主窗口 = 取消。没有主窗口时退回系统模态。</summary>
+        public new bool? ShowDialog()
+        {
+            var owner = Owner;
+            if (owner == null || !owner.IsVisible) return base.ShowDialog();
+            var frame = new System.Windows.Threading.DispatcherFrame();
+            MouseButtonEventHandler click = (s, e) => { e.Handled = true; Finish(false); };
+            EventHandler activated = (s, e) => Finish(false);
+            owner.PreviewMouseDown += click;
+            Closed += (s, e) => frame.Continue = false;
+            Show();
+            owner.Activated += activated;   // Show 之后再挂：Show 本身会先让主窗口失去激活
+            System.Windows.Threading.Dispatcher.PushFrame(frame);
+            owner.PreviewMouseDown -= click;
+            owner.Activated -= activated;
+            owner.Activate();
+            return _result == true;
+        }
 
         protected static TextBlock Label(string text, bool gold = false) => new TextBlock
         {
@@ -92,7 +129,7 @@ namespace Nobu14Viewer.Ui
             Body.MinWidth = 380;
             var foot = (StackPanel)OkBtn.Parent;
             var discard = new Button { Content = "不保存(_N)", MinWidth = 84, Margin = new Thickness(8, 0, 0, 0) };
-            discard.Click += (s, e) => { Result = Choice.Discard; DialogResult = true; };
+            discard.Click += (s, e) => { Result = Choice.Discard; Finish(true); };
             foot.Children.Insert(1, discard);
             Loaded += (s, e) => OkBtn.Focus();
             System.Media.SystemSounds.Question.Play();

@@ -355,6 +355,20 @@ namespace Nobu14Viewer
                     team.Pool.Shown.Where(r => r.Style == null).Select(r => ((Officer)r.Tag).Shown(0)).SequenceEqual(team.Pool.Shown.Where(r => r.Style == null).Select(r => ((Officer)r.Tag).Shown(0)).OrderByDescending(x => x)) &&
                     Math.Abs(team.Pool.List.View is System.Windows.Controls.GridView pv && team.Lineups.List.View is System.Windows.Controls.GridView lv ? pv.Columns[0].Width - lv.Columns[0].Width : 99) < 0.5);
                 team.Lineups.ClearSortAndFilters(); await Idle();
+                if (w.IsVisible)
+                {
+                    // 弹窗轻模态：点主窗口任意处 = 取消并关闭，点击不落到主窗口
+                    var dlg = new TeamSkillsDialog(w, st, st.ActiveSquad);
+                    bool reached = false;
+                    System.Windows.Input.MouseButtonEventHandler probe = (s2, e2) => reached = true;
+                    w.AddHandler(System.Windows.Input.Mouse.MouseDownEvent, probe, false);
+                    _ = w.Dispatcher.BeginInvoke(new Action(() => w.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(
+                        System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = System.Windows.Input.Mouse.PreviewMouseDownEvent })),
+                        DispatcherPriority.ApplicationIdle);
+                    var res = dlg.ShowDialog();
+                    w.RemoveHandler(System.Windows.Input.Mouse.MouseDownEvent, probe);
+                    Check("弹窗：点主窗口 = 取消并关闭（点击不落到主窗口）", res == false && !dlg.IsVisible && !reached);
+                }
 
                 // ---------- 拼音 ----------
                 Check("拼音：全拼 / 首字母 / 原文", Pinyin.Matches("zhilue", "智略型") && Pinyin.Matches("zlx", "智略型") && Pinyin.Matches("略型", "智略型") && !Pinyin.Matches("wuyong", "智略型"));
