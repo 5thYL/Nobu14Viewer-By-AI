@@ -13,7 +13,7 @@ namespace Nobu14Viewer.Ui.Pages
     /// <summary>部署页：左 城池（带偏差数）· 中 配队 + 已标记（加入来源）· 右 这座城的计划对照游戏实际。</summary>
     public sealed class DeployPage : PageBase
     {
-        readonly Grid _root = Kit.Cols(Kit.Px(340), Kit.Px(14), Kit.Px(240), Kit.Px(14), Kit.Star);
+        readonly Grid _root = Kit.Cols(Kit.Px(340), Kit.Px(14), Kit.Px(268), Kit.Px(14), Kit.Star);
         public readonly Table CastleTable;
         readonly Table _src, _plan;
         readonly TextBlock _castleCount = Kit.Txt("", 13, "Gold"), _roleCount = Kit.Txt("", 12, "Muted"), _srcCount = Kit.Txt("", 13, "Gold");
@@ -140,7 +140,7 @@ namespace Nobu14Viewer.Ui.Pages
                 var ci = St.SquadCastle(s);
                 return new Row
                 {
-                    Id = s.Id, Tag = s, Style = ci.HasValue ? "strike" : null,
+                    Id = s.Id, Tag = s, Style = ci.HasValue ? "dim" : null,   // 已部署到别处的配队整行变暗沉底（同已标记武将）
                     T = new[] { s.Name, ci.HasValue ? St.CastleByIdx(ci.Value)?.Name ?? "城#" + ci : "—" },
                 };
             }).OrderBy(r => r.Style == null ? 0 : 1));

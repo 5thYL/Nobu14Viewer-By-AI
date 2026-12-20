@@ -24,6 +24,7 @@ namespace Nobu14Viewer.Ui.Pages
         public readonly Table Lineups;
         /// <summary>其余已标记武将（双击加入「加入到」选的那段）。</summary>
         public readonly Table Pool;
+        readonly int _luIdx;
         readonly TextBlock _squadCount = Kit.Txt("", 13, "Gold"), _poolCount = Kit.Txt("", 13, "Gold");
         readonly TextBlock _title = Kit.Txt("", 19, "Gold", true, true);
         readonly Border _where = Kit.Pill(""), _dirty = Kit.DirtyPill();
@@ -75,12 +76,7 @@ namespace Nobu14Viewer.Ui.Pages
             _toTgt = PlanKit.Small("目标", () => SetDest("target"), "双击下方已标记武将时加入目标阵容");
             _toBench = PlanKit.Small("候补", () => SetDest("bench"), "双击下方已标记武将时加入候补");
             var tools = Kit.Row(4,
-                Kit.Txt("选中的人", 12.5, "Muted"),
-                PlanKit.Small("→当前", () => MoveSelected("current"), "把选中的人放进当前阵容"),
-                PlanKit.Small("→目标", () => MoveSelected("target"), "把选中的人放进目标阵容"),
-                PlanKit.Small("→候补", () => MoveSelected("bench"), "把选中的人放进候补"),
-                PlanKit.Small("移出", RemoveSelected, "把选中的人移出他所在的那一段（也可以双击）"),
-                Kit.Txt("双击加入到", 12.5, "Muted").Margin(14, 0, 2, 0), _toCur, _toTgt, _toBench,
+                Kit.Txt("双击加入到", 12.5, "Muted").Margin(0, 0, 2, 0), _toCur, _toTgt, _toBench,
                 PlanKit.Small("配队专长", ShowTeamSkills, "并排对比当前 / 目标两组的专长：目标新增的、换后失去的").Margin(14, 0, 0, 0));
             tools.VerticalAlignment = VerticalAlignment.Center;
             head.Children.Add(tools.At(0, 2));
@@ -89,11 +85,13 @@ namespace Nobu14Viewer.Ui.Pages
             _right.Children.Add(head.At(0));
 
             var cols = TeamCols(St);
+            _luIdx = cols.FindIndex(c => c.Key == "lu");
             Lineups = new Table(cols) { EmptyText = "" };
             Lineups.List.VerticalAlignment = VerticalAlignment.Top;
             Lineups.VerticalAlignment = VerticalAlignment.Top;
             Lineups.SectionClicked += r => ToggleSection(r.Id);
             Lineups.Activated += r => Remove(LineupOfRow(r), r);
+            Lineups.LineupClicked += ClickLineup;
             Lineups.EnterPressed += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Lineups.SelectionChanged += r => Picked(Lineups, Pool, r);
             Lineups.Applied += FitLineups;
@@ -108,6 +106,7 @@ namespace Nobu14Viewer.Ui.Pages
             Pool.Follow(Lineups);
             Pool.GroupKey = r => r.Style != null && r.Style.StartsWith("dim") ? 1 : 0;
             Pool.Activated += r => { if (r.Tag is Officer o) AddTo(_dest, o.Idx, reveal: true); };
+            Pool.LineupClicked += ClickLineup;
             Pool.EnterPressed += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Pool.SelectionChanged += r => Picked(Pool, Lineups, r);
             Pool.Status += Shell.Status;
@@ -133,7 +132,7 @@ namespace Nobu14Viewer.Ui.Pages
         }
 
         public override FrameworkElement View => _root;
-        public override string Hint => "双击已标记武将加入（右上选加入到哪，默认候补）· 双击本队成员移出 · 点段标题折叠 · 点表头两张表一起排序 · Enter 看详情 · Ctrl+S 保存";
+        public override string Hint => "行内「当前 / 目标 / 候补」直接放人（亮的再点 = 移出）· 双击已标记武将加入（右上选加入到哪）· 双击本队成员移出 · 点段标题折叠 · Ctrl+S 保存";
         public override IEnumerable<Table> Tables { get { yield return Lineups; yield return Pool; } }
         public override void FocusMain() => SquadTable.FocusSelectedOrList();
 
@@ -152,6 +151,8 @@ namespace Nobu14Viewer.Ui.Pages
                     case "action": c.Width = 112; break;
                 }
             l.Add(new Col("plan", "配队 / 状态", 150, CellKind.Muted, TextAlignment.Left));
+            // 所属城池有富余宽度：紧跟它放行内「当前 / 目标 / 候补」
+            l.Insert(l.FindIndex(c => c.Key == "castle") + 1, new Col("lu", "放入本队", 150, CellKind.Lineup) { Sortable = false, Filterable = false });
             return l;
         }
 
@@ -161,6 +162,10 @@ namespace Nobu14Viewer.Ui.Pages
             var t = r.T.ToList();
             t.RemoveAt(8);              // 势力（OfficerCells 第 9 格）
             t.Add(plan ?? "");
+            t.Insert(_luIdx, "");       // 行内三段按钮那一格没有文字
+            var s = St.ActiveSquad;
+            bool c = s.Current.Contains(o.Idx), tg = s.Target.Contains(o.Idx), b = s.Bench.Contains(o.Idx);
+            r.Role = b ? "lu-b" : c && tg ? "lu-ct" : c ? "lu-c" : tg ? "lu-t" : null;
             r.T = t.ToArray();
             r.G = Rows.Grows(o, t.Count, 1);
             r.Style = style;
@@ -268,7 +273,6 @@ namespace Nobu14Viewer.Ui.Pages
             else if (other.Selected == null) { _selIdx = null; ShowSkills(null); }
         }
 
-        Officer SelectedOfficer => (Lineups.Selected ?? Pool.Selected)?.Tag as Officer;
 
         void ShowSkills(Officer o)
         {
@@ -359,17 +363,18 @@ namespace Nobu14Viewer.Ui.Pages
             return true;
         }
 
-        void MoveSelected(string dest)
+        /// <summary>行内「当前 / 目标 / 候补」：没在那段 = 加入；已经在（按钮亮着）= 从那段移出。</summary>
+        public void ClickLineup(Row r, string dest)
         {
-            if (!(SelectedOfficer is Officer o)) { Shell.Status("先在表里选中一名武将"); return; }
+            if (!(r?.Tag is Officer o)) return;
+            var s = St.ActiveSquad;
+            if (s.Lineup(dest).Remove(o.Idx))
+            {
+                Changed();
+                Shell.Status($"已从{Squad.LineupText(dest)}移出 {o.Name}");
+                return;
+            }
             AddTo(dest, o.Idx, reveal: true);
-        }
-
-        void RemoveSelected()
-        {
-            var r = Lineups.Selected;
-            if (r == null) { Shell.Status("先在上面本队的三段里选中要移出的人"); return; }
-            Remove(LineupOfRow(r), r);
         }
 
         void Remove(string from, Row r)

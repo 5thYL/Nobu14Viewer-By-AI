@@ -11,9 +11,10 @@ using Nobu14Viewer.Data;
 namespace Nobu14Viewer.Ui.Pages
 {
     /// <summary>
-    /// 「已标记武将」单列面板（配队 / 部署共用）：
-    /// 已入队（或已部署）者排末尾、灰色删除线；培养目标已练成的名字是绿色（入队的是暗绿删除线，不占列）；
-    /// 选中一行时状态栏显示他的培养目标；重排后保持滚动位置；「－」剔除标记（立即保存）。
+    /// 部署页「已标记武将」面板：武将 + 所属配队两列。
+    /// 所属配队优先显示当前 / 候补所在的配队（金 = 当前，蓝 = 候补），没有再显示目标配队（灰）；
+    /// 默认排序 没配队 → 只在目标 → 当前 / 候补；已部署（在计划里）的整行变暗（同配队页规格）；
+    /// 培养目标已练成 = 绿色；选中一行时状态栏显示他的培养目标；重排后保持滚动位置；「－」剔除标记（立即保存）。
     /// </summary>
     public sealed class MarkedPanel
     {
@@ -32,8 +33,11 @@ namespace Nobu14Viewer.Ui.Pages
             head.Margin = new Thickness(0, 0, 0, 8);
             head.MinHeight = 30;
 
-            Table = new Table(new List<Col> { new Col("name", "武将", 150, CellKind.Text, TextAlignment.Left) { Fill = true } })
-            { KeepScroll = true, EmptyText = "还没有标记武将\n在武将列表点「标记」" };
+            Table = new Table(new List<Col>
+            {
+                new Col("name", "武将", 110, CellKind.Text, TextAlignment.Left) { Fill = true },
+                new Col("squad", "所属配队", 104, CellKind.Squad, TextAlignment.Left),
+            }) { KeepScroll = true, EmptyText = "还没有标记武将\n在武将列表点「标记」" };
             Table.Activated += r => { if (r.Tag is Officer o) add(o.Idx); };
             Table.Status += shell.Status;
             Table.SelectionChanged += r =>
@@ -44,11 +48,21 @@ namespace Nobu14Viewer.Ui.Pages
                     _shell.Status(o.Name + "　培养：" + (g == "" ? "没有目标" : g));
                 }
             };
-            _count.ToolTip = "绿色 = 培养目标已练成\n删除线 = 已在阵容 / 计划里（暗绿删除线 = 入队且已练成）";
+            _count.ToolTip = "绿色 = 培养目标已练成 · 变暗 = 已在部署计划里\n所属配队：金 = 当前，蓝 = 候补，灰 = 只在目标";
 
             View.Children.Add(head.At(0));
             View.Children.Add(Table.At(1));
-            if (import != null)
+            if (import == null)
+            {
+                var legend = new TextBlock { FontSize = 12, Margin = new Thickness(2, 6, 0, 0), Foreground = Kit.B("Dim") };
+                legend.Inlines.Add(new System.Windows.Documents.Run("配队色："));
+                legend.Inlines.Add(new System.Windows.Documents.Run("当前") { Foreground = new SolidColorBrush(Color.FromRgb(0xE6, 0xC0, 0x5C)) });
+                legend.Inlines.Add(new System.Windows.Documents.Run(" · "));
+                legend.Inlines.Add(new System.Windows.Documents.Run("候补") { Foreground = new SolidColorBrush(Color.FromRgb(0xA8, 0xBF, 0xD0)) });
+                legend.Inlines.Add(new System.Windows.Documents.Run(" · 灰 = 目标 · 暗 = 已部署"));
+                View.Children.Add(legend.At(2));
+            }
+            else
             {
                 var imp = Kit.Btn("导入配队…", import, null, importTip);
                 imp.Margin = new Thickness(0, 8, 0, 0);
@@ -61,18 +75,37 @@ namespace Nobu14Viewer.Ui.Pages
         {
             var st = _shell.Store;
             var inSet = _inSet();
-            var order = st.Marked.Where(i => !inSet.Contains(i)).OrderBy(i => i)
-                .Concat(st.Marked.Where(i => inSet.Contains(i)).OrderBy(i => i));
-            var rows = new List<Row>();
-            foreach (var idx in order)
+            var rows = new List<(int key, Row row)>();
+            foreach (var idx in st.Marked)
                 if (st.ByIdx.TryGetValue(idx, out var o))
-                    rows.Add(new Row { Id = "m" + idx, Tag = o, T = new[] { o.Name }, Style = RowStyle(inSet.Contains(idx), st.GoalOf(o)?.Ok == true) });
-            Table.SetRows(rows);
-            _count.Text = rows.Count + " 人";
+                {
+                    var (name, kind) = SquadOf(st, idx);
+                    int key = kind == null ? 0 : kind == "target" ? 1 : 2;   // 没配队 → 只在目标 → 当前 / 候补
+                    rows.Add((key, new Row
+                    {
+                        Id = "m" + idx, Tag = o, T = new[] { o.Name, name }, K = new[] { null, kind },
+                        Style = RowStyle(inSet.Contains(idx), st.GoalOf(o)?.Ok == true),
+                    }));
+                }
+            var ordered = rows.OrderBy(x => x.key).ThenBy(x => x.row.Style != null && x.row.Style.StartsWith("dim") ? 1 : 0)
+                .ThenBy(x => ((Officer)x.row.Tag).Idx).Select(x => x.row).ToList();
+            Table.SetRows(ordered);
+            _count.Text = ordered.Count + " 人";
         }
 
-        /// <summary>两个维度叠加：删除线 = 已在阵容 / 计划里；绿色 = 培养目标已练成（入队的是暗绿）。样式见 Theme.xaml CellText。</summary>
-        public static string RowStyle(bool used, bool trained) => used ? (trained ? "strike-done" : "strike") : (trained ? "done" : null);
+        /// <summary>两个维度叠加：变暗 = 已在部署计划里；绿色 = 培养目标已练成。样式见 Theme.xaml（与配队页同一套 dim / dim-done）。</summary>
+        public static string RowStyle(bool used, bool trained) => used ? (trained ? "dim-done" : "dim") : (trained ? "done" : null);
+
+        /// <summary>所属配队：先找当前、再找候补（kind = current / bench），都没有再找目标（target）；没有配队 = ("", null)。</summary>
+        public static (string name, string kind) SquadOf(Store st, int idx)
+        {
+            var q = st.Squads.FirstOrDefault(s => s.Current.Contains(idx));
+            if (q != null) return (q.Name, "current");
+            q = st.Squads.FirstOrDefault(s => s.Bench.Contains(idx));
+            if (q != null) return (q.Name, "bench");
+            q = st.Squads.FirstOrDefault(s => s.Target.Contains(idx));
+            return q != null ? (q.Name, "target") : ("", null);
+        }
 
         void Unmark()
         {

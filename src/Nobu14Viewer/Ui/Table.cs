@@ -15,7 +15,9 @@ using System.Windows.Media;
 namespace Nobu14Viewer.Ui
 {
     /// <summary>Need = 专长条件的一维「已有/需要」+ 进度条（T 形如 "9/15"，空 = 不要求）。</summary>
-    public enum CellKind { Text, Name, Stat, Mark, Role, Action, Cond, Num, Muted, Status, Rank, Need }
+    /// <summary>Lineup = 配队页行内「当前 / 目标 / 候补」三段按钮（高亮看 Row.Role：lu-c / lu-t / lu-ct / lu-b）。</summary>
+    /// <summary>Squad = 配队名，颜色看 Row.K（current 金 / bench 蓝 / target 灰）。</summary>
+    public enum CellKind { Text, Name, Stat, Mark, Role, Action, Cond, Num, Muted, Status, Rank, Need, Lineup, Squad }
 
     /// <summary>列定义。</summary>
     public sealed class Col
@@ -43,6 +45,8 @@ namespace Nobu14Viewer.Ui
         public string[] T { get; set; }
         /// <summary>四维格的成长小字（与 T 对齐，可为 null）。</summary>
         public string[] G { get; set; }
+        /// <summary>每格的配色类别（与 T 对齐，可为 null）：CellKind.Squad 用它区分 当前 / 候补 / 目标。</summary>
+        public string[] K { get; set; }
         public object Tag;
         public string Section { get; set; }
         public bool IsSection => Section != null;
@@ -121,6 +125,8 @@ namespace Nobu14Viewer.Ui
         public event Action<Row> SelectionChanged;
         public event Action<Row> MarkClicked;
         public event Action<Row, string> RoleClicked;
+        /// <summary>行内「当前 / 目标 / 候补」按钮：(行, current|target|bench)。</summary>
+        public event Action<Row, string> LineupClicked;
         public event Action<Row> Hover;
         public event Action<Row, Col> CellClicked;
         public event Action<string> Status;
@@ -313,6 +319,19 @@ namespace Nobu14Viewer.Ui
     <Button Style='{StaticResource Seg.Front}'/>
     <Button Style='{StaticResource Seg.None}' Margin='2,0'/>
     <Button Style='{StaticResource Seg.Rear}'/>
+  </StackPanel>
+</Border>";
+                    break;
+                case CellKind.Squad:
+                    body = $@"<TextBlock Style='{{StaticResource CellText}}' Text='{{Binding {p}}}' TextAlignment='{align}' FontFamily='{{StaticResource UiFont}}' FontSize='13.5'
+  Foreground='{{Binding K[{i}], Converter={{StaticResource SquadFg}}}}'/>";
+                    break;
+                case CellKind.Lineup:
+                    body = @"<Border Background='#18181D' BorderBrush='{StaticResource BorderB}' BorderThickness='1' CornerRadius='7' Padding='2' HorizontalAlignment='Center'>
+  <StackPanel Orientation='Horizontal'>
+    <Button Style='{StaticResource Lu.Cur}'/>
+    <Button Style='{StaticResource Lu.Tgt}' Margin='2,0'/>
+    <Button Style='{StaticResource Lu.Bench}'/>
   </StackPanel>
 </Border>";
                     break;
@@ -591,6 +610,7 @@ namespace Nobu14Viewer.Ui
                     var role = tag.Substring(5);
                     RoleClicked?.Invoke(r, role == "none" ? null : role);
                 }
+                else if (tag != null && tag.StartsWith("lu:")) LineupClicked?.Invoke(r, tag.Substring(3));
                 e.Handled = true;
             }
         }
@@ -837,6 +857,15 @@ namespace Nobu14Viewer.Ui
         public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
     }
 
+    /// <summary>配队名配色：当前 = 金，候补 = 蓝，目标 = 灰。</summary>
+    sealed class SquadFgConv : IValueConverter
+    {
+        static Brush F(byte r, byte g, byte b) => ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(r, g, b)));
+        static readonly Brush Cur = F(0xE6, 0xC0, 0x5C), Bench = F(0xA8, 0xBF, 0xD0), Tgt = F(0x8E, 0x8B, 0x84);
+        public object Convert(object v, Type t, object p, CultureInfo c) => (v as string) == "current" ? Cur : (v as string) == "bench" ? Bench : Tgt;
+        public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
+    }
+
     /// <summary>专长等级：S/A 亮金底，B 淡金，C 常规，D 灰。</summary>
     sealed class RankConv : IValueConverter
     {
@@ -869,6 +898,7 @@ namespace Nobu14Viewer.Ui
             r["NeedFg"] = new NeedConv(0);
             r["NeedBar"] = new NeedConv(1);
             r["NeedW"] = new NeedConv(2);
+            r["SquadFg"] = new SquadFgConv();
         }
     }
 }

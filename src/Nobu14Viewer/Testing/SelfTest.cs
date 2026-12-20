@@ -355,6 +355,32 @@ namespace Nobu14Viewer
                     team.Pool.Shown.Where(r => r.Style == null).Select(r => ((Officer)r.Tag).Shown(0)).SequenceEqual(team.Pool.Shown.Where(r => r.Style == null).Select(r => ((Officer)r.Tag).Shown(0)).OrderByDescending(x => x)) &&
                     Math.Abs(team.Pool.List.View is System.Windows.Controls.GridView pv && team.Lineups.List.View is System.Windows.Controls.GridView lv ? pv.Columns[0].Width - lv.Columns[0].Width : 99) < 0.5);
                 team.Lineups.ClearSortAndFilters(); await Idle();
+                {
+                    // 行内「当前 / 目标 / 候补」：点 = 加入并亮起，亮着再点 = 移出（只动内存，Reset 还原）
+                    var pr = team.Pool.Rows.FirstOrDefault(r => r.Style == null || r.Style == "done");
+                    if (pr != null)
+                    {
+                        var po = (Officer)pr.Tag;
+                        bool dirty0 = st.TeamDirty;
+                        team.ClickLineup(pr, "target"); await Idle();
+                        var lr = team.Lineups.Rows.FirstOrDefault(r => r.Tag == po);
+                        bool added = st.ActiveSquad.Target.Contains(po.Idx) && lr != null && lr.Role == "lu-t";
+                        if (lr != null) team.ClickLineup(lr, "target");
+                        await Idle();
+                        Check("配队页：行内按钮 点 = 加入并亮起，亮着再点 = 移出", added && !st.ActiveSquad.Target.Contains(po.Idx) && team.Pool.Rows.Any(r => r.Tag == po));
+                        st.TeamDirty = dirty0; team.SyncDirty();   // 加入再移出，内容与原来相同
+                    }
+                }
+                {
+                    var dp = (DeployPage)w.Page("deploy");
+                    dp.MarkPanel.Refresh();
+                    var keys = dp.MarkPanel.Table.Rows.Select(r => r.K[1] == null ? 0 : r.K[1] == "target" ? 1 : 2).ToList();
+                    bool sorted = keys.Zip(keys.Skip(1), (x, y) => x <= y).All(z => z);
+                    bool names = dp.MarkPanel.Table.Rows.All(r => MarkedPanel.SquadOf(st, ((Officer)r.Tag).Idx).name == r.T[1]);
+                    var q0 = st.Squads.FirstOrDefault(q => q.Current.Count > 0 && q.Target.Any(i => !q.Current.Contains(i)));
+                    Check("部署页：已标记武将「所属配队」= 当前 > 候补 > 目标，默认 没配队 → 目标 → 当前 / 候补", sorted && names &&
+                        (q0 == null || MarkedPanel.SquadOf(st, q0.Current[0]).kind == "current"));
+                }
                 if (w.IsVisible)
                 {
                     // 弹窗轻模态：点主窗口任意处 = 取消并关闭，点击不落到主窗口
