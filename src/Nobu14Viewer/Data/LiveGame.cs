@@ -250,6 +250,9 @@ namespace Nobu14Viewer.Data
         const int SkillStep = 0xF4, SkOffName = 0x04, SkOffDesc = 0x26, SkOffGrade = 0xA8, SkOffCat = 0xA9, SkOffAmount = 0xAA, SkOffRate = 0xAF, SkOffTier = 0xB2, SkOffVals = 0xB4, SkValCount = 16;
         /// <summary>成长类型条目：+0x04 名字、+0x13 起每个专长一字节条件码（下标 = 专长编号，0xFF = 学不到）。名字为空 = 表尾。</summary>
         const int GrowthStep = 0x10C, GrOffName = 0x04, GrOffConds = 0x13;
+        /// <summary>专长条件条目（下标 = 条件码，共 44 条）：+0x04 统 / 武 / 智 / 政 各一字节成长要求，+0x08 u32 性别（1 = 女）。2026-12-21 和修改器「特性条件」对照。</summary>
+        const long CondVtRva = 0xB16F44;
+        const int CondStep = 0x0C, CdOffNeed = 0x04, CdOffFemale = 0x08, CondMax = 64;
         /// <summary>战法条目类的 vtable RVA（base=0x40000 时的 0x00B86E20）。必须按基址换算，写死绝对值会在基址变化后全部读空。</summary>
         const long TacticVtRva = 0xB46E20;
         uint TacticSig => (uint)(_base + TacticVtRva);
@@ -274,7 +277,7 @@ namespace Nobu14Viewer.Data
         const long CommandLabelRva = 0xC95DE8;
 
         readonly ProcessMemory _pm;
-        long _base, _start = -1, _forceTable = -1, _tacticTable = -1, _castleTable = -1, _kokujinTable = -1, _skillTable = -1, _growthTable = -1;
+        long _base, _start = -1, _forceTable = -1, _tacticTable = -1, _castleTable = -1, _kokujinTable = -1, _skillTable = -1, _growthTable = -1, _condTable = -1;
         GameTables _tables;
         readonly Dictionary<long, string> _castleName = new Dictionary<long, string>();
         /// <summary>首次定位各表花的时间（毫秒），供在线自测报告；沿用已定位的表时不再增加。</summary>
@@ -408,7 +411,8 @@ namespace Nobu14Viewer.Data
             long tt = TacticTable();
             if (_skillTable < 0) _skillTable = Timed("专长", () => _pm.FindRun(BitConverter.GetBytes((uint)(_base + SkillVtRva)), 50, SkillStep, tt));
             if (_growthTable < 0) _growthTable = Timed("成长类型", () => _pm.FindRun(BitConverter.GetBytes((uint)(_base + GrowthVtRva)), 50, GrowthStep, tt));
-            if (_skillTable == 0 || _growthTable == 0 || tt == 0) throw new InvalidOperationException("找不到专长 / 成长类型 / 战法表");
+            if (_condTable < 0) _condTable = Timed("专长条件", () => _pm.FindRun(BitConverter.GetBytes((uint)(_base + CondVtRva)), 40, CondStep, tt));
+            if (_skillTable == 0 || _growthTable == 0 || _condTable == 0 || tt == 0) throw new InvalidOperationException("找不到专长 / 成长类型 / 专长条件 / 战法表");
 
             int ns = RunLength(_skillTable, _base + SkillVtRva, SkillStep, 1000);
             for (int i = 0; i < ns; i++)
@@ -433,6 +437,17 @@ namespace Nobu14Viewer.Data
                 for (int k = 0; k < condCount; k++)
                     if (r[GrOffConds + k] != 0xFF) g.Conds.Add((k, r[GrOffConds + k]));
                 t.Growths.Add(g);
+            }
+            int nc = RunLength(_condTable, _base + CondVtRva, CondStep, CondMax);
+            for (int i = 0; i < nc; i++)
+            {
+                var r = _pm.Read(_condTable + (long)i * CondStep, CondStep);
+                if (r == null || r.Length < CondStep) break;
+                t.Conditions.Add(new RawCondition
+                {
+                    Need = Enumerable.Range(0, 4).Select(k => (int)r[CdOffNeed + k]).ToArray(),
+                    Female = BitConverter.ToUInt32(r, CdOffFemale) != 0,
+                });
             }
             int nt = RunLength(tt, TacticSig, TacticStep, 1000);
             for (int i = 0; i < nt; i++)

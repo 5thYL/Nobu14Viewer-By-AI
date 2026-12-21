@@ -357,6 +357,11 @@ namespace Nobu14Viewer
                     Eq(StaticData.NeedOf(0), 0, 0, 0, 0) && Eq(StaticData.NeedOf(9), 0, 0, 20, 0) && Eq(StaticData.NeedOf(15), 16, 16, 0, 0)
                     && Eq(StaticData.NeedOf(18), 0, 0, 16, 16) && Eq(StaticData.NeedOf(21), 15, 15, 15, 15) && Eq(StaticData.NeedOf(43), 15, 15, 15, 15)
                     && StaticData.NeedOf(0xFF) == null);
+                Check("条件码：读自游戏的条件表（44 条，四维中档 +9，22 起女性）",
+                    st.Tables.Conditions.Count == 44 && Eq(StaticData.NeedOf(20), 9, 9, 9, 9) && Eq(StaticData.NeedOf(42), 9, 9, 9, 9)
+                    && StaticData.NeedOf(44) == null && st.S.ConditionShort(20) == "四维+9" && st.S.ConditionShort(42) == "四维+9　女"
+                    && st.Tables.Conditions.Take(22).All(x => !x.Female) && st.Tables.Conditions.Skip(22).All(x => x.Female),
+                    $"{st.Tables.Conditions.Count} 条，20 = {st.S.ConditionShort(20)}");
                 var mats = st.Offs.FirstOrDefault(x => x.Name == "松永久秀");
                 if (mats != null && mats.Exp[0] > 0)
                 {

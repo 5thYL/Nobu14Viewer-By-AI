@@ -6,7 +6,7 @@ using Nobu14Viewer.Infra;
 namespace Nobu14Viewer.Data
 {
     /// <summary>
-    /// 游戏里的三张静态表（专长 / 成长类型 / 战法），原样保存读到的内容：文字是游戏原文（繁体），不做任何换算。
+    /// 游戏里的静态表（专长 / 成长类型 / 专长条件 / 战法），原样保存读到的内容：文字是游戏原文（繁体），不做任何换算。
     /// 来源只有两个：LiveGame 从内存读，SnapshotGame 从快照读（快照里的 "tables" 由 ToJson 写出，FromJson 读回，两边一一对应）。
     /// 怎么显示（简体、效果文字、外部资料）由 StaticData 负责。内存布局见 docs/02「静态表」。
     /// </summary>
@@ -15,9 +15,11 @@ namespace Nobu14Viewer.Data
         public readonly List<RawSkill> Skills = new List<RawSkill>();
         public readonly List<RawGrowth> Growths = new List<RawGrowth>();
         public readonly List<RawTactic> Tactics = new List<RawTactic>();
+        /// <summary>专长条件表：下标 = 成长类型里的条件码。</summary>
+        public readonly List<RawCondition> Conditions = new List<RawCondition>();
 
         public static readonly GameTables Empty = new GameTables();
-        public bool IsEmpty => Skills.Count == 0 && Growths.Count == 0 && Tactics.Count == 0;
+        public bool IsEmpty => Skills.Count == 0 && Growths.Count == 0 && Tactics.Count == 0 && Conditions.Count == 0;
 
         public JObj ToJson()
         {
@@ -36,6 +38,12 @@ namespace Nobu14Viewer.Data
                 var j = new JObj();
                 j["id"] = L(g.Id); j["name"] = g.Name;
                 j["skills"] = g.Conds.Select(c => (object)new List<object> { L(c.skill), L(c.val) }).ToList();
+                return (object)j;
+            }).ToList();
+            root["conditions"] = Conditions.Select(c =>
+            {
+                var j = new JObj();
+                j["need"] = c.Need.Select(v => (object)(long)v).ToList(); j["female"] = c.Female;
                 return (object)j;
             }).ToList();
             root["tactics"] = Tactics.Select(t =>
@@ -68,6 +76,12 @@ namespace Nobu14Viewer.Data
                     if (e is List<object> p && p.Count >= 2) x.Conds.Add((I(p[0]), I(p[1])));
                 t.Growths.Add(x);
             }
+            foreach (JObj c in root.Arr("conditions") ?? new List<object>())
+                t.Conditions.Add(new RawCondition
+                {
+                    Need = (c.Arr("need") ?? new List<object>()).Select(v => I(v)).ToArray(),
+                    Female = c.Bool("female"),
+                });
             foreach (JObj r in root.Arr("tactics") ?? new List<object>())
             {
                 var x = new RawTactic
@@ -102,6 +116,13 @@ namespace Nobu14Viewer.Data
         public int Id;
         public string Name = "";
         public readonly List<(int skill, int val)> Conds = new List<(int, int)>();
+    }
+
+    /// <summary>专长条件（游戏里一条一个对象）：统 / 武 / 智 / 政 各要多少成长点数（0 = 不要求），以及是否女性专用。</summary>
+    public sealed class RawCondition
+    {
+        public int[] Need = new int[4];
+        public bool Female;
     }
 
     /// <summary>

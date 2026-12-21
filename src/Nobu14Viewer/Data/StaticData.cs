@@ -10,7 +10,7 @@ using Nobu14Viewer.Infra;
 namespace Nobu14Viewer.Data
 {
     /// <summary>
-    /// 专长 / 成长类型 / 战法的显示用数据：由游戏来源读到的 GameTables 生成（实机读内存，离线读快照），程序里不存这三张表。
+    /// 专长 / 成长类型 / 专长条件 / 战法的显示用数据：由游戏来源读到的 GameTables 生成（实机读内存，离线读快照），程序里不存这些表。
     /// 程序里只留游戏里没有的东西：skill_wiki.json（atwiki：专长「参数」位叫什么，如劳力 / 开发 / 经验）、
     /// 战法效果类型 → 文字的规则（TacticEffectText，docs/10 第二节考证）。说明文字和战法名用 Windows 自带换算转成简体。
     /// </summary>
@@ -24,6 +24,11 @@ namespace Nobu14Viewer.Data
         public readonly Dictionary<int, string> TacticById = new Dictionary<int, string>();
         readonly Dictionary<string, RawTactic> _tacticByName = new Dictionary<string, RawTactic>();
         static Dictionary<int, JObj> _wiki;
+        /// <summary>
+        /// 专长条件表（下标 = 条件码）。条件码在全程序里到处用静态的 NeedOf 解释，所以表放在静态字段里，
+        /// 每次由游戏来源构造 StaticData 时换成读到的那份（同一版本游戏里这张表不变）。
+        /// </summary>
+        static IReadOnlyList<RawCondition> _conds = new RawCondition[0];
 
         public static object LoadResource(string name)
         {
@@ -58,6 +63,7 @@ namespace Nobu14Viewer.Data
                 Skills.Add(sk);
                 SkillById[sk.Id] = sk;
             }
+            if (t.Conditions.Count > 0) _conds = t.Conditions.ToArray();   // 空数据源（还没连上游戏）不清掉已读到的表
             foreach (var g in t.Growths)
             {
                 var gt = new GrowthType { Id = g.Id, Name = g.Name };
@@ -88,27 +94,19 @@ namespace Nobu14Viewer.Data
             if (n == null) return "条件#" + value;
             var parts = Enumerable.Range(0, 4).Where(k => n[k] > 0).Select(k => StatName[k] + "+" + n[k]).ToList();
             var text = parts.Count == 0 ? "初期所有" : string.Join(" ", parts);
-            return value >= 22 ? text + "　女" : text;
+            return _conds[value].Female ? text + "　女" : text;
         }
 
         /// <summary>
-        /// 条件码数据化：返回统·武·智·政各自需要的成长点数（0 = 不要求）；null = 无法判断。
-        /// 0 初期所有；1-3 统率 +5/10/20；4-6 武勇；7-9 智略；10-12 政治；13-15 统武 +4/8/16；
-        /// 16-18 智政 +4/8/16；19-21 四维 +3/8/15；22-43 同 0-21（女性版本）。
+        /// 条件码 → 统·武·智·政各自需要的成长点数（0 = 不要求）；null = 表里没有（0xFF = 学不到）。
+        /// 来自游戏的专长条件表（docs/02 第五节末）：1542 年版本里 0 初期所有；1-12 单项 +5/10/20；13-18 两项 +4/8/16；
+        /// 19-21 四维 +3/9/15；22-43 同 0-21 的女性版本。
         /// </summary>
         public static int[] NeedOf(int value)
         {
-            if (value == 0xFF || value < 0 || value > 43) return null;
-            int v = value >= 22 ? value - 22 : value;
-            var n = new int[4];
-            if (v == 0) return n;
-            int tier = (v - 1) % 3;
-            int[] single = { 5, 10, 20 }, pair = { 4, 8, 16 }, all = { 3, 8, 15 };
-            if (v <= 12) n[(v - 1) / 3] = single[tier];
-            else if (v <= 15) n[0] = n[1] = pair[tier];
-            else if (v <= 18) n[2] = n[3] = pair[tier];
-            else n[0] = n[1] = n[2] = n[3] = all[tier];
-            return n;
+            if (value < 0 || value >= _conds.Count) return null;
+            var n = _conds[value].Need;
+            return n.Length == 4 ? (int[])n.Clone() : null;
         }
 
         /// <summary>某武将离满足条件还差多少：(已满足, 还差点数, 还差经验)。</summary>
@@ -150,7 +148,7 @@ namespace Nobu14Viewer.Data
         {
             var n = NeedOf(value);
             if (n == null || (n[0] == 0 && n[1] == 0 && n[2] == 0 && n[3] == 0)) return ConditionOf(value);
-            string fem = value >= 22 ? "　女" : "";
+            string fem = _conds[value].Female ? "　女" : "";
             if (n[0] > 0 && n[0] == n[1] && n[1] == n[2] && n[2] == n[3]) return "四维+" + n[0] + fem;
             if (n[0] > 0 && n[0] == n[1] && n[2] == 0 && n[3] == 0) return "统武+" + n[0] + fem;
             if (n[2] > 0 && n[2] == n[3] && n[0] == 0 && n[1] == 0) return "智政+" + n[2] + fem;

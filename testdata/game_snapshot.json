@@ -1,7 +1,7 @@
 {
  "_meta": {
   "schema": "nobu14pk-viewer-snapshot-v1",
-  "generated_at": "2026-12-21T02:08:46-08:00",
+  "generated_at": "2026-12-21T02:53:36-08:00",
   "source": "PID 6068",
   "officers": 2362,
   "castles": 267
@@ -92430,6 +92430,404 @@
       38
      ]
     ]
+   }
+  ],
+  "conditions": [
+   {
+    "need": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     5,
+     0,
+     0,
+     0
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     10,
+     0,
+     0,
+     0
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     20,
+     0,
+     0,
+     0
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     0,
+     5,
+     0,
+     0
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     0,
+     10,
+     0,
+     0
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     0,
+     20,
+     0,
+     0
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     0,
+     0,
+     5,
+     0
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     0,
+     0,
+     10,
+     0
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     0,
+     0,
+     20,
+     0
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     0,
+     0,
+     0,
+     5
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     0,
+     0,
+     0,
+     10
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     0,
+     0,
+     0,
+     20
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     4,
+     4,
+     0,
+     0
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     8,
+     8,
+     0,
+     0
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     16,
+     16,
+     0,
+     0
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     0,
+     0,
+     4,
+     4
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     0,
+     0,
+     8,
+     8
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     0,
+     0,
+     16,
+     16
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     3,
+     3,
+     3,
+     3
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     9,
+     9,
+     9,
+     9
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     15,
+     15,
+     15,
+     15
+    ],
+    "female": false
+   },
+   {
+    "need": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     5,
+     0,
+     0,
+     0
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     10,
+     0,
+     0,
+     0
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     20,
+     0,
+     0,
+     0
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     0,
+     5,
+     0,
+     0
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     0,
+     10,
+     0,
+     0
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     0,
+     20,
+     0,
+     0
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     0,
+     0,
+     5,
+     0
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     0,
+     0,
+     10,
+     0
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     0,
+     0,
+     20,
+     0
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     0,
+     0,
+     0,
+     5
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     0,
+     0,
+     0,
+     10
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     0,
+     0,
+     0,
+     20
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     4,
+     4,
+     0,
+     0
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     8,
+     8,
+     0,
+     0
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     16,
+     16,
+     0,
+     0
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     0,
+     0,
+     4,
+     4
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     0,
+     0,
+     8,
+     8
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     0,
+     0,
+     16,
+     16
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     3,
+     3,
+     3,
+     3
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     9,
+     9,
+     9,
+     9
+    ],
+    "female": true
+   },
+   {
+    "need": [
+     15,
+     15,
+     15,
+     15
+    ],
+    "female": true
    }
   ],
   "tactics": [

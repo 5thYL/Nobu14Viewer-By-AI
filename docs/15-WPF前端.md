@@ -18,7 +18,7 @@ Infra/    Json.cs（保序 JObj；写出缩进 1、非 ASCII 原样，解析后�
           Native.cs（OpenProcess / ReadProcessMemory / VirtualQueryEx，只读）
 Data/     Models.cs（Officer / Castle / GrowthType…；Officer 带成长经验与 Base/Grow/Now/Shown）
           IGameSource：LiveGame.cs（读运行中的 NOBU14PK.exe）/ GameSource.cs（快照 JSON 的读取与导出）
-          GameTables.cs（专长 / 成长类型 / 战法原始表）· StaticData.cs（由原始表生成显示文字、条件码 NeedOf/Progress）· UserData.cs（存档路径、读写、CRLF）
+          GameTables.cs（专长 / 成长类型 / 专长条件 / 战法原始表）· StaticData.cs（由原始表生成显示文字、条件码 NeedOf/Progress）· UserData.cs（存档路径、读写、CRLF）
 Core/     Store.cs（一次刷新的全部数据 + 标记 / 城池角色）
           Plan.cs（配队 Squad、部署 CastlePlan、对账 Reconcile）· Training.cs（培养目标 Goal）
 Ui/       Table.cs（虚拟化表格：多列排序、表头筛选、分段、拖动换选、行对象复用）
@@ -121,9 +121,9 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 
 - 成长经验 `exp`（0..2000）：成长 = `min(20, exp // 100)`，下一点还差 `100 - exp % 100`；当前四维 = 原四维 + 成长。
   「+成长」小字（`Rows.Grows`、武将详情 `StatTile`）只在「基准」模式显示；「当前」模式数值已含成长，不再挂小字，详情页把拆分放进数值的悬停提示。
-- 条件码（成长类型里每个专长的 val）→ 四维各需成长点数：`StaticData.NeedOf`。
-  0 初期所有；1–3 统率 +5/10/20；4–6 武勇；7–9 智略；10–12 政治；13–15 统武各 +4/8/16；
-  16–18 智政各 +4/8/16；19–21 四维各 +3/8/15；22–43 同 0–21（女性版本）。
+- 条件码（成长类型里每个专长的 val）→ 四维各需成长点数：`StaticData.NeedOf`，查的是从游戏读到的专长条件表（`GameTables.Conditions`，docs/02 第五节末）。
+  当前版本：0 初期所有；1–3 统率 +5/10/20；4–6 武勇；7–9 智略；10–12 政治；13–15 统武各 +4/8/16；
+  16–18 智政各 +4/8/16；19–21 四维各 +3/9/15；22–43 同 0–21（女性版本）。
 
 ## 对账（Reconcile）
 
