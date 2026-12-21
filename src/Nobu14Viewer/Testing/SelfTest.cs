@@ -429,6 +429,19 @@ namespace Nobu14Viewer
                     squadList.Cols[0].Width < squadList.Cols[1].Width && squadView != null && squadView.Columns[0].Width < squadView.Columns[1].Width,
                     $"{squadView?.Columns[0].Width:0.#} / {squadView?.Columns[1].Width:0.#}");
 
+                {
+                    // 输入框提示文字（Tag）不和光标重叠：空框里光标在文字起点，提示文字要在它右边留出空（筛选弹窗的搜索框就是这种）
+                    var tb = new System.Windows.Controls.TextBox { Tag = "搜索：原文 / 拼音 / 首字母", Width = 240 };
+                    var holder = new System.Windows.Controls.StackPanel();
+                    holder.Children.Add(tb);
+                    holder.Measure(new System.Windows.Size(300, 60)); holder.Arrange(new System.Windows.Rect(0, 0, 300, 60)); holder.UpdateLayout();
+                    var ph = tb.Template?.FindName("ph", tb) as System.Windows.FrameworkElement;
+                    double phX = ph != null ? ph.TranslatePoint(new System.Windows.Point(0, 0), tb).X : double.NaN;
+                    double caretX = tb.GetRectFromCharacterIndex(0).X;
+                    Check("输入框：Padding 只算一次，提示文字在光标右边 3–8px，不压在第一个字上", ph != null && ph.Visibility == System.Windows.Visibility.Visible && phX - caretX >= 3 && phX - caretX <= 8 && caretX <= tb.Padding.Left + 6,
+                        $"光标 x={caretX:0.#}，提示文字 x={phX:0.#}");
+                }
+
                 // ---------- 保存 ----------
                 before = DiskObj();
                 ((TeamPage)w.Page("team")).Save(); await Idle();

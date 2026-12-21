@@ -332,9 +332,13 @@
                     <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7">
                         <Grid>
-                            <TextBlock x:Name="ph" Text="{TemplateBinding Tag}" Foreground="{StaticResource Dim}" Margin="11,0,0,0"
-                                       VerticalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False"/>
-                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                            <!-- 提示文字（Tag）：跟着 Padding 走，比文字起点（= 光标，编辑区自带约 2px）再往右让 4px，空框里光标不压在第一个字上 -->
+                            <Border Padding="{TemplateBinding Padding}" IsHitTestVisible="False">
+                                <TextBlock x:Name="ph" Text="{TemplateBinding Tag}" Foreground="{StaticResource Dim}" Margin="6,0,0,0"
+                                           VerticalAlignment="Center" Visibility="Collapsed"/>
+                            </Border>
+                            <!-- 不再给 PART_ContentHost 套 Margin=Padding：TextBox 自己会把 Padding 传给它，套了就算两遍（文字从 19 开始、和提示文字错开） -->
+                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
