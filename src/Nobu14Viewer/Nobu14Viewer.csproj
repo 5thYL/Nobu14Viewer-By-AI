@@ -9,7 +9,8 @@
     <RootNamespace>Nobu14Viewer</RootNamespace>
     <StartupObject>Nobu14Viewer.App</StartupObject>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon></ApplicationIcon>
+    <!-- exe 图标（桌面 / 资源管理器）：由 tools\make-icon.ps1 按 AppIcon 的画法生成，和窗口图标、左上角徽标同一个 -->
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <Product>Nobu14Viewer-By-AI</Product>
     <AssemblyTitle>信长之野望·创造 PK 成长类型查看器</AssemblyTitle>
     <Version>2.3.0</Version>

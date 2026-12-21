@@ -13,7 +13,7 @@
 Nobu14Viewer-By-AI/
 ├─ src/Nobu14Viewer/   ★ 主程序：WPF / .NET Framework 4.8，单个 exe，Windows 10/11 零依赖
 │  └─ Resources/       内置静态数据（专长 / 成长类型 / 战法 / 自造字 / 拼音），编译时嵌入 exe
-├─ tools/              推送守门钩子（install-git-hooks.ps1）
+├─ tools/              推送守门钩子（install-git-hooks.ps1）、exe 图标生成（make-icon.ps1）
 ├─ testdata/           测试夹具：测试快照 + 存档
 ├─ docs/               知识库：内存结构、采集原理、战法链路、交互规格、WPF 架构（docs/README.md 是索引）
 ├─ release/            交付物（build.ps1 -Release 生成；exe 不入库）
@@ -59,6 +59,7 @@ Nobu14Viewer-By-AI/
 - 文档、界面、提交信息用中文；版本号在 `src/Nobu14Viewer/Nobu14Viewer.csproj`，变更记录在 [`CHANGELOG.md`](CHANGELOG.md)。
 - 公开仓库不收录任何逆向资料（`re/` 目录、反编译产物、修改器的脱壳副本），`.gitignore` 已把这些挡在外面；
   clone 后跑一次 `tools\install-git-hooks.ps1` 装上 pre-push 钩子，只放 `main` 出去（见 docs/17 第三节）。
+  程序图标只在 `AppIcon`（MainWindow.cs）里画一份；改了画法后编译一次、跑 `tools\make-icon.ps1` 重新生成 `app.ico`，再编译一次 exe 才带上新图标。
 
 ## 致谢 / 开发历程
 

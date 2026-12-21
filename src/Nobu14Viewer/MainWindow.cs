@@ -263,14 +263,8 @@ namespace Nobu14Viewer
             Closing += OnClosing;
         }
 
-        static UIElement BrandMark()
-        {
-            var c = new Canvas { Width = 30, Height = 30 };
-            c.Children.Add(new Ellipse { Width = 28, Height = 28, Fill = Kit.B("Head"), Stroke = Kit.B("Gold"), StrokeThickness = 1.6, Margin = new Thickness(1) });
-            c.Children.Add(new Path { Data = Geometry.Parse("M15,5.5 L24.5,15 15,24.5 5.5,15 Z"), Stroke = Kit.B("Gold"), StrokeThickness = 1.6 });
-            c.Children.Add(new Path { Data = Geometry.Parse("M15,10.5 L19.5,15 15,19.5 10.5,15 Z"), Fill = Kit.B("Gold") });
-            return c;
-        }
+        /// <summary>左上角徽标：和窗口 / 任务栏 / exe 图标同一张图（AppIcon）。</summary>
+        static UIElement BrandMark() => new Image { Source = AppIcon.Create(), Width = 30, Height = 30, Stretch = Stretch.Uniform, SnapsToDevicePixels = true };
 
         sealed class Cmd : ICommand
         {
@@ -743,7 +737,10 @@ namespace Nobu14Viewer
         }
     }
 
-    /// <summary>程序图标（矢量绘制，不需要外部文件）。</summary>
+    /// <summary>
+    /// 程序图标（矢量绘制，32×32 坐标）：窗口 / 任务栏图标和左上角徽标都用它；exe 文件图标 app.ico 由 tools\make-icon.ps1 从这里渲染生成，
+    /// 改了画法要重新生成一次。
+    /// </summary>
     static class AppIcon
     {
         public static ImageSource Create()
