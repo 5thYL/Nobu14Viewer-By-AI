@@ -141,7 +141,11 @@ namespace Nobu14Viewer
                     {
                         void Press(string n) => dp.Buttons[n].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                         Press("规划"); Press("总和最大");
+                        dp.BringIntoView();
                         await Snap("08d_castle_plan");
+                        dp.Select(8);
+                        ((FrameworkElement)dp.Children[dp.Children.Count - 1]).BringIntoView();
+                        await Snap("08e_castle_plan_picker");
                         Press("恢复现状"); Press("现状");
                     }
                 }

@@ -62,6 +62,7 @@ namespace Nobu14Viewer.Data
                 j["id"] = L(f.Id); j["name"] = f.Name; j["pre"] = L(f.Pre); j["resource"] = L(f.Resource);
                 j["mask"] = L(f.Mask); j["tier"] = L(f.Tier); j["cost"] = L(f.Cost); j["creat"] = L(f.Creat); j["cond"] = L(f.Cond);
                 j["self"] = f.Self.Select(v => (object)(long)v).ToList(); j["adj"] = f.Adj.Select(v => (object)(long)v).ToList();
+                j["desc"] = f.Desc;
                 return (object)j;
             }).ToList();
             return root;
@@ -110,7 +111,7 @@ namespace Nobu14Viewer.Data
                 {
                     Id = f.Int("id"), Name = f.Str("name"), Pre = f.Int("pre", -1), Resource = f.Int("resource", -1),
                     Mask = f.Int("mask"), Tier = f.Int("tier"), Cost = f.Int("cost"), Creat = f.Int("creat"), Cond = f.Int("cond"),
-                    Self = Three(f.Arr("self")), Adj = Three(f.Arr("adj")),
+                    Self = Three(f.Arr("self")), Adj = Three(f.Arr("adj")), Desc = f.Str("desc"),
                 });
             return t;
         }
@@ -140,6 +141,43 @@ namespace Nobu14Viewer.Data
         public int Id, Pre = -1, Resource = -1, Mask, Tier, Cost, Creat, Cond;
         public int[] Self = new int[3], Adj = new int[3];
         public string Name = "";
+        /// <summary>游戏里的效果说明（两行，\n 隔开，游戏原文），如「讓區塊成為適合兵舍的土地。\n可買到更低價的軍馬。」。</summary>
+        public string Desc = "";
+
+        /// <summary>
+        /// 说明里除了「適合 X 的土地」（适性加成，已经在 Self / Adj 里）以外的效果，如「可買到更低價的軍馬。」「會降低創造性。」。
+        /// 第二行是「的土地。」的是第一行的折行，拼回去。
+        /// </summary>
+        public List<string> Effects
+        {
+            get
+            {
+                var lines = Desc.Split('\n').Select(s => s.Trim()).Where(s => s.Length > 0).ToList();
+                for (int i = lines.Count - 1; i > 0; i--)
+                    if (lines[i].StartsWith("的土地")) { lines[i - 1] += lines[i]; lines.RemoveAt(i); }
+                return lines.Where(s => !s.Contains("土地") && !s.StartsWith("（") && !s.StartsWith("在用開發時")).ToList();
+            }
+        }
+
+        /// <summary>效果的归类键：去掉程度词（更、更加、大幅、較、略微），同一条升级线的同类效果归到一起（廄舍「較低價軍馬」= 牧場「更低價軍馬」）。</summary>
+        public static string EffectKey(string e)
+        {
+            foreach (var w in new[] { "更加", "大幅", "略微", "較", "更" }) e = e.Replace(w, "");
+            return e.TrimEnd('。');
+        }
+
+        /// <summary>负面效果（降低創造性之类），规划不会要求保留。</summary>
+        public static bool IsNegative(string key) => key.Contains("降低");
+
+        /// <summary>界面用的短说法：去掉开头的「可 / 會 / 讓」和「的」。</summary>
+        public static string EffectLabel(string key)
+        {
+            var s = key;
+            if (s.Length > 1 && (s[0] == '可' || s[0] == '會' || s[0] == '讓')) s = s.Substring(1);
+            return s.Replace("的", "");
+        }
+
+        public IEnumerable<string> EffectKeys => Effects.Select(EffectKey).Distinct();
         /// <summary>能建在区块里的设施（有类型、要花钱；特产、城、港之类不算）。</summary>
         public bool IsDistrictFacility => (Mask & 0xE) != 0 && Cost > 0;
         public bool Fits(int kind) => kind >= 0 && kind < 3 && (Mask >> (kind + 1) & 1) != 0;

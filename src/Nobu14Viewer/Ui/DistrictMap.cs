@@ -45,6 +45,10 @@ namespace Nobu14Viewer.Ui
         /// <summary>悬停提示文字（null = Describe 现状）。</summary>
         public Func<District, string> TipOf;
         int K(District d) => KindOf?.Invoke(d) ?? d.Kind;
+        /// <summary>规划模式里选中的格（描粗金边）；点地图上的格 = Clicked。</summary>
+        public int? Selected { get => _sel; set { if (_sel != value) { _sel = value; InvalidateVisual(); } } }
+        int? _sel;
+        public event Action<int> Clicked;
 
         public int? Hot
         {
@@ -96,6 +100,12 @@ namespace Nobu14Viewer.Ui
             SetHot(HitSlot(e.GetPosition(this)));
         }
 
+        protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+        {
+            base.OnMouseLeftButtonUp(e);
+            if (HitSlot(e.GetPosition(this)) is int s) Clicked?.Invoke(s);
+        }
+
         protected override void OnMouseLeave(MouseEventArgs e)
         {
             base.OnMouseLeave(e);
@@ -141,8 +151,8 @@ namespace Nobu14Viewer.Ui
             {
                 int kind = K(d);
                 var col = KindColor(kind);
-                bool isHot = hotD == d, isLit = lit.Contains(d.Slot);
-                var pen = isHot ? new Pen(Kit.B("Gold"), 2.2) : isLit ? new Pen(A(gold, 0xD0), 1.6) : new Pen(A(col, kind < 0 ? (byte)0x80 : (byte)0xB0), 1.2);
+                bool isHot = hotD == d || _sel == d.Slot, isLit = lit.Contains(d.Slot);
+                var pen = _sel == d.Slot ? new Pen(Kit.B("Gold"), 3) : isHot ? new Pen(Kit.B("Gold"), 2.2) : isLit ? new Pen(A(gold, 0xD0), 1.6) : new Pen(A(col, kind < 0 ? (byte)0x80 : (byte)0xB0), 1.2);
                 if (kind < 0 && !isHot && !isLit) pen.DashStyle = new DashStyle(new double[] { 3, 3 }, 0);
                 byte fill = kind < 0 ? (byte)0x18 : isHot ? (byte)0x70 : (byte)0x40;
                 dc.DrawGeometry(A(col, fill), pen, Shape(d));

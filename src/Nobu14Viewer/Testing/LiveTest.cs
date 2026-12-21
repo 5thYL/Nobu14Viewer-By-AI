@@ -58,6 +58,9 @@ namespace Nobu14Viewer
                     var devd = st.Castles.SelectMany(c => c.Districts).Where(d => d.Kind >= 0).ToList();
                     Check("区块设施表：≥ 75 条都有名字，区块设施 ≥ 40 种", fac.Count >= 75 && fac.All(f => f.Name.Length > 0) && fac.Count(f => f.IsDistrictFacility) >= 40,
                         $"{fac.Count} 条，区块设施 {fac.Count(f => f.IsDistrictFacility)} 种");
+                    var ranch = fac.FirstOrDefault(f => f.Name == "牧場");
+                    Check("区块设施表：效果说明都读到（牧場 = 便宜军马）", fac.Where(f => f.IsDistrictFacility).All(f => f.Desc.Length > 0) && ranch != null && ranch.Effects.Any(e => e.Contains("軍馬")),
+                        ranch == null ? "没有牧場" : ranch.Desc.Replace("\n", " / "));
                     int capOk = devd.Count(d => d.Cells > 0 && 3 * d.Cells * (d.Apt[d.Kind] + d.Inc[d.Kind] + 1) == d.Cap);
                     Check("区块上限：已开发的格全部 = 3 × 格数 × (适性 + 加成 + 1)", devd.Count >= 500 && capOk == devd.Count, $"{capOk}/{devd.Count}");
                     int planOk = st.Castles.Sum(c => { var p = new DevPlan(c.Districts, fac); return c.Districts.Count(d => d.Kind >= 0 && p.Cap(d.Slot) == d.Cap); });

@@ -827,6 +827,7 @@ namespace Nobu14Viewer.Data
 
         /// <summary>
         /// 「城郭」表全部条目的数值（字段名照修改器「设施信息」：+0xF8 必要设施指针、+0xFC 耐久、+0xFE 费用、+0x106 要求特产、
+        /// +0x2E / +0x57 两行效果说明（各 0x29 字节，游戏建设画面的说明原文）、
         /// +0x108..0x10A 本区画石高 / 商业 / 兵舍适性增量、+0x10E..0x110 邻接区画适性增量、+0x111 创造性增量 s8、+0x115 档次、+0x11A 区块类型位、+0x11B 条件位）。
         /// </summary>
         List<RawFacility> FacilityTable()
@@ -847,6 +848,7 @@ namespace Nobu14Viewer.Data
                     Resource = U16(r, 0x106) == 0xFFFF ? -1 : U16(r, 0x106),
                     Cost = U16(r, 0xFE), Creat = (sbyte)r[0x111], Tier = r[0x115], Mask = r[0x11A], Cond = r[0x11B],
                     Self = new[] { (int)r[0x108], r[0x109], r[0x10A] }, Adj = new[] { (int)r[0x10E], r[0x10F], r[0x110] },
+                    Desc = (TextCodec.Decode(r, 0x2E, 0x29) + "\n" + TextCodec.Decode(r, 0x57, 0x29)).Trim('\n'),
                 });
             }
             return outp;
