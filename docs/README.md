@@ -1,7 +1,7 @@
 # 文档索引
 
 本目录是整个项目的知识库。程序（WPF，唯一的实现）在 `../src/Nobu14Viewer/`，交付物在 `../release/`。
-早期的 Python / Tkinter 版及其文档（架构总览、UI 结构、重构方案、前端交接、交接包说明、成长属性改动说明）已移出仓库，在 git 标签 `python-viewer-last` 里。
+早期的 Python / Tkinter 版及其文档（架构总览、UI 结构、重构方案、前端交接、交接包说明、成长属性改动说明）已移出仓库，在 git 标签 `v2.3-python-last` 里。
 
 ## 从哪读起
 

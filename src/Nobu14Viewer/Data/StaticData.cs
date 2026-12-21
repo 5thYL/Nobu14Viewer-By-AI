@@ -68,7 +68,7 @@ namespace Nobu14Viewer.Data
             foreach (var s in Skills)
             {
                 (s.Sys, s.Rank, s.Rate, s.Effect) = SkillParts(s.Name);
-                // 合战触发效果：skill_effects.json 的 tactic 字段指向同名特性战法（对应关系由旧版脚本 link_skill_tactics.py 生成，见 git 标签 python-viewer-last）
+                // 合战触发效果：skill_effects.json 的 tactic 字段指向同名特性战法（对应关系由旧版脚本 link_skill_tactics.py 生成，见 git 标签 v2.3-python-last）
                 if (_skillEff.TryGetValue(s.Name, out var se2) && se2.Has("tactic") && tacById.TryGetValue(se2.Long("tactic", -1), out var tr)
                     && tr.Arr("effects") is List<object> fx && fx.Count > 0)
                     s.Trigger = string.Join("、", fx.Select(x => Convert.ToString(x)));

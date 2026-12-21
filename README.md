@@ -23,7 +23,7 @@ Nobu14Viewer-By-AI/
 └─ Nobu14Viewer.sln
 ```
 
-早期的 Python / Tkinter 版已移出仓库，在 git 标签 `python-viewer-last` 里。
+早期的 Python / Tkinter 版已移出仓库，在 git 标签 `v2.3-python-last` 里。
 
 ## 用
 

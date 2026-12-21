@@ -4,7 +4,7 @@
 
 - 一次性迁移全部删掉：旧格式配队 / 部署（`teams` / `deployments` → `squads` / `deploy_plan`）的自动转换、
   旧位置文件搬回程序文件夹、`tools/migrate-from-old-version.ps1`。本机存档已正式转换一次（转换前后每个人的计划城一致，原件备份在本地 `archive\`）。
-- Python / Tkinter 旧版（`viewer/`）和两套采集端互相对比的工具（`check_offsets.py`、`compare_live.py`）移出仓库，在 git 标签 `python-viewer-last`；
+- Python / Tkinter 旧版（`viewer/`）和两套采集端互相对比的工具（`check_offsets.py`、`compare_live.py`）移出仓库，在 git 标签 `v2.3-python-last`；
   只讲旧版的文档（01、04、07、11、12、13）一并移出。
 - 静态数据：删掉 `officer_meta.json`（生卒年、战法本来就从内存读；「身分」是早年抄录时的状态，早已过时，武将详情不再显示）
   和 `value_map.json`（条件文字改由代码算）。其余静态表挪到 `src/Nobu14Viewer/Resources/`，测试快照挪到 `testdata/`；

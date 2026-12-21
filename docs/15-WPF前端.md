@@ -1,7 +1,7 @@
 # 15 · WPF 前端（src/Nobu14Viewer）
 
 主程序（也是唯一的实现）。本篇说明代码怎么分层、数据怎么流、存档怎么写、怎么测。内存偏移以 [02-内存结构](02-内存结构.md) 为准。
-早期的 Tkinter / Python 版和它的交互规格文档已移出仓库，在 git 标签 `python-viewer-last` 里。
+早期的 Tkinter / Python 版和它的交互规格文档已移出仓库，在 git 标签 `v2.3-python-last` 里。
 
 ## 技术选择
 
