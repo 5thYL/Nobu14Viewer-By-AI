@@ -129,13 +129,13 @@ namespace Nobu14Viewer
                 }
                 if (odp.Board.Count > 0)
                 {
-                    // 鼠标不在表上时选中一行 → 信息条显示这行（离开表格时也回到它，不回提示）
+                    // 选中一行 → 信息条显示这行（鼠标离开表格时也回到它，不回提示）
                     SkillTile shown = null; Action<SkillTile> spy = x => shown = x;
                     odp.Board.Hover += spy;
                     var pickRow = odp.Board.Table.Shown[Math.Min(1, odp.Board.Table.Shown.Count - 1)];
                     odp.Board.Table.List.SelectedItem = pickRow; await Idle();
                     odp.Board.Hover -= spy;
-                    Check("武将详情：选中专长行 → 信息条显示它（鼠标移出表格也停在选中行）", ReferenceEquals(shown, pickRow.Tag), shown?.Name);
+                    Check("武将详情：选中专长行 → 信息条显示它（鼠标移出表格也停在选中行）", ReferenceEquals(shown, pickRow.Tag), shown?.Name ?? "（没显示）");
                     odp.Board.Table.List.SelectedItem = null; await Idle();
                 }
                 if (odp.Board.Count > 0)

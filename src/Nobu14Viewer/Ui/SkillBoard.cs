@@ -104,9 +104,10 @@ namespace Nobu14Viewer.Ui
             cols.Add(new Col("desc", "说明", 240, CellKind.Muted, TextAlignment.Left) { Fill = true });
             cols.Add(new Col("pick", "培养", 92, CellKind.Pick) { Sortable = false, Filterable = false });   // 操作类按钮列统一放最后
             var t = new Table(cols) { FitAll = true, EmptyText = "这个成长类型没有专长" };
-            // 悬停看哪行就说明哪行；鼠标离开表格回到选中的那行（没选中才回到提示）。键盘换选中时鼠标不在表上，说明跟着选中走
+            // 悬停看哪行就说明哪行；鼠标离开表格回到选中的那行（没选中才回到提示）。
+            // 换选中（点击或键盘）时先显示选中的那行，鼠标再一动又回到悬停行（不看真实鼠标在哪，避免时好时坏）
             t.Hover += r => Hover?.Invoke((r ?? t.List.SelectedItem as Row)?.Tag as SkillTile);
-            t.SelectionChanged += r => { if (!t.List.IsMouseOver) Hover?.Invoke(r?.Tag as SkillTile); };
+            t.SelectionChanged += r => Hover?.Invoke(r?.Tag as SkillTile);
             t.Activated += r => { if (r.Tag is SkillTile x) Open?.Invoke(x.Sid); };
             t.EnterPressed += r => { if (r.Tag is SkillTile x) Open?.Invoke(x.Sid); };
             t.PickClicked += r => { if (r.Tag is SkillTile x) Pick?.Invoke(x); };
