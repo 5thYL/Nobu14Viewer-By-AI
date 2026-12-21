@@ -282,7 +282,7 @@ namespace Nobu14Viewer
                     // 合计；三项各当第一优先 × 第二优先（另外两项 / 合计）；两种取舍比例
                     var goals = new List<DevAim> { DevAim.Total };
                     for (int a = 0; a < 3; a++) for (int s2 = 0; s2 < 4; s2++) if (s2 != a) goals.Add(new DevAim(a, s2));
-                    goals.Add(new DevAim(2, 1, 2)); goals.Add(new DevAim(1, 0, 1));
+                    goals.Add(new DevAim(2, 1, 2)); goals.Add(new DevAim(1, 0, 1)); goals.Add(new DevAim(2, 1, 0, true)); goals.Add(new DevAim(2, 1, 4, true)); goals.Add(new DevAim(3, 3, 0, true));
                     foreach (var (k, ki) in st.Castles.Where(k => k.Districts.Count >= 2 && k.Districts.Count <= 4).Select((k, i) => (k, i)).Take(40))
                     {
                         var p = new DevPlan(k.Districts, fac);
@@ -486,8 +486,10 @@ namespace Nobu14Viewer
                         await Idle();
                         Check("区块规划：再打开 = 换上的工房是金边「已选」；Esc 关弹窗", koboChosen && !w.Modal.IsOpen && panel.Map.Selected == null);
                         Check("区块规划：没选过优先顺序时按定位给默认（前线 = 兵舍 → 商业，后方 = 商业 → 石高，没标 = 合计）",
-                            new DistrictPanel(ish, st.Tables, "front").Aim.Equals(new DevAim(2, 1)) && new DistrictPanel(ish, st.Tables, "rear").Aim.Equals(new DevAim(1, 0))
-                            && new DistrictPanel(ish, st.Tables).Aim.Equals(DevAim.Total));
+                            new DistrictPanel(ish, st, "front").Aim.Equals(new DevAim(2, 1)) && new DistrictPanel(ish, st, "rear").Aim.Equals(new DevAim(1, 0))
+                            && new DistrictPanel(ish, st, null).Aim.Equals(DevAim.Total));
+                        Check("区块选项：默认 = 可改已开发类型、铁炮·教会已传入，不限兵舍", st.PlanRetype && st.PlanGated && !st.PlanLink);
+                        Press("可改已开发类型"); Press("铁炮·教会已传入"); await Idle();
                         Press("一:合计"); await Idle();
                         var tot = panel.Plan.Totals();
                         bool keepKinds = ish.Districts.Where(x => x.Kind >= 0).All(x => panel.Plan.Picks[x.Slot].Kind == x.Kind);
@@ -533,16 +535,26 @@ namespace Nobu14Viewer
                             Check("区块规划：「也可以」= 第一优先让一点、第二优先至少多两倍；再点换回来", C(t1[1]) < C(t0[1]) && C(t1[2]) - C(t0[2]) >= 2 * (C(t0[1]) - C(t1[1])) && panel.Plan.Totals().SequenceEqual(t0),
                                 $"{string.Join("/", t0)} → {string.Join("/", t1)}");
                         }
-                        Check("区块规划：清空规划 = 每格未规划、没有锚定、类型也不锁；再自动「兵舍优先」从空白补全（搜遍、兵舍到 9999）",
+                        // 兵舍不超过石高：超出石高的兵舍不算数，所以两项要一起上去；选项所有城共用、存进存档
+                        Press("一:兵舍"); await Idle();
+                        Press("兵舍不超过石高"); await Idle();
+                        var tl = panel.Plan.Totals();
+                        var elsewhere = st.Castles.First(k => k != ish && k.Districts.Count > 0);
+                        var reopened = new Store();
+                        Check("区块选项：开「兵舍不超过石高」就重排，石高和兵舍一起上去、几乎齐平；别的城、重开程序都沿用",
+                            Math.Min(tl[0], tl[2]) > 5000 && Math.Abs(tl[0] - tl[2]) < 300 && new DistrictPanel(elsewhere, st, null).Aim.Link && reopened.PlanLink && reopened.PlanRetype && !reopened.PlanGated,
+                            string.Join("/", tl));
+                        Press("兵舍不超过石高"); Press("铁炮·教会已传入"); await Idle();
+                        Check("区块选项：改回默认后存档和原来逐字节一致", Disk() == original);
+                        Check("区块规划：清空规划 = 每格未规划、没有锚定；再自动「兵舍优先」从空白补全（搜遍、兵舍到 9999）",
                             cleared && panel.LastOutcome != null && totB[2] >= DevPlan.HardCap,
                             $"{totB[0]:N0} / {totB[1]:N0} / {totB[2]:N0}，{panel.LastOutcome?.Ms:0} ms");
-                        Press("不改已开发类型"); await Idle();   // 清空时关掉了，开回来
                         Press("恢复现状"); await Idle();
                         Check("区块规划：恢复现状 = 没有改动的格、没有锚定、合计回到游戏的上限", panel.Plan.ChangedCount == 0 && panel.Anchors.Count == 0 && panel.Plan.Totals().SequenceEqual(new[] { ish.KokuMax, ish.CommercialMax, ish.BarrackMax }));
                         // 恢复现状以后游戏里又改建了：重新打开这座城，规划跟着游戏走，不会把旧样子当成「改动」
                         int was8 = d8.FacId;
                         d8.FacId = kobo.Id;
-                        var again = new DistrictPanel(ish, st.Tables);
+                        var again = new DistrictPanel(ish, st, null);
                         bool follows = again.Plan.ChangedCount == 0 && again.Plan.Picks[8].Fac == kobo.Id;
                         d8.FacId = was8;
                         Check("区块规划：没动过的格跟着游戏走（游戏里改建后不算成改动）", follows);

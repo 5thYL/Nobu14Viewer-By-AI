@@ -209,7 +209,7 @@ namespace Nobu14Viewer.Ui.Pages
                 ("最大领民兵", c.MaxLevy.ToString("N0"), "Fg"),
                 ("最大常备兵", c.MaxStanding.ToString("N0"), "Fg"),
                 ("民忠", c.Loyalty.ToString(), "Fg"));
-            DistrictView.Content = c.Districts.Count == 0 ? null : new DistrictPanel(c, St.Tables, St.RoleOf(c));
+            DistrictView.Content = c.Districts.Count == 0 ? null : new DistrictPanel(c, St, St.RoleOf(c));
             SyncRole();
             var offs = c.Officers.Where(i => St.ByIdx.ContainsKey(i)).Select(i => St.ByIdx[i]).ToList();
             _offCount.Text = offs.Count + " 人";

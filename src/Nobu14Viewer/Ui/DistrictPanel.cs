@@ -23,10 +23,11 @@ namespace Nobu14Viewer.Ui
     /// </summary>
     public sealed class DistrictPanel : StackPanel
     {
-        // 这次运行里记住的：每座城的规划、锚定的格；是否规划模式、自动规划的两个开关
+        // 这次运行里记住的：每座城的规划、锚定的格；是否规划模式
         static readonly Dictionary<int, Dictionary<int, DevPlan.Pick>> Saved = new Dictionary<int, Dictionary<int, DevPlan.Pick>>();
         static readonly Dictionary<int, HashSet<int>> SavedAnchor = new Dictionary<int, HashSet<int>>();
-        static bool _planMode, _lock = true, _cond;
+        static bool _planMode;
+        readonly Store _st;      // 三个选项（所有城共用、存档）在这里
 
         /// <summary>区块地图高度：10 格的城每格约 70 px 宽，标注放得下；右边卡片两排比它矮。</summary>
         public const double MapHeight = 360;
@@ -67,8 +68,10 @@ namespace Nobu14Viewer.Ui
             public TextBlock Cap, Delta, Fac, Was, Apt;
         }
 
-        public DistrictPanel(Castle c, GameTables tables, string role = null)
+        public DistrictPanel(Castle c, Store st, string role)
         {
+            _st = st;
+            var tables = st.Tables;
             _role = role;
             _castle = c.Idx;
             _ds = c.Districts;
@@ -218,7 +221,8 @@ namespace Nobu14Viewer.Ui
             foreach (var gone in new[] { "另一种取舍", "放开类型", "全部解除" }) Buttons.Remove(gone);   // 这几个不一定有，按这次画的算
             int[] now = DevPlan.CurrentTotals(_ds), plan = _plan.Totals();
             var g = Kit.Cols(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto);
-            for (int k = 0; k < 3; k++) g.Children.Add(Kpi(k, plan[k], now[k]).At(0, k));
+            int[] usePlan = Useful(plan), useNow = Useful(now);
+            for (int k = 0; k < 3; k++) g.Children.Add(Kpi(k, plan[k], now[k], usePlan[k], usePlan[k] - useNow[k]).At(0, k));
 
             int n = _plan.ChangedCount;
             int cost = _ds.Where(d => _plan.Changed(d.Slot)).Sum(d => _plan.Fac(_plan.Picks[d.Slot].Fac)?.Cost ?? 0);
@@ -255,9 +259,17 @@ namespace Nobu14Viewer.Ui
             t1.Children.Add(run);
             auto.Children.Add(t1);
             var t2 = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            t2.Children.Add(Toggle("不改已开发类型", "不改已开发类型", () => _lock, () => { _lock = !_lock; Again(); }, "自动规划时已开发的格保持现在的类型（换类型要先撤掉设施）"));
-            t2.Children.Add(Toggle("含铁砲·教会", "含铁砲·教会", () => _cond, () => { _cond = !_cond; Again(); }, "自动规划时也考虑铁砲锻造、教会、大圣堂（游戏里要满足特殊条件才能建；城里已经建着的不用勾）").Margin(6, 0, 0, 0));
-            var clear = SmallBtn("清空规划", () => { _plan.Clear(); Anchors.Clear(); _lock = false;   /* 从空白排：原来的类型也不留 */ _lastOutcome = null; Changed(); }, null);
+            // 三个选项：所有城共用、立即存档；已经排过的话切换也立刻重排
+            Button Opt(string text, Func<bool> get, Action flip) => Toggle(text, text, get, () =>
+            {
+                flip();
+                _st.PersistPlanOptions();
+                if (_lastOutcome != null) Auto(Aim); else FillSummary();
+            }, null);
+            t2.Children.Add(Opt("可改已开发类型", () => _st.PlanRetype, () => _st.PlanRetype = !_st.PlanRetype));
+            t2.Children.Add(Opt("铁炮·教会已传入", () => _st.PlanGated, () => _st.PlanGated = !_st.PlanGated).Margin(6, 0, 0, 0));
+            t2.Children.Add(Opt("兵舍不超过石高", () => _st.PlanLink, () => _st.PlanLink = !_st.PlanLink).Margin(6, 0, 0, 0));
+            var clear = SmallBtn("清空规划", () => { _plan.Clear(); Anchors.Clear(); _lastOutcome = null; Changed(); }, null);
             clear.Height = 24; clear.FontSize = 12; clear.Padding = new Thickness(10, 0, 10, 0); clear.Margin = new Thickness(8, 0, 0, 0);
             clear.IsEnabled = _ds.Any(x => _plan.Picks[x.Slot].Kind >= 0) || Anchors.Count > 0;
             Buttons["清空规划"] = clear;
@@ -282,8 +294,8 @@ namespace Nobu14Viewer.Ui
             if (_lastOutcome != null)
             {
                 void Offer(Button b) { b.Margin(10, 0, 0, 0); b.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(b, Dock.Right); row2.Children.Add(b); }
-                if (_other != null) Offer(SwapBtn("另一种取舍", Aim.Rate == 0 ? "也可以" : "换回", _other, () => Auto(Aim.WithRate(Aim.Rate == 0 ? 2 : 0))));
-                if (_freed != null) Offer(SwapBtn("放开类型", "放开类型", _freed, () => { _lock = false; Auto(Aim); }));
+                if (_other != null) Offer(SwapBtn("另一种取舍", Aim.Rate == 0 ? "也可以" : "换回", _other, () => Auto(Aim.WithRate(Aim.Rate == 0 ? LeastRate(Aim) : 0))));
+                if (_freed != null) Offer(SwapBtn("放开类型", "放开类型", _freed, () => { _st.PlanRetype = true; _st.PersistPlanOptions(); Auto(Aim); }));
             }
             var wrap = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
             var pinned = _ds.Where(x => Anchors.Contains(x.Slot)).ToList();
@@ -332,7 +344,7 @@ namespace Nobu14Viewer.Ui
         }
 
         /// <summary>一项上限：类型小字、建完后的大数字和增减、现在的值；超过 9999 的写溢出多少（不算数）。</summary>
-        UIElement Kpi(int k, int plan, int now)
+        UIElement Kpi(int k, int plan, int now, int shown, int diff)
         {
             var st = new StackPanel { VerticalAlignment = VerticalAlignment.Center, MinWidth = 150 };
             var head = new StackPanel { Orientation = Orientation.Horizontal };
@@ -341,12 +353,12 @@ namespace Nobu14Viewer.Ui
             if (aim.First != DevAim.Sum && (aim.First == k || aim.Second == k)) head.Children.Add(Kit.Txt(aim.First == k ? "第一优先" : "第二优先", 11, "Dim").Margin(7, 1, 0, 0));
             st.Children.Add(head);
             var row = new StackPanel { Orientation = Orientation.Horizontal };
-            int shown = Math.Min(plan, DevPlan.HardCap);
             row.Children.Add(Kit.Txt(shown.ToString("N0"), 22, "Fg", true, true));
-            int diff = shown - Math.Min(now, DevPlan.HardCap);
             if (diff != 0) row.Children.Add(Kit.Txt(diff.ToString("+#,0;−#,0"), 13, diff > 0 ? "KokuFg" : "DirtyFg", true).Margin(8, 6, 0, 0));
             st.Children.Add(row);
-            st.Children.Add(plan > DevPlan.HardCap
+            st.Children.Add(shown < plan && shown < DevPlan.HardCap
+                ? Kit.Txt($"到石高为止 · 多 {plan - shown:N0} 用不上", 11.5, "DirtyFg")
+                : plan > DevPlan.HardCap
                 ? Kit.Txt($"已满 · 溢出 {plan - DevPlan.HardCap:N0}", 11.5, "KokuFg")
                 : Kit.Txt($"现在 {now:N0}", 11.5, "Dim"));
             return k == 0 ? (UIElement)st : Sep(st);
@@ -363,8 +375,10 @@ namespace Nobu14Viewer.Ui
         /// 自动规划用的优先顺序：自己选过的（按城记住），没选过就按定位：
         /// 前线 = 兵舍 → 商业，后方 = 商业 → 石高，没标 = 三项合计最大。
         /// </summary>
-        public DevAim Aim => SavedAim.TryGetValue(_castle, out var a) ? a : _role == "front" ? new DevAim(District.Barrack, District.Commerce)
-            : _role == "rear" ? new DevAim(District.Commerce, District.Koku) : DevAim.Total;
+        public DevAim Aim => (SavedAim.TryGetValue(_castle, out var a) ? a : _role == "front" ? new DevAim(District.Barrack, District.Commerce)
+            : _role == "rear" ? new DevAim(District.Commerce, District.Koku) : DevAim.Total).WithLink(_st.PlanLink);
+        /// <summary>三项里真正算数的部分（各封顶 9999；开着「兵舍不超过石高」时兵舍还不超过石高）。</summary>
+        int[] Useful(int[] totals) => Aim.Useful(totals);
         static readonly Dictionary<int, DevAim> SavedAim = new Dictionary<int, DevAim>();
 
         /// <summary>选了第一优先后，第二优先先给个常用的：兵舍 → 商业，商业 → 石高，石高 → 商业。</summary>
@@ -381,44 +395,52 @@ namespace Nobu14Viewer.Ui
 
         void Auto(DevAim aim)
         {
+            aim = aim.WithLink(_st.PlanLink);
             if (!aim.Equals(Aim)) SavedAim[_castle] = aim;
-            _lastOutcome = _plan.Optimize(aim, _lock, _cond, Anchors);
-            _other = null;
+            bool keepKinds = !_st.PlanRetype;
+            _lastOutcome = _plan.Optimize(aim, keepKinds, _st.PlanGated, Anchors);
+            var now = Useful(_plan.Totals());
+            _other = _freed = null;
+            int[] Try(DevAim goal, bool keep)
+            {
+                var p = new DevPlan(_ds, _plan.AllFacilities.ToList(), _plan.Picks);
+                p.Optimize(goal, keep, _st.PlanGated, Anchors);
+                return p.Totals();
+            }
             if (aim.First != DevAim.Sum)
             {
-                // 另一种取舍：第一优先让一点，第二优先每次至少多两倍（1 换 1 会整个翻过来，变成另一种城，不列）
-                var alt = new DevPlan(_ds, _plan.AllFacilities.ToList(), _plan.Picks);
-                alt.Optimize(aim.WithRate(aim.Rate == 0 ? 2 : 0), _lock, _cond, Anchors);
-                if (!alt.Totals().Select(Capped).SequenceEqual(_plan.Totals().Select(Capped))) _other = alt.Totals();
+                // 另一种取舍：第一优先让一点，第二优先多得多。让太多（剩不到八成）就是另一种城了，不列
+                var t = Try(aim.WithRate(aim.Rate == 0 ? LeastRate(aim) : 0), keepKinds);
+                var u = Useful(t);
+                if (!u.SequenceEqual(now) && Math.Min(u[aim.First], now[aim.First]) * 10L >= Math.Max(u[aim.First], now[aim.First]) * 8L) _other = t;
             }
-            _freed = null;
-            if (_lock)
+            if (keepKinds)
             {
                 // 锁着类型时，放开能多多少：不说的话会以为这座城就只能到这么多
-                var free = new DevPlan(_ds, _plan.AllFacilities.ToList(), _plan.Picks);
-                free.Optimize(aim, false, _cond, Anchors);
-                int[] a = free.Totals(), b = _plan.Totals();
-                if (aim.First == DevAim.Sum ? a.Sum(Capped) > b.Sum(Capped) : Capped(a[aim.First]) > Capped(b[aim.First])) _freed = a;
+                var t = Try(aim, false);
+                var u = Useful(t);
+                if (aim.First == DevAim.Sum ? u.Sum() > now.Sum() : u[aim.First] > now[aim.First]) _freed = t;
             }
             Changed();
         }
+
+        /// <summary>
+        /// 「也可以」的取舍：第一优先每让 1，第二优先至少多几。平时 2；兵舍受石高限制时，1 点兵舍还要搭 1 点石高，等于贵一倍，取 4。
+        /// </summary>
+        static int LeastRate(DevAim aim) => aim.Link && aim.First == District.Barrack ? 4 : 2;
         int[] _other;   // 另一种取舍的三项上限（和现在的一样 = null）
         int[] _freed;   // 放开「不改已开发类型」后的三项上限（第一优先不会更多 = null）
-        static int Capped(int v) => Math.Min(v, DevPlan.HardCap);
-
-        /// <summary>开关变了：现在的规划是自动排的就按新开关重排，否则只刷新样子。</summary>
-        void Again() { if (_lastOutcome != null) Auto(Aim); else FillSummary(); }
 
         /// <summary>「也可以　兵舍 −144　商业 +372　石高 +63」：写出三项各差多少，点一下换成那一种。</summary>
         Button SwapBtn(string name, string text, int[] to, Action click)
         {
             var aim = Aim;
-            var now = _plan.Totals();
+            int[] now = Useful(_plan.Totals()), then = Useful(to);
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(Kit.Txt(text, 12, "Muted").Margin(0, 0, 4, 0));
             foreach (int k in Enumerable.Range(0, 3).OrderBy(k => k == aim.First ? 0 : k == aim.Second ? 1 : 2))
             {
-                int d = Capped(to[k]) - Capped(now[k]);
+                int d = then[k] - now[k];
                 if (d == 0) continue;
                 row.Children.Add(Kit.Txt(District.KindName(k), 12, KindFg[k]).Margin(12, 0, 5, 0));
                 row.Children.Add(Kit.Txt(d.ToString("+#,0;−#,0"), 12.5, d > 0 ? "KokuFg" : "DirtyFg", true));
@@ -597,7 +619,7 @@ namespace Nobu14Viewer.Ui
             // ---- 主体：三栏，每栏两列设施块（每条升级线只列能建到的最高一级）----
             double cardW = Math.Min(1500, Math.Max(900, winW - 64));
             int[] baseT = _plan.Totals();
-            int baseTotal = Capped(baseT);
+            int baseTotal = Useful(baseT).Sum();
             var cols = Kit.Cols(Kit.Star, Kit.Px(22), Kit.Star, Kit.Px(22), Kit.Star);
             for (int k = 0; k < 3; k++)
             {
@@ -617,13 +639,13 @@ namespace Nobu14Viewer.Ui
                 col.Children.Add(new Border { Height = 2, Background = Kit.B(KindLine[k]), CornerRadius = new CornerRadius(1), Margin = new Thickness(0, 0, 0, 8) });
 
                 var opts = tops.Select(f => (f, sim: Simulate(slot, new DevPlan.Pick(k, f.Id))))
-                    .OrderByDescending(x => Rank(x.sim.totals)).ThenBy(x => x.f.Cond).ThenByDescending(x => x.sim.cap).ToList();
-                long best = opts.Where(x => x.f.Cond == 0).Select(x => Rank(x.sim.totals)).DefaultIfEmpty(long.MinValue).Max();
+                    .OrderByDescending(x => Rank(x.sim.totals)).ThenBy(x => Blocked(x.f)).ThenByDescending(x => x.sim.cap).ToList();
+                long best = opts.Where(x => !Blocked(x.f)).Select(x => Rank(x.sim.totals)).DefaultIfEmpty(long.MinValue).Max();
                 var ug = new StackPanel();
                 bool bestTagged = false;
                 foreach (var (f, sim) in opts)
                 {
-                    bool isBest = !bestTagged && f.Cond == 0 && Rank(sim.totals) == best;
+                    bool isBest = !bestTagged && !Blocked(f) && Rank(sim.totals) == best;
                     if (isBest) bestTagged = true;
                     ug.Children.Add(Tile(d, k, f, sim, baseT, baseTotal, isBest));
                 }
@@ -701,7 +723,7 @@ namespace Nobu14Viewer.Ui
         public List<RawFacility> Tops(District d, int kind)
         {
             var opts = _plan.Options(d, kind, true);
-            return opts.Where(f => !opts.Any(g => g.Pre == f.Id && (g.Cond == 0 || g.Cond == f.Cond))).ToList();
+            return opts.Where(f => !opts.Any(g => g.Pre == f.Id && (!Blocked(g) || g.Cond == f.Cond))).ToList();
         }
 
         /// <summary>升级线：从最底下一级到 f。</summary>
@@ -722,17 +744,18 @@ namespace Nobu14Viewer.Ui
 
         static Border Divider() => new Border { Width = 1, Height = 18, Background = Kit.B("Line"), Margin = new Thickness(10, 3, 18, 0), VerticalAlignment = VerticalAlignment.Center };
 
-        static int Capped(int[] t) => t.Sum(v => Math.Min(v, DevPlan.HardCap));
+        /// <summary>要特殊条件、而条件不算满足的（「铁炮·教会已传入」没勾）。</summary>
+        bool Blocked(RawFacility f) => f.Cond != 0 && !_st.PlanGated;
 
         /// <summary>弹窗里的排序和「最优」：按自动规划的优先顺序比（第一优先 → 第二优先 → 剩下的，各封顶 9999）。</summary>
-        long Rank(int[] totals) { var pt = Aim.Points(); return Enumerable.Range(0, 3).Sum(k => pt[k] * Capped(totals[k])); }
+        long Rank(int[] totals) { var pt = Aim.Points(); return Useful(totals).Select((v, k) => pt[k] * v).Sum(); }
 
         (int cap, int total, int[] totals) Simulate(int slot, DevPlan.Pick p)
         {
             var keep = _plan.Picks[slot];
             _plan.Picks[slot] = p;
             var t = _plan.Totals();
-            var r = (_plan.Cap(slot), Capped(t), t);
+            var r = (_plan.Cap(slot), Useful(t).Sum(), t);
             _plan.Picks[slot] = keep;
             return r;
         }
@@ -784,7 +807,7 @@ namespace Nobu14Viewer.Ui
                 });
             }
             if (f.Resource >= 0) chips.Children.Add(Chip("◆ " + (_plan.Fac(f.Resource)?.Name ?? ""), "ResBg", "ResFg", "ResLine"));
-            if (f.Cond != 0) chips.Children.Add(Chip(CondText(f.Cond), "DirtyBg", "DirtyFg", "DirtyLine"));
+            if (Blocked(f)) chips.Children.Add(Chip(CondText(f.Cond), "DirtyBg", "DirtyFg", "DirtyLine"));
             if (chips.Children.Count == 0) chips.Children.Add(Kit.Txt("不加适性", 11.5, "Dim"));
             left.Children.Add(chips);
             l1.Children.Add(left);
@@ -816,11 +839,12 @@ namespace Nobu14Viewer.Ui
             st.Children.Add(l1); st.Children.Add(l2);
 
             // 第三行：升级线 | 各项上限变化
+            int[] useSim = Useful(sim.totals), useBase = Useful(baseT);
             var kinds = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 0, 0) };
             if (!chosen)
                 for (int t = 0; t < 3; t++)
                 {
-                    int dt = Math.Min(sim.totals[t], DevPlan.HardCap) - Math.Min(baseT[t], DevPlan.HardCap);
+                    int dt = useSim[t] - useBase[t];
                     if (dt != 0) kinds.Children.Add(Kit.Txt($"{Short[t]} {dt:+#,0;−#,0}", 11.5, dt > 0 ? KindFg[t] : "DirtyFg", true).Margin(8, 0, 0, 0));
                 }
             if (chain.Count > 1 || kinds.Children.Count > 1)

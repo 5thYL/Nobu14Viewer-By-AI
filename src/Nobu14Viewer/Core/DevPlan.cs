@@ -17,9 +17,20 @@ namespace Nobu14Viewer.Core
         public readonly int First, Second;
         /// <summary>0 = 第一优先绝对优先（一点都不让）；n = 可以让，但第一优先每少 1，第二优先至少要多 n。</summary>
         public readonly int Rate;
-        public DevAim(int first, int second = Sum, int rate = 0) { First = first; Second = first == Sum || second == first ? Sum : second; Rate = first == Sum ? 0 : rate; }
+        /// <summary>兵舍超过石高的部分不算分：游戏里兵舍的值最高只能到石高的值（除非开了特殊政策）。</summary>
+        public readonly bool Link;
+        public DevAim(int first, int second = Sum, int rate = 0, bool link = false) { Link = link; First = first; Second = first == Sum || second == first ? Sum : second; Rate = first == Sum ? 0 : rate; }
         public static readonly DevAim Total = new DevAim(Sum);
-        public DevAim WithRate(int rate) => new DevAim(First, Second, rate);
+        public DevAim WithRate(int rate) => new DevAim(First, Second, rate, Link);
+        public DevAim WithLink(bool link) => new DevAim(First, Second, Rate, link);
+
+        /// <summary>三项里真正算数的部分：各自最多 9999；Link 时兵舍还不超过石高。</summary>
+        public int[] Useful(int[] totals)
+        {
+            var u = totals.Select(v => Math.Min(v, DevPlan.HardCap)).ToArray();
+            if (Link) u[2] = Math.Min(u[2], u[0]);
+            return u;
+        }
 
         /// <summary>
         /// 三项每 1 点的分。各档差 10,000 倍，低一档加起来（最多 9999）也抵不过高一档的 1 点，等于按顺序比。
@@ -33,11 +44,11 @@ namespace Nobu14Viewer.Core
             return p;
         }
 
-        public bool Equals(DevAim o) => First == o.First && Second == o.Second && Rate == o.Rate;
+        public bool Equals(DevAim o) => First == o.First && Second == o.Second && Rate == o.Rate && Link == o.Link;
         public override bool Equals(object o) => o is DevAim a && Equals(a);
-        public override int GetHashCode() => First * 100 + Second * 10 + Rate;
+        public override int GetHashCode() => First * 100 + Second * 10 + Rate + (Link ? 1000 : 0);
         public static string Name(int k) => k == Sum ? "合计" : District.KindName(k);
-        public override string ToString() => First == Sum ? "合计最大" : $"{Name(First)}优先，其次{Name(Second)}" + (Rate > 0 ? $"（1 换 {Rate}）" : "");
+        public override string ToString() => First == Sum ? "合计最大" : $"{Name(First)}优先，其次{Name(Second)}" + (Rate > 0 ? $"（1 换 {Rate}）" : "") + (Link ? "（兵舍不超过石高）" : "");
     }
 
     /// <summary>
@@ -204,7 +215,7 @@ namespace Nobu14Viewer.Core
             long neg = Covered().Where(kv => RawFacility.IsNegative(kv.Key)).Sum(kv => (long)kv.Value);
             var pt = aim.Points();
             long cost = Districts.Where(d => Changed(d.Slot)).Sum(d => (long)(Fac(Picks[d.Slot].Fac)?.Cost ?? 0));
-            return Enumerable.Range(0, 3).Sum(k => pt[k] * Math.Min(t[k], HardCap)) - neg * NegPoint - ChangedCount * ChangePoint - cost;
+            return aim.Useful(t).Select((v, k) => pt[k] * v).Sum() - neg * NegPoint - ChangedCount * ChangePoint - cost;
         }
 
         /// <summary>每格自动规划时的全部可选（测试穷举用）。</summary>
@@ -226,7 +237,7 @@ namespace Nobu14Viewer.Core
 
             var opts = ord.Select(d => OptionsOf(d, Candidates(d, lockKinds, allowCond, anchored))).ToArray();
             var solver = new DevSolver(ord.Select(d => 3 * d.Cells).ToArray(), ord.Select(d => link[d.Slot].Select(j => pos[j]).ToArray()).ToArray(),
-                opts, aim.Points(), needKinds, HardCap, NegPoint);
+                opts, aim.Points(), needKinds, HardCap, NegPoint, aim.Link);
             bool ok = solver.Run();
             outc.Nodes += solver.Nodes;
             if (ok) for (int i = 0; i < ord.Count; i++) Picks[ord[i].Slot] = solver.BestSel[i].P;

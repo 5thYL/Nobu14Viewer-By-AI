@@ -64,6 +64,30 @@ namespace Nobu14Viewer.Core
         public HashSet<int> RearIds = new HashSet<int>();
         public bool DeployDirty;
 
+        // 区块自动规划的三个选项：所有城共用，改了立即保存（存档键 "district_options"，全是默认值时不写这个键）
+        /// <summary>可以改已开发区块的类型。</summary>
+        public bool PlanRetype = true;
+        /// <summary>铁炮、基督教已经传入（铁砲锻造、教会、大圣堂能建）。</summary>
+        public bool PlanGated = true;
+        /// <summary>兵舍不超过石高：游戏里兵舍的值最高到石高的值，除非开了特殊政策。</summary>
+        public bool PlanLink;
+
+        void LoadPlanOptions(JObj d)
+        {
+            var o = d.Obj("district_options") ?? new JObj();
+            PlanRetype = o.Bool("retype", true);
+            PlanGated = o.Bool("gated", true);
+            PlanLink = o.Bool("barrack_le_koku", false);
+        }
+
+        public bool PersistPlanOptions() => Persist(d =>
+        {
+            if (PlanRetype && PlanGated && !PlanLink) { d.Remove("district_options"); return; }
+            var o = new JObj();
+            o["retype"] = PlanRetype; o["gated"] = PlanGated; o["barrack_le_koku"] = PlanLink;
+            d["district_options"] = o;
+        });
+
         public Store()
         {
             UserDataObj = UserData.Load();
@@ -72,6 +96,7 @@ namespace Nobu14Viewer.Core
             LoadSquads(UserDataObj);
             LoadDeployPlan(UserDataObj);
             LoadTraining(UserDataObj);
+            LoadPlanOptions(UserDataObj);
         }
 
         // ======================= 刷新 =======================

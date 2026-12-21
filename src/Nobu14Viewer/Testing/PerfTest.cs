@@ -116,8 +116,9 @@ namespace Nobu14Viewer
                 await Op("区块 · 切到规划", () => Press("规划"), () => Press("现状"));
                 Press("规划"); Press("清空规划");
                 foreach (var g in new[] { "一:合计", "一:石高", "一:商业", "一:兵舍" }) await Op("自动规划 · " + g, () => Press(g));
+                Press("兵舍不超过石高"); await Op("自动规划 · 一:兵舍（不超过石高）", () => Press("一:兵舍")); Press("兵舍不超过石高");
                 await Op("区块 · 打开设施弹窗", () => P().OpenPicker(8), () => w.Modal.Close());
-                Press("不改已开发类型"); Press("恢复现状"); Press("现状");
+                Press("恢复现状"); Press("现状");
                 w.OnTab("list"); await Idle();
 
                 // 算法本身：全部城 × 四目标 × 两个开关

@@ -18,7 +18,8 @@ namespace Nobu14Viewer.Core
     ///    加起来就是这条路最多能拿多少，不超过已有最好的就不往下走。
     /// 3. 封顶：每项超过 9999 不算，分数是凹的，所以对任意 0 ≤ w ≤ 斜率 都有 斜率 × min(x, C) ≤ w·x + (斜率 − w)·C。
     ///    取几组 w 各算一个上界，用最小的；都不会超过 9999 时只有一组，上界就是精确值。
-    /// 4. 类型全定、但封顶让「各挑最好的」不一定最优时：先二分出让上界最紧的 w（<see cref="Tighten"/>），还剪不掉才在设施里精确搜。
+    ///    「兵舍不超过石高」也一样：min(兵舍, 石高, 9999) 不超过三者的任意加权平均。
+    /// 4. 类型全定、但封顶让「各挑最好的」不一定最优时：先二分出让上界最紧的配比（<see cref="Tighten"/>），还剪不掉才在设施里精确搜。
     ///
     /// 2026-12-21 全部城 × 目标 × 开关 × 随机锚定共 6,408 次，和上一版（桶消去 + 分支定界）分数逐次相同；平均 0.5 ms、最慢约 7 ms（上一版 8.7 / 438 ms）。
     /// </summary>
@@ -34,7 +35,7 @@ namespace Nobu14Viewer.Core
         }
 
         readonly int _n, _cap;
-        readonly bool _needKinds;
+        readonly bool _needKinds, _link;
         readonly int[] _cells3;
         readonly int[][] _nbr;
         readonly Opt[][] _opts;
@@ -47,7 +48,7 @@ namespace Nobu14Viewer.Core
         readonly int[][] _dom;
         readonly Opt[][][] _byKind;
 
-        // 上界用的权重组：_w[c, t] = 第 t 项的权重，_const[c] = 封顶部分的常数
+        // 上界用的权重组：_w[c][t] = 第 t 项的权重，_const[c] = 封顶部分的常数（都由 Mix 算出来）
         int _c;
         long[][] _w;
         long[] _const;
@@ -70,41 +71,49 @@ namespace Nobu14Viewer.Core
 
         /// <param name="nbr">各格相连的格（下标，按搜索顺序编号）。</param>
         /// <param name="slope">石高 / 商业 / 兵舍每 1 点多少分。</param>
-        public DevSolver(int[] cells3, int[][] nbr, Opt[][] opts, long[] slope, bool needKinds, int cap, long neg)
+        /// <param name="link">兵舍超过石高的部分不算分。</param>
+        public DevSolver(int[] cells3, int[][] nbr, Opt[][] opts, long[] slope, bool needKinds, int cap, long neg, bool link)
         {
             _n = opts.Length; _cells3 = cells3; _nbr = nbr; _opts = opts; _slope = slope; _needKinds = needKinds; _cap = cap;
-            _neg = neg;
+            _neg = neg; _link = link;
             _nk = opts.SelectMany(o => o).Select(o => o.Neg.Length).DefaultIfEmpty(0).Max();
             _dom = opts.Select(oi => oi.Select(o => o.Kind).Distinct().ToArray()).ToArray();
             _byKind = opts.Select((oi, i) => _dom[i].Select(k => oi.Where(o => o.Kind == k).ToArray()).ToArray()).ToArray();
         }
 
-        long Slope(int t) => _slope[t];
-
         public bool Run()
         {
             if (_needKinds && Enumerable.Range(0, 3).Any(t => !_dom.Any(d => d.Contains(t)))) return false;
             // 每项最多能到多少（上界）：到不了 9999 的不用管封顶
-            SetWeights(Enumerable.Range(0, 3).Select(t => Enumerable.Range(0, 3).Select(u => u == t ? 1L : 0L).ToArray()).ToList());
+            SetWeights(Enumerable.Range(0, 3).Select(t => Enumerable.Range(0, 3).Select(u => u == t ? 1L : 0L).ToArray()).ToList(), new long[3]);
             BuildTables(pen: false);
             var reach = Enumerable.Range(0, 3).Select(t => _tab.Sum(x => x.M[0][t][0]) > _cap).ToArray();
 
-            var full = Enumerable.Range(0, 3).Select(Slope).ToArray();
-            var sets = new List<long[]> { full };
-            void Add(params (int t, long w)[] ch)
+            _reach = reach;
+            var plain = Plain();
+            var sets = new List<long[]> { plain };
+            // 从 term 那一项的 from 份额里拿出 amount 算到 to 头上
+            long[] Move(long[] m, int term, int from, int to, long amount)
             {
-                var s = (long[])full.Clone();
-                foreach (var (t, w) in ch) s[t] = w;
-                sets.Add(s);
+                var r = (long[])m.Clone();
+                r[term * 4 + from] -= amount; r[term * 4 + to] += amount;
+                return r;
             }
+            // 这项满了以后，多给它 1 点不值钱，值不值得让出去要和别的项比：所以份额按别的项的分数档来取
+            var tiers = _slope.SelectMany(s => new[] { s / 2, s, 2 * s }).Concat(new[] { 0L }).Distinct().ToArray();
             for (int t = 0; t < 3; t++)
             {
                 if (!reach[t]) continue;
-                // 这项满了以后，多给它 1 点不值钱，值不值得让出去要和别的项比：所以按别的项的分数档来取
-                foreach (long w in full.SelectMany(s => new[] { s / 2, s, 2 * s }).Concat(new[] { 0L }).Where(w => w < full[t]).Distinct()) Add((t, w));
-                for (int u = t + 1; u < 3; u++) if (reach[u]) Add((t, 0), (u, 0));
+                foreach (long w in tiers.Where(w => w < _slope[t])) sets.Add(Move(plain, t, t, Cap, _slope[t] - w));
+                for (int u = t + 1; u < 3; u++) if (reach[u]) sets.Add(Move(Move(plain, t, t, Cap, _slope[t]), u, u, Cap, _slope[u]));
             }
-            SetWeights(sets);
+            if (_link)
+            {
+                long s = _slope[2];
+                foreach (long x in new[] { s / 4, s / 3, s * 2 / 5, s / 2, s * 3 / 5, s * 2 / 3, s }.Concat(tiers.Where(w => w > 0 && w < s / 4)).Concat(tiers.Where(w => w > 0 && w < s / 4).Select(w => s - w)).Distinct())
+                    sets.Add(Move(plain, 2, 2, 0, x));
+            }
+            SetWeights(sets.Select(Weights).ToList(), sets.Select(Const).ToArray());
             BuildTables();
             _later = new bool[_n + 1, 3];
             for (int p = _n - 1; p >= 0; p--)
@@ -119,11 +128,22 @@ namespace Nobu14Viewer.Core
             return BestSel != null;
         }
 
-        void SetWeights(List<long[]> sets)
+        /// <summary>
+        /// 一组上界的配比（12 个数）：第 t 项的斜率拆成几份，分别按「第 0 / 1 / 2 项的值」和「9999」来估（下标 t × 4 + 0..3）。
+        /// 每项的得分 = 斜率 × min(几个数)，按哪份估都只会估高，所以怎么拆都是上界；拆得好不好决定剪枝多快。
+        /// 不看「兵舍不超过石高」时每项只能拆给自己和 9999；看的时候兵舍还可以拆给石高。
+        /// </summary>
+        long[] Plain() { var m = new long[12]; for (int t = 0; t < 3; t++) m[t * 4 + t] = _slope[t]; return m; }
+        const int Cap = 3;
+        bool[] _reach;
+        static long[] Weights(long[] m) => new[] { m[0] + m[4] + m[8], m[1] + m[5] + m[9], m[2] + m[6] + m[10] };
+        long Const(long[] m) => (m[3] + m[7] + m[11]) * _cap;
+
+        void SetWeights(List<long[]> ws, long[] consts)
         {
-            _c = sets.Count;
-            _w = sets.ToArray();
-            _const = sets.Select(s => Enumerable.Range(0, 3).Sum(t => (Slope(t) - s[t]) * _cap)).ToArray();
+            _c = ws.Count;
+            _w = ws.ToArray();
+            _const = consts;
         }
 
         // ================= 建表 =================
@@ -274,14 +294,14 @@ namespace Nobu14Viewer.Core
                 var all = _byKind[i][_sel[i]].Select(o => new Cand(o, o.A0 * s0 + (o.Kind == 0 ? o.Own : 0), o.A1 * s1 + (o.Kind == 1 ? o.Own : 0), o.A2 * s2 + (o.Kind == 2 ? o.Own : 0))).ToList();
                 cand[i] = all.Where((a, ai) => !all.Where((b, bi) => bi != ai && b.Covers(a) && (!a.Covers(b) || bi < ai)).Any()).ToArray();
             }
-            var (w, bound) = Tighten(cand);
+            var (w, wConst, bound) = Tighten(cand);
             if (bound <= Best) return;
 
             // 选项多的格先定；后面各格的最大值之和当上界
             var ord = Enumerable.Range(0, _n).OrderByDescending(i => cand[i].Length).ToArray();
             foreach (int i in ord) Array.Sort(cand[i], (x, y) => Value(y, w).CompareTo(Value(x, w)));
             var suf = new long[_n + 1];
-            suf[_n] = Const(w);
+            suf[_n] = wConst;
             for (int q = _n - 1; q >= 0; q--) suf[q] = suf[q + 1] + Value(cand[ord[q]][0], w);
             var pick = new Opt[_n];
             Pick(0, 0);
@@ -306,20 +326,20 @@ namespace Nobu14Viewer.Core
             if (v > Best) { Best = v; BestSel = (Opt[])sel.Clone(); }
         }
 
-        long Const(long[] w) => (Slope(0) - w[0]) * _cap + (Slope(1) - w[1]) * _cap + (Slope(2) - w[2]) * _cap;
-
         /// <summary>
-        /// 类型定了以后，找让上界最紧的一组权重：上界对每个 w 是凸的，斜率 = 这组权重下挑出来的第 t 项 − 9999，
-        /// 所以超了就调低、不够就调高，二分（权重跨度从 1 到 10^14，按倍数二分）。途中挑出来的都是可行解，顺便更新最好的。
+        /// 类型定了以后，找让上界最紧的配比：把一项的份额从 p 挪到 q，上界是凸的，斜率 = 这个配比下挑出来的 p 的值 − q 的值，
+        /// 所以 p 大就往 q 挪、q 大就往回挪，二分。途中挑出来的都是可行解，顺便更新最好的。
         /// </summary>
-        (long[] w, long bound) Tighten(Cand[][] cand)
+        (long[] w, long wConst, long bound) Tighten(Cand[][] cand)
         {
-            var w = new[] { Slope(0), Slope(1), Slope(2) };
+            var m = Plain();
             var pick = new Opt[_n];
-            var x = new long[3];
+            var x = new long[4];
+            x[Cap] = _cap;
             long Eval()
             {
-                long s = Const(w);
+                var w = Weights(m);
+                long s = Const(m);
                 x[0] = x[1] = x[2] = 0;
                 for (int i = 0; i < _n; i++)
                 {
@@ -331,29 +351,42 @@ namespace Nobu14Viewer.Core
                 Try(pick);
                 return s;
             }
-            long best = Eval(); var bestW = (long[])w.Clone();
-            for (int round = 0; round < 3; round++)
+            long best = Eval(); var bestM = (long[])m.Clone();
+            var moves = new List<(int t, int p, int q)>();
+            if (_link) moves.Add((2, 2, 0));
+            for (int t = 0; t < 3; t++) if (_reach[t]) moves.Add((t, t, Cap));
+            if (_link && _reach[0]) moves.Add((2, 0, Cap));
+            for (int round = 0; round < 4 && best > Best; round++)
             {
                 long before = best;
-                for (int t = 0; t < 3; t++)
+                foreach (var (t, p, q) in moves)
                 {
-                    if (cand.Sum(ci => ci.Max(a => t == 0 ? a.V0 : t == 1 ? a.V1 : a.V2)) <= _cap) continue;
-                    long lo = 0, hi = Slope(t);
-                    while (hi - lo > Math.Max(1, lo >> 8))
+                    int ip = t * 4 + p, iq = t * 4 + q;
+                    long all = bestM[ip] + bestM[iq];
+                    if (all == 0) continue;
+                    m = (long[])bestM.Clone();
+                    // 先看正中间，知道份额少的是哪一头，再对少的那头按倍数二分（跨度可能从 1 到 10^14）
+                    bool Step(long small, bool smallIsP)
                     {
-                        w[t] = lo < 16 ? (hi > 64 ? (long)Math.Sqrt((lo + 1) * (double)hi) : (lo + hi) / 2) : (long)Math.Sqrt(lo * (double)hi);
-                        if (w[t] <= lo) w[t] = lo + 1;
-                        if (w[t] >= hi) w[t] = hi - 1;
+                        m[ip] = smallIsP ? small : all - small; m[iq] = all - m[ip];
                         long v = Eval();
-                        if (v < best) { best = v; bestW = (long[])w.Clone(); }
-                        if (best <= Best) return (bestW, best);
-                        if (x[t] > _cap) hi = w[t]; else lo = w[t];
+                        if (v < best) { best = v; bestM = (long[])m.Clone(); }
+                        return x[p] > x[q];     // p 太多了，该少给 p
                     }
-                    w = (long[])bestW.Clone();
+                    bool pSmall = Step(all / 2, true);
+                    long lo = 0, hi = all / 2;
+                    while (best > Best && hi - lo > Math.Max(1, lo >> 12))
+                    {
+                        long mid = lo < 16 ? (hi > 64 ? (long)Math.Sqrt((lo + 1) * (double)hi) : (lo + hi) / 2) : (long)Math.Sqrt(lo * (double)hi);
+                        mid = Math.Min(hi - 1, Math.Max(lo + 1, mid));
+                        bool less = Step(mid, pSmall);
+                        if (pSmall == less) hi = mid; else lo = mid;
+                    }
+                    if (best <= Best) break;
                 }
                 if (best == before) break;
             }
-            return (bestW, best);
+            return (Weights(bestM), Const(bestM), best);
         }
 
         long Value(Cand a, long[] w)
@@ -396,7 +429,8 @@ namespace Nobu14Viewer.Core
                 for (int e = 0; e < o.Neg.Length; e++) if (o.Neg[e] > neg[e]) neg[e] = o.Neg[e];
             }
             long s = -pen - _neg * neg.Sum();
-            for (int t = 0; t < 3; t++) s += Slope(t) * Math.Min(x[t], _cap);
+            if (_link && x[2] > x[0]) x[2] = x[0];
+            for (int t = 0; t < 3; t++) s += _slope[t] * Math.Min(x[t], _cap);
             return s;
         }
     }

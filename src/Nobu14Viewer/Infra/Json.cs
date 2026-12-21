@@ -21,6 +21,7 @@ namespace Nobu14Viewer.Infra
             set { if (!_map.ContainsKey(k)) _keys.Add(k); _map[k] = value; }
         }
 
+        public void Remove(string k) { if (_map.Remove(k)) _keys.Remove(k); }
         public void SetDefault(string k, object v) { if (!Has(k)) this[k] = v; }
 
         public string Str(string k, string d = "") => this[k] is string s ? s : d;
