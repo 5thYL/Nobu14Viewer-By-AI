@@ -207,6 +207,45 @@ namespace Nobu14Viewer
                 st.SetRole(c, role0); w.RolesChanged(); await Idle();
                 Check("城池：恢复原角色后文件与原来逐字节一致", Disk() == original);
 
+                // ---------- 城下区块 ----------
+                {
+                    int Sum(Castle k, int kind) => k.Districts.Where(x => x.Kind == kind).Sum(x => x.Cap);
+                    var bad = st.Castles.Where(k => Sum(k, District.Koku) != k.KokuMax || Sum(k, District.Commerce) != k.CommercialMax || Sum(k, District.Barrack) != k.BarrackMax).Select(k => k.Name).ToList();
+                    Check("区块：每座城都有区块，各格上限合计 = 城池石高 / 商业 / 兵舍上限", st.Castles.All(k => k.Districts.Count > 0) && bad.Count == 0, string.Join(" ", bad.Take(5)));
+                    var asym = st.Castles.SelectMany(k => k.Districts.SelectMany(x => x.Links.Where(j => !k.Districts.Any(y => y.Slot == j && y.Links.Contains(x.Slot))))).Count();
+                    Check("区块：相连关系左右对称、只连本城存在的格", asym == 0, $"不对称 {asym}");
+                    var resSet = new[] { "水源", "特產", "馬", "鐵", "溫泉", "木材", "海產", "名勝", "礦脈" };
+                    var all = st.Castles.SelectMany(k => k.Districts).ToList();
+                    var dev = all.Where(x => x.Kind != District.Undeveloped).ToList();
+                    Check("区块：特产只出现游戏的 9 种；设施名读到（已开发的格大多有设施，未开发的格一律没有）",
+                        all.All(x => x.Resource.Length == 0 || resSet.Contains(x.Resource)) && dev.Count(x => x.Facility.Length > 0) * 10 >= dev.Count * 8
+                        && all.Where(x => x.Kind == District.Undeveloped).All(x => x.Facility.Length == 0 && x.Cap == 0),
+                        $"已开发有设施 {dev.Count(x => x.Facility.Length > 0)} / {dev.Count}");
+                    var ish = st.Castles.FirstOrDefault(k => k.Name == "石山御坊");
+                    var d8 = ish?.Districts.FirstOrDefault(x => x.Slot == 8);
+                    Check("区块：石山御坊第 9 格 = 商业 1032 · 鍛造場 · 鐵 · 相连 1/2/8/10（游戏画面对过）",
+                        ish != null && ish.Districts.Count == 10 && d8 != null && d8.Kind == District.Commerce && d8.Cap == 1032 && d8.Facility == "鍛造場" && d8.Resource == "鐵"
+                        && d8.Links.SequenceEqual(new[] { 0, 1, 7, 9 }));
+                    if (ish != null)
+                    {
+                        w.ShowCastle(ish); await Idle();
+                        var cp = (CastleDetailPage)w.Page("castle");
+                        var cards = Descendants<System.Windows.Controls.Border>(cp.DistrictView).Where(b => b.Tag is District).ToList();
+                        double pageW = cp.View.ActualWidth;
+                        Check("区块：详情页一行 10 张卡片，等宽、不超出页面", cards.Count == 10 && cards.Select(b => Math.Round(b.ActualWidth)).Distinct().Count() == 1
+                            && cards.All(b => b.ActualWidth >= 110 && b.TranslatePoint(new System.Windows.Point(b.ActualWidth, 0), cp.View).X <= pageW + 0.5)
+                            && cards.Select(b => Math.Round(b.TranslatePoint(new System.Windows.Point(0, 0), cp.View).Y)).Distinct().Count() == 1,
+                            cards.Count == 0 ? "" : $"卡宽 {cards[0].ActualWidth:0}");
+                        var c9 = cards.First(b => ((District)b.Tag).Slot == 8);
+                        c9.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0) { RoutedEvent = System.Windows.Input.Mouse.MouseEnterEvent });
+                        var gold = cards.Where(b => b.BorderBrush == Kit.B("Gold")).Select(b => ((District)b.Tag).Slot).OrderBy(x => x).ToList();
+                        c9.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0) { RoutedEvent = System.Windows.Input.Mouse.MouseLeaveEvent });
+                        Check("区块：鼠标停在一格上 = 它和相连的格描金边，移开恢复", gold.SequenceEqual(new[] { 0, 1, 7, 8, 9 }) && cards.All(b => b.BorderBrush != Kit.B("Gold")),
+                            string.Join(",", gold));
+                        w.GoBack(); await Idle();
+                    }
+                }
+
                 // ---------- 配队：读入 ----------
                 Check("配队：读入存档里的全部配队", st.Squads.Count == Math.Max(1, (DiskObj().Arr("squads") ?? new List<object>()).Count), $"{st.Squads.Count} 队");
                 Check("配队：每个配队都有唯一 id", st.Squads.Select(q => q.Id).Distinct().Count() == st.Squads.Count && st.Squads.All(q => !string.IsNullOrEmpty(q.Id)));
@@ -719,6 +758,16 @@ namespace Nobu14Viewer
             File.WriteAllText(report, sb.ToString(), new UTF8Encoding(true));
             st.TeamDirty = st.DeployDirty = false;
             w.Close();
+        }
+
+        static IEnumerable<T> Descendants<T>(System.Windows.DependencyObject root) where T : System.Windows.DependencyObject
+        {
+            for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+            {
+                var ch = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+                if (ch is T t) yield return t;
+                foreach (var x in Descendants<T>(ch)) yield return x;
+            }
         }
 
         static IEnumerable<(T a, T b)> Pairs<T>(IEnumerable<T> s)

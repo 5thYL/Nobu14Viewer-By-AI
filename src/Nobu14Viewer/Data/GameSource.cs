@@ -92,6 +92,13 @@ namespace Nobu14Viewer.Data
                     foreach (var it in fd)
                         if (it is List<object> t && t.Count >= 3)
                             x.FacilityDetail.Add((Convert.ToString(t[0]), (int)Json.ToLong(t[1]), (int)Json.ToLong(t[2])));
+                foreach (JObj q in c.Arr("districts") ?? new List<object>())
+                    x.Districts.Add(new District
+                    {
+                        Slot = q.Int("slot"), Kind = q.Int("kind"), Cap = q.Int("cap"),
+                        Facility = q.Str("facility"), Building = q.Str("building"), Resource = q.Str("resource"),
+                        Links = (q.Arr("links") ?? new List<object>()).Select(v => (int)Json.ToLong(v)).ToList(),
+                    });
                 outp.Add(x);
             }
             return outp;
@@ -150,6 +157,14 @@ namespace Nobu14Viewer.Data
                 j["facility_mods"] = new List<object> { L(c.F8), L(c.F9) };
                 j["policy_mods"] = new List<object> { L(c.P11), L(c.P12), L(c.P45) };
                 j["facility_detail"] = c.FacilityDetail.Select(f => (object)new List<object> { f.name, L(f.v8), L(f.v9) }).ToList();
+                j["districts"] = c.Districts.Select(x =>
+                {
+                    var q = new JObj();
+                    q["slot"] = L(x.Slot); q["kind"] = L(x.Kind); q["cap"] = L(x.Cap);
+                    q["facility"] = x.Facility; q["building"] = x.Building; q["resource"] = x.Resource;
+                    q["links"] = x.Links.Select(v => (object)L(v)).ToList();
+                    return (object)q;
+                }).ToList();
                 return (object)j;
             }).ToList();
             var kh = new JObj();

@@ -102,12 +102,14 @@ namespace Nobu14Viewer.Ui.Pages
     // ============================== 城池详情 ==============================
     public sealed class CastleDetailPage : PageBase
     {
-        readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto);
+        readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto);
         readonly PageKit.PageScroll _scroll;
         readonly TextBlock _title = Kit.H1("");
         readonly Border _kind = Kit.Pill("");
         readonly TextBlock _sub = Kit.Txt("", 13, "Muted");
         readonly ContentControl _tiles = new ContentControl();
+        /// <summary>城下区块：标题行 + 一行最多 10 张卡片（测试读这里）。</summary>
+        public readonly ContentControl DistrictView = new ContentControl();
         readonly Button _bFront, _bNone, _bRear;
         public readonly Table Table;
         Castle _cur;
@@ -142,12 +144,14 @@ namespace Nobu14Viewer.Ui.Pages
             Table.Status += Shell.Status;
             _root.Children.Add(head.At(0));
             _root.Children.Add(_tiles.At(1));
-            _root.Children.Add(Table.At(2));
+            DistrictView.Margin = new Thickness(0, 0, -10, 14);
+            _root.Children.Add(DistrictView.At(2));
+            _root.Children.Add(Table.At(3));
             _scroll = new PageKit.PageScroll(_root);
         }
 
         public override FrameworkElement View => _scroll;
-        public override string Hint => "双击武将看详情 · 右上角可直接改定位";
+        public override string Hint => "双击武将看详情 · 右上角可直接改定位 · 鼠标停在区块上 = 高亮和它相连的区块";
         public override IEnumerable<Table> Tables { get { yield return Table; } }
         public override List<string> Crumbs(PageState s) => new List<string> { s.Castle?.Name ?? "" };
         public override void FocusMain() => Table.FocusSelectedOrList();
@@ -200,6 +204,7 @@ namespace Nobu14Viewer.Ui.Pages
                 PageKit.NumTile("最大常备兵", c.MaxStanding.ToString("N0")),
                 PageKit.NumTile("民忠", c.Loyalty.ToString()),
                 PageKit.NumTile("当前兵数", c.CurrentSoldiers.ToString("N0")));
+            DistrictView.Content = c.Districts.Count == 0 ? null : DistrictStrip(c.Districts);
             SyncRole();
             var offs = c.Officers.Where(i => St.ByIdx.ContainsKey(i)).Select(i => St.ByIdx[i]).ToList();
             Table.SetRows(offs.Select(o =>
@@ -212,5 +217,83 @@ namespace Nobu14Viewer.Ui.Pages
         }
 
         readonly int _castleCol;
+
+        // ---------- 城下区块 ----------
+        static readonly string[] KindBg = { "KokuBg", "Head", "RearBg" }, KindFg = { "KokuFg", "Gold", "RearFg" }, KindLine = { "KokuLine", "HeadLine", "RearLine" };
+        public static Border KindPill(int kind) => kind >= 0 && kind < 3
+            ? Kit.Pill(District.KindName(kind), KindBg[kind], KindFg[kind], KindLine[kind])
+            : Kit.Pill(District.KindName(kind), "Bg3", "Dim", "BorderB");
+        public static Border ResPill(string res) => Kit.Pill(res, "ResBg", "ResFg", "ResLine");
+
+        /// <summary>
+        /// 标题行（各类型几格、特产）+ 每格一张卡片：格号、类型、上限 / 设施（建设中）/ 特产 / 相连。
+        /// 固定 10 列，卡片宽度不随格数变；鼠标停在一张上，它和相连的卡片描金边（对应游戏里悬停区块画的连线）。
+        /// </summary>
+        static UIElement DistrictStrip(List<District> ds)
+        {
+            var panel = new StackPanel();
+            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+            head.Children.Add(Kit.Txt($"城下区块　{ds.Count}", 14, "Gold", true));
+            var parts = new List<string>();
+            foreach (int k in new[] { District.Koku, District.Commerce, District.Barrack, District.Undeveloped })
+            { int n = ds.Count(x => x.Kind == k); if (n > 0) parts.Add($"{District.KindName(k)} {n}"); }
+            head.Children.Add(Kit.Txt("　·　" + string.Join("　", parts), 13, "Muted").Margin(0, 1, 0, 0));
+            var res = ds.Where(x => x.Resource.Length > 0).Select(x => x.Resource).ToList();
+            if (res.Count > 0)
+            {
+                head.Children.Add(Kit.Txt("　·　特产", 13, "Muted").Margin(0, 1, 6, 0));
+                foreach (var r in res.Distinct()) { var p = ResPill(r + (res.Count(x => x == r) > 1 ? " ×" + res.Count(x => x == r) : "")); p.Margin = new Thickness(0, 0, 4, 0); head.Children.Add(p); }
+            }
+            panel.Children.Add(head);
+
+            var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 10 };
+            var cards = new Dictionary<int, Border>();
+            foreach (var d in ds)
+            {
+                var top = new DockPanel { LastChildFill = false };
+                var num = Kit.Txt((d.Slot + 1).ToString(), 12, "Dim").Margin(0, 0, 6, 0);
+                num.VerticalAlignment = VerticalAlignment.Center;
+                top.Children.Add(num);
+                top.Children.Add(KindPill(d.Kind));
+                if (d.Cap > 0)
+                {
+                    var cap = Kit.Txt(d.Cap.ToString("N0"), 15, "Fg", true);
+                    DockPanel.SetDock(cap, Dock.Right); top.Children.Add(cap);
+                }
+                var st = new StackPanel();
+                st.Children.Add(top);
+                // 设施行：未开发的格本来就不能有设施，留空（类型胶囊已写「未开发」）
+                var fac = Kit.Txt(d.Facility.Length > 0 ? d.Facility : d.Kind == District.Undeveloped ? "" : "无设施", 13, d.Facility.Length > 0 ? "Fg" : "Dim", false, true).Margin(0, 6, 0, 0);
+                fac.MinHeight = 18;
+                fac.TextTrimming = TextTrimming.CharacterEllipsis;
+                st.Children.Add(fac);
+                var mid = new WrapPanel { Margin = new Thickness(0, 4, 0, 0), MinHeight = 20 };
+                if (d.Resource.Length > 0) mid.Children.Add(ResPill(d.Resource).Margin(0, 0, 4, 0));
+                if (d.Building.Length > 0) mid.Children.Add(Kit.Pill("建 " + d.Building, "DirtyBg", "DirtyFg", "DirtyLine"));
+                st.Children.Add(mid);
+                st.Children.Add(Kit.Txt(d.Links.Count == 0 ? "不连其它区块" : "相连 " + string.Join("·", d.Links.Select(j => j + 1)), 12, "Muted").Margin(0, 5, 0, 0));
+                var card = new Border
+                {
+                    Padding = new Thickness(10, 7, 10, 8), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 10, 0),
+                    Background = new SolidColorBrush(Color.FromArgb(0x38, 0, 0, 0)), BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1),
+                    Child = st, Tag = d,
+                    ToolTip = $"第 {d.Slot + 1} 格 · {d.KindText}" + (d.Cap > 0 ? $" 上限 {d.Cap:N0}" : "") + (d.Facility.Length > 0 ? $"\n设施：{d.Facility}" : "")
+                        + (d.Building.Length > 0 ? $"\n建设中：{d.Building}" : "") + (d.Resource.Length > 0 ? $"\n特产：{d.Resource}" : "")
+                        + "\n" + (d.Links.Count == 0 ? "不和其它区块相连" : "相连：第 " + string.Join("、", d.Links.Select(j => j + 1)) + " 格"),
+                };
+                System.Windows.Automation.AutomationProperties.SetName(card, $"区块 {d.Slot + 1}");
+                cards[d.Slot] = card;
+                grid.Children.Add(card);
+            }
+            foreach (var d in ds)
+            {
+                var me = cards[d.Slot];
+                var lit = new[] { me }.Concat(d.Links.Where(cards.ContainsKey).Select(j => cards[j])).ToList();
+                me.MouseEnter += (s, e) => { foreach (var b in lit) b.BorderBrush = Kit.B("Gold"); me.Background = Kit.B("Head"); };
+                me.MouseLeave += (s, e) => { foreach (var b in lit) b.BorderBrush = Kit.B("Line"); me.Background = new SolidColorBrush(Color.FromArgb(0x38, 0, 0, 0)); };
+            }
+            panel.Children.Add(grid);
+            return panel;
+        }
     }
 }

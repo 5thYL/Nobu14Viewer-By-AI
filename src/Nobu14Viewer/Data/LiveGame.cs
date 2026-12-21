@@ -270,6 +270,16 @@ namespace Nobu14Viewer.Data
         /// </summary>
         const int PartyOffTargetList = 0x0C, PartyOffOrigin = 0x18, TargetNodeOffCastle = 0x08;
         const int CastleStep = 0x2E4C, CastleCount = 601;
+        /// <summary>
+        /// 城下区块（区画）：嵌在城池记录 +0x211C 起，10 格、步长 0x14C，每格首 dword = DistrictVtRva。2026-12-21 和游戏「建設」画面逐格对过。
+        /// +0x04 → 本城池；+0x10 格号；+0x1A u8 已建设施、+0x1B u8 建设中设施（0xFF = 无）；
+        /// +0x124 / +0x126 / +0x128 u16 = 这格给的石高 / 商业 / 兵舍上限（只有一项非 0，三项全 0 = 未开发；各格合计 = 城池 +0xB0 / +0xAE / +0xB2）；
+        /// +0x134 u16 = 相连格位图（bit j = 和第 j 格相连，左右对称）；+0x136 u16 = 边界点数（0 = 这格不存在）；+0x13A u16 特产（0xFFFF = 无）。
+        /// 设施和特产都是「城郭」表（FacilityVtRva，步长 0x11C，75 条，名字在 +4）的序号：0–64 设施、65 整備中、66–74 特产。
+        /// 区块的当前值（游戏悬停显示的「商業 B 595/1032」的 595）不在记录里，应是显示时算的，没读。
+        /// </summary>
+        const long DistrictVtRva = 0xB45148, FacilityVtRva = 0xB4561C;
+        const int DistrictOff = 0x211C, DistrictStep = 0x14C, DistrictSlots = 10, FacilityStep = 0x11C, FacilityMax = 200;
         const long PolicyMgrAbs = 0x42B5E08, GDivNumAbs = 0xCACE84, GDivDenAbs = 0xCACE8C, GStandAbs = 0xCACFCC;
         // ---- 国人众 ----
         const int KStep = 0x324, KCount = 200, KOffHead = 0x200, KOffName = 0x2FC, KForceToTable = 0x576DC;
@@ -277,7 +287,7 @@ namespace Nobu14Viewer.Data
         const long CommandLabelRva = 0xC95DE8;
 
         readonly ProcessMemory _pm;
-        long _base, _start = -1, _forceTable = -1, _tacticTable = -1, _castleTable = -1, _kokujinTable = -1, _skillTable = -1, _growthTable = -1, _condTable = -1;
+        long _base, _start = -1, _forceTable = -1, _tacticTable = -1, _castleTable = -1, _kokujinTable = -1, _skillTable = -1, _growthTable = -1, _condTable = -1, _facTable = -1;
         GameTables _tables;
         readonly Dictionary<long, string> _castleName = new Dictionary<long, string>();
         /// <summary>首次定位各表花的时间（毫秒），供在线自测报告；沿用已定位的表时不再增加。</summary>
@@ -332,6 +342,7 @@ namespace Nobu14Viewer.Data
                 var rec = _pm.Read(_start, Step);
                 if (rec == null || rec.Length < Step || !StatsValid(rec) || !TextCodec.Decode(rec, 0x00, 11).StartsWith("蠣崎")) return false;
                 if (_castleTable >= 0 && _pm.U32(_castleTable) != (uint)(_base + CastleVtRva)) return false;
+                if (_facTable > 0 && _pm.U32(_facTable) != (uint)(_base + FacilityVtRva)) return false;
                 if (_forceTable >= 0 && _forceTable != 0 && _pm.U32(_forceTable) != (uint)(_base + ForceVtRva)) return false;
                 _castleName.Clear();
                 _taskLabel.Clear();
@@ -754,6 +765,56 @@ namespace Nobu14Viewer.Data
         }
 
         // ================= 城池 =================
+        /// <summary>城下区块：城池记录 d（地址 rec）里的 10 格区画，只留存在的格（有边界点）。</summary>
+        List<District> Districts(byte[] d, long rec, List<string> fac)
+        {
+            var outp = new List<District>();
+            uint vt = (uint)(_base + DistrictVtRva);
+            var masks = new Dictionary<int, int>();
+            for (int k = 0; k < DistrictSlots; k++)
+            {
+                int o = DistrictOff + k * DistrictStep;
+                if (d.Length < o + DistrictStep || U32(d, o) != vt || U32(d, o + 4) != (uint)rec || U16(d, o + 0x136) == 0) continue;
+                string Name(int id, int none) => id == none || fac == null || id >= fac.Count ? "" : fac[id];
+                var x = new District
+                {
+                    Slot = k,
+                    Facility = Name(d[o + 0x1A], 0xFF), Building = Name(d[o + 0x1B], 0xFF), Resource = Name(U16(d, o + 0x13A), 0xFFFF),
+                };
+                for (int t = 0; t < 3; t++)
+                {
+                    int cap = U16(d, o + 0x124 + t * 2);
+                    if (cap != 0) { x.Kind = t; x.Cap = cap; break; }
+                }
+                masks[k] = U16(d, o + 0x134);
+                outp.Add(x);
+            }
+            foreach (var x in outp)
+                for (int j = 0; j < DistrictSlots; j++)
+                    if ((masks[x.Slot] >> j & 1) != 0 && masks.ContainsKey(j)) x.Links.Add(j);
+            return outp;
+        }
+
+        /// <summary>
+        /// 「城郭」表（本城平丸…市、鍛造場…水源、鐵、海產…）全部名字：签名扫描定位表头（连续 ≥50 条、步长 0x11C），往后读到 vtable 不同为止。
+        /// 注意城池 +0xBC 的城郭设施（御殿、唐門…）是另一个类，不在这张表里。
+        /// </summary>
+        List<string> FacilityNames()
+        {
+            uint vt = (uint)(_base + FacilityVtRva);
+            if (_facTable < 0) _facTable = Timed("区块设施", () => _pm.FindRun(BitConverter.GetBytes(vt), 50, FacilityStep));
+            if (_facTable == 0) return null;
+            long head = _facTable;
+            var names = new List<string>();
+            for (int n = 0; n < FacilityMax; n++)
+            {
+                var r = _pm.Read(head + (long)n * FacilityStep, 0x40);
+                if (r == null || r.Length < 0x40 || U32(r, 0) != vt) break;
+                names.Add(TextCodec.Decode(r, 4, 56));
+            }
+            return names;
+        }
+
         public List<Castle> Castles()
         {
             var outp = new List<Castle>();
@@ -787,6 +848,7 @@ namespace Nobu14Viewer.Data
             long g2 = _pm.U32(Rel(GDivDenAbs)); if (g2 == 0) g2 = 6;
             long standk = _pm.U32(Rel(GStandAbs)); if (standk == 0) standk = 4;
             var polCache = new Dictionary<long, (int, int, int)>();
+            var facNames = FacilityNames();   // 区块的设施 / 特产序号查这里
 
             for (int i = 0; i < CastleCount; i++)
             {
@@ -851,6 +913,7 @@ namespace Nobu14Viewer.Data
                         Commercial = commercial, Koku = koku, Barrack = barrack, CommercialMax = cmax, KokuMax = kmax, BarrackMax = bmax,
                         MaxLevy = maxLevy, MaxStanding = maxStanding, LevyBase = levyBase, StandingBase = standingBase,
                         F8 = f8, F9 = f9, P11 = p11, P12 = p12, P45 = p45, PolicyModStand = pStand, FacilityDetail = detail,
+                        Districts = Districts(d, rec, facNames),
                     });
                 }
                 catch { }

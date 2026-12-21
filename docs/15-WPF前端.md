@@ -56,6 +56,9 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 - 详情页（武将 / 成长类型 / 专长 / 城池）：表格 `FitAll = true` 整表展开（关掉表内竖向滚动，按内容撑开），
   页面外面包 `PageKit.PageScroll` 整页滚动；滚轮在表格上也转给页面。换了实体回到顶部，同一实体刷新保持位置。
   宽度比高度珍贵：多张表上下排，不左右分栏。
+- 城池详情的「城下区块」（`CastleDetailPage.DistrictStrip`）：固定 10 列 `UniformGrid`，卡片宽度不随格数变（1580 宽时每张约 144）；
+  类型胶囊配色 石高 `KokuBg/KokuFg`（绿）、商业 `Head/Gold`、兵舍 `RearBg/RearFg`、未开发灰，特产胶囊 `ResBg/ResFg`（紫），建设中用 `Dirty*`（橙）；
+  悬停一张卡 = 它和 `District.Links` 里的卡描金边（MouseEnter / Leave），测试从 `DistrictView` 找 `Tag is District` 的 Border。
 - 工作页（培养 / 配队 / 部署 / 调度）不整页滚动，高度留给表格：区块标题、概况、操作提示尽量压在一行
   （概况放不下时末尾省略，悬停看全文），不为一句说明单占一行。
 - 两张表对齐成一张（配队页）：下表 `Follow(上表)` 共享排序栈、筛选和列宽，自己 `HeaderHidden`；

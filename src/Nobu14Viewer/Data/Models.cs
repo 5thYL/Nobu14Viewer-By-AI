@@ -58,11 +58,32 @@ namespace Nobu14Viewer.Data
         public long MaxLevy, MaxStanding, LevyBase, StandingBase;
         public int F8, F9, P11, P12, P45, PolicyModStand;
         public List<(string name, int v8, int v9)> FacilityDetail = new List<(string, int, int)>();
+        /// <summary>城下区块（游戏「建設」画面里城周围的地块，每城最多 10 格），按格号排。</summary>
+        public List<District> Districts = new List<District>();
 
         // 刷新后绑定
         public List<int> Officers = new List<int>();
         public int NOfficers;
         public long Troops => MaxLevy + MaxStanding;
+    }
+
+    /// <summary>城下区块：类型和上限、设施、特产、相连的区块。全部从内存读（城池记录里的 10 格区画）。</summary>
+    public sealed class District
+    {
+        public const int Koku = 0, Commerce = 1, Barrack = 2, Undeveloped = -1;
+        /// <summary>格号（0–9）；界面上显示成 1–10。</summary>
+        public int Slot;
+        /// <summary>Koku / Commerce / Barrack；三项上限都是 0 = Undeveloped（还没开发，游戏里是灰色地块）。</summary>
+        public int Kind = Undeveloped;
+        /// <summary>这一格给城池加的上限（石高 / 商业 / 兵舍其中之一）；各格合计 = 城池对应的上限。</summary>
+        public int Cap;
+        /// <summary>已建设施、正在建的设施、特产（游戏原文）；没有 = ""。</summary>
+        public string Facility = "", Building = "", Resource = "";
+        /// <summary>相连的区块格号（游戏里悬停区块时画的连线）。</summary>
+        public List<int> Links = new List<int>();
+
+        public string KindText => KindName(Kind);
+        public static string KindName(int k) => k == Koku ? "石高" : k == Commerce ? "商业" : k == Barrack ? "兵舍" : "未开发";
     }
 
     public sealed class Skill

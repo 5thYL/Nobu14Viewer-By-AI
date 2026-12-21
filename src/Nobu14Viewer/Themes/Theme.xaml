@@ -34,6 +34,14 @@
     <SolidColorBrush x:Key="DirtyBg" Color="#3A2A1A"/>
     <SolidColorBrush x:Key="DirtyFg" Color="#F0B46A"/>
     <SolidColorBrush x:Key="DirtyLine" Color="#5D4123"/>
+    <!-- 城下区块：类型胶囊（石高绿、商业金、兵舍蓝、未开发灰）和特产胶囊（紫） -->
+    <SolidColorBrush x:Key="KokuBg" Color="#22301F"/>
+    <SolidColorBrush x:Key="KokuFg" Color="#A3C98A"/>
+    <SolidColorBrush x:Key="KokuLine" Color="#33472D"/>
+    <SolidColorBrush x:Key="RearLine" Color="#2F4150"/>
+    <SolidColorBrush x:Key="ResBg" Color="#2E2438"/>
+    <SolidColorBrush x:Key="ResFg" Color="#CDB0E4"/>
+    <SolidColorBrush x:Key="ResLine" Color="#45355A"/>
     <LinearGradientBrush x:Key="HeroBg" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#24201A" Offset="0"/>
         <GradientStop Color="#1E1E24" Offset="0.6"/>
