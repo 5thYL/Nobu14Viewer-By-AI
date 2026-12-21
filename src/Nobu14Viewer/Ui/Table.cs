@@ -19,7 +19,7 @@ namespace Nobu14Viewer.Ui
     /// <summary>Squad = 配队名，颜色看 Row.K（current 金 / bench 蓝 / target 灰）。</summary>
     /// <summary>Trainee = 武将名 + 下面一条培养进度细条（看 Row.Prog / ProgTip）。</summary>
     /// <summary>Pick = 一个文字按钮（文字 = 单元格，亮 = Row.Role "pick-on"，悬停 = Row.ProgTip），点 → PickClicked。</summary>
-    public enum CellKind { Text, Name, Stat, Mark, Role, Action, Cond, Num, Muted, Status, Rank, Need, Lineup, Squad, Trainee, Pick }
+    public enum CellKind { Text, Name, Stat, Mark, Role, Action, Cond, Num, Muted, Status, Rank, Need, Lineup, Squad, Trainee, Pick, Plan }
 
     /// <summary>列定义。</summary>
     public sealed class Col
@@ -33,6 +33,8 @@ namespace Nobu14Viewer.Ui
         public bool Numeric;
         /// <summary>占满剩余宽度（说明类长文字列）。Width 作为最小宽度。</summary>
         public bool Fill;
+        /// <summary>格子内容再往右缩进多少（第一列给行首色条 Row.Stripe 让位用）。</summary>
+        public double Indent;
         /// <summary>表头悬停时在标题下多说一句（单字表头用来解释含义），可为 null。</summary>
         public string Tip;
         /// <summary>自定义排序键（返回 long 或 string）。</summary>
@@ -49,7 +51,8 @@ namespace Nobu14Viewer.Ui
         public string[] T { get; set; }
         /// <summary>四维格的成长小字（与 T 对齐，可为 null）。</summary>
         public string[] G { get; set; }
-        /// <summary>每格的配色类别（与 T 对齐，可为 null）：CellKind.Squad 用它区分 当前 / 候补 / 目标；CellKind.Text 填 bad = 这格画成红色胶囊（平时是普通文字，只有要处理时才醒目）。</summary>
+        /// <summary>每格的配色类别（与 T 对齐，可为 null）：CellKind.Squad 用它区分 当前 / 候补 / 目标；CellKind.Text 填 bad = 这格画成红色胶囊（平时是普通文字，只有要处理时才醒目）；
+        /// CellKind.Plan 填要标红的段号（「1队 2散」按空格分段，每段一个胶囊：平常灰、标了的红；"0" / "1" / "01"）。</summary>
         public string[] K { get; set; }
         /// <summary>CellKind.Need 每格的进度 0..1（与 T 对齐，可为 null；有值时优先于从整数文字算出的比例）。</summary>
         public double[] Frac { get; set; }
@@ -61,6 +64,8 @@ namespace Nobu14Viewer.Ui
         public object Tag;
         public string Section { get; set; }
         public bool IsSection => Section != null;
+        /// <summary>行首 3px 状态色条：bad = 红（有要处理的），ok = 绿（全部到位），null = 不画（部署页城池表）。</summary>
+        public string Stripe { get; set; }
         public bool HasMark { get; set; }
         public string AutomationName => IsSection ? Section : (T != null && T.Length > 0 ? T[0] : "");
 
@@ -80,7 +85,7 @@ namespace Nobu14Viewer.Ui
         public Row Copy() { var r = new Row(); r.Fill(this); return r; }
         void Fill(Row o)
         {
-            Id = o.Id; T = o.T; G = o.G; K = o.K; Frac = o.Frac; Prog = o.Prog; ProgParts = o.ProgParts; ProgTip = o.ProgTip; Tag = o.Tag; Section = o.Section; HasMark = o.HasMark;
+            Id = o.Id; T = o.T; G = o.G; K = o.K; Frac = o.Frac; Prog = o.Prog; ProgParts = o.ProgParts; ProgTip = o.ProgTip; Tag = o.Tag; Section = o.Section; HasMark = o.HasMark; Stripe = o.Stripe;
             _marked = o._marked; _role = o._role; _style = o._style;
         }
 
@@ -98,7 +103,7 @@ namespace Nobu14Viewer.Ui
 
         /// <summary>显示内容完全相同（同 Id、同一个 Tag 对象、各格文字与样式一致）：重填表格时可以沿用旧行，不重建它的格子。</summary>
         public bool SameAs(Row o) =>
-            o != null && Id == o.Id && ReferenceEquals(Tag, o.Tag) && Section == o.Section && HasMark == o.HasMark && Marked == o.Marked
+            o != null && Id == o.Id && ReferenceEquals(Tag, o.Tag) && Section == o.Section && HasMark == o.HasMark && Marked == o.Marked && Stripe == o.Stripe
             && Role == o.Role && Style == o.Style && Prog.Equals(o.Prog) && SameFrac(ProgParts, o.ProgParts) && ProgTip == o.ProgTip
             && Same(T, o.T) && Same(G, o.G) && Same(K, o.K) && SameFrac(Frac, o.Frac);
 
@@ -967,6 +972,11 @@ namespace Nobu14Viewer.Ui
         /// <summary>「要处理」那档（红）的胶囊配色，给不是状态文字、但要标红的格子用（Row.K = bad）。</summary>
         public static Brush BadBg => Bg[2];
         public static Brush BadFg => Fg[2];
+        /// <summary>灰档（平常、不用处理）的胶囊配色。</summary>
+        public static Brush PlainBg => Bg[5];
+        public static Brush PlainFg => Fg[5];
+        /// <summary>行首状态色条（Row.Stripe）：bad = 红，ok = 绿，比胶囊字色深一档，细条上才看得清。</summary>
+        public static readonly Brush StripeBad = F(0xD0, 0x6A, 0x5C), StripeOk = F(0x7F, 0xB0, 0x6A);
         public static int Tone(string s)
         {
             s = s ?? "";

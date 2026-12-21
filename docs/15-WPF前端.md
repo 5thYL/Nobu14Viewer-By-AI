@@ -64,8 +64,10 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 - 部署规则（Core/Plan.cs）：实际部署 = 已部署配队的当前 + 候补（`Squad.Deployed()`）+ 散将；目标阵容只是规划，不进对账。
   校验在 `Store.CheckJoin` / `CheckLoose`（UI 拦截）和 `Reconcile` 第 2 步（旧数据违规显示为冲突）。对账按目的地（`DestOf`，命令「去 X」）优先。
 - 状态尽量用颜色 / 样式表达，不另加列：已标记列表里整行变暗 = 已占用（dim，沉底；配队页按「加入到」看 `Store.TeamStrike`，部署页看 `Store.InAnyPlan`），绿色 = 培养目标已练成，两者可叠加（dim-done）；
-  配队名颜色（CellKind.Squad，看 Row.K）：金 = 当前，蓝 = 候补，灰 = 目标；普通文字格 Row.K = bad 时画成红胶囊（部署页城池表的队 / 散：平时是数字，有人没就位才标红，红色只留给要处理的）；
-  单字表头用 `Col.Tip` 在悬停提示里解释含义；配队页行内「当前 / 目标 / 候补」是 CellKind.Lineup（Row.Role = lu-c / lu-t / lu-ct / lu-b）。
+  配队名颜色（CellKind.Squad，看 Row.K）：金 = 当前，蓝 = 候补，灰 = 目标；普通文字格 Row.K = bad 时画成红胶囊；
+  `Row.Stripe`（bad / ok）在行首画 3px 状态色条（画在第一列左边距里，该列设 `Col.Indent` 让出位置，不占列宽），`CellKind.Plan` 把「1队 2散」每段画成小胶囊、K 里列出的段号标红——部署页城池表用这两样：
+  总宽 294 不变，按前线 / 未标 / 后方分段（段内随表头排序），顶上三个筛选按钮代替原来的摘要文字；
+  表头含义不明显时用 `Col.Tip` 在悬停提示里解释；配队页行内「当前 / 目标 / 候补」是 CellKind.Lineup（Row.Role = lu-c / lu-t / lu-ct / lu-b）。
 - 滚动条一律叠在内容上（不占行 / 列），悬停变宽也不挤压内容。
 - 配队页上表按内容定高（`TeamPage.FitLineups`，最多占右边约一半）：先按 32 px 一行估，排版后若还能滚（`ScrollableHeight`，按像素）就补高，
   撑到上限之前不出竖向滚动条。目标里已在当前的人并进当前段，当前段标题写「已合并目标 N 人」，目标全在当前时不出目标段。

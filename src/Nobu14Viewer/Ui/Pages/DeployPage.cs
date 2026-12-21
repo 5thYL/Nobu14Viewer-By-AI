@@ -10,7 +10,7 @@ using Nobu14Viewer.Data;
 namespace Nobu14Viewer.Ui.Pages
 {
     // ============================== 部署 ==============================
-    /// <summary>部署页：左 城池（队/散按偏差标红）· 中 配队 + 已标记（加入来源）· 右 这座城的计划对照游戏实际。</summary>
+    /// <summary>部署页：左 城池（按前线 / 未标 / 后方分段，行首色条看偏差，可筛 有计划 / 有偏差）· 中 配队 + 已标记（加入来源）· 右 这座城的计划对照游戏实际。</summary>
     public sealed class DeployPage : PageBase
     {
         readonly Grid _root = Kit.Cols(Kit.Px(Left), Kit.Px(12), Kit.Px(Mid), Kit.Px(12), Kit.Star);
@@ -18,7 +18,12 @@ namespace Nobu14Viewer.Ui.Pages
         const double Left = 300, Mid = 180;
         public readonly Table CastleTable;
         readonly Table _src, _plan;
-        readonly TextBlock _castleCount = Kit.Txt("", 13, "Gold"), _roleCount = Kit.Txt("", 12, "Muted"), _srcCount = Kit.Txt("", 13, "Gold");
+        readonly TextBlock _srcCount = Kit.Txt("", 13, "Gold");
+        /// <summary>城池表筛选：all 全部 / plan 有计划 / issue 有偏差。只在内存里，不存盘。</summary>
+        string _filter = "all";
+        readonly Button _fAll, _fPlan, _fIssue;
+        /// <summary>折叠了的分段（front / none / rear）。</summary>
+        readonly HashSet<string> _collapsed = new HashSet<string>();
         readonly TextBlock _title = Kit.Txt("", 19, "Gold", true, true), _summary = Kit.Txt("", 13, "Muted");
         readonly Border _role = Kit.Pill(""), _dirty = Kit.DirtyPill();
         /// <summary>拖动换城时右侧每帧刷新一次（按最新的城），见 PageKit.FrameRefresh。</summary>
@@ -31,16 +36,20 @@ namespace Nobu14Viewer.Ui.Pages
         {
             // ---- 左：城池 ----
             var left = Kit.Rows(Kit.Auto, Kit.Star);
-            left.Children.Add(PlanKit.Head(Kit.Row(8, Kit.H3("城池"), _castleCount, _roleCount), null).At(0));
+            // 原来那行摘要（几座有偏差）变成三个筛选按钮，不多占一行
+            _fAll = PlanKit.Small("全部", () => SetFilter("all"), "列出全部城池");
+            _fPlan = PlanKit.Small("有计划", () => SetFilter("plan"), "只看部署了配队或散将的城");
+            _fIssue = PlanKit.Small("有偏差", () => SetFilter("issue"), "只看有人没就位（需调动 / 失踪 / 冲突）的城");
+            left.Children.Add(PlanKit.Head(Kit.H3("城池"), Kit.Row(4, _fAll, _fPlan, _fIssue)).At(0));
+            // 总宽 294 不变：色条画在城池列的左边距里，不占宽；原来的 队 / 散 两列合成一列「计划」（两个小胶囊要 ~68px），余下给城名
             CastleTable = new Table(new List<Col>
             {
-                new Col("name", "城池", 90, CellKind.Name, TextAlignment.Left) { Fill = true },
+                new Col("name", "城池", 102, CellKind.Name, TextAlignment.Left) { Fill = true, Indent = 6, Tip = "行首色条：红 = 有人没就位，绿 = 全部就位，没有 = 没做计划" },
                 new Col("pop", "人口", 60, CellKind.Text) { Numeric = true },
                 new Col("troops", "兵力", 52, CellKind.Text) { Numeric = true },
-                new Col("teams", "队", 46) { Numeric = true, Tip = "计划部署到这座城的配队数（红 = 其中有人没就位）" },
-                new Col("loose", "散", 46) { Numeric = true, Tip = "计划放在这座城的散将数（红 = 其中有人没就位）" },
+                new Col("plan", "计划", 80, CellKind.Plan) { Tip = "部署到这座城的配队数 / 散将数（哪组有人没就位，那组标红）", SortKey = PlanSortKey },
             }) { DragSelect = true, EmptyText = "当前势力没有城池" };
-            CastleTable.GroupKey = r => St.RoleOf(r.Tag as Castle) == "front" ? 0 : St.RoleOf(r.Tag as Castle) == "rear" ? 2 : 1;
+            CastleTable.SectionClicked += r => ToggleSection(r.Id);
             _frame = new PageKit.FrameRefresh(RefreshRight);
             CastleTable.SelectionChanged += r =>
             {
@@ -123,6 +132,26 @@ namespace Nobu14Viewer.Ui.Pages
 
         public override void Render(PageState s) => RefreshCastles();
 
+        public const string SecFront = "sec:front", SecNone = "sec:none", SecRear = "sec:rear";
+
+        /// <summary>计划列排序：先按配队数、再按散将数（「1队 2散」）。</summary>
+        static object PlanSortKey(string s)
+        {
+            long q = 0, l = 0;
+            foreach (var part in (s ?? "").Split(' '))
+            {
+                if (part.EndsWith("队") && long.TryParse(part.TrimEnd('队'), out var n)) q = n;
+                else if (part.EndsWith("散") && long.TryParse(part.TrimEnd('散'), out var m)) l = m;
+            }
+            return q * 1000 + l;
+        }
+
+        /// <summary>城池表筛选：all / plan / issue（顶上三个按钮）。</summary>
+        public void SetFilter(string f) { _filter = f; RefreshCastles(); }
+
+        /// <summary>折叠 / 展开一个分段（点段标题）。</summary>
+        public void ToggleSection(string id) { if (!_collapsed.Remove(id)) _collapsed.Add(id); RefreshCastles(); }
+
         public void RefreshCastles()
         {
             _r = St.Reconcile();
@@ -147,31 +176,44 @@ namespace Nobu14Viewer.Ui.Pages
                     if (_r.Planned.TryGetValue(idx, out var it) && it.IsIssue) return true;
                 return false;
             }
-            CastleTable.SetRows(list.Select(c =>
+            int nPlan = list.Count(c => St.Plan.TryGetValue(c.Idx, out var p0) && !p0.IsEmpty);
+            int nIssue = list.Count(c => _r.CastleIssues.ContainsKey(c.Idx));
+            _fAll.Content = "全部 " + list.Count; _fPlan.Content = "有计划 " + nPlan; _fIssue.Content = "有偏差 " + nIssue;
+            PlanKit.Look(_fAll, _filter == "all"); PlanKit.Look(_fPlan, _filter == "plan"); PlanKit.Look(_fIssue, _filter == "issue");
+
+            Row CastleRow(Castle c)
             {
                 St.Plan.TryGetValue(c.Idx, out var p);
                 int teams = p?.Squads.Count ?? 0, loose = p?.Loose.Count ?? 0;
-                bool teamBad = TeamHasIssue(p), looseBad = LooseHasIssue(p);
-                var row = new Row
+                var parts = new List<string>(); var bad = "";
+                if (teams > 0) { if (TeamHasIssue(p)) bad += parts.Count; parts.Add(teams + "队"); }
+                if (loose > 0) { if (LooseHasIssue(p)) bad += parts.Count; parts.Add(loose + "散"); }
+                return new Row
                 {
                     Id = c.Id, Tag = c, Style = St.RoleOf(c),
-                    T = new[] { c.Name, c.Population.ToString(), c.Troops.ToString(),
-                        teams > 0 ? teams.ToString() : "", loose > 0 ? loose.ToString() : "" },
+                    Stripe = parts.Count == 0 ? null : _r.CastleIssues.ContainsKey(c.Idx) ? "bad" : "ok",
+                    T = new[] { c.Name, c.Population.ToString(), c.Troops.ToString(), string.Join(" ", parts) },
+                    K = bad == "" ? null : new[] { null, null, null, bad },
                 };
-                if (teamBad || looseBad)
-                {
-                    row.K = new string[5];
-                    if (teamBad) row.K[3] = "bad";
-                    if (looseBad) row.K[4] = "bad";
-                }
-                return row;
-            }));
-            var shown = CastleTable.Shown;
+            }
+            bool Pass(Castle c) => _filter == "plan" ? St.Plan.TryGetValue(c.Idx, out var p1) && !p1.IsEmpty
+                                 : _filter == "issue" ? _r.CastleIssues.ContainsKey(c.Idx) : true;
+            // 按 前线 / 未标 / 后方 分段（段内顺序随表头排序），段标题带城数和偏差数，点标题折叠；筛选后没城的段不出
+            var rows = new List<Row>();
+            foreach (var (role, sec) in new[] { ("front", SecFront), ((string)null, SecNone), ("rear", SecRear) })
+            {
+                var cs = list.Where(c => St.RoleOf(c) == role && Pass(c)).ToList();
+                if (cs.Count == 0) continue;
+                int bad = cs.Count(c => _r.CastleIssues.ContainsKey(c.Idx));
+                bool shut = _collapsed.Contains(sec);
+                rows.Add(Row.Sec(sec, (shut ? "▸ " : "▾ ") + Store.RoleText(role) + "　" + cs.Count + (bad > 0 ? "　·　偏差 " + bad : "")));
+                if (!shut) rows.AddRange(cs.Select(CastleRow));
+            }
+            CastleTable.EmptyText = list.Count == 0 ? "当前势力没有城池" : _filter == "issue" ? "没有偏差：计划里的人都已就位" : "还没有做过计划的城";
+            CastleTable.SetRows(rows);
+            var shown = CastleTable.Shown.Where(r => !r.IsSection).ToList();
             if (!shown.Any(r => ((Castle)r.Tag).Idx == _active)) _active = shown.Count > 0 ? ((Castle)shown[0].Tag).Idx : (int?)null;
             if (Active != null) CastleTable.Select(Active.Id);
-            _castleCount.Text = list.Count + " 座";
-            int issues = list.Count(c => _r.CastleIssues.ContainsKey(c.Idx));
-            _roleCount.Text = $"前线 {list.Count(c => St.RoleOf(c) == "front")} · 后方 {list.Count(c => St.RoleOf(c) == "rear")}" + (issues > 0 ? $" · {issues} 座有偏差" : "");
             RefreshRight();
         }
 

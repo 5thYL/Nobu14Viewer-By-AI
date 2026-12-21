@@ -199,8 +199,11 @@ namespace Nobu14Viewer
                 st.SetRole(c, "front"); w.RolesChanged(); await Idle();
                 Check("城池：前线与后方互斥", st.FrontIds.Contains(c.Idx) && !st.RearIds.Contains(c.Idx));
                 var dep = ((DeployPage)w.Page("deploy")).CastleTable;
-                var ranks = dep.Shown.Select(r => st.RoleOf((Castle)r.Tag) == "front" ? 0 : st.RoleOf((Castle)r.Tag) == "rear" ? 2 : 1).ToList();
-                Check("部署：城池按 前线 → 未标 → 后方 分组", Pairs(ranks).All(p => p.a <= p.b));
+                var ranks = dep.Shown.Where(r => !r.IsSection).Select(r => st.RoleOf((Castle)r.Tag) == "front" ? 0 : st.RoleOf((Castle)r.Tag) == "rear" ? 2 : 1).ToList();
+                var secs = dep.Shown.Where(r => r.IsSection).Select(r => r.Id).ToList();
+                Check("部署：城池按 前线 → 未标 → 后方 分段（有城的段才有标题）", Pairs(ranks).All(p => p.a <= p.b)
+                    && secs.SequenceEqual(new[] { (0, DeployPage.SecFront), (1, DeployPage.SecNone), (2, DeployPage.SecRear) }.Where(x => ranks.Contains(x.Item1)).Select(x => x.Item2)),
+                    string.Join(" ", secs));
                 st.SetRole(c, role0); w.RolesChanged(); await Idle();
                 Check("城池：恢复原角色后文件与原来逐字节一致", Disk() == original);
 
@@ -210,8 +213,8 @@ namespace Nobu14Viewer
 
                 // ---------- 部署 + 对账 ----------
                 w.OnTab("deploy"); await Idle();
-                Check("部署页：城池表列为 城池/人口/兵力/队/散，合计 300px 内",
-                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/人口/兵力/队/散" && dep.Cols.Sum(c => c.Width) <= 300,
+                Check("部署页：城池表列为 城池/人口/兵力/计划，总宽不超过 294（不比原来宽）",
+                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/人口/兵力/计划" && dep.Cols.Sum(c => c.Width) <= 294,
                     string.Join("/", dep.Cols.Select(c => c.Title)) + " = " + dep.Cols.Sum(c => c.Width));
                 Check("部署页：城池表没有横向滚动", dep.Scroller != null && dep.Scroller.ScrollableWidth <= 0.5,
                     dep.Scroller == null ? "no scroller" : "scrollableWidth=" + dep.Scroller.ScrollableWidth);
@@ -289,17 +292,31 @@ namespace Nobu14Viewer
                 rec = st.Reconcile();
                 Check("对账：城的偏差计数 = 需调动 + 失踪（计划外不算）", rec.CastleIssues[home.Idx] == 2 && rec.Issues == rec.Items.Count(i => i.Kind == ReconKind.Off || i.Kind == ReconKind.Missing || i.Kind == ReconKind.Conflict));
                 {
-                    // 城池表 队 / 散：平时是普通数字，只有这组里有人没就位时才是红胶囊（K = bad）
+                    // 城池表「计划」= 「n队 m散」，哪组有人没就位那段标红；行首色条 红 = 有偏差，绿 = 全部就位，没计划不画
                     var dpg = (DeployPage)w.Page("deploy");
-                    dpg.RefreshCastles(); await Idle();
-                    var hr = dep.Rows.FirstOrDefault(r => ((Castle)r.Tag).Idx == home.Idx);
-                    bool kOk = dep.Rows.All(r => r.K == null || ((r.K[3] == null || r.K[3] == "bad") && (r.K[4] == null || r.K[4] == "bad")
-                                                                 && (r.K[3] == null || r.T[3] != "") && (r.K[4] == null || r.T[4] != "")));
-                    // 本城此时：配队整队就位（队不红），散将里有调错城的和别家的人（散红）
-                    Check("部署页：城池表 队 / 散 是普通数字，组里有人没就位时只标那一格", kOk && dep.Cols[3].Kind == CellKind.Text
-                        && hr != null && hr.T[3] == st.Plan[home.Idx].Squads.Count.ToString() && hr.T[4] == st.Plan[home.Idx].Loose.Count.ToString()
-                        && hr.K != null && hr.K[3] == null && hr.K[4] == "bad",
-                        hr == null ? "本城不在表里" : $"{hr.T[0]} 队={hr.T[3]}/{hr.K?[3]} 散={hr.T[4]}/{hr.K?[4]}");
+                    dpg.SetFilter("all"); await Idle();
+                    Row HomeRow() => dep.Rows.FirstOrDefault(r => !r.IsSection && ((Castle)r.Tag).Idx == home.Idx);
+                    var hr = HomeRow();
+                    var hp = st.Plan[home.Idx];
+                    // 本城此时：配队整队就位（「队」不红），散将里有调错城的和别家的人（「散」那段红，段号 1）
+                    Check("部署页：城池表「计划」写 n队 m散，只标红有人没就位的那组；行首色条按偏差",
+                        hr != null && hr.T[3] == hp.Squads.Count + "队 " + hp.Loose.Count + "散" && hr.K != null && hr.K[3] == "1" && hr.Stripe == "bad"
+                        && dep.Rows.Where(r => !r.IsSection).All(r => (r.T[3] == "") == (r.Stripe == null)
+                                                                       && (r.Stripe == "bad") == rec.CastleIssues.ContainsKey(((Castle)r.Tag).Idx)),
+                        hr == null ? "本城不在表里" : $"{hr.T[0]} 计划={hr.T[3]} K={hr.K?[3]} 条={hr.Stripe}");
+                    dpg.SetFilter("issue"); await Idle();
+                    var issueRows = dep.Rows.Where(r => !r.IsSection).ToList();
+                    bool issueOk = issueRows.Count == rec.CastleIssues.Keys.Count(k => issueRows.Any(r => ((Castle)r.Tag).Idx == k)) && issueRows.All(r => r.Stripe == "bad") && HomeRow() != null;
+                    dpg.SetFilter("plan"); await Idle();
+                    bool planOk = dep.Rows.Where(r => !r.IsSection).All(r => r.T[3] != "") && HomeRow() != null;
+                    var homeSec = st.RoleOf(home) == "front" ? DeployPage.SecFront : st.RoleOf(home) == "rear" ? DeployPage.SecRear : DeployPage.SecNone;
+                    dpg.ToggleSection(homeSec); await Idle();
+                    bool shut = HomeRow() == null && dep.Rows.Any(r => r.IsSection && r.Id == homeSec && r.Section.StartsWith("▸"));
+                    dpg.ToggleSection(homeSec); await Idle();
+                    bool reopen = HomeRow() != null;
+                    dpg.SetFilter("all"); await Idle();
+                    Check("部署页：城池表筛选 有偏差 / 有计划，点段标题折叠 / 展开", issueOk && planOk && shut && reopen,
+                        $"偏差 {issueRows.Count} 座 · 有计划 {planOk} · 折叠 {shut} · 展开 {reopen}");
                 }
 
                 st.PlaceSquad(sq, other.Idx);

@@ -219,7 +219,7 @@ namespace Nobu14Viewer.Ui
         {
             switch (_kind)
             {
-                case CellKind.Muted: case CellKind.Cond: case CellKind.Squad: case CellKind.Status: case CellKind.Need: return Ui;
+                case CellKind.Muted: case CellKind.Cond: case CellKind.Squad: case CellKind.Status: case CellKind.Need: case CellKind.Plan: return Ui;
                 default: return (FontFamily)GetValue(FontFamilyProperty);
             }
         }
@@ -229,6 +229,7 @@ namespace Nobu14Viewer.Ui
             {
                 case CellKind.Muted: case CellKind.Cond: case CellKind.Squad: return 13.5;
                 case CellKind.Status: case CellKind.Need: return 13;
+                case CellKind.Plan: return 12;
                 default: return (double)GetValue(FontSizeProperty);
             }
         }
@@ -245,17 +246,20 @@ namespace Nobu14Viewer.Ui
             for (int i = 0; i < cols.Count; i++)
             {
                 double cw = ColW(cols[i]);
-                double W = cw - 2 * CellPad;
+                double ind = cols[i].Header is HeaderVm hv ? hv.Col.Indent : 0;
+                double W = cw - 2 * CellPad - ind;
                 if (W > 0)
                 {
                     Use(cols[i]);
                     _cellCol = i;
-                    dc.PushTransform(Shift(Px(x + CellPad), 0));
+                    dc.PushTransform(Shift(Px(x + CellPad + ind), 0));
                     DrawCell(dc, _row, W, H);
                     dc.Pop();
                 }
                 x += cw;
             }
+            if (_row.Stripe != null)   // 行首状态色条：画在第一列的左边距里，不占列宽
+                dc.DrawRoundedRectangle(_row.Stripe == "bad" ? StatusConv.StripeBad : StatusConv.StripeOk, null, new Rect(3, 1, 3, Math.Max(0, H - 2)), 1.5, 1.5);
         }
 
         int _cellCol;   // 正在画的那一格是第几列（按钮悬停高亮用）
@@ -345,6 +349,31 @@ namespace Nobu14Viewer.Ui
                 {
                     if (string.IsNullOrEmpty(s)) return;
                     Pill(dc, s, Conv(StatusFg, s), Conv(StatusBg, s), W, H);
+                    return;
+                }
+                case CellKind.Plan:
+                {
+                    // 「1队 2散」按空格分段，每段一个小胶囊：平常灰，K 里列出的段号红（哪组有人没就位），整体居中
+                    if (string.IsNullOrEmpty(s)) return;
+                    string bad = r.K != null && _index < r.K.Length ? r.K[_index] ?? "" : "";
+                    var parts = s.Split(' ');
+                    var ts = new Txt[parts.Length];
+                    const double pad = 4, gap = 3;
+                    double total = 0;
+                    for (int k = 0; k < parts.Length; k++)
+                    {
+                        ts[k] = Text(parts[k], Ui, 12, FontWeights.Normal, bad.Contains(k.ToString()) ? StatusConv.BadFg : StatusConv.PlainFg);
+                        total += Math.Ceiling(ts[k].Width) + 2 * pad + (k > 0 ? gap : 0);
+                    }
+                    double px = Px(Math.Max(0, (W - total) / 2));
+                    for (int k = 0; k < ts.Length; k++)
+                    {
+                        double bw = Math.Ceiling(ts[k].Width) + 2 * pad, bh = ts[k].Height + 3;
+                        var box = new Rect(px, Px((H - bh) / 2), bw, bh);
+                        dc.DrawRoundedRectangle(bad.Contains(k.ToString()) ? StatusConv.BadBg : StatusConv.PlainBg, null, box, 5, 5);
+                        Draw(dc, ts[k], box.X + pad, box.Y + 1);
+                        px += bw + gap;
+                    }
                     return;
                 }
                 case CellKind.Action:
