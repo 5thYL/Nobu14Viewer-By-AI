@@ -14,7 +14,7 @@ using System.Collections;
 
 namespace Nobu14Viewer
 {
-    /// <summary>--selftest：开发用逻辑自检（存档格式 / 排序 / 筛选 / 标记 / 导航 / 城池角色 / 配队迁移 / 部署对账 / 保存 / 成长经验与条件码 / 培养目标 / 拼音）。
+    /// <summary>--selftest：开发用逻辑自检（存档格式 / 排序 / 筛选 / 标记 / 导航 / 城池角色 / 配队 / 部署对账 / 保存 / 成长经验与条件码 / 培养目标 / 拼音）。
     /// 必须配合 --userdata 副本运行：会改写并恢复存档里的标记、配队等字段。</summary>
     static class SelfTest
     {
@@ -436,6 +436,20 @@ namespace Nobu14Viewer
                     var res = dlg.ShowDialog();
                     w.RemoveHandler(System.Windows.Input.Mouse.MouseDownEvent, probe);
                     Check("弹窗：点主窗口 = 取消并关闭（点击不落到主窗口）", res == false && !dlg.IsVisible && !reached);
+                }
+
+                // ---------- 自造字：名字里不能出现标准 Big5 解码出的制表符（应按 koei_chars.json 换成自造字） ----------
+                {
+                    var big5 = Encoding.GetEncoding(950);
+                    var glyphs = new HashSet<char>();
+                    if (StaticData.LoadResource("koei_chars.json") is JObj kc && kc.Obj("chars") is JObj chars)
+                        foreach (var k in chars.Keys)
+                            glyphs.UnionWith(big5.GetString(new[] { Convert.ToByte(k.Substring(0, 2), 16), Convert.ToByte(k.Substring(2, 2), 16) }));
+                    var texts = st.S.GrowthTypes.Select(g => g.Name).Concat(st.S.Skills.Select(k => k.Name + k.Desc)).Concat(st.S.TacticById.Values)
+                        .Concat(st.Offs.Select(x => x.Name)).Concat(st.Castles.Select(c => c.Name)).Concat(st.ForceNames.Values);
+                    var bad = texts.Where(t => t != null && t.Any(glyphs.Contains)).Distinct().ToList();
+                    Check("自造字：成长类型 / 专长 / 战法 / 武将 / 城池 / 势力名字里没有制表符乱码", glyphs.Count == 15 && bad.Count == 0, string.Join("、", bad.Take(5)));
+                    Check("自造字：北条氏康型 / 高坂昌信型 / 榊原康政型", st.S.GrowthName(39) == "北条氏康型" && st.S.GrowthName(53) == "高坂昌信型" && st.S.GrowthName(65) == "榊原康政型");
                 }
 
                 // ---------- 拼音 ----------
