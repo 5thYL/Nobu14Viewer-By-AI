@@ -237,15 +237,15 @@ namespace Nobu14Viewer.Ui
             ch.ToolTip = "费用只算每格最终那个设施本身的价钱（升级路上的前置设施不算）";
             g.Children.Add(Sep(ch).At(0, 3));
 
-            // 自动规划：第一优先 + 第二优先 + 按钮（点哪个优先都立刻重排）；下一行两个开关 + 清空 / 恢复
+            // 自动规划：第一优先 + 第二优先 + 按钮（换优先、换选项都不动规划，点「自动规划」才排）；下一行两个开关 + 清空 / 恢复
             var auto = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
             var t1 = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 0, 6) };
             var aim = Aim;
             var order = new[] { District.Koku, District.Commerce, District.Barrack, DevAim.Sum };
             t1.Children.Add(Kit.Txt("第一优先", 12, "Muted").Margin(0, 6, 8, 0));
-            t1.Children.Add(Segment(order.Select(k => (DevAim.Name(k), (string)null, (Action)(() => Auto(k == Aim.First ? Aim.WithRate(0) : new DevAim(k, NextOf(k)))))).ToArray(), "一:"));
+            t1.Children.Add(Segment(order.Select(k => (DevAim.Name(k), (string)null, (Action)(() => SetAim(k == Aim.First ? Aim.WithRate(0) : new DevAim(k, NextOf(k)))))).ToArray(), "一:"));
             t1.Children.Add(Kit.Txt("第二优先", 12, "Muted").Margin(14, 6, 8, 0));
-            t1.Children.Add(Segment(order.Select(k => (DevAim.Name(k), (string)null, (Action)(() => Auto(new DevAim(Aim.First, k))))).ToArray(), "二:"));
+            t1.Children.Add(Segment(order.Select(k => (DevAim.Name(k), (string)null, (Action)(() => SetAim(new DevAim(Aim.First, k))))).ToArray(), "二:"));
             foreach (int k in order)
             {
                 Button b1 = Buttons["一:" + DevAim.Name(k)], b2 = Buttons["二:" + DevAim.Name(k)];
@@ -260,12 +260,12 @@ namespace Nobu14Viewer.Ui
             t1.Children.Add(run);
             auto.Children.Add(t1);
             var t2 = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            // 两个选项：所有城共用、立即存档；已经排过的话切换也立刻重排
+            // 两个选项：所有城共用、立即存档
             Button Opt(string text, Func<bool> get, Action flip) => Toggle(text, text, get, () =>
             {
                 flip();
                 _st.PersistPlanOptions();
-                if (_lastOutcome != null) Auto(Aim); else FillSummary();
+                FillSummary();
             }, null);
             t2.Children.Add(Opt("铁炮·教会已传入", () => _st.PlanGated, () => _st.PlanGated = !_st.PlanGated));
             t2.Children.Add(Opt("兵舍不超过石高", () => _st.PlanLink, () => _st.PlanLink = !_st.PlanLink).Margin(6, 0, 0, 0));
@@ -274,6 +274,15 @@ namespace Nobu14Viewer.Ui
             clear.IsEnabled = _ds.Any(x => _plan.Picks[x.Slot].Kind >= 0) || Anchors.Count > 0;
             Buttons["清空规划"] = clear;
             t2.Children.Add(clear);
+            var only = SmallBtn("只留锚定", () =>
+            {
+                foreach (var x in _ds) if (!Anchors.Contains(x.Slot)) _plan.Picks[x.Slot] = DevPlan.Pick.None;
+                _lastOutcome = null; Changed();
+            }, null);
+            only.Height = 24; only.FontSize = 12; only.Padding = new Thickness(10, 0, 10, 0); only.Margin = new Thickness(6, 0, 0, 0);
+            only.IsEnabled = Anchors.Count > 0 && _ds.Any(x => !Anchors.Contains(x.Slot) && _plan.Picks[x.Slot].Kind >= 0);
+            Buttons["只留锚定"] = only;
+            t2.Children.Add(only);
             var reset = SmallBtn("恢复现状", () => { _plan.Reset(); Anchors.Clear(); Anchors.UnionWith(_plan.Built); _lastOutcome = null; Changed(); }, null);
             reset.Height = 24; reset.FontSize = 12; reset.Padding = new Thickness(10, 0, 10, 0); reset.Margin = new Thickness(6, 0, 0, 0);
             reset.IsEnabled = n > 0 || !Anchors.SetEquals(_plan.Built);
@@ -287,11 +296,11 @@ namespace Nobu14Viewer.Ui
             var pinLabel = Kit.Txt("锚定", 12, "Muted").Margin(0, 0, 12, 0);
             pinLabel.VerticalAlignment = VerticalAlignment.Center;
             row2.Children.Add(pinLabel);
-            var status = Kit.Txt(OutcomeText(), 11.5, "Dim").Margin(12, 0, 0, 0);
+            var status = Kit.Txt(OutcomeText(), 11.5, Stale ? "DirtyFg" : "Dim").Margin(12, 0, 0, 0);
             status.VerticalAlignment = VerticalAlignment.Center;
             DockPanel.SetDock(status, Dock.Right);
             row2.Children.Add(status);
-            if (_lastOutcome != null)
+            if (_lastOutcome != null && !Stale)
             {
                 void Offer(Button b) { b.Margin(10, 0, 0, 0); b.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(b, Dock.Right); row2.Children.Add(b); }
                 if (_other != null) Offer(SwapBtn("另一种取舍", Aim.Rate == 0 ? "也可以" : "换回", _other, () => Auto(Aim.WithRate(Aim.Rate == 0 ? LeastRate(Aim) : 0))));
@@ -338,6 +347,7 @@ namespace Nobu14Viewer.Ui
             var o = _lastOutcome;
             if (Anchors.Count == _ds.Count) return "每格都锚定了，没有可排的：先解除几格，或「清空规划」";
             if (o == null) return SavedAim.ContainsKey(_castle) || _role == null ? "" : $"{(_role == "front" ? "前线" : "后方")}默认 {DevAim.Name(Aim.First)} → {DevAim.Name(Aim.Second)}";
+            if (Stale) return "优先顺序或选项改了，点「自动规划」才会重排";
             var s = $"已是最优 · {o.Ms:0.#} ms";
             if (o.Dropped.Count > 0) s += " · 做不到：" + string.Join("、", o.Dropped);
             return s;
@@ -393,11 +403,19 @@ namespace Nobu14Viewer.Ui
             if (PlanMode) FillSummary();
         }
 
+        /// <summary>只换优先顺序，不动规划。</summary>
+        void SetAim(DevAim aim) { SavedAim[_castle] = aim; FillSummary(); }
+
+        (DevAim aim, bool gated) _lastFor;
+        /// <summary>现在的规划是按别的优先顺序 / 选项排的（换回去就不算）。</summary>
+        bool Stale => _lastOutcome != null && !_lastFor.Equals((Aim, _st.PlanGated));
+
         void Auto(DevAim aim)
         {
             aim = aim.WithLink(_st.PlanLink);
             if (!aim.Equals(Aim)) SavedAim[_castle] = aim;
             _lastOutcome = _plan.Optimize(aim, _st.PlanGated, Anchors);
+            _lastFor = (aim, _st.PlanGated);
             var now = Useful(_plan.Totals());
             _other = null;
             int[] Try(DevAim goal)

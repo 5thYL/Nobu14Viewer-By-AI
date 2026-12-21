@@ -140,18 +140,18 @@ namespace Nobu14Viewer
                     if (((CastleDetailPage)w.Page("castle")).DistrictView.Content is DistrictPanel dp)
                     {
                         void Press(string n) => dp.Buttons[n].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-                        Press("规划"); Press("一:兵舍");
+                        Press("规划"); Press("一:兵舍"); Press("自动规划");
                         dp.BringIntoView();
                         await Snap("08d_castle_plan");
-                        Press("兵舍不超过石高"); await Snap("08f_castle_plan_link");
+                        Press("兵舍不超过石高"); Press("自动规划"); await Snap("08f_castle_plan_link");
                         Press("兵舍不超过石高");
-                        Press("一:商业"); await Snap("08g_castle_plan_rear");
-                        Press("一:兵舍");
+                        Press("一:商业"); await Snap("08i_castle_plan_stale"); Press("自动规划"); await Snap("08g_castle_plan_rear");
+                        Press("一:兵舍"); Press("自动规划");
                         dp.OpenPicker(8);
                         await System.Threading.Tasks.Task.Delay(300);   // 等进场动画（160 ms）播完
                         await Snap("08e_castle_plan_picker");
                         w.Modal.Close();
-                        Press("恢复现状"); Press("一:兵舍"); await Snap("08h_castle_plan_keep");
+                        Press("恢复现状"); Press("一:兵舍"); Press("自动规划"); await Snap("08h_castle_plan_keep");
                         Press("全部解除"); Press("恢复现状"); Press("现状");
                     }
                 }

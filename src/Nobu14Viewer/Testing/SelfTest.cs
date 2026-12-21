@@ -491,7 +491,7 @@ namespace Nobu14Viewer
                             && new DistrictPanel(ish, st, null).Aim.Equals(DevAim.Total));
                         Check("区块选项：默认 = 铁炮·教会已传入，不限兵舍", st.PlanGated && !st.PlanLink);
                         Press("铁炮·教会已传入"); await Idle();
-                        Press("一:合计"); await Idle();
+                        Press("一:合计"); Press("自动规划"); await Idle();
                         var tot = panel.Plan.Totals();
                         var condMet = ish.Districts.Select(x => x.FacId >= 0 ? fac[x.FacId].Cond : 0).Where(v => v != 0).ToList();
                         bool legal = ish.Districts.All(x => { var pk = panel.Plan.Picks[x.Slot]; var f = panel.Plan.Fac(pk.Fac); return f == null || f.Fits(pk.Kind) && (f.Resource < 0 || f.Resource == x.ResId) && (f.Cond == 0 || condMet.Contains(f.Cond)); });
@@ -501,7 +501,7 @@ namespace Nobu14Viewer
                             panel.LastOutcome != null && tot.Sum() > ish.KokuMax + ish.CommercialMax + ish.BarrackMax && allKinds && legal && pinKept,
                             $"{tot[0]:N0} / {tot[1]:N0} / {tot[2]:N0}，锚定 {string.Join(",", panel.Anchors.Select(x => x + 1))}，{panel.LastOutcome?.Ms:0} ms");
                         // 锚定的不动，其余全由算法填：恢复现状 = 已建的设施全锚定，只填剩下的；全部解除 = 哪格都能改
-                        Press("一:兵舍"); await Idle();
+                        Press("一:兵舍"); Press("自动规划"); await Idle();
                         Press("恢复现状"); await Idle();
                         var built = ish.Districts.Where(x => x.Kind >= 0 && x.FacId >= 0).Select(x => x.Slot).ToList();
                         bool restored = panel.Plan.ChangedCount == 0 && panel.Anchors.SetEquals(built);
@@ -511,6 +511,21 @@ namespace Nobu14Viewer
                         Press("全部解除"); Press("自动规划"); await Idle();
                         Check("区块规划：恢复现状再自动 = 已建的设施不动、只填剩下的格；全部解除再自动 = 哪格都能改",
                             restored && stay && filled && built.Count < ish.Districts.Count && panel.Plan.Totals()[2] > kept8, $"已建 {built.Count} 格，兵舍 {kept8:N0} → {panel.Plan.Totals()[2]:N0}");
+                        // 换优先顺序、换选项都不动规划，点「自动规划」才排；「只留锚定」= 算法填的格变空白，锚定的还在
+                        {
+                            string Now() => string.Join(",", ish.Districts.Select(x => $"{panel.Plan.Picks[x.Slot].Kind}/{panel.Plan.Picks[x.Slot].Fac}"));
+                            panel.OpenPicker(8); await Idle(); ClickUp(panel.Tiles.First(t => t.Tag is DevPlan.Pick q && q.Fac == kobo.Id)); await Idle();
+                            Press("一:兵舍"); Press("自动规划"); await Idle();
+                            var planned = Now();
+                            Press("一:商业"); Press("二:兵舍"); Press("铁炮·教会已传入"); await Idle();
+                            bool still = Now() == planned && panel.Aim.Equals(new DevAim(1, 2)) && !panel.Buttons.ContainsKey("另一种取舍");
+                            Press("自动规划"); await Idle();
+                            bool replanned = Now() != planned && panel.Plan.Picks[8].Fac == kobo.Id;
+                            Press("只留锚定"); await Idle();
+                            bool only = panel.Anchors.SetEquals(new[] { 8 }) && ish.Districts.All(x => x.Slot == 8 ? panel.Plan.Picks[8].Fac == kobo.Id : panel.Plan.Picks[x.Slot].Kind < 0) && !panel.Buttons["只留锚定"].IsEnabled;
+                            Check("区块规划：换优先顺序 / 选项不动规划，点「自动规划」才排；「只留锚定」撤掉算法填的格、锚定的还在", still && replanned && only, $"{still} {replanned} {only}");
+                            Press("铁炮·教会已传入"); Press("一:兵舍"); await Idle();
+                        }
                         // 弹窗的排序跟着优先顺序：兵舍优先时，石高栏里给邻格兵舍加成的馬借排在果樹園前面（第 4 格连着三格兵舍）
                         Press("恢复现状"); await Idle();
                         panel.OpenPicker(3); await Idle();
@@ -520,19 +535,19 @@ namespace Nobu14Viewer
                         Press("清空规划"); await Idle();
                         bool cleared = panel.Anchors.Count == 0 && panel.Plan.Totals().All(v => v == 0) && ish.Districts.All(x => panel.Plan.Picks[x.Slot].Kind < 0)
                             && panel.CapOf(0).Text == "" ;
-                        Press("一:兵舍"); await Idle();
+                        Press("一:兵舍"); Press("自动规划"); await Idle();
                         var totB = panel.Plan.Totals();
                         bool aimB = panel.Aim.Equals(new DevAim(2, 1));
                         // 换成商业 → 石高：商业满、多的格都给石高；第二优先再换成兵舍，商业还是满的、兵舍变多
-                        Press("一:商业"); await Idle();
+                        Press("一:商业"); Press("自动规划"); await Idle();
                         var totC = panel.Plan.Totals();
                         bool aimC = panel.Aim.Equals(new DevAim(1, 0));
-                        Press("二:兵舍"); await Idle();
+                        Press("二:兵舍"); Press("自动规划"); await Idle();
                         var totC2 = panel.Plan.Totals();
-                        Check("区块规划：第一 / 第二优先点了就重排：兵舍 → 商业、商业 → 石高、商业 → 兵舍，第一优先都到 9999、只溢出一点，多的格给第二优先",
+                        Check("区块规划：第一 / 第二优先：兵舍 → 商业、商业 → 石高、商业 → 兵舍，第一优先都到 9999、只溢出一点，多的格给第二优先",
                             aimB && aimC && new[] { totB[2], totC[1], totC2[1] }.All(v => v >= DevPlan.HardCap && v < DevPlan.HardCap + 600) && totC[0] > totC2[0] && totC2[2] > totC[2],
                             $"兵→商 {string.Join("/", totB)}；商→石 {string.Join("/", totC)}；商→兵 {string.Join("/", totC2)}");
-                        Press("一:商业"); await Idle();   // 第一优先没变：第二优先保持
+                        Press("一:商业"); Press("自动规划"); await Idle();   // 第一优先没变：第二优先保持
                         if (panel.Buttons.ContainsKey("另一种取舍"))
                         {
                             var t0 = panel.Plan.Totals(); Press("另一种取舍"); await Idle();
@@ -542,12 +557,12 @@ namespace Nobu14Viewer
                                 $"{string.Join("/", t0)} → {string.Join("/", t1)}");
                         }
                         // 兵舍不超过石高：超出石高的兵舍不算数，所以两项要一起上去；选项所有城共用、存进存档
-                        Press("一:兵舍"); await Idle();
-                        Press("兵舍不超过石高"); await Idle();
+                        Press("一:兵舍"); Press("自动规划"); await Idle();
+                        Press("兵舍不超过石高"); Press("自动规划"); await Idle();
                         var tl = panel.Plan.Totals();
                         var elsewhere = st.Castles.First(k => k != ish && k.Districts.Count > 0);
                         var reopened = new Store();
-                        Check("区块选项：开「兵舍不超过石高」就重排，石高和兵舍一起上去、几乎齐平；别的城、重开程序都沿用",
+                        Check("区块选项：开「兵舍不超过石高」再规划，石高和兵舍一起上去、几乎齐平；别的城、重开程序都沿用",
                             Math.Min(tl[0], tl[2]) > 5000 && Math.Abs(tl[0] - tl[2]) < 300 && new DistrictPanel(elsewhere, st, null).Aim.Link && reopened.PlanLink && !reopened.PlanGated,
                             string.Join("/", tl));
                         Press("兵舍不超过石高"); Press("铁炮·教会已传入"); await Idle();

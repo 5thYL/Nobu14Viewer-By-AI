@@ -115,8 +115,8 @@ namespace Nobu14Viewer
                 void Press(string n) => P().Buttons[n].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                 await Op("区块 · 切到规划", () => Press("规划"), () => Press("现状"));
                 Press("规划"); Press("清空规划");
-                foreach (var g in new[] { "一:合计", "一:石高", "一:商业", "一:兵舍" }) await Op("自动规划 · " + g, () => Press(g));
-                Press("兵舍不超过石高"); await Op("自动规划 · 一:兵舍（不超过石高）", () => Press("一:兵舍")); Press("兵舍不超过石高");
+                foreach (var g in new[] { "一:合计", "一:石高", "一:商业", "一:兵舍" }) await Op("自动规划 · " + g, () => { Press(g); Press("自动规划"); });
+                Press("兵舍不超过石高"); await Op("自动规划 · 一:兵舍（不超过石高）", () => { Press("一:兵舍"); Press("自动规划"); }); Press("兵舍不超过石高");
                 await Op("区块 · 打开设施弹窗", () => P().OpenPicker(8), () => w.Modal.Close());
                 Press("恢复现状"); Press("现状");
                 w.OnTab("list"); await Idle();
