@@ -34,11 +34,11 @@ namespace Nobu14Viewer.Ui.Pages
             left.Children.Add(PlanKit.Head(Kit.Row(8, Kit.H3("城池"), _castleCount, _roleCount), null).At(0));
             CastleTable = new Table(new List<Col>
             {
-                new Col("name", "城池", 87, CellKind.Name, TextAlignment.Left) { Fill = true },
-                new Col("pop", "人口", 57, CellKind.Text) { Numeric = true },
-                new Col("troops", "兵力", 48, CellKind.Text) { Numeric = true },
-                new Col("teams", "队", 51, CellKind.Status) { Numeric = true },
-                new Col("loose", "散", 51, CellKind.Status) { Numeric = true },
+                new Col("name", "城池", 90, CellKind.Name, TextAlignment.Left) { Fill = true },
+                new Col("pop", "人口", 60, CellKind.Text) { Numeric = true },
+                new Col("troops", "兵力", 52, CellKind.Text) { Numeric = true },
+                new Col("teams", "队", 46, CellKind.Status) { Numeric = true },
+                new Col("loose", "散", 46, CellKind.Status) { Numeric = true },
             }) { DragSelect = true, EmptyText = "当前势力没有城池" };
             CastleTable.GroupKey = r => St.RoleOf(r.Tag as Castle) == "front" ? 0 : St.RoleOf(r.Tag as Castle) == "rear" ? 2 : 1;
             _frame = new PageKit.FrameRefresh(RefreshRight);
@@ -61,8 +61,8 @@ namespace Nobu14Viewer.Ui.Pages
             mid.Children.Add(PlanKit.Head(srcHead, null).At(0));
             _src = new Table(new List<Col>
             {
-                new Col("name", "配队", 72, CellKind.Name, TextAlignment.Left) { Fill = true },   // 4 字
-                new Col("castle", "部署于", 86, CellKind.Text, TextAlignment.Left),
+                new Col("name", "配队", 78, CellKind.Name, TextAlignment.Left) { Fill = true },   // 4 字
+                new Col("castle", "部署于", 94, CellKind.Text, TextAlignment.Left),   // 5 字
             }) { KeepScroll = true, EmptyText = "先在「配队」页建配队" };
             _src.Activated += r => PlaceSquad(St.SquadById(r.Id));
             _src.Status += Shell.Status;

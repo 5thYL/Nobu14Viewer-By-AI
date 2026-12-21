@@ -35,8 +35,8 @@ namespace Nobu14Viewer.Ui.Pages
 
             Table = new Table(new List<Col>
             {
-                new Col("name", "武将", 86, CellKind.Trainee, TextAlignment.Left) { Fill = true },
-                new Col("squad", "配队", 74, CellKind.Squad, TextAlignment.Left),
+                new Col("name", "武将", 94, CellKind.Trainee, TextAlignment.Left) { Fill = true },
+                new Col("squad", "配队", 78, CellKind.Squad, TextAlignment.Left),
             }) { KeepScroll = true, EmptyText = "还没有标记武将\n在武将列表点「标记」" };
             Table.Activated += r => { if (r.Tag is Officer o) add(o.Idx); };
             Table.Status += shell.Status;

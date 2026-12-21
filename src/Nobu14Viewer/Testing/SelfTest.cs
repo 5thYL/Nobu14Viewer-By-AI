@@ -204,6 +204,11 @@ namespace Nobu14Viewer
                     string.Join("/", dep.Cols.Select(c => c.Title)) + " = " + dep.Cols.Sum(c => c.Width));
                 Check("部署页：城池表没有横向滚动", dep.Scroller != null && dep.Scroller.ScrollableWidth <= 0.5,
                     dep.Scroller == null ? "no scroller" : "scrollableWidth=" + dep.Scroller.ScrollableWidth);
+                var mkTable = ((DeployPage)w.Page("deploy")).MarkPanel.Table;
+                var mkView = mkTable.List.View as System.Windows.Controls.GridView;
+                Check("部署页：已标记列表列宽 武将 94 / 配队 78", mkView != null
+                    && Math.Abs(mkView.Columns[0].Width - 94) <= 0.5 && Math.Abs(mkView.Columns[1].Width - 78) <= 0.5,
+                    $"list={mkTable.List.ActualWidth:0.#} name={mkView?.Columns[0].Width:0.#} squad={mkView?.Columns[1].Width:0.#}");
                 bool MineOf(Officer x) => st.PlayerCid == null || x.Force == st.PlayerCid;
                 List<Officer> Here(Castle cc) => cc.Officers.Where(i => st.ByIdx.ContainsKey(i)).Select(i => st.ByIdx[i]).Where(x => x.DebutText == "是" && MineOf(x)).ToList();
                 // 清空计划，从零搭一个
