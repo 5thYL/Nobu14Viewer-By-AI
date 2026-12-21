@@ -450,6 +450,14 @@ namespace Nobu14Viewer
                     var res = dlg.ShowDialog();
                     w.RemoveHandler(System.Windows.Input.Mouse.MouseDownEvent, probe);
                     Check("弹窗：点主窗口 = 取消并关闭（点击不落到主窗口）", res == false && !dlg.IsVisible && !reached);
+
+                    // 点右上角 ×：系统直接关窗；关窗过程中主窗口被激活，不能再触发一次 Close（以前会抛异常）
+                    var dlg2 = new TeamSkillsDialog(w, st, st.ActiveSquad);
+                    Exception closeErr = null;
+                    dlg2.Closing += (s2, e2) => { try { w.Activate(); } catch (Exception ex) { closeErr = ex; } };
+                    _ = w.Dispatcher.BeginInvoke(new Action(() => { try { dlg2.Close(); } catch (Exception ex) { closeErr = ex; } }), DispatcherPriority.ApplicationIdle);
+                    var res2 = dlg2.ShowDialog();
+                    Check("弹窗：点右上角 × 关闭不报错（关窗时主窗口被激活也不再关第二次）", closeErr == null && res2 == false && !dlg2.IsVisible, closeErr?.Message ?? "");
                 }
 
                 // ---------- 自造字：名字里不能出现标准 Big5 解码出的制表符（应按 koei_chars.json 换成自造字） ----------

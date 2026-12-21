@@ -26,12 +26,15 @@ Write-Host '== 构建' -ForegroundColor Cyan
 & $dotnet build (Join-Path $root 'src\Nobu14Viewer\Nobu14Viewer.csproj') -c Release -nologo -v q
 if ($LASTEXITCODE -ne 0) { throw '构建失败' }
 
-# 无头跑一次程序：用存档夹具的副本（原件不动），等它自己退出
-function Invoke-App([string]$name, [string[]]$appArgs, [int]$timeoutSec = 180) {
+# 无头跑一次程序：用存档夹具的副本（原件不动），等它自己退出。$report = 这次要写的报告：先删掉旧的，
+# 免得程序中途崩了、没写新报告时还读到上一次的结果
+function Invoke-App([string]$name, [string[]]$appArgs, [string]$report, [int]$timeoutSec = 180) {
     $ud = Join-Path $out "$name`_userdata.json"
     Copy-Item $fixture $ud -Force
+    Remove-Item $report -Recurse -Force -ErrorAction SilentlyContinue
     $p = Start-Process $exe -ArgumentList (@('--userdata', $ud) + $appArgs) -PassThru
     if (-not $p.WaitForExit($timeoutSec * 1000)) { Stop-Process -Id $p.Id -Force; throw "超时：$($appArgs -join ' ')" }
+    if ($p.ExitCode -ne 0 -or -not (Test-Path $report)) { throw "程序异常退出（退出码 $($p.ExitCode)），没写出 $report" }
 }
 # 报告第一行是「通过 N　失败 M」：打印失败项，有失败就停
 function Assert-Report([string]$report) {
@@ -42,22 +45,22 @@ function Assert-Report([string]$report) {
 
 if (-not $SkipTest) {
     Write-Host '== 离线自测' -ForegroundColor Cyan
-    Invoke-App 'selftest' @('--snapshot', $snapshot, '--selftest', (Join-Path $out 'selftest.txt'))
+    Invoke-App 'selftest' @('--snapshot', $snapshot, '--selftest', (Join-Path $out 'selftest.txt')) (Join-Path $out 'selftest.txt')
     Assert-Report (Join-Path $out 'selftest.txt')
 }
 if ($Shots) {
     Write-Host '== 截图' -ForegroundColor Cyan
-    Invoke-App 'shots' @('--snapshot', $snapshot, '--shot', (Join-Path $out 'shots'))
+    Invoke-App 'shots' @('--snapshot', $snapshot, '--shot', (Join-Path $out 'shots')) (Join-Path $out 'shots')
     Get-Content (Join-Path $out 'shots\status.txt') -Encoding UTF8 -TotalCount 1
 }
 if ($Perf) {
     Write-Host '== 压测' -ForegroundColor Cyan
-    Invoke-App 'perf' @('--snapshot', $snapshot, '--perf', (Join-Path $out 'perf.txt'))
+    Invoke-App 'perf' @('--snapshot', $snapshot, '--perf', (Join-Path $out 'perf.txt')) (Join-Path $out 'perf.txt')
     Get-Content (Join-Path $out 'perf.txt') -Encoding UTF8 | ForEach-Object { Write-Host $_ }
 }
 if ($Live) {
     Write-Host '== 在线自测（只读游戏内存）' -ForegroundColor Cyan
-    Invoke-App 'live' @('--livetest', (Join-Path $out 'live.txt'))
+    Invoke-App 'live' @('--livetest', (Join-Path $out 'live.txt')) (Join-Path $out 'live.txt')
     Assert-Report (Join-Path $out 'live.txt')
 }
 

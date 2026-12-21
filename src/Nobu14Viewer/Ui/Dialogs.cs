@@ -67,6 +67,18 @@ namespace Nobu14Viewer.Ui
             Close();
         }
 
+        /// <summary>
+        /// 点标题栏 × / Alt+F4 是系统直接关窗、不经过 Finish：这里也记为已结束。
+        /// 否则关窗过程中主窗口被重新激活，「点主窗口 = 取消」会在窗口正在关闭时再调一次 Close，WPF 直接抛异常。
+        /// </summary>
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            bool was = _done;
+            _done = true;              // 先记上：Closing 事件里主窗口可能已经被激活
+            base.OnClosing(e);
+            if (e.Cancel) _done = was;
+        }
+
         /// <summary>等用户结束；期间点主窗口 = 取消。没有主窗口时退回系统模态。</summary>
         public new bool? ShowDialog()
         {
@@ -76,6 +88,7 @@ namespace Nobu14Viewer.Ui
             MouseButtonEventHandler click = (s, e) => { e.Handled = true; Finish(false); };
             EventHandler activated = (s, e) => Finish(false);
             owner.PreviewMouseDown += click;
+            Closing += (s, e) => { if (!e.Cancel) { owner.PreviewMouseDown -= click; owner.Activated -= activated; } };
             Closed += (s, e) => frame.Continue = false;
             Show();
             owner.Activated += activated;   // Show 之后再挂：Show 本身会先让主窗口失去激活
