@@ -32,6 +32,8 @@ namespace Nobu14Viewer.Ui
         /// <summary>force 势力 / role 定位 / troops 兵力。</summary>
         public string Layer = "force";
         double _zoom = 1; Point _center; bool _fitted;
+        /// <summary>自己拖过、缩放过或跳到了某座城：不再自动对准。_all = 现在停在「全国」。</summary>
+        bool _touched, _all;
         Node _hot; int? _sel;
         Point? _drag; Point _dragCenter; bool _moved;
 
@@ -42,7 +44,7 @@ namespace Nobu14Viewer.Ui
         public MapView()
         {
             ClipToBounds = true; Focusable = false;
-            SizeChanged += (s, e) => { if (!_fitted) FitOwn(); };
+            SizeChanged += (s, e) => { if (_all) FitAll(); else if (!_touched) FitOwn(); };   // 没自己拖过 / 缩放过，窗口变大小就重新对准
         }
 
         const double Reach = 21500;   // 一座城的领地最多伸多远（相邻城中位距离约 10,000）
@@ -113,13 +115,15 @@ namespace Nobu14Viewer.Ui
         }
         public void FitOwn()
         {
+            _touched = _all = false;
             var own = _nodes.Where(n => Player != null && n.C.Force == Player).ToList();
             Fit(own.Count > 0 ? own : _nodes, 22000);
         }
-        public void FitAll() => Fit(_nodes, 24000);
+        public void FitAll() { _touched = _all = true; Fit(_nodes, 24000); }
         public void Focus(Castle c, double zoom = 5)
         {
             if (c == null || !_byIdx.TryGetValue(c.Idx, out var n)) return;
+            _touched = true; _all = false;
             _center = n.P; _zoom = Math.Max(_zoom, zoom); _fitted = true; Selected = c.Idx; InvalidateVisual();
         }
         /// <summary>屏幕上某座城的位置（测试用）。</summary>
@@ -136,6 +140,7 @@ namespace Nobu14Viewer.Ui
         protected override void OnMouseWheel(MouseWheelEventArgs e)
         {
             var s = e.GetPosition(this); var w = World(s);
+            _touched = true; _all = false;
             _zoom = Math.Max(0.8, Math.Min(16, _zoom * Math.Pow(1.0015, e.Delta)));
             _center = new Point(w.X - (s.X - ActualWidth / 2) / S, w.Y - (s.Y - ActualHeight / 2) / S);
             e.Handled = true;
@@ -153,7 +158,7 @@ namespace Nobu14Viewer.Ui
             {
                 var v = s - d;
                 if (v.Length > 4) _moved = true;
-                if (_moved) { _center = new Point(_dragCenter.X - v.X / S, _dragCenter.Y - v.Y / S); Cursor = Cursors.SizeAll; InvalidateVisual(); }
+                if (_moved) { _touched = true; _all = false; _center = new Point(_dragCenter.X - v.X / S, _dragCenter.Y - v.Y / S); Cursor = Cursors.SizeAll; InvalidateVisual(); }
                 return;
             }
             var h = Hit(s);

@@ -1149,6 +1149,10 @@ namespace Nobu14Viewer
                     var miss2 = on.Where(k => hm.Map.HitCastle(hm.Map.PointOf(k))?.Idx != k.Idx).ToList();
                     Check("总览：地图画出全部城，点哪座是哪座", hm.Map.Count == on.Count && miss2.Count == 0, $"{hm.Map.Count} 座，点错 {miss2.Count}");
                     hm.Map.FitOwn();
+                    double wm = w.Width, hm0 = w.Height; w.Width = 1200; w.Height = 1000; await Idle(); w.Width = 1580; w.Height = 700; await Idle();
+                    var cut = st.Castles.Where(k => k.Force == st.PlayerCid && k.Districts.Count > 0).Count(k => { var q = hm.Map.PointOf(k); return q.X < 0 || q.Y < 0 || q.X > hm.Map.ActualWidth || q.Y > hm.Map.ActualHeight; });
+                    w.Width = wm; w.Height = hm0; await Idle();
+                    Check("总览：窗口变大小后地图重新对准，自己的城都在画面里", cut == 0, $"{cut} 座在画面外");
                 }
                 {
                     // 全局搜索：原文 / 拼音首字母都找得到，回车就到
