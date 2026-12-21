@@ -138,7 +138,7 @@ namespace Nobu14Viewer.Ui.Pages
             _castleCol = cols.FindIndex(x => x.Key == "castle");
             cols.RemoveAt(_castleCol);
             cols.First(x => x.Key == "corps").Fill = true;
-            Table = new Table(cols) { Universe = St.FilterUniverse, EmptyText = "这座城里没有武将", FitAll = true };
+            Table = new Table(cols) { EmptyText = "这座城里没有武将", FitAll = true };
             Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Table.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
             Table.Status += Shell.Status;

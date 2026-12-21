@@ -82,6 +82,7 @@ namespace Nobu14Viewer.Ui.Pages
             Members = new Table(new List<Col>
             {
                 new Col("name", "武将", 96, CellKind.Name, TextAlignment.Left),
+                new Col("tactic", "战法", 88),
                 // 四维换成目标专长的「已有成长点 / 需要」（同专长详情）：金 = 还差，绿 = 够了，目标不要求的那维留空。
                 // 培养页关心的是差在哪一维；原四维在武将列表 / 详情里看。
                 new Col("n0", "统＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
@@ -90,10 +91,10 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("n3", "政＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
                 new Col("goal", "目标专长", 96, CellKind.Text, TextAlignment.Left),
                 new Col("src", "来源", 68, CellKind.Muted),
-                new Col("state", "进度", 80, CellKind.Status),
+                // 「进度」列去掉：差几点看四维列、练成没有看分段；练不了的（类型里没有这个专长）写在还差经验里
                 new Col("exp", "还差经验", 96) { Numeric = true },
                 new Col("castle", "所在城", 92, CellKind.Text, TextAlignment.Left),
-                new Col("plan", "配队 / 部署", 140, CellKind.Muted, TextAlignment.Left) { Fill = true },
+                new Col("plan", "配队 / 部署", 132, CellKind.Muted, TextAlignment.Left) { Fill = true },
                 new Col("action", "当前命令", 120, CellKind.Action, TextAlignment.Left),
                 new Col("op", "操作", 96, CellKind.Pick) { Sortable = false, Filterable = false },   // 不培养 / 恢复默认
             }) { EmptyText = "左边选一个成长类型，再在上方双击专长设默认目标\n（只有已标记的武将参与培养）" };
@@ -199,16 +200,16 @@ namespace Nobu14Viewer.Ui.Pages
             bool off = St.OfficerGoal.TryGetValue(o.Idx, out var v) && v == Store.NoGoal;
             var t = new[]
             {
-                o.Name, Need(o, g, 0), Need(o, g, 1), Need(o, g, 2), Need(o, g, 3),
+                o.Name, o.TacticName, Need(o, g, 0), Need(o, g, 1), Need(o, g, 2), Need(o, g, 3),
                 g == null ? (off ? "不培养" : "—") : St.S.SkillName(g.Skill), g == null ? (off ? "单独" : "") : g.Own ? "单独" : "类型",
-                g?.StateText ?? "", g == null || g.Ok || !g.Reachable ? "" : g.Exp.ToString(),
+                g == null || g.Ok ? "" : !g.Reachable ? g.StateText : g.Exp.ToString(),
                 PlanKit.Where(St, o), St.PlanText(o), o.ActionText,
                 St.OfficerGoal.ContainsKey(o.Idx) ? "恢复默认" : "不培养",
             };
             var frac = new double[t.Length];
             var need = g != null && g.Reachable ? StaticData.NeedOf(g.Cond) : null;
             if (need != null)
-                for (int k = 0; k < 4; k++) frac[1 + k] = StaticData.Fraction(o, need[k], k);
+                for (int k = 0; k < 4; k++) frac[2 + k] = StaticData.Fraction(o, need[k], k);
             return new Row { Id = "o" + o.Idx, Tag = o, T = t, Frac = frac,
                 ProgTip = St.OfficerGoal.ContainsKey(o.Idx) ? "去掉单独设置，恢复用成长类型默认目标" : "这名武将不培养（类型默认不再算他）" };
         }

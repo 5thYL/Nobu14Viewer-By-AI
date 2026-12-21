@@ -226,7 +226,11 @@ namespace Nobu14Viewer
             _main.Margin = new Thickness(18, 16, 18, 14);
             root.Children.Add(_main.At(2));
             root.Children.Add(statusBar.At(3));
+            Grid.SetRowSpan(Modal, 4);
+            root.Children.Add(Modal);
             Content = root;
+            // 模态层开着：Esc 关掉它，其它键（F5、Ctrl+数字、Alt+←…）都不落到主窗口
+            PreviewKeyDown += (s, e) => { if (Modal.IsOpen) { if (e.Key == Key.Escape) Modal.Close(); e.Handled = true; } };
 
             // ================= 页面 =================
             _pages["list"] = new OfficerListPage(this);
@@ -285,6 +289,7 @@ namespace Nobu14Viewer
         public async Task RefreshAsync(bool quiet = false)
         {
             if (_busy) return;
+            Modal.Close();
             _busy = true;
             _wait.Stop();
             _refresh.IsEnabled = false;
@@ -462,6 +467,7 @@ namespace Nobu14Viewer
 
         public void Navigate(PageState s)
         {
+            Modal.Close();
             if (_cur != null && !_cur.Same(s)) _history.Add(_cur);
             _cur = s;
             _tabState[s.Tab] = s;
@@ -688,6 +694,9 @@ namespace Nobu14Viewer
 
         // ============================ 自测截图 ============================
         public PageBase Page(string key) => _pages[key];
+
+        /// <summary>窗口内模态层（区块规划的设施选择等）。</summary>
+        public readonly ModalHost Modal = new ModalHost();
         public PageState Current => _cur;
         public string StatusText => _msg.Text;
     }

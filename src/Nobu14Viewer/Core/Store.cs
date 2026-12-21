@@ -283,35 +283,6 @@ namespace Nobu14Viewer.Core
 
         public bool IsSavedPlayer(int? cid) => cid.HasValue && cid != -1 && SavedPlayerCid() == cid;
 
-        // ======================= 列筛选值域（全量） =======================
-        public List<string> FilterUniverse(string col)
-        {
-            IEnumerable<string> vals;
-            switch (col)
-            {
-                case "name":
-                    vals = Offs.Select(o => o.Name).Concat(S.GrowthTypes.Select(g => g.Name)).Concat(S.Skills.Select(s => s.Name)); break;
-                case "lead": vals = Offs.Select(o => o.Shown(0).ToString()); break;
-                case "valor": vals = Offs.Select(o => o.Shown(1).ToString()); break;
-                case "intel": vals = Offs.Select(o => o.Shown(2).ToString()); break;
-                case "politics": vals = Offs.Select(o => o.Shown(3).ToString()); break;
-                case "growth": vals = S.GrowthTypes.Select(g => g.Name); break;
-                case "tactic": vals = Offs.Select(o => o.TacticName).Concat(S.TacticById.Values); break;
-                case "service": vals = Offs.Select(o => o.DebutText); break;
-                case "corps": vals = Offs.Select(o => o.CorpsLabel).Concat(new[] { "—" }); break;
-                case "castle": vals = Offs.Select(o => o.CastleText).Concat(new[] { "—" }); break;
-                case "action": vals = Offs.Select(o => o.ActionText).Concat(new[] { "—" }); break;
-                case "cond":
-                    vals = S.GrowthTypes.SelectMany(g => g.Skills.Select(e => S.ConditionOf(e.val)))
-                        .Concat(new[] { "·", "双击查看该武将的详情" }); break;
-                case "mark": vals = new[] { Marks.On, Marks.Off }; break;
-                default: return null;
-            }
-            var l = vals.Distinct().ToList();
-            l.Sort(string.CompareOrdinal);
-            return l;
-        }
-
         // ======================= 用户数据 =======================
         void LoadMarks(JObj d)
         {

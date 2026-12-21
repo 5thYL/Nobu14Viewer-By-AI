@@ -40,6 +40,7 @@ namespace Nobu14Viewer.Ui.Pages
             Table = new Table(new List<Col>
             {
                 new Col("name", "武将", 110, CellKind.Name, TextAlignment.Left),
+                new Col("tactic", "战法", 96),
                 new Col("status", "状态", 84, CellKind.Status),
                 new Col("owner", "所属", 110, CellKind.Text, TextAlignment.Left),
                 new Col("plan", "计划城", 110, CellKind.Text, TextAlignment.Left),
@@ -69,7 +70,7 @@ namespace Nobu14Viewer.Ui.Pages
                 rows.AddRange(items.Select(i => new Row
                 {
                     Id = (int)k + ":" + i.Idx + ":" + (i.Squad?.Id ?? "") + ":" + (i.Plan?.Idx ?? -1), Tag = i,
-                    T = new[] { i.Name, i.StatusText, i.OwnerText, i.Plan?.Name ?? "—", i.O == null ? "—" : St.CastleOfOfficer(i.O)?.Name ?? i.O.CastleText, i.O?.ActionText ?? "—", PlanKit.ShortNote(i, "计划城") },
+                    T = new[] { i.Name, i.O?.TacticName ?? "—", i.StatusText, i.OwnerText, i.Plan?.Name ?? "—", i.O == null ? "—" : St.CastleOfOfficer(i.O)?.Name ?? i.O.CastleText, i.O?.ActionText ?? "—", PlanKit.ShortNote(i, "计划城") },
                 }));
             }
             Table.SetRows(rows);

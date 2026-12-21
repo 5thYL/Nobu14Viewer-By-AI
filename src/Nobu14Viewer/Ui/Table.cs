@@ -160,8 +160,8 @@ namespace Nobu14Viewer.Ui
         public List<(string col, bool desc)> SortStack = new List<(string, bool)>();
         public Dictionary<string, HashSet<string>> Filters = new Dictionary<string, HashSet<string>>();
 
-        /// <summary>列筛选弹窗的「全部」值域（全量）；null 时用当前行的值。</summary>
-        public Func<string, List<string>> Universe;
+        /// <summary>跟着这张表排序筛选的下表（配队页）：筛选候选也算它们的行。</summary>
+        readonly List<Table> _linked = new List<Table>();
         /// <summary>固定分组（部署城池表：前线 0 / 未标 1 / 后方 2）。</summary>
         public Func<Row, int> GroupKey;
         /// <summary>重填时保持滚动位置（已标记列表）。</summary>
@@ -428,7 +428,7 @@ namespace Nobu14Viewer.Ui
             while (_items.Count > list.Count) _items.RemoveAt(_items.Count - 1);
         }
 
-        int ColIndex(string key) => Cols.FindIndex(c => c.Key == key);
+        public int ColIndex(string key) => Cols.FindIndex(c => c.Key == key);
 
         /// <summary>先筛选、再排序（含分段时只在段内排）、最后做固定分组；渲染后按 Id 恢复选中。</summary>
         public void Apply() => Apply(Selected?.Id);
@@ -600,11 +600,7 @@ namespace Nobu14Viewer.Ui
                     .AddValueChanged(mc, (s, e) => me.Width = mc.Width);
             }
             master.Applied += Apply;
-            master.Universe = key =>
-            {
-                int i = master.ColIndex(key);
-                return master._rows.Concat(_rows).Where(r => !r.IsSection).Select(r => Cell(r, i)).Distinct().ToList();
-            };
+            master._linked.Add(this);
         }
 
         static string Cell(Row r, int i) => r.T != null && i < r.T.Length ? r.T[i] ?? "" : "";
@@ -684,17 +680,27 @@ namespace Nobu14Viewer.Ui
             }
         }
 
-        List<string> ColumnValues(int idx)
+        /// <summary>
+        /// 某列筛选弹窗的候选值：这张表（和跟着它的下表）里、通过了**其它列**筛选的行在这一列出现过的值（像 Excel）。
+        /// 所以候选永远是当前列表里真有的，几列一起筛时互相收窄；这一列自己的筛选不收窄自己，已勾掉的值还能勾回来。
+        /// </summary>
+        public List<string> FilterChoices(string key)
         {
             var set = new HashSet<string>();
-            foreach (var r in _rows) if (!r.IsSection) set.Add(Cell(r, idx));
+            foreach (var t in new[] { this }.Concat(_linked))
+            {
+                int idx = t.ColIndex(key);
+                if (idx < 0) continue;
+                var others = Filters.Where(kv => kv.Key != key).Select(kv => (i: t.ColIndex(kv.Key), allowed: kv.Value)).Where(x => x.i >= 0).ToList();
+                foreach (var r in t._rows)
+                    if (!r.IsSection && others.All(o => o.allowed.Contains(Cell(r, o.i)))) set.Add(Cell(r, idx));
+            }
             return set.ToList();
         }
 
         public void OpenFilter(Col c, FrameworkElement anchor)
         {
-            int idx = Cols.IndexOf(c);
-            var universe = Universe?.Invoke(c.Key) ?? ColumnValues(idx);
+            var universe = FilterChoices(c.Key);
             Filters.TryGetValue(c.Key, out var cur);
             FilterPopup.Show(anchor, c.Title, universe, cur, allowed =>
             {

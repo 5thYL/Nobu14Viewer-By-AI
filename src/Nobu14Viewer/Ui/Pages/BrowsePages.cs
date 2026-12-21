@@ -244,7 +244,7 @@ namespace Nobu14Viewer.Ui.Pages
 
         public OfficerListPage(IShell shell) : base(shell)
         {
-            Table = new Table(Rows.ListCols(St)) { Universe = St.FilterUniverse, EmptyText = "当前势力没有武将" };
+            Table = new Table(Rows.ListCols(St)) { EmptyText = "当前势力没有武将" };
             _count = PageKit.Count(Table, "人");
             Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Table.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
@@ -341,7 +341,7 @@ namespace Nobu14Viewer.Ui.Pages
             Plans.Status += Shell.Status;
             _planHead = PageKit.SubHead("所属配队 / 部署", _planCount, "在这里移出后记得 Ctrl+S 保存 · 双击 → 配队 / 部署页");
 
-            Table = new Table(Rows.ListCols(St)) { Universe = St.FilterUniverse, EmptyText = "当前势力没有同类型武将", FitAll = true };
+            Table = new Table(Rows.ListCols(St)) { EmptyText = "当前势力没有同类型武将", FitAll = true };
             Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Table.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
             Table.Status += Shell.Status;
@@ -489,7 +489,7 @@ namespace Nobu14Viewer.Ui.Pages
                 Rows.C("name", "成长类型", 170, CellKind.Name, TextAlignment.Left),
                 Rows.C("n", "专长数", 90, num: true),
                 new Col("skills", "专长一览", 600, CellKind.Muted, TextAlignment.Left) { Fill = true },
-            }) { Universe = k => k == "name" ? St.FilterUniverse("growth") : null };
+            });
             Table.Activated += r => { if (r.Tag is GrowthType g) Shell.ShowGrowthType(g.Id); };
             PageKit.Follow(_count, Table, "种");
             Table.Status += Shell.Status;
@@ -555,7 +555,7 @@ namespace Nobu14Viewer.Ui.Pages
                 Shell.Status(msg);
             };
 
-            Table = new Table(Rows.ListCols(St)) { Universe = St.FilterUniverse, EmptyText = "当前势力没有这个成长类型的武将", FitAll = true };
+            Table = new Table(Rows.ListCols(St)) { EmptyText = "当前势力没有这个成长类型的武将", FitAll = true };
             PageKit.Follow(_memCount, Table, "人");
             Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Table.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
@@ -712,7 +712,7 @@ namespace Nobu14Viewer.Ui.Pages
                 Rows.C("name", "武将", 116, CellKind.Name, TextAlignment.Left),
                 Rows.C("lead", "统率", 70, CellKind.Stat, num: true), Rows.C("valor", "武勇", 70, CellKind.Stat, num: true),
                 Rows.C("intel", "智略", 70, CellKind.Stat, num: true), Rows.C("politics", "政治", 70, CellKind.Stat, num: true),
-                Rows.C("growth", "成长类型", 130),
+                Rows.C("growth", "成长类型", 130), Rows.C("tactic", "战法", 88),
                 Rows.C("cond", "条件", 104, CellKind.Cond, TextAlignment.Left),
                 new Col("prog", "进度", 104, CellKind.Status) { SortKey = t => t.StartsWith("已") ? (object)0L : long.TryParse(new string(t.Where(char.IsDigit).ToArray()), out var v) ? (object)v : t },
                 // 条件拆成四维「已有成长点 / 需要」分列（同武将详情专长表）：金 = 还差，绿 = 够了，不要求的那维留空
@@ -725,7 +725,7 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("castle", "所属城池", 104, CellKind.Text, TextAlignment.Left) { Fill = true },
                 Rows.C("action", "命令", 104, CellKind.Action, TextAlignment.Left),
                 Rows.C("mark", "标记", 66, CellKind.Mark),
-            }) { Universe = St.FilterUniverse, EmptyText = "当前势力没有人能练成这个专长", FitAll = true };
+            }) { EmptyText = "当前势力没有人能练成这个专长", FitAll = true };
             Members.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Members.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
             Members.Status += Shell.Status;
@@ -795,11 +795,11 @@ namespace Nobu14Viewer.Ui.Pages
                 if (ok) got++;
                 bool m = St.Marked.Contains(o.Idx);
                 var t = new[] { o.Name, o.Shown(0).ToString(), o.Shown(1).ToString(), o.Shown(2).ToString(), o.Shown(3).ToString(),
-                    o.GrowthName, St.S.ConditionShort(val), ok ? "已解锁" : $"差 {pts} 点", Need(o, val, 0), Need(o, val, 1), Need(o, val, 2), Need(o, val, 3), o.DebutText, o.CorpsLabel, o.CastleText, o.ActionText, m ? Marks.On : Marks.Off };
+                    o.GrowthName, o.TacticName, St.S.ConditionShort(val), ok ? "已解锁" : $"差 {pts} 点", Need(o, val, 0), Need(o, val, 1), Need(o, val, 2), Need(o, val, 3), o.DebutText, o.CorpsLabel, o.CastleText, o.ActionText, m ? Marks.On : Marks.Off };
                 var frac = new double[t.Length];
                 var need = StaticData.NeedOf(val);
                 if (need != null)
-                    for (int k = 0; k < 4; k++) frac[8 + k] = StaticData.Fraction(o, need[k], k);
+                    for (int k = 0; k < 4; k++) frac[9 + k] = StaticData.Fraction(o, need[k], k);
                 rows.Add(new Row { Id = "o" + o.Addr, Tag = o, T = t, Frac = frac, HasMark = true, Marked = m, G = Rows.Grows(o, t.Length, 1) });
             }
             _mCount.Text = $"{members.Count} 人 · 已解锁 {got}";

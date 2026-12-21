@@ -86,8 +86,19 @@ namespace Nobu14Viewer
                     var cnt = ((System.Windows.Controls.TextBlock)typeof(OfficerListPage).GetField("_count", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(lp)).Text;
                     Check("筛选：表头计数写「筛出 / 全部」", cnt == $"{g.Count()} / {list.Rows.Count} 人", cnt);
                 }
-                var uni = st.FilterUniverse("growth");
-                Check("筛选候选 = 全部可能值（含当前不可见值）", list.Rows.Select(r => r.T[5]).Distinct().All(uni.Contains) && uni.Count >= list.Rows.Select(r => r.T[5]).Distinct().Count(), $"{uni.Count} 个");
+                {
+                    // 筛选候选 = 当前列表里真有的值；别的列筛过后跟着收窄（像 Excel），自己这列不收窄自己
+                    int iTac = list.ColIndex("tactic");
+                    var tacIn = list.Shown.Select(r => r.T[iTac]).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
+                    var tacChoices = list.FilterChoices("tactic").OrderBy(x => x, StringComparer.Ordinal).ToList();
+                    var growthChoices = list.FilterChoices("growth");
+                    var allTac = list.Rows.Select(r => r.T[iTac]).Distinct().ToList();
+                    var traitTac = st.S.TacticById.Values.Where(v => !allTac.Contains(v)).ToList();
+                    Check("筛选候选：只列当前列表里有的值，随别的列的筛选收窄（不再列从特性借来的战法等全部可能值）",
+                        tacChoices.SequenceEqual(tacIn) && tacChoices.Count < allTac.Count && !traitTac.Any(tacChoices.Contains)
+                        && list.Rows.Select(r => r.T[5]).Distinct().All(growthChoices.Contains) && growthChoices.Count == list.Rows.Select(r => r.T[5]).Distinct().Count(),
+                        $"战法候选 {tacChoices.Count}（这类人的战法 {tacIn.Count}，全列表 {allTac.Count}，从没人带的 {traitTac.Count}）；成长类型候选 {growthChoices.Count}");
+                }
                 list.ClearSortAndFilters();
 
                 // ---------- 标记 ----------
@@ -324,29 +335,44 @@ namespace Nobu14Viewer
                         void Press(string name) => panel.Buttons[name].RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                         Press("规划"); await Idle();
                         bool sameAsGame = ish.Districts.All(x => panel.CapOf(x.Slot).Text == (x.Cap > 0 ? x.Cap.ToString("N0") : ""));
-                        System.Windows.Media.Brush Edge(System.Windows.Controls.Border t) => t.BorderBrush;
-                        var chosen0 = panel.Tiles.Where(t => Edge(t) == Kit.B("Gold")).ToList();
-                        Check("区块规划：切到规划 = 上限和游戏一样、没有改动；下面列出选中格能建的设施，金边的就是现状",
-                            panel.PlanMode && sameAsGame && panel.Plan.ChangedCount == 0 && panel.Tiles.Count >= 6 && chosen0.Count == 1
-                            && chosen0[0].Tag is DevPlan.Pick pk0 && pk0.Equals(DevPlan.Current(ish.Districts.First(x => x.Slot == panel.SelectedSlot))), $"{panel.Tiles.Count} 个设施，金边 {chosen0.Count}");
+                        Check("区块规划：切到规划 = 上限和游戏一样、没有改动、没有弹窗", panel.PlanMode && sameAsGame && panel.Plan.ChangedCount == 0 && !w.Modal.IsOpen && panel.PickerCard == null);
                         var tools = panel.Buttons["恢复现状"];
                         double toolsRight = tools.TranslatePoint(new System.Windows.Point(tools.ActualWidth, 0), cp.View).X;
                         var cardsNow = panel.Cards.ToList();
-                        double tilesRight = panel.Tiles.Max(t => t.TranslatePoint(new System.Windows.Point(t.ActualWidth, 0), cp.View).X);
-                        Check("区块规划：汇总卡、卡片、设施面板都在页面里（1580×900 不出横向滚动）", toolsRight <= pageW + 0.5 && tilesRight <= pageW + 0.5
-                            && cardsNow.All(b => b.TranslatePoint(new System.Windows.Point(b.ActualWidth, 0), cp.View).X <= pageW + 0.5), $"汇总卡右边 {toolsRight:0} / 设施右边 {tilesRight:0} / 页宽 {pageW:0}");
-                        // 点第 9 格的卡片 → 选中它；点「工房」（商业 +4，原来鍛造場 +2）：上限多 3 × 格数 × 2
+                        Check("区块规划：汇总卡和卡片都在页面里（1580×900 不出横向滚动）", toolsRight <= pageW + 0.5
+                            && cardsNow.All(b => b.TranslatePoint(new System.Windows.Point(b.ActualWidth, 0), cp.View).X <= pageW + 0.5), $"汇总卡右边 {toolsRight:0} / 页宽 {pageW:0}");
+                        // 点第 9 格的卡片 → 弹出这一格的设施选择（窗口内模态），金边「已选」的就是现状
+                        void ClickUp(System.Windows.UIElement el) => el.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = System.Windows.UIElement.MouseLeftButtonUpEvent });
                         var card9 = panel.Cards.First(b => ((District)b.Tag).Slot == 8);
-                        card9.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = System.Windows.UIElement.MouseLeftButtonUpEvent });
-                        await Idle();
+                        ClickUp(card9); await Idle();
+                        System.Windows.Media.Brush Edge(System.Windows.Controls.Border t) => t.BorderBrush;
+                        var chosen0 = panel.Tiles.Where(t => Edge(t) == Kit.B("Gold")).ToList();
+                        var pc = panel.PickerCard;
+                        bool inWindow = pc != null && pc.IsVisible && pc.ActualWidth > 900 && pc.TranslatePoint(new System.Windows.Point(0, 0), w).X >= 0
+                            && pc.TranslatePoint(new System.Windows.Point(pc.ActualWidth, pc.ActualHeight), w).X <= w.ActualWidth && pc.TranslatePoint(new System.Windows.Point(0, pc.ActualHeight), w).Y <= w.ActualHeight;
+                        Check("区块规划：点卡片 = 弹出这一格的设施选择（窗口里居中、放得下），卡片和地图同一格标金，金边「已选」= 现状",
+                            w.Modal.IsOpen && inWindow && panel.EditingSlot == 8 && panel.Map.Selected == 8 && card9.Background == Kit.B("HeadA")
+                            && panel.Tiles.Count >= 6 && chosen0.Count == 1 && chosen0[0].Tag is DevPlan.Pick pk0 && pk0.Equals(DevPlan.Current(d8)),
+                            pc == null ? "没弹出" : $"弹窗 {pc.ActualWidth:0}×{pc.ActualHeight:0}，{panel.Tiles.Count} 个设施，金边 {chosen0.Count}");
+                        // 下一格 / 上一格：换格不改规划
+                        panel.Buttons["下一格"].RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Idle();
+                        bool nextOk = panel.EditingSlot == 9 && w.Modal.IsOpen;
+                        panel.Buttons["上一格"].RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Idle();
+                        Check("区块规划：弹窗里 下一格 / 上一格 换格、不改规划", nextOk && panel.EditingSlot == 8 && panel.Plan.ChangedCount == 0);
+                        // 点「工房」（商业 +4，原来鍛造場 +2）：上限多 3 × 格数 × 2，弹窗关掉
                         var kobo = fac.First(f => f.Name == "工房");
                         var tile = panel.Tiles.FirstOrDefault(t => t.Tag is DevPlan.Pick q && q.Fac == kobo.Id);
-                        Check("区块规划：点卡片 = 选中这格（地图同一格、卡片金底），设施面板换成这格的", panel.SelectedSlot == 8 && panel.Map.Selected == 8 && card9.Background == Kit.B("HeadA") && tile != null);
-                        tile?.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = System.Windows.UIElement.MouseLeftButtonUpEvent });
+                        if (tile != null) ClickUp(tile);
                         await Idle();
                         int want = d8.Cap + 3 * d8.Cells * (kobo.Self[1] - fac[d8.FacId].Self[1]);
-                        Check("区块规划：第 9 格点工房 = 上限按公式变（+3 × 格数 × 2），卡片、合计、金边都更新", panel.CapOf(8).Text == want.ToString("N0") && panel.Plan.Totals()[1] == ish.CommercialMax + want - d8.Cap
-                            && panel.Plan.ChangedCount == 1 && panel.Tiles.Single(t => Edge(t) == Kit.B("Gold")).Tag is DevPlan.Pick ck && ck.Fac == kobo.Id, $"{panel.CapOf(8).Text} / 应为 {want:N0}");
+                        Check("区块规划：点工房 = 换上并关弹窗，上限按公式变（+3 × 格数 × 2），卡片和合计更新", !w.Modal.IsOpen && panel.EditingSlot == null && panel.CapOf(8).Text == want.ToString("N0")
+                            && panel.Plan.Totals()[1] == ish.CommercialMax + want - d8.Cap && panel.Plan.ChangedCount == 1, $"{panel.CapOf(8).Text} / 应为 {want:N0}");
+                        // 地图上点第 9 格也弹出；Esc 关
+                        panel.OpenPicker(8); await Idle();
+                        bool koboChosen = panel.Tiles.Single(t => Edge(t) == Kit.B("Gold")).Tag is DevPlan.Pick ck && ck.Fac == kobo.Id;
+                        w.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, System.Windows.PresentationSource.FromVisual(w), 0, System.Windows.Input.Key.Escape) { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent });
+                        await Idle();
+                        Check("区块规划：再打开 = 换上的工房是金边「已选」；Esc 关弹窗", koboChosen && !w.Modal.IsOpen && panel.Map.Selected == null);
                         Press("总和最大"); await Idle();
                         var tot = panel.Plan.Totals();
                         bool keepKinds = ish.Districts.Where(x => x.Kind >= 0).All(x => panel.Plan.Picks[x.Slot].Kind == x.Kind);
@@ -687,7 +713,7 @@ namespace Nobu14Viewer
                         for (int k = 0; k < 4; k++)
                         {
                             string want = need == null || need[k] == 0 ? "" : oo.Grow(k) + "/" + need[k];
-                            if (r.T[1 + k] != want) return true;
+                            if (r.T[2 + k] != want) return true;
                             if (need != null) gap += Math.Max(0, need[k] - oo.Grow(k));
                         }
                         return gg != null && gg.Reachable && gap != gg.Points;
@@ -697,13 +723,13 @@ namespace Nobu14Viewer
                     var fracBad = 0; bool hasPartialExp = false;
                     foreach (var r in tp.Members.Rows)
                     {
-                        if (r.IsSection || !(r.Tag is Officer oo) || r.Frac == null || r.Frac.Length <= 4) continue;
+                        if (r.IsSection || !(r.Tag is Officer oo) || r.Frac == null || r.Frac.Length <= 5) continue;
                         var need = st.GoalOf(oo) is Goal gg && gg.Reachable ? StaticData.NeedOf(gg.Cond) : null;
                         for (int k = 0; k < 4; k++)
                         {
                             double want = need == null ? 0 : StaticData.Fraction(oo, need[k], k);
-                            if (Math.Abs(r.Frac[1 + k] - want) > 1e-9) fracBad++;
-                            if (need != null && need[k] > 0 && oo.Exp[k] % 100 != 0 && r.Frac[1 + k] > 0) hasPartialExp = true;
+                            if (Math.Abs(r.Frac[2 + k] - want) > 1e-9) fracBad++;
+                            if (need != null && need[k] > 0 && oo.Exp[k] % 100 != 0 && r.Frac[2 + k] > 0) hasPartialExp = true;
                         }
                     }
                     Check("培养页：四维进度条按经验值给小数进度（未满 100 经验也计）", fracBad == 0 && hasPartialExp, "不符 " + fracBad);
@@ -815,6 +841,40 @@ namespace Nobu14Viewer
                     _ = w.Dispatcher.BeginInvoke(new Action(() => { try { dlg2.Close(); } catch (Exception ex) { closeErr = ex; } }), DispatcherPriority.ApplicationIdle);
                     var res2 = dlg2.ShowDialog();
                     Check("弹窗：点右上角 × 关闭不报错（关窗时主窗口被激活也不再关第二次）", closeErr == null && res2 == false && !dlg2.IsVisible, closeErr?.Message ?? "");
+                }
+
+                // ---------- 全部表格：1580×900 下列不出界，顺便报每张表还剩多宽（加列前看这里） ----------
+                {
+                    var widths = new List<string>();
+                    var bad = new List<string>();
+                    var probe = st.CorpsMembers().First();
+                    var nav = new List<(string key, Action go)>
+                    {
+                        ("list", () => w.OnTab("list")), ("allgrowth", () => w.OnTab("allgrowth")), ("allskill", () => w.OnTab("allskill")), ("allcastles", () => w.OnTab("castles")),
+                        ("train", () => w.OnTab("train")), ("team", () => w.OnTab("team")), ("deploy", () => w.OnTab("deploy")), ("dispatch", () => w.OnTab("dispatch")),
+                        ("officer", () => w.ShowOfficer(probe)), ("growth", () => w.ShowGrowthType(probe.Growth)),
+                        ("skill", () => w.ShowSkill(st.S.Skills.OrderByDescending(k => st.CorpsMembers().Count(x => st.S.GrowthById.TryGetValue(x.Growth, out var gg) && gg.Skills.Any(v => v.skill == k.Id))).First().Id)),
+                        ("castle", () => w.ShowCastle(st.Castles.OrderByDescending(c => c.Officers.Count).First())),
+                    };
+                    foreach (var (key, go) in nav)
+                    {
+                        go(); await Idle();
+                        int ti = 0;
+                        foreach (var t in w.Page(key).Tables)
+                        {
+                            ti++;
+                            if (t.List.ActualWidth <= 0 || !(t.List.View is System.Windows.Controls.GridView gv)) continue;
+                            double need = 0;
+                            for (int i = 0; i < gv.Columns.Count && i < t.Cols.Count; i++) need += t.Cols[i].Fill ? t.Cols[i].Width : gv.Columns[i].Width;
+                            double slack = t.List.ActualWidth - need - 6;
+                            widths.Add($"{key}#{ti}{(t.Cols.Any(c => c.Key == "tactic") ? "(战法)" : "")} {slack:0}");
+                            if (slack < -0.5) bad.Add($"{key}#{ti} 超出 {-slack:0}");
+                        }
+                    }
+                    var noTactic = widths.Where(x => x.StartsWith("skill#2") || x.StartsWith("dispatch#1") || x.StartsWith("train#3")).Where(x => !x.Contains("(战法)")).ToList();
+                    Check("战法列：有空间的武将表都带（专长详情能练成的武将、调度、培养进度也加上）", noTactic.Count == 0, string.Join("，", noTactic));
+                    Check("全部表格：列总宽都在表宽以内（1580×900 不出横向滚动）", bad.Count == 0, (bad.Count > 0 ? string.Join("，", bad) + "；" : "") + "余宽 " + string.Join(" · ", widths));
+                    w.OnTab("list"); await Idle();
                 }
 
                 // ---------- 自造字：名字里不能出现标准 Big5 解码出的制表符（应按 koei_chars.json 换成自造字） ----------

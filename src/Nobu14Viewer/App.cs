@@ -143,9 +143,9 @@ namespace Nobu14Viewer
                         Press("规划"); Press("总和最大");
                         dp.BringIntoView();
                         await Snap("08d_castle_plan");
-                        dp.Select(8);
-                        ((FrameworkElement)dp.Children[dp.Children.Count - 1]).BringIntoView();
+                        dp.OpenPicker(8);
                         await Snap("08e_castle_plan_picker");
+                        w.Modal.Close();
                         Press("恢复现状"); Press("现状");
                     }
                 }
