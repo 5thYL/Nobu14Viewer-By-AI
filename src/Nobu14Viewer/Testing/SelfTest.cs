@@ -350,10 +350,26 @@ namespace Nobu14Viewer
                         var pc = panel.PickerCard;
                         bool inWindow = pc != null && pc.IsVisible && pc.ActualWidth > 900 && pc.TranslatePoint(new System.Windows.Point(0, 0), w).X >= 0
                             && pc.TranslatePoint(new System.Windows.Point(pc.ActualWidth, pc.ActualHeight), w).X <= w.ActualWidth && pc.TranslatePoint(new System.Windows.Point(0, pc.ActualHeight), w).Y <= w.ActualHeight;
-                        Check("区块规划：点卡片 = 弹出这一格的设施选择（窗口里居中、放得下），卡片和地图同一格标金，金边「已选」= 现状",
+                        // 现状的设施是升级线中间的一级（这一格是鍛造場，上面还能建工房）时没有自己的块：没有金边，它的上一级标「升级」
+                        var cur8 = DevPlan.Current(d8);
+                        var curFac8 = panel.Plan.Fac(cur8.Fac);
+                        bool curIsTop = cur8.Kind >= 0 && curFac8 != null && panel.Tops(d8, cur8.Kind).Any(f => f.Id == curFac8.Id);
+                        Check("区块规划：点卡片 = 弹出这一格的设施选择（窗口里居中、放得下），卡片和地图同一格标金；现状是最高一级才有金边「已选」",
                             w.Modal.IsOpen && inWindow && panel.EditingSlot == 8 && panel.Map.Selected == 8 && card9.Background == Kit.B("HeadA")
-                            && panel.Tiles.Count >= 6 && chosen0.Count == 1 && chosen0[0].Tag is DevPlan.Pick pk0 && pk0.Equals(DevPlan.Current(d8)),
-                            pc == null ? "没弹出" : $"弹窗 {pc.ActualWidth:0}×{pc.ActualHeight:0}，{panel.Tiles.Count} 个设施，金边 {chosen0.Count}");
+                            && panel.Tiles.Count >= 6 && (curIsTop ? chosen0.Count == 1 && chosen0[0].Tag is DevPlan.Pick pk0 && pk0.Equals(cur8) : chosen0.Count == 0),
+                            pc == null ? "没弹出" : $"弹窗 {pc.ActualWidth:0}×{pc.ActualHeight:0}，{panel.Tiles.Count} 个设施，金边 {chosen0.Count}，现状 {curFac8?.Name}{(curIsTop ? "" : "（不是最高级）")}");
+                        // 只列每条升级线能建到的最高一级：块里没有「下一级能直接建」的设施；弹窗里没有悬停提示
+                        var tilePicks = panel.Tiles.Select(t => (DevPlan.Pick)t.Tag).ToList();
+                        var opts8 = Enumerable.Range(0, 3).SelectMany(k => panel.Plan.Options(d8, k, true).Select(f => (k, f))).ToList();
+                        bool Hides(RawFacility up, RawFacility f) => up.Pre == f.Id && (up.Cond == 0 || up.Cond == f.Cond);
+                        int notTop = tilePicks.Count(p => opts8.Any(x => x.k == p.Kind && Hides(x.f, panel.Plan.Fac(p.Fac))));
+                        int missingTop = opts8.Count(x => !opts8.Any(y => y.k == x.k && Hides(y.f, x.f)) && !tilePicks.Any(p => p.Kind == x.k && p.Fac == x.f.Id));
+                        int tips = Descendants<System.Windows.FrameworkElement>(pc).Count(e => e.ToolTip != null);
+                        var names8 = tilePicks.Select(p => panel.Plan.Fac(p.Fac)?.Name).ToList();
+                        Check("区块规划：弹窗只列每条升级线能建到的最高一级（市、入會地、工匠館、教會之类有下一级的不列；下一级要特产 / 别的条件才留），不弹悬停提示",
+                            notTop == 0 && missingTop == 0 && tips == 0 && !names8.Contains("市") && !names8.Contains("工匠館") && !names8.Contains("入會地")
+                            && names8.Contains("鐵砲鍛造") && names8.Contains("工房") && !names8.Contains("教會"),
+                            $"{panel.Tiles.Count} 块（全部能建 {opts8.Count}）：{string.Join(" ", names8)}；不是最高级 {notTop}，漏掉 {missingTop}，有提示的元素 {tips}");
                         // 下一格 / 上一格：换格不改规划
                         panel.Buttons["下一格"].RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Idle();
                         bool nextOk = panel.EditingSlot == 9 && w.Modal.IsOpen;
@@ -390,6 +406,43 @@ namespace Nobu14Viewer
                         Press("现状"); await Idle();
                         Check("区块规划：切回现状 = 没有设施面板", !panel.PlanMode && panel.Tiles.Count == 0);
                         w.GoBack(); await Idle();
+
+                        // 全部城里最挤的格（某一类能建的最多、效果说明最长）弹窗也不用滚动就看完全部设施
+                        var facs = st.Tables.Facilities;
+                        int Load(Castle k, District x)
+                        {
+                            var pl = new DevPlan(k.Districts, facs, null);
+                            int worstCol = 0;
+                            for (int t = 0; t < 3; t++)
+                            {
+                                var o = pl.Options(x, t, true);
+                                var tops = o.Where(f => !o.Any(g => g.Pre == f.Id && (g.Cond == 0 || g.Cond == f.Cond))).ToList();
+                                worstCol = Math.Max(worstCol, tops.Count * 10 + tops.Sum(f => f.Effects.Sum(e => e.Length)) / 20);
+                            }
+                            return worstCol;
+                        }
+                        var worst = st.Castles.Where(k => k.Districts.Count > 0 && k.Districts.All(x => x.Cells > 0))
+                            .Select(k => (k, x: k.Districts.OrderByDescending(x => Load(k, x)).First()))
+                            .OrderByDescending(p => Load(p.k, p.x)).Take(3).ToList();
+                        var fit = new List<string>();
+                        bool allFit = worst.Count > 0;
+                        foreach (var (k, x) in worst)
+                        {
+                            w.ShowCastle(k); await Idle();
+                            var cpk = (CastleDetailPage)w.Page("castle");
+                            var pk = Descendants<DistrictPanel>(cpk.DistrictView).First();
+                            if (!pk.PlanMode) { pk.Buttons["规划"].RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Idle(); pk = Descendants<DistrictPanel>(cpk.DistrictView).First(); }
+                            pk.OpenPicker(x.Slot); await Idle();
+                            var sv = pk.PickerCard == null ? null : Descendants<System.Windows.Controls.ScrollViewer>(pk.PickerCard).FirstOrDefault();
+                            double over = sv == null ? -1 : sv.ScrollableHeight;
+                            int maxCol = Enumerable.Range(0, 3).Max(t => pk.Tops(x, t).Count);
+                            fit.Add($"{k.Name} 第 {x.Slot + 1} 格（{pk.Tiles.Count} 种，一栏最多 {maxCol}）多出 {over:0} px");
+                            if (over != 0) allFit = false;
+                            w.Modal.Close(); await Idle();
+                            pk.Buttons["现状"].RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Idle();
+                            w.GoBack(); await Idle();
+                        }
+                        Check("区块规划：全部城里最挤的格，弹窗也不用滚动就看完全部设施（1580×900）", allFit, string.Join("；", fit));
                     }
                 }
 

@@ -44,6 +44,8 @@ namespace Nobu14Viewer.Ui
         public Func<District, int> KindOf;
         /// <summary>悬停提示文字（null = Describe 现状）。</summary>
         public Func<District, string> TipOf;
+        /// <summary>悬停是否弹提示（城池详情关掉：旁边的卡片已经把同样的内容摆出来，提示只会挡住地图）。</summary>
+        public bool Tips = true;
         int K(District d) => KindOf?.Invoke(d) ?? d.Kind;
         /// <summary>规划模式里选中的格（描粗金边）；点地图上的格 = Clicked。</summary>
         public int? Selected { get => _sel; set { if (_sel != value) { _sel = value; InvalidateVisual(); } } }
@@ -116,7 +118,7 @@ namespace Nobu14Viewer.Ui
         {
             if (_hot == slot) return;
             Hot = slot;
-            ToolTip = slot is int s && _bySlot.TryGetValue(s, out var d) ? (TipOf ?? Describe)(d) : null;
+            ToolTip = Tips && slot is int s && _bySlot.TryGetValue(s, out var d) ? (TipOf ?? Describe)(d) : null;
             HotChanged?.Invoke(slot);
         }
 

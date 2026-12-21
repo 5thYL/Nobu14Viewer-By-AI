@@ -129,6 +129,24 @@ namespace Nobu14Viewer.Ui.Pages
             };
         }
 
+        /// <summary>一排数字（标签小字 + 大数字），等宽、竖线隔开，放在卡片里；比一排独立小卡安静。</summary>
+        public static Grid KpiStrip(params (string label, string value, string brush)[] items)
+        {
+            var g = new Grid();
+            for (int i = 0; i < items.Length; i++)
+            {
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                var st = new StackPanel { Margin = new Thickness(i == 0 ? 0 : 20, 0, 8, 0) };
+                st.Children.Add(Kit.Txt(items[i].label, 12, "Muted"));
+                st.Children.Add(Kit.Txt(items[i].value, 22, items[i].brush, true, true).Margin(0, 2, 0, 0));
+                g.Children.Add(new Border
+                {
+                    BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(i == 0 ? 0 : 1, 0, 0, 0), Child = st,
+                }.At(0, i));
+            }
+            return g;
+        }
+
         public static UniformGrid Tiles(int cols, params UIElement[] tiles)
         {
             var u = new UniformGrid { Columns = cols };
@@ -277,7 +295,8 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>所属配队 / 部署：每个「配队 × 阵容」一行，散将一行；「移出」按钮直接拿掉（未保存，Ctrl+S 保存）。</summary>
         public readonly Table Plans;
         readonly Button _gchip;
-        readonly TextBlock _meta = Kit.Txt("", 13, "Muted");
+        readonly WrapPanel _facts = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+        readonly ContentControl _goal = new ContentControl { VerticalAlignment = VerticalAlignment.Center };
         readonly ContentControl _tiles = new ContentControl();
         readonly InfoCard _tactic = new InfoCard("战法"), _skill = new InfoCard("专长");
         readonly TextBlock _sameCount = PageKit.Count();
@@ -293,24 +312,32 @@ namespace Nobu14Viewer.Ui.Pages
             _name.ToolTip = "双击查看该武将的成长类型";
             _name.MouseLeftButtonDown += (s, e) => { if (e.ClickCount == 2 && _cur != null) Shell.ShowGrowthOfOfficer(_cur); };
             _gchip = PageKit.Chip(() => { if (_cur != null) Shell.ShowGrowthOfOfficer(_cur); }, "查看该武将的成长类型与专长条件");
-            _meta.TextWrapping = TextWrapping.Wrap;
-            _meta.LineHeight = 21;
-
+            // 头部三行，从上往下读，眼睛不用左右来回：
+            // ① 姓名 + 成长类型 + 势力 / 所属 / 登场 / 生卒 / 命令（标签灰、值亮），最右培养目标；
+            // ② 四维（整行等宽）；③ 战法 | 专长（悬停的那条）并排，各自 名字 / 说明 / 属性 三行
+            var row1 = new DockPanel { LastChildFill = true };
+            DockPanel.SetDock(_goal, Dock.Right);
+            row1.Children.Add(_goal);
+            var idn = Kit.Row(14, _name, _gchip);
+            idn.VerticalAlignment = VerticalAlignment.Center;
+            var left1 = new StackPanel { Orientation = Orientation.Horizontal };
+            left1.Children.Add(idn);
+            left1.Children.Add(new Border { Width = 1, Height = 22, Background = Kit.B("Line"), Margin = new Thickness(20, 4, 20, 0), VerticalAlignment = VerticalAlignment.Center });
+            left1.Children.Add(_facts);
+            row1.Children.Add(left1);
             var who = new StackPanel();
-            who.Children.Add(Kit.Row(14, _name, _gchip));
-            _tiles.Margin = new Thickness(0, 12, -10, 10);
+            who.Children.Add(row1);
+            _tiles.Margin = new Thickness(0, 14, -10, 0);
             who.Children.Add(_tiles);
-            who.Children.Add(_meta);
-            var whoCard = new Border { Style = (Style)Application.Current.Resources["Card"], Background = Kit.B("HeroBg"), Padding = new Thickness(18, 16, 18, 14), Child = who };
+            var whoCard = new Border { Style = (Style)Application.Current.Resources["Card"], Background = Kit.B("HeroBg"), Padding = new Thickness(20, 14, 20, 16), Child = who };
 
-            var infos = Kit.Rows(Kit.Auto, Kit.Star);
-            infos.Children.Add(_tactic.At(0));
-            infos.Children.Add(new Reserve(_skill, PageKit.InfoH) { Margin = new Thickness(0, 10, 0, 0) }.At(1));
+            var infos = Kit.Cols(Kit.Star, Kit.Px(12), Kit.Star);
+            infos.Children.Add(_tactic.At(0, 0));
+            infos.Children.Add(new Reserve(_skill, PageKit.InfoH).At(0, 2));
 
-            var hero = Kit.Cols(new GridLength(1.2, GridUnitType.Star), Kit.Star);
-            hero.Margin = new Thickness(0, 0, 0, 12);
-            hero.Children.Add(whoCard.At(0, 0));
-            hero.Children.Add(infos.Margin(12, 0, 0, 0).At(0, 1));
+            var hero = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
+            hero.Children.Add(whoCard);
+            hero.Children.Add(infos.Margin(0, 12, 0, 0));
 
             Board.Margin = new Thickness(0, 0, 0, 14);
             Board.Open += sid => Shell.ShowSkill(sid);
@@ -357,6 +384,29 @@ namespace Nobu14Viewer.Ui.Pages
 
         public override FrameworkElement View => _scroll.Host;
         public override string Hint => "专长表「培养」列直接设 / 改培养目标 · 双击专长 → 专长详情 · 双击武将 → 武将详情 · 双击姓名 → 成长类型";
+
+        /// <summary>头部右上的培养目标：「培养目标」+ 专长名（金）+ 进度（差几点 / 经验，练成绿）+ 类型默认；没目标不显示。</summary>
+        FrameworkElement GoalPill(Officer o)
+        {
+            var g = St.GoalOf(o);
+            if (g == null && !(St.OfficerGoal.TryGetValue(o.Idx, out var v) && v == Store.NoGoal)) return null;
+            var p = new StackPanel { Orientation = Orientation.Horizontal };
+            p.Children.Add(Kit.Txt("培养目标", 12.5, "Muted").Margin(0, 2, 10, 0));
+            if (g == null) p.Children.Add(Kit.Txt("不培养", 14, "Dim", true));
+            else
+            {
+                p.Children.Add(Kit.Txt(St.S.SkillName(g.Skill), 15, "Gold", true, true));
+                p.Children.Add(g.Ok ? Kit.Txt("已练成", 13, "KokuFg", true).Margin(10, 1, 0, 0)
+                    : g.Reachable ? Kit.Txt($"差 {g.Points} 点 · {g.Exp:N0} 经验", 13, "Fg").Margin(10, 1, 0, 0)
+                    : Kit.Txt("成长类型没有这个专长", 13, "DirtyFg").Margin(10, 1, 0, 0));
+                if (!g.Own) p.Children.Add(Kit.Txt("类型默认", 12, "Dim").Margin(10, 2, 0, 0));
+            }
+            return new Border
+            {
+                Background = Kit.B("Head"), BorderBrush = Kit.B("HeadLine"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(99),
+                Padding = new Thickness(14, 4, 16, 5), Child = p,
+            };
+        }
 
         /// <summary>专长表标题后的一句培养状态。</summary>
         public static string TrainSummary(Store st, Officer o)
@@ -436,16 +486,21 @@ namespace Nobu14Viewer.Ui.Pages
             _tiles.Content = PageKit.Tiles(4, PageKit.StatTile("统率", o, 0), PageKit.StatTile("武勇", o, 1),
                 PageKit.StatTile("智略", o, 2), PageKit.StatTile("政治", o, 3));
 
-            var parts = new List<string>();
-            if (o.CorpsLabel != "—") parts.Add("势力　" + o.CorpsLabel);
-            parts.Add("登场　" + o.DebutText);
+            _facts.Children.Clear();
+            void Fact(string label, string value)
+            {
+                var p = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 26, 0), VerticalAlignment = VerticalAlignment.Center };
+                p.Children.Add(Kit.Txt(label, 12.5, "Muted").Margin(0, 2, 8, 0));
+                p.Children.Add(Kit.Txt(value, 14, "Fg", false, true));
+                _facts.Children.Add(p);
+            }
+            if (o.CorpsLabel != "—") Fact("势力", o.CorpsLabel);
+            if (o.CastleText != "—") Fact("所属", o.CastleText);
+            Fact("登场", o.DebutText);
             int b = St.MetaYear(o, true), d = St.MetaYear(o, false);
-            if (b != 0) parts.Add($"{b} - {(d != 0 ? d.ToString() : "?")}");
-            if (o.CastleText != "—") parts.Add("所属　" + o.CastleText);
-            if (o.ActionText != "—") parts.Add("命令　" + o.ActionText);
-            var goal = St.GoalText(o);
-            if (goal.Length > 0) parts.Add("目标　" + goal);
-            _meta.Text = string.Join("　·　", parts);
+            if (b != 0) Fact("生卒", $"{b} – {(d != 0 ? d.ToString() : "?")}");
+            if (o.ActionText != "—") Fact("命令", o.ActionText);
+            _goal.Content = GoalPill(o);
 
             var plans = PlanRows(St, o);
             _planCount.Text = plans.Count + " 处";

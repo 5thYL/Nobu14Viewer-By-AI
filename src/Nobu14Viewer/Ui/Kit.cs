@@ -149,14 +149,24 @@ namespace Nobu14Viewer.Ui
         {
             _name.Text = name ?? "";
             _name.Visibility = string.IsNullOrEmpty(name) ? Visibility.Collapsed : Visibility.Visible;
-            _desc.Text = desc ?? "";
-            ToolTip = string.IsNullOrEmpty(desc) ? null : desc;   // 被截断时悬停可看全文
+            // 第一行是游戏说明（亮），后面是属性 / 触发（灰、小一号），分开好扫；不弹悬停提示（会挡住下面的内容）
+            _desc.Inlines.Clear();
+            var text = desc ?? "";
+            int nl = text.IndexOf('\n');
+            _desc.Inlines.Add(new System.Windows.Documents.Run(nl < 0 ? text : text.Substring(0, nl)));
+            if (nl >= 0)
+            {
+                _desc.Inlines.Add(new System.Windows.Documents.LineBreak());
+                _desc.Inlines.Add(new System.Windows.Documents.Run(text.Substring(nl + 1)) { Foreground = Kit.B("Muted"), FontSize = 12.5 });
+            }
+            ToolTip = null;
         }
 
         public void Placeholder(string text)
         {
             _name.Text = "";
             _name.Visibility = Visibility.Collapsed;
+            _desc.Inlines.Clear();
             _desc.Text = text;
             _desc.Foreground = Kit.B("Muted");
             ToolTip = null;

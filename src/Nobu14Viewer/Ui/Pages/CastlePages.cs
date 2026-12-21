@@ -107,6 +107,7 @@ namespace Nobu14Viewer.Ui.Pages
         readonly TextBlock _title = Kit.H1("");
         readonly Border _kind = Kit.Pill("");
         readonly TextBlock _sub = Kit.Txt("", 13, "Muted");
+        readonly TextBlock _offCount = PageKit.Count();
         readonly ContentControl _tiles = new ContentControl();
         /// <summary>城下区块（DistrictPanel：地图 + 卡片 + 规划；测试读这里）。</summary>
         public readonly ContentControl DistrictView = new ContentControl();
@@ -122,16 +123,19 @@ namespace Nobu14Viewer.Ui.Pages
             _bRear = Kit.Btn("后方", () => SetRole("rear"), "Btn.Small", "设为后方（立即保存）");
             var seg = Kit.Row(4, _bFront, _bNone, _bRear);
 
+            // 一张卡：第一行 城名 + 类型 + 武将人数，右边定位；分隔线；第二行六项数字一条（竖线隔开）
             var head = Kit.Cols(Kit.Star, Kit.Auto);
-            var left = new StackPanel();
-            left.Children.Add(Kit.Row(12, _title, _kind));
-            _sub.Margin = new Thickness(0, 6, 0, 0);
-            _sub.TextWrapping = TextWrapping.Wrap;
-            left.Children.Add(_sub);
-            head.Children.Add(left.At(0, 0));
+            _sub.Margin = new Thickness(6, 0, 0, 0);
+            _sub.VerticalAlignment = VerticalAlignment.Center;
+            _kind.VerticalAlignment = VerticalAlignment.Center;
+            head.Children.Add(Kit.Row(12, _title, _kind, _sub).At(0, 0));
+            seg.VerticalAlignment = VerticalAlignment.Center;
             head.Children.Add(seg.At(0, 1));
-            head.Margin = new Thickness(0, 0, 0, 12);
-            _tiles.Margin = new Thickness(0, 0, -10, 14);
+            var heroBody = new StackPanel();
+            heroBody.Children.Add(head);
+            heroBody.Children.Add(new Border { Height = 1, Background = Kit.B("Line"), Margin = new Thickness(0, 12, 0, 12) });
+            heroBody.Children.Add(_tiles);
+            var hero = new Border { Style = (Style)Application.Current.Resources["Card"], Background = Kit.B("HeroBg"), Padding = new Thickness(20, 14, 20, 14), Child = heroBody, Margin = new Thickness(0, 0, 0, 16) };
 
             // 城内武将：「所属城池」全是这座城，去掉；空出的宽度给「势力」
             var cols = Rows.ListCols(St);
@@ -142,10 +146,10 @@ namespace Nobu14Viewer.Ui.Pages
             Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Table.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
             Table.Status += Shell.Status;
-            _root.Children.Add(head.At(0));
-            _root.Children.Add(_tiles.At(1));
+            _root.Children.Add(hero.At(0));
             DistrictView.Margin = new Thickness(0, 0, -10, 14);
-            _root.Children.Add(DistrictView.At(2));
+            _root.Children.Add(DistrictView.At(1));
+            _root.Children.Add(PageKit.SubHead("城内武将", _offCount, "双击看详情 · 最后一列标记").At(2));
             _root.Children.Add(Table.At(3));
             _scroll = new PageKit.PageScroll(_root);
         }
@@ -186,7 +190,7 @@ namespace Nobu14Viewer.Ui.Pages
             int present = c.NOfficers, hidden = c.Officers.Count(i => St.ByIdx.ContainsKey(i)) - present;
             var t = $"已登场武将 {present} 人";
             if (hidden > 0) t += $"　·　未登场 {hidden} 人";
-            return t + $"　·　{Store.RoleText(St.RoleOf(c))}";
+            return t;
         }
 
         public override void Render(PageState s)
@@ -197,16 +201,17 @@ namespace Nobu14Viewer.Ui.Pages
             _scroll.TopIfNew(c.Idx);
             _title.Text = c.Name;
             ((TextBlock)_kind.Child).Text = c.Kind;
-            _tiles.Content = PageKit.Tiles(6,
-                PageKit.NumTile("人口", c.Population.ToString("N0")),
-                PageKit.NumTile("兵力", c.Troops.ToString("N0"), "Gold"),
-                PageKit.NumTile("最大领民兵", c.MaxLevy.ToString("N0")),
-                PageKit.NumTile("最大常备兵", c.MaxStanding.ToString("N0")),
-                PageKit.NumTile("民忠", c.Loyalty.ToString()),
-                PageKit.NumTile("当前兵数", c.CurrentSoldiers.ToString("N0")));
+            _tiles.Content = PageKit.KpiStrip(
+                ("人口", c.Population.ToString("N0"), "Fg"),
+                ("兵力", c.Troops.ToString("N0"), "Gold"),
+                ("当前兵数", c.CurrentSoldiers.ToString("N0"), "Fg"),
+                ("最大领民兵", c.MaxLevy.ToString("N0"), "Fg"),
+                ("最大常备兵", c.MaxStanding.ToString("N0"), "Fg"),
+                ("民忠", c.Loyalty.ToString(), "Fg"));
             DistrictView.Content = c.Districts.Count == 0 ? null : new DistrictPanel(c, St.Tables);
             SyncRole();
             var offs = c.Officers.Where(i => St.ByIdx.ContainsKey(i)).Select(i => St.ByIdx[i]).ToList();
+            _offCount.Text = offs.Count + " 人";
             Table.SetRows(offs.Select(o =>
             {
                 var r = Rows.Officer(St, o, "o" + o.Addr, true);
