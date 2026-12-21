@@ -98,6 +98,7 @@ namespace Nobu14Viewer.Ui
         static Brush BarTrack => _barTrack ?? (_barTrack = R("BarTrack"));
         static readonly Brush ProgTrack = Frozen(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
         static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+        static readonly Brush IssueFg = Frozen(Color.FromRgb(0xE8, 0x9C, 0x90));
 
         static readonly StatBrushConv StatBrush = new StatBrushConv();
         static readonly GrowFgConv GrowFg = new GrowFgConv();
@@ -371,6 +372,7 @@ namespace Nobu14Viewer.Ui
                 {
                     if (string.IsNullOrEmpty(s)) return;
                     FontFamily f2 = fam; double sz = size; FontWeight wt = FontWeights.Normal; Brush b = done ? Live : fg;
+                    if (_kind == CellKind.Text && r.K != null && _index < r.K.Length && r.K[_index] == "bad") b = IssueFg;
                     switch (_kind)
                     {
                         case CellKind.Name: wt = FontWeights.SemiBold; break;

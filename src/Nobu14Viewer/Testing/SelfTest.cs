@@ -199,6 +199,11 @@ namespace Nobu14Viewer
 
                 // ---------- 部署 + 对账 ----------
                 w.OnTab("deploy"); await Idle();
+                Check("部署页：城池表列为 城池/人口/兵力/队/散/偏，合计 300px 内",
+                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/人口/兵力/队/散/偏" && dep.Cols.Sum(c => c.Width) <= 300,
+                    string.Join("/", dep.Cols.Select(c => c.Title)) + " = " + dep.Cols.Sum(c => c.Width));
+                Check("部署页：城池表没有横向滚动", dep.Scroller != null && dep.Scroller.ScrollableWidth <= 0.5,
+                    dep.Scroller == null ? "no scroller" : "scrollableWidth=" + dep.Scroller.ScrollableWidth);
                 bool MineOf(Officer x) => st.PlayerCid == null || x.Force == st.PlayerCid;
                 List<Officer> Here(Castle cc) => cc.Officers.Where(i => st.ByIdx.ContainsKey(i)).Select(i => st.ByIdx[i]).Where(x => x.DebutText == "是" && MineOf(x)).ToList();
                 // 清空计划，从零搭一个
