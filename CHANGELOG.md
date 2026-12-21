@@ -1,5 +1,9 @@
 # 变更记录
 
+## 更正交接文档的过期待办 — 2026-12-21
+
+- `docs/17 §6` 删掉「旧格式配队 / 部署的转换代码还没做」这一过期条目：`Core/Plan.cs` 的 `LoadSquads` / `LoadDeployPlan` 已实现自动转换，`CHANGELOG 2.1.0` 也有记录；§6 末尾加了已实现说明。
+
 ## 推送守门钩子；交接文档分成对外 / 本地 — 2026-12-20
 
 - 新增 `tools/git-hooks/pre-push` 和 `tools/install-git-hooks.ps1`：只允许推远端 `main` 和 `v*` 标签；推的提交和本地 `archive/*` 旧历史分支有共同祖先、或新提交里有逆向资料路径就拒绝；`git push --all` / `--mirror` 也挡。安装时把 GitHub 远端设成默认只推 main。替换掉原来只按分支名挡 `archive/*` 的钩子（改名、按 sha 推、merge 旧历史都能绕过）。
