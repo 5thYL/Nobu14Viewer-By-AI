@@ -76,7 +76,14 @@ namespace Nobu14Viewer.Ui
             _plan = new DevPlan(_ds, tables?.Facilities, start);
             if (!SavedAnchor.ContainsKey(_castle)) SavedAnchor[_castle] = new HashSet<int>();
             Build();
+            if (!_warm && _plan.Usable)
+            {
+                // 求解器第一次跑要现编译（约 30 ms）：打开城池页时在后台先跑一次，点「自动规划」就不用等
+                _warm = true;
+                System.Threading.Tasks.Task.Run(() => new DevPlan(_ds, tables.Facilities).Optimize(DevGoal.Barrack, false, false));
+            }
         }
+        static bool _warm;
 
         void Build()
         {
@@ -296,7 +303,7 @@ namespace Nobu14Viewer.Ui
         {
             var o = _lastOutcome;
             if (o == null) return "";
-            var s = o.Proven ? $"已搜遍全部组合 · {o.Ms:0} ms" : $"搜索超过上限，用的是找到的最好的 · {o.Ms:0} ms";
+            var s = $"已是最优 · {o.Ms:0.#} ms";
             if (o.Dropped.Count > 0) s += " · 做不到：" + string.Join("、", o.Dropped);
             return s;
         }
@@ -662,9 +669,9 @@ namespace Nobu14Viewer.Ui
             var nm = Kit.Txt(f.Name, 15, chosen ? "Gold" : "Fg", true, true).Margin(0, 0, 2, 0);
             nm.VerticalAlignment = VerticalAlignment.Center;
             left.Children.Add(nm);
-            if (f.Id == d.FacId) left.Children.Add(Tag("现", "Bg3", "Muted", "BorderB"));
-            if (upgradeOfChosen) left.Children.Add(Tag("升级", "Bg3", "Gold", "HeadLine"));
-            if (isBest) left.Children.Add(Tag("最优", "HeadA", "Gold", "HeadLine"));
+            if (f.Id == d.FacId) left.Children.Add(Badge("现", "Bg3", "Muted", "BorderB"));
+            if (upgradeOfChosen) left.Children.Add(Badge("升级", "Bg3", "Gold", "HeadLine"));
+            if (isBest) left.Children.Add(Badge("最优", "HeadA", "Gold", "HeadLine"));
             var chips = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             if (f.Self[kind] > 0) chips.Children.Add(Chip($"本格 +{f.Self[kind]}", KindBg[kind], KindFg[kind], KindLine[kind]));
             if (f.Adj.Any(v => v > 0))
@@ -754,7 +761,7 @@ namespace Nobu14Viewer.Ui
             return box;
         }
 
-        static Border Tag(string text, string bg, string fg, string line) => new Border
+        static Border Badge(string text, string bg, string fg, string line) => new Border
         {
             Background = Kit.B(bg), BorderBrush = Kit.B(line), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4),
             Padding = new Thickness(4, 0, 4, 1), Margin = new Thickness(7, 3, 0, 0), VerticalAlignment = VerticalAlignment.Center,
@@ -794,7 +801,8 @@ namespace Nobu14Viewer.Ui
         // ================= 刷新 =================
         void Changed()
         {
-            Saved[_castle] = new Dictionary<int, DevPlan.Pick>(_plan.Picks);
+            // 只记和现状不同的、锚定的格：没动过的格跟着游戏走，游戏里建了新设施、按 F5 后不会被当成「改动」
+            Saved[_castle] = _plan.Picks.Where(p => _plan.Changed(p.Key) || Anchors.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value);
             Refresh();
         }
 

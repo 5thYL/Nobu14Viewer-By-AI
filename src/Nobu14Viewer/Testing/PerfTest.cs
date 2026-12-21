@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Nobu14Viewer.Data;
 using Nobu14Viewer.Ui;
 using Nobu14Viewer.Ui.Pages;
 
@@ -27,7 +28,7 @@ namespace Nobu14Viewer
     /// </summary>
     static class PerfTest
     {
-        const double Budget = 3.0, Frame160 = 1000.0 / 160;
+        const double Budget = 3.0, ClickBudget = 50, Frame160 = 1000.0 / 160;
 
         public static async Task Run(MainWindow w, string report)
         {
@@ -64,12 +65,72 @@ namespace Nobu14Viewer
                 await Scroll("全部专长", ((SkillListPage)w.Page("allskill")).Table);
                 w.OnTab("allgrowth"); await Idle();
                 await Scroll("全部成长类型", ((GrowthListPage)w.Page("allgrowth")).Table);
+                sb.AppendLine();
+                await Clicks();
             }
             catch (Exception ex) { bad++; sb.AppendLine("EXCEPTION " + ex); }
             sb.Insert(0, (bad == 0 ? "全部达标" : $"未达标 {bad} 项") + "\r\n\r\n");
             File.WriteAllText(report, sb.ToString(), new UTF8Encoding(true));
             w.Store.TeamDirty = w.Store.DeployDirty = false;
             w.Close();
+
+            // 点一下等多久：从操作开始到页面排好版（第一次单列，后面取中位）
+            async Task Clicks()
+            {
+                sb.AppendLine($"【点一下等多久】（操作 + 排版；目标中位 ≤ {ClickBudget} ms）");
+                var st = w.Store;
+                async Task Op(string name, Action act, Action undo = null, int times = 7)
+                {
+                    double first = 0; var ms = new List<double>();
+                    for (int i = 0; i < times; i++)
+                    {
+                        await Idle();
+                        var sw = Stopwatch.StartNew();
+                        act(); PageKit.FrameRefresh.FlushAll(); w.UpdateLayout();
+                        double t = sw.Elapsed.TotalMilliseconds;
+                        if (i == 0) first = t; else ms.Add(t);
+                        if (undo != null) { undo(); w.UpdateLayout(); }
+                    }
+                    ms.Sort();
+                    double mid = ms[ms.Count / 2];
+                    bool ok = mid <= ClickBudget;
+                    if (!ok) bad++;
+                    sb.AppendLine($"  {name}：第一次 {first:0.0}　中位 {mid:0.0}　最大 {ms[ms.Count - 1]:0.0} ms　{(ok ? "✓" : "✗")}");
+                }
+                foreach (var (key, label) in new[] { ("allgrowth", "成长类型"), ("allskill", "专长"), ("castles", "城池"), ("train", "培养"), ("team", "配队"), ("deploy", "部署"), ("dispatch", "调度") })
+                    await Op("页签 · " + label, () => w.OnTab(key), () => w.OnTab("list"));
+                await Op("页签 · 武将", () => w.OnTab("list"), () => w.OnTab("allskill"));
+                var o1 = st.CorpsMembers().OrderByDescending(x => x.Lead + x.Valor + x.Intel + x.Politics).First();
+                await Op("武将详情", () => w.ShowOfficer(o1), w.GoBack);
+                await Op("成长类型详情", () => w.ShowGrowthType(o1.Growth), w.GoBack);
+                await Op("专长详情", () => w.ShowSkill(st.S.Skills[0].Id), w.GoBack);
+                var cs = st.Castles.First(x => x.Name == "石山御坊");
+                await Op("城池详情 · 现状", () => w.ShowCastle(cs), w.GoBack);
+                await Op("属性 基准 / 当前", () => w.SetStatMode(!Officer.ShowCurrent), null, 8);
+                await Op("标记武将", () => w.ToggleMark(o1), null, 8);
+                await Op("对账（调度计数）", () => st.Reconcile());
+
+                w.ShowCastle(cs); await Idle();
+                DistrictPanel P() => (DistrictPanel)((CastleDetailPage)w.Page("castle")).DistrictView.Content;
+                void Press(string n) => P().Buttons[n].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                await Op("区块 · 切到规划", () => Press("规划"), () => Press("现状"));
+                Press("规划"); Press("清空规划");
+                foreach (var g in new[] { "总和最大", "石高最多", "商业最多", "兵舍最多" }) await Op("自动规划 · " + g, () => Press(g));
+                await Op("区块 · 打开设施弹窗", () => P().OpenPicker(8), () => w.Modal.Close());
+                Press("不改已开发类型"); Press("恢复现状"); Press("现状");
+                w.OnTab("list"); await Idle();
+
+                // 算法本身：全部城 × 四目标 × 两个开关
+                var all = new List<double>(); string worst = "";
+                foreach (var k in st.Castles.Where(k => k.Districts.Count > 0))
+                    for (int m = 0; m < 16; m++)
+                    {
+                        var r = new Core.DevPlan(k.Districts, st.Tables.Facilities).Optimize((Core.DevGoal)(m & 3), (m & 4) != 0, (m & 8) != 0);
+                        if (all.Count == 0 || r.Ms > all.Max()) worst = $"{k.Name} {(Core.DevGoal)(m & 3)}";
+                        all.Add(r.Ms);
+                    }
+                sb.AppendLine($"  自动规划算法（{all.Count} 次）：平均 {all.Average():0.00}　最慢 {all.Max():0.0} ms（{worst}）　合计 {all.Sum() / 1000:0.0} s");
+            }
 
             // 连续做 n 步：每步计时（操作 + 刷新 + 布局），步间让出线程（渲染照常进行，但不计入）
             async Task<List<double>> Steps(int n, Action<int> step)

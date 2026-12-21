@@ -43,6 +43,10 @@ namespace Nobu14Viewer.Core
         public Dictionary<long, Officer> ByAddr = new Dictionary<long, Officer>();
         public List<Castle> Castles = new List<Castle>();
         Dictionary<string, Castle> _castleById = new Dictionary<string, Castle>();
+        Dictionary<int, Castle> _castleByIdx = new Dictionary<int, Castle>();
+        Dictionary<long, Castle> _castleByAddr = new Dictionary<long, Castle>();
+        /// <summary>城名 → 城（命令「去 X」只有名字）。同名的不收：宁可认不出，也不认错。</summary>
+        Dictionary<string, Castle> _castleByName = new Dictionary<string, Castle>();
         public Dictionary<int, string> ForceNames = new Dictionary<int, string>();
         public int CurrentYear = 1539;
 
@@ -135,6 +139,9 @@ namespace Nobu14Viewer.Core
             // 城池 + 城内武将 + 本地计划
             Castles = snap.Castles;
             _castleById = new Dictionary<string, Castle>();
+            _castleByIdx = new Dictionary<int, Castle>();
+            _castleByAddr = new Dictionary<long, Castle>();
+            _castleByName = Castles.GroupBy(c => c.Name).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.First());
             var byPtr = new Dictionary<long, List<int>>();
             foreach (var o in Offs)
                 if (o.CastlePtr != 0 && o.Idx >= 0)
@@ -145,6 +152,8 @@ namespace Nobu14Viewer.Core
             foreach (var c in Castles)
             {
                 _castleById[c.Id] = c;
+                _castleByIdx[c.Idx] = c;
+                _castleByAddr[c.Addr] = c;
                 c.Officers = byPtr.TryGetValue(c.Addr, out var l) ? l : new List<int>();
                 c.NOfficers = c.Officers.Count(i => ByIdx.TryGetValue(i, out var o) && o.DebutText == "是");
             }
@@ -311,29 +320,43 @@ namespace Nobu14Viewer.Core
             RearIds.ExceptWith(FrontIds);     // 互斥：重叠时前线优先
         }
 
-        /// <summary>读回磁盘上最后一次保存的内容（不覆盖内存里未保存的修改）。</summary>
-        JObj FileData() => UserData.Load();
-
-        bool Save(JObj d)
+        /// <summary>读回磁盘上最后一次保存的内容（不覆盖内存里未保存的修改）；读不出来就用这次运行里最后一份好的。</summary>
+        JObj FileData()
         {
-            bool ok = UserData.Save(d);
-            if (ok) UserDataObj = d;
+            try { return UserData.Load(UserDataObj); }
+            catch (System.IO.IOException) { return UserDataObj; }
+        }
+
+        /// <summary>没存上时通知界面（标记、定位、培养目标都是改了立即保存的，不能悄悄丢）。</summary>
+        public event Action SaveFailed;
+
+        /// <summary>保存：读回磁盘内容、只改 edit 负责的键、写回。读不出来就不写（免得冲掉别的数据）。</summary>
+        bool Persist(Action<JObj> edit)
+        {
+            bool ok = false;
+            try
+            {
+                var d = UserData.Load(UserDataObj);
+                edit(d);
+                ok = UserData.Save(d);
+                if (ok) UserDataObj = d;
+            }
+            catch (System.IO.IOException) { }
+            if (!ok) SaveFailed?.Invoke();
             return ok;
         }
 
         static List<object> SortedLongs(IEnumerable<int> s) => s.OrderBy(x => x).Select(x => (object)(long)x).ToList();
 
-        public bool PersistMarks() { var d = FileData(); d["marked"] = SortedLongs(Marked); return Save(d); }
+        public bool PersistMarks() => Persist(d => d["marked"] = SortedLongs(Marked));
 
-        public bool PersistField(string key, object value) { var d = FileData(); d[key] = value; return Save(d); }
+        public bool PersistField(string key, object value) => Persist(d => d[key] = value);
 
-        public bool PersistCastleMarks()
+        public bool PersistCastleMarks() => Persist(d =>
         {
-            var d = FileData();
             d["frontline_castles"] = SortedLongs(FrontIds);
             d["rear_castles"] = SortedLongs(RearIds);
-            return Save(d);
-        }
+        });
 
         // ---- 角色 ----
         public string RoleOf(Castle c) => c == null ? null : FrontIds.Contains(c.Idx) ? "front" : RearIds.Contains(c.Idx) ? "rear" : null;

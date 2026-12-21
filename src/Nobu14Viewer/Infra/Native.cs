@@ -9,6 +9,7 @@ namespace Nobu14Viewer.Infra
         public const uint PROCESS_VM_READ = 0x0010;
         public const uint PROCESS_QUERY_INFORMATION = 0x0400;
         public const uint MEM_COMMIT = 0x1000;
+        public const uint MEM_PRIVATE = 0x20000;
         public const uint PAGE_NOACCESS = 0x01;
         public const uint PAGE_GUARD = 0x100;
         public const uint TH32CS_SNAPMODULE = 0x08;
@@ -49,6 +50,9 @@ namespace Nobu14Viewer.Infra
 
         [DllImport("kernel32.dll", SetLastError = true)]
         public static extern bool ReadProcessMemory(IntPtr h, IntPtr addr, byte[] buf, IntPtr size, out IntPtr read);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern bool ReadProcessMemory(IntPtr h, IntPtr addr, [Out] uint[] buf, IntPtr size, out IntPtr read);
 
         [DllImport("kernel32.dll", SetLastError = true)]
         public static extern IntPtr VirtualQueryEx(IntPtr h, IntPtr addr, out MEMORY_BASIC_INFORMATION mbi, IntPtr len);

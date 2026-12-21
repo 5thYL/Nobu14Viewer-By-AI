@@ -164,17 +164,17 @@ namespace Nobu14Viewer.Core
         // ======================= 保存 =======================
         public bool PersistSquads()
         {
-            var d = FileData();
-            d["squads"] = Squads.Select(s => (object)s.ToJson()).ToList();
-            d["active_squad"] = ActiveSquadId;
-            bool ok = Save(d);
+            bool ok = Persist(d =>
+            {
+                d["squads"] = Squads.Select(s => (object)s.ToJson()).ToList();
+                d["active_squad"] = ActiveSquadId;
+            });
             if (ok) TeamDirty = false;
             return ok;
         }
 
         public bool PersistDeployPlan()
         {
-            var d = FileData();
             bool wroteSquads = false;
             var dp = new JObj();
             foreach (var kv in Plan.OrderBy(k => k.Key))
@@ -185,22 +185,22 @@ namespace Nobu14Viewer.Core
                 e["loose"] = kv.Value.Loose.Select(x => (object)(long)x).ToList();
                 dp[kv.Key.ToString()] = e;
             }
-            d["deploy_plan"] = dp;
-            // 部署引用了配队：文件里还没有配队（新用户的默认「配队 1」）时一起写入，避免 id 对不上
-            if (!(d.Arr("squads") is List<object>))
+            bool ok = Persist(d =>
             {
+                d["deploy_plan"] = dp;
+                // 部署引用了配队：文件里还没有配队（新用户的默认「配队 1」）时一起写入，避免 id 对不上
+                if (d.Arr("squads") is List<object>) return;
                 d["squads"] = Squads.Select(s => (object)s.ToJson()).ToList();
                 d["active_squad"] = ActiveSquadId;
                 wroteSquads = true;
-            }
-            bool ok = Save(d);
+            });
             if (ok) { DeployDirty = false; if (wroteSquads) TeamDirty = false; }
             return ok;
         }
 
         public void ResetSquadsFromDisk()
         {
-            var d = UserData.Load();
+            var d = FileData();
             UserDataObj = d;
             LoadMarks(d);
             LoadSquads(d);
@@ -270,8 +270,8 @@ namespace Nobu14Viewer.Core
             TeamDirty = true;
         }
 
-        public Castle CastleByIdx(int idx) => Castles.FirstOrDefault(c => c.Idx == idx);
-        public Castle CastleOfOfficer(Officer o) => o == null || o.CastlePtr == 0 ? null : Castles.FirstOrDefault(c => c.Addr == o.CastlePtr);
+        public Castle CastleByIdx(int idx) => _castleByIdx.TryGetValue(idx, out var c) ? c : null;
+        public Castle CastleOfOfficer(Officer o) => o != null && o.CastlePtr != 0 && _castleByAddr.TryGetValue(o.CastlePtr, out var c) ? c : null;
 
         public HashSet<int> InAnySquad() { var s = new HashSet<int>(); foreach (var q in Squads) s.UnionWith(q.All()); return s; }
 
@@ -365,9 +365,8 @@ namespace Nobu14Viewer.Core
         /// <summary>命令是「去 X」时的目的地城（移动中所属城池不变，到了才变，调度要按目的地判断）。</summary>
         public Castle DestOf(Officer o)
         {
-            if (o == null || string.IsNullOrEmpty(o.Action) || !o.Action.StartsWith("去")) return null;
-            var name = o.Action.Substring(1);
-            return Castles.FirstOrDefault(c => c.Name == name);
+            if (o == null || string.IsNullOrEmpty(o.Action) || o.Action[0] != '去') return null;
+            return _castleByName.TryGetValue(o.Action.Substring(1), out var c) ? c : null;
         }
 
         // ======================= 对账 =======================
@@ -381,8 +380,7 @@ namespace Nobu14Viewer.Core
         public Recon Reconcile()
         {
             var r = new Recon();
-            var byIdx = new Dictionary<int, Castle>();
-            foreach (var c in Castles) byIdx[c.Idx] = c;
+            var byIdx = _castleByIdx;
             string CName(int ci) => byIdx.TryGetValue(ci, out var c) ? c.Name : "城#" + ci;
 
             // 1) 每个有计划位置的武将
@@ -454,19 +452,20 @@ namespace Nobu14Viewer.Core
             }
 
             // 3) 计划外：只看做过计划的城；按目的地算——正在离开的人不算在这里，正在赶来的人算
+            var coming = Offs.Select(o => (o, to: DestOf(o))).Where(x => x.to != null).ToLookup(x => x.to.Idx, x => x.o.Idx);
             foreach (var kv in Plan)
             {
                 if (kv.Value.IsEmpty || !byIdx.TryGetValue(kv.Key, out var c)) continue;
                 var here = c.Officers.Where(i => ByIdx.TryGetValue(i, out var oo) && (DestOf(oo) == null || DestOf(oo).Idx == c.Idx))
-                    .Concat(Offs.Where(oo => DestOf(oo)?.Idx == c.Idx).Select(oo => oo.Idx)).Distinct();
+                    .Concat(coming[c.Idx]).Distinct();
                 foreach (var idx in here)
                 {
                     if (!ByIdx.TryGetValue(idx, out var o) || o.DebutText != "是" || !Mine(o)) continue;
                     if (planned.TryGetValue(idx, out var pl) && pl.Any(p => p.castle == kv.Key)) continue;
                     var it = new ReconItem { Kind = ReconKind.Extra, Idx = idx, O = o, Plan = c, Actual = CastleOfOfficer(o), Dest = DestOf(o) };
-                    string coming = it.Dest != null ? "正在前往这里，" : "";
-                    if (pl != null) { it.Squad = pl[0].squad; it.Note = coming + "计划在 " + CName(pl[0].castle); }
-                    else it.Note = coming + (string.IsNullOrEmpty(o.Action) || it.Dest != null ? "不在计划里" : "不在计划里（当前命令：" + o.Action + "）");
+                    string onWay = it.Dest != null ? "正在前往这里，" : "";
+                    if (pl != null) { it.Squad = pl[0].squad; it.Note = onWay + "计划在 " + CName(pl[0].castle); }
+                    else it.Note = onWay + (string.IsNullOrEmpty(o.Action) || it.Dest != null ? "不在计划里" : "不在计划里（当前命令：" + o.Action + "）");
                     r.Items.Add(it);
                 }
             }

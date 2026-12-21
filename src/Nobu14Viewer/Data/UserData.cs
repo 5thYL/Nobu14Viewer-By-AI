@@ -36,20 +36,51 @@ namespace Nobu14Viewer.Data
             d.SetDefault("rear_castles", new List<object>());
         }
 
-        /// <summary>读盘；文件缺失或损坏时返回默认内容（同 ud.load）。</summary>
-        public static JObj Load()
+        /// <summary>
+        /// 读盘。没有文件 = 默认内容（新用户）。
+        /// 读不出来（被占用、没权限）= 稍等再试几次，还不行就抛 IOException：绝不能当成空的，否则下一次保存会把整份数据冲掉。
+        /// 内容坏了（不是合法 JSON）= 先把坏文件另存一份 <see cref="SetAsidePath"/>，再用 lastGood（这次运行里最后一份好的）或默认内容。
+        /// </summary>
+        public static JObj Load(JObj lastGood = null)
         {
-            var p = DataPath;
+            var text = ReadText(DataPath);
             JObj d = null;
-            try
+            if (!string.IsNullOrWhiteSpace(text))
             {
-                if (File.Exists(p) && new FileInfo(p).Length > 0)
-                    d = Json.Parse(File.ReadAllText(p, Encoding.UTF8)) as JObj;
+                try { d = Json.Parse(text) as JObj; } catch (FormatException) { }
+                if (d == null)
+                {
+                    var aside = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(DataPath)), Path.GetFileNameWithoutExtension(DataPath) + $".损坏-{DateTime.Now:yyyyMMdd-HHmmss}.json");
+                    File.Copy(DataPath, aside, true);
+                    SetAsidePath = aside;
+                    d = lastGood;
+                }
             }
-            catch { d = null; }
             d = d ?? new JObj();
             FillDefaults(d);
             return d;
+        }
+
+        /// <summary>这次运行里发现数据文件损坏时，坏文件另存到了哪里（没有 = null）。</summary>
+        public static string SetAsidePath;
+
+        static string ReadText(string p)
+        {
+            for (int tries = 0; ; tries++)
+            {
+                try
+                {
+                    if (!File.Exists(p)) return null;
+                    using (var f = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    using (var r = new StreamReader(f, Encoding.UTF8)) return r.ReadToEnd();
+                }
+                catch (FileNotFoundException) { return null; }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    if (tries >= 5) throw new IOException("读不出用户数据文件（可能正被别的程序占用）：\n" + p + "\n\n" + ex.Message, ex);
+                    System.Threading.Thread.Sleep(60);
+                }
+            }
         }
 
         public static bool Save(JObj d)

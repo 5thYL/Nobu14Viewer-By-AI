@@ -84,7 +84,7 @@ namespace Nobu14Viewer
 
                     if (st.Source is LiveGame lg)
                         Check("定位：首次定位各表都成功", lg.LocateMs.Count >= 4,
-                            string.Join(" · ", lg.LocateMs.Select(kv => $"{kv.Key} {kv.Value} ms")) + $"　合计 {lg.LocateMs.Values.Sum()} ms");
+                            string.Join(" · ", lg.LocateMs.Select(kv => $"{kv.Key} {kv.Value} ms")) + $"　其中扫描内存 {lg.LocateMs["扫描内存"]} ms（算在武将里），合计 {lg.LocateMs.Values.Sum() - lg.LocateMs["扫描内存"]} ms");
                     var first = st.Source;
                     var t0 = DateTime.Now;
                     await w.RefreshAsync(); await Idle();

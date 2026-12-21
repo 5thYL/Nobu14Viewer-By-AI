@@ -103,6 +103,8 @@ namespace Nobu14Viewer
         public MainWindow(Store store)
         {
             Store = store;
+            // 排在当前操作自己的状态提示后面显示，免得「已标记…」盖住它
+            Store.SaveFailed += () => Dispatcher.BeginInvoke(new Action(() => Status("没保存上：读写不了 " + UserData.DataPath + "（改动还在程序里，关掉就没了）")));
             Title = AppTitle;
             Background = Kit.B("Bg");
             Foreground = Kit.B("Fg");
@@ -229,8 +231,8 @@ namespace Nobu14Viewer
             Grid.SetRowSpan(Modal, 4);
             root.Children.Add(Modal);
             Content = root;
-            // 模态层开着：Esc 关掉它，其它键（F5、Ctrl+数字、Alt+←…）都不落到主窗口
-            PreviewKeyDown += (s, e) => { if (Modal.IsOpen) { if (e.Key == Key.Escape) Modal.Close(); e.Handled = true; } };
+            // 模态层开着：Esc 关掉它（Alt+F4 照常关窗口），其它键（F5、Ctrl+数字、Alt+←…）都不落到主窗口
+            PreviewKeyDown += (s, e) => { if (Modal.IsOpen && !(e.Key == Key.System && e.SystemKey == Key.F4)) { if (e.Key == Key.Escape) Modal.Close(); e.Handled = true; } };
 
             // ================= 页面 =================
             _pages["list"] = new OfficerListPage(this);
@@ -259,7 +261,7 @@ namespace Nobu14Viewer
             MouseUp += (s, e) => { if (e.ChangedButton == MouseButton.XButton1) { GoBack(); e.Handled = true; } };
 
             _corps.IsEnabled = _star.IsEnabled = false;
-            ShowEmpty("正在连接游戏…", "正在查找 NOBU14PK.exe 并定位内存里的数据（只读，不会修改游戏）。首次连接大约要 1～2 秒。", loading: true);
+            ShowEmpty("正在连接游戏…", "正在查找 NOBU14PK.exe 并定位内存里的数据（只读，不会修改游戏）。通常不到 1 秒。", loading: true);
             _cur = new PageState("list", "list");
             _tabState["list"] = _cur;
             SyncChrome();
@@ -344,6 +346,7 @@ namespace Nobu14Viewer
                 }
                 else hint = Store.PlayerSrc == "saved" ? "　|　已记住「我的势力」"
                     : Store.PlayerSrc != "game" ? "　|　未识别玩家势力：请在下拉选好势力后点 ★ 指定" : "";
+                if (UserData.SetAsidePath != null) hint += "　|　用户数据文件损坏，坏的那份另存为 " + UserData.SetAsidePath;
                 Status($"读取完成：武将 {Store.Offs.Count} 人 · 城池 {Store.Castles.Count} 座（{(DateTime.Now - t0).TotalMilliseconds:0} ms）{hint}");
             }
             catch (Exception ex)

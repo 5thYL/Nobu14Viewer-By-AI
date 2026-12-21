@@ -7,7 +7,8 @@ Nobu14Viewer-By-AI 2.3（WPF 原生版 · 成长经验 / 培养目标 / 配队 /
   · 没开游戏时，可以点「打开快照文件…」，选本目录的「示例快照-game_snapshot.json」离线看。
 
 存档（标记 / 配队 / 部署 / 城池定位 / 我的势力）
-  · 存在 exe 同目录的 nobu14viewer_userdata.json。
+  · 存在 exe 同目录的 nobu14viewer_userdata.json。文件正被别的程序占用时不会写（状态栏会提示没保存上）；
+    内容坏了会先另存一份「nobu14viewer_userdata.损坏-时间.json」，再用程序里最后一份好的内容写回。
   · 程序的所有文件都在它自己的文件夹里（用户数据 nobu14viewer_userdata.json、窗口位置 nobu14viewer_window.json），
     不往 C 盘别处写；整个文件夹拷走就是全部。不要放进 Program Files 这类写不了的地方，否则保存会失败。
   · 标记、城池定位、★ 是即时保存；配队和部署要点「保存」（或 Ctrl+S），关窗时有未保存会提示。

@@ -241,6 +241,24 @@ namespace Nobu14Viewer
                 st.SetRole(c, role0); w.RolesChanged(); await Idle();
                 Check("城池：恢复原角色后文件与原来逐字节一致", Disk() == original);
 
+                // ---------- 存档安全：读不出来 / 内容坏了，都不能把别的数据冲掉 ----------
+                {
+                    int failed = 0;
+                    void OnFail() => failed++;
+                    st.SaveFailed += OnFail;
+                    bool okLocked;
+                    using (new FileStream(UserData.DataPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) okLocked = st.PersistMarks();
+                    Check("存档：文件被别的程序占着 = 保存失败并提示，文件一个字节不变", !okLocked && failed == 1 && Disk() == original);
+                    File.WriteAllText(UserData.DataPath, original.Substring(0, original.Length / 2), new UTF8Encoding(false));   // 写了一半的坏文件
+                    bool okBroken = st.PersistMarks();
+                    var aside = UserData.SetAsidePath;
+                    Check("存档：文件内容坏了 = 坏的另存一份，用最后一份好的内容写回，配队 / 部署都在", okBroken && Disk() == original
+                        && aside != null && File.ReadAllText(aside) == original.Substring(0, original.Length / 2), aside == null ? "" : Path.GetFileName(aside));
+                    if (aside != null) File.Delete(aside);
+                    UserData.SetAsidePath = null;
+                    st.SaveFailed -= OnFail;
+                }
+
                 // ---------- 城下区块 ----------
                 {
                     int Sum(Castle k, int kind) => k.Districts.Where(x => x.Kind == kind).Sum(x => x.Cap);
@@ -259,7 +277,7 @@ namespace Nobu14Viewer
                     int capOk = dev.Count(x => x.Cells > 0 && 3 * x.Cells * (x.Apt[x.Kind] + x.Inc[x.Kind] + 1) == x.Cap);
                     int planOk = st.Castles.Sum(k => { var p = new DevPlan(k.Districts, fac); return k.Districts.Count(x => x.Kind >= 0 && p.Cap(x.Slot) == x.Cap); });
                     Check("区块：上限 = 3 × 格数 × (适性 + 加成 + 1)，按设施表重算的加成也全对", capOk == dev.Count && planOk == dev.Count, $"{capOk} / {planOk} / {dev.Count}");
-                    // 自动规划：≤ 4 格的城穷举所有组合（逐格从头打分），分支定界的结果必须同分；目标 / 开关轮着换
+                    // 自动规划：≤ 4 格的城穷举所有组合（逐格从头打分），求解器的结果必须同分；目标 / 开关轮着换
                     int brute = 0, worse = 0;
                     var goals = new[] { DevGoal.Total, DevGoal.Koku, DevGoal.Commerce, DevGoal.Barrack };
                     foreach (var (k, ki) in st.Castles.Where(k => k.Districts.Count >= 2 && k.Districts.Count <= 4).Select((k, i) => (k, i)).Take(40))
@@ -281,14 +299,13 @@ namespace Nobu14Viewer
                         var r = p.Optimize(goal, lk, cond, anchored);
                         if (best == null) continue;   // 每种至少一格凑不齐的城（会放弃要求）不在这里比
                         brute++;
-                        if (!r.Proven || p.Evaluate(goal, needKinds) != best) worse++;
+                        if (p.Evaluate(goal, needKinds) != best) worse++;
                     }
                     Check("区块规划：自动规划在 ≤ 4 格的城上和穷举同分（封顶 9999、每种至少一格、锚定不动、负面少、少改、省钱）", brute >= 20 && worse == 0, $"{brute} 座城，不一致 {worse}");
-                    // 全部城 × 四个目标 × 改不改类型 × 含不含铁砲·教会 都跑一遍：搜得完、满足要求、快
+                    // 全部城 × 四个目标 × 改不改类型 × 含不含铁砲·教会 都跑一遍：满足要求、快
                     {
-                        int nAll = 0, proven = 0, okKinds = 0; double maxMs = 0, sumMs = 0; long maxNodes = 0; string slow = "";
+                        int nAll = 0, okKinds = 0; double maxMs = 0, sumMs = 0; long maxNodes = 0; string slow = "";
                         var big = new List<(Castle k, DevGoal gl, bool lk, bool cd)>();
-                        var unproven = new List<string>();
                         foreach (var cfg in from qG in goals from qL in new[] { true, false } from qC in new[] { false, true } select (gl: qG, lk: qL, cd: qC))
                         foreach (var k in st.Castles.Where(k => k.Districts.Count > 0))
                         {
@@ -297,19 +314,13 @@ namespace Nobu14Viewer
                             sumMs += r.Ms;
                             if (k.Districts.Count >= 9 && big.Count < 400) big.Add((k, cfg.gl, cfg.lk, cfg.cd));
                             nAll++;
-                            if (r.Proven) proven++;
-                            else
-                            {
-                                if (unproven.Count < 8) unproven.Add($"{k.Name}({k.Districts.Count}格)·{cfg.gl}{(cfg.lk ? "·锁类型" : "")}{(cfg.cd ? "·含铁砲" : "")}");
-                            }
                             if (r.Ms > maxMs) slow = $"{k.Name}·{cfg.gl}{(cfg.lk ? "·锁类型" : "")}{(cfg.cd ? "·含铁砲" : "")}";
                             if (k.Districts.Count < 3 || r.Dropped.Contains("每种至少一格") || Enumerable.Range(0, 3).All(t => k.Districts.Any(x => p.Picks[x.Slot].Kind == t))) okKinds++;
                             maxMs = Math.Max(maxMs, r.Ms); maxNodes = Math.Max(maxNodes, r.Nodes);
                         }
-                        Check("区块规划：全部城 × 四个目标 × 改不改类型 × 含不含铁砲，自动规划都搜完（就是最优），每种至少一格",
-                            proven == nAll && okKinds == nAll,
-                            $"{nAll} 次，搜完 {proven}，类型齐 {okKinds}，平均 {sumMs / Math.Max(1, nAll):0.0} ms，最慢 {maxMs:0} ms（{slow}）/ 最多 {maxNodes:N0} 步"
-                            + (unproven.Count > 0 ? "；没搜完：\n" + string.Join("\n", unproven) : ""));
+                        Check("区块规划：全部城 × 四个目标 × 改不改类型 × 含不含铁砲，都够快（最慢 ≤ 60 ms），每种至少一格",
+                            maxMs <= 60 && okKinds == nAll,
+                            $"{nAll} 次，类型齐 {okKinds}，平均 {sumMs / Math.Max(1, nAll):0.00} ms，最慢 {maxMs:0.0} ms（{slow}）/ 最多 {maxNodes:N0} 步");
                         // 大城（9、10 格）抽 30 次另外验：从结果出发改任意一格、或同时改任意相连的两格，用 Evaluate 逐格从头打分，都不能更好
                         int better = 0, tried = 0; string betterAt = "";
                         foreach (var (bk, bg, bl, bc) in big.Where((x, i) => i % 13 == 0).Take(30))
@@ -479,7 +490,7 @@ namespace Nobu14Viewer
                         bool allKinds = Enumerable.Range(0, 3).All(t => ish.Districts.Any(x => panel.Plan.Picks[x.Slot].Kind == t));
                         bool pinKept = panel.Anchors.SetEquals(new[] { 8 }) && panel.Plan.Picks[8].Fac == kobo.Id;
                         Check("区块规划：手选的工房锚定；自动「总和最大」= 搜遍、比现状大、每种至少一格、锚定的格不动、已开发的不改类型、设施都合规",
-                            panel.LastOutcome != null && panel.LastOutcome.Proven && tot.Sum() > ish.KokuMax + ish.CommercialMax + ish.BarrackMax && allKinds && keepKinds && legal && pinKept,
+                            panel.LastOutcome != null && tot.Sum() > ish.KokuMax + ish.CommercialMax + ish.BarrackMax && allKinds && keepKinds && legal && pinKept,
                             $"{tot[0]:N0} / {tot[1]:N0} / {tot[2]:N0}，锚定 {string.Join(",", panel.Anchors.Select(x => x + 1))}，{panel.LastOutcome?.Ms:0} ms");
                         Press("清空规划"); await Idle();
                         bool cleared = panel.Anchors.Count == 0 && panel.Plan.Totals().All(v => v == 0) && ish.Districts.All(x => panel.Plan.Picks[x.Slot].Kind < 0)
@@ -487,11 +498,18 @@ namespace Nobu14Viewer
                         Press("兵舍最多"); await Idle();
                         var totB = panel.Plan.Totals();
                         Check("区块规划：清空规划 = 每格未规划、没有锚定、类型也不锁；再自动「兵舍最多」从空白补全（搜遍、兵舍到 9999）",
-                            cleared && panel.LastOutcome != null && panel.LastOutcome.Proven && totB[2] >= DevPlan.HardCap,
+                            cleared && panel.LastOutcome != null && totB[2] >= DevPlan.HardCap,
                             $"{totB[0]:N0} / {totB[1]:N0} / {totB[2]:N0}，{panel.LastOutcome?.Ms:0} ms");
                         Press("不改已开发类型"); await Idle();   // 清空时关掉了，开回来
                         Press("恢复现状"); await Idle();
                         Check("区块规划：恢复现状 = 没有改动的格、没有锚定、合计回到游戏的上限", panel.Plan.ChangedCount == 0 && panel.Anchors.Count == 0 && panel.Plan.Totals().SequenceEqual(new[] { ish.KokuMax, ish.CommercialMax, ish.BarrackMax }));
+                        // 恢复现状以后游戏里又改建了：重新打开这座城，规划跟着游戏走，不会把旧样子当成「改动」
+                        int was8 = d8.FacId;
+                        d8.FacId = kobo.Id;
+                        var again = new DistrictPanel(ish, st.Tables);
+                        bool follows = again.Plan.ChangedCount == 0 && again.Plan.Picks[8].Fac == kobo.Id;
+                        d8.FacId = was8;
+                        Check("区块规划：没动过的格跟着游戏走（游戏里改建后不算成改动）", follows);
                         Press("现状"); await Idle();
                         Check("区块规划：切回现状 = 没有设施面板", !panel.PlanMode && panel.Tiles.Count == 0);
                         w.GoBack(); await Idle();

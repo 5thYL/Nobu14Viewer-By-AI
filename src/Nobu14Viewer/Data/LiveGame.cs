@@ -63,6 +63,8 @@ namespace Nobu14Viewer.Data
         IntPtr _h;
         long? _base;
         List<(long b, long s)> _regions;
+        /// <summary>其中的堆内存（不含模块映像和映射文件）：游戏的各张表都在这里。</summary>
+        readonly List<(long b, long s)> _private = new List<(long, long)>();
         const long MaxUserAddr = 0x7FFFFFFF;
 
         public ProcessMemory(int pid)
@@ -109,7 +111,10 @@ namespace Nobu14Viewer.Data
                 long s = mbi.RegionSize.ToInt64();
                 if (mbi.State == Native.MEM_COMMIT && s > 0
                     && (mbi.Protect & Native.PAGE_GUARD) == 0 && mbi.Protect != Native.PAGE_NOACCESS)
+                {
                     outp.Add((b, s));
+                    if (mbi.Type == Native.MEM_PRIVATE) _private.Add((b, s));
+                }
                 long nxt = b + s;
                 if (nxt <= addr) break;
                 addr = nxt;
@@ -164,6 +169,37 @@ namespace Nobu14Viewer.Data
         }
 
         /// <summary>
+        /// 一遍扫完堆内存，同时找多个 4 字节值（只看 4 字节对齐的位置），多核并行。返回 值 → 地址（升序）。
+        /// 各表的签名（vtable 指针、武将 / 国人众表头名字的前两个字）都是对齐的，所以 9 张表扫一遍就够，不用各扫一遍。
+        /// </summary>
+        /// <param name="close">彼此挨得近的值（vtable 都在模块的一小段里）：先用一次范围比较筛掉绝大多数。</param>
+        /// <param name="r0">另外两个离得远的值。</param>
+        public Dictionary<uint, List<long>> ScanDwords(uint[] close, uint r0, uint r1)
+        {
+            const int Chunk = 256 * 1024;   // 放得进 CPU 二级缓存；实测 24 线程 256 KB 74 ms、4 MB 351 ms
+            var parts = new List<(long at, int len)>();
+            Regions();
+            foreach (var (b, s) in _private)
+                for (long off = 0; off < s; off += Chunk) parts.Add((b + off, (int)Math.Min(Chunk, s - off)));
+            uint lo = close.Min(), span = close.Max() - lo;   // v - lo 按无符号算，一次比较同时排除更小和更大的
+            var found = close.Concat(new[] { r0, r1 }).Distinct().ToDictionary(v => v, v => new List<long>());
+            System.Threading.Tasks.Parallel.ForEach(parts, () => (buf: new uint[Chunk / 4], hits: new List<(uint, long)>()), (part, _, my) =>
+            {
+                if (_h == IntPtr.Zero || !Native.ReadProcessMemory(_h, new IntPtr(part.at), my.buf, new IntPtr(part.len), out var got)) return my;
+                int n = (int)(got.ToInt64() / 4);
+                var buf = my.buf;
+                for (int i = 0; i < n && i < buf.Length; i++)
+                {
+                    uint v = buf[i];
+                    if (v - lo <= span ? Array.IndexOf(close, v) >= 0 : v == r0 || v == r1) my.hits.Add((v, part.at + 4L * i));
+                }
+                return my;
+            }, my => { lock (found) foreach (var (v, at) in my.hits) found[v].Add(at); });
+            foreach (var l in found.Values) l.Sort();
+            return found;
+        }
+
+        /// <summary>
         /// 找「从命中点开始每隔 stride 字节都还是同一个 pattern，连续 ≥ minRun 次」的签名，
         /// 只看 ≥ 0x1000 的区域。给了 near 就先找包含 near 的那块区域（同一批静态表挨在一起，省掉大半扫描）。
         /// </summary>
@@ -192,7 +228,7 @@ namespace Nobu14Viewer.Data
         /// data 里从 from 起第一次出现 pat 的位置（没有返回 -1）。先用 Array.IndexOf 找一个「支点」字节
         /// （.NET 对 byte[] 走按字长比较的快速路径，接近 memchr），再逐字节比对整段。
         /// 支点挑模式里不常见的字节：vtable 指针以 0x20、0x00、0x01 开头的很多，拿它们当支点会频繁误停。
-        /// 整块内存要扫 5 遍（武将 / 城池 / 势力 / 战法 / 国人众），这里决定了首次连接的速度。
+        /// 平时用不到（各表由 ScanDwords 一遍找齐），只在那里没找到时兜底。
         /// </summary>
         static int IndexOf(byte[] data, byte[] pat, int from)
         {
@@ -207,6 +243,13 @@ namespace Nobu14Viewer.Data
                 from = i + 1;
             }
             return -1;
+        }
+
+        /// <summary>两个地址在不在同一块内存区域里。</summary>
+        public bool SameRegion(long a, long b)
+        {
+            foreach (var (at, s) in Regions()) if (a >= at && a < at + s) return b >= at && b < at + s;
+            return false;
         }
 
         static int Pivot(byte[] pat)
@@ -333,7 +376,7 @@ namespace Nobu14Viewer.Data
 
         /// <summary>
         /// 再次刷新前调用：已定位的表是否仍然有效（武将表首条仍是「蠣崎」、城池/势力表 vtable 没变）。
-        /// 有效就沿用，省掉整块内存扫描（首次定位五张表约 0.8 秒）。实测读档后表的位置不变、内容被新存档覆盖，所以沿用也能读到新存档；
+        /// 有效就沿用，省掉整块内存扫描（首次约 0.1 秒）。实测读档后表的位置不变、内容被新存档覆盖，所以沿用也能读到新存档；
         /// 对不上（进程重启、内存被重新分配）返回 false，调用方新建一个实例重新定位。
         /// </summary>
         public bool Revalidate()
@@ -343,7 +386,7 @@ namespace Nobu14Viewer.Data
                 if (!Process.GetProcessesByName(System.IO.Path.GetFileNameWithoutExtension(GameExe)).Any(p => p.Id == Pid)) return false;
                 if (_start < 0) return false;
                 var rec = _pm.Read(_start, Step);
-                if (rec == null || rec.Length < Step || !StatsValid(rec) || !TextCodec.Decode(rec, 0x00, 11).StartsWith("蠣崎")) return false;
+                if (rec == null || rec.Length < Step || !StatsValid(rec) || !TextCodec.Decode(rec, 0x00, 11).StartsWith(OfficerAnchor)) return false;
                 if (_castleTable >= 0 && _pm.U32(_castleTable) != (uint)(_base + CastleVtRva)) return false;
                 if (_facTable > 0 && _pm.U32(_facTable) != (uint)(_base + FacilityVtRva)) return false;
                 if (_forceTable >= 0 && _forceTable != 0 && _pm.U32(_forceTable) != (uint)(_base + ForceVtRva)) return false;
@@ -361,6 +404,33 @@ namespace Nobu14Viewer.Data
         long Rel(long absAt40000) => _base + (absAt40000 - 0x40000);
 
         // ================= 表定位 =================
+        const string OfficerAnchor = "蠣崎", KokujinAnchor = "津島眾";
+        Dictionary<uint, List<long>> _hits;
+
+        /// <summary>某个签名在内存里的全部位置（升序）。第一次用到时把所有表的签名一遍扫完。</summary>
+        List<long> Hits(uint sig)
+        {
+            if (_hits == null)
+            {
+                var vts = new[] { SkillVtRva, GrowthVtRva, CondVtRva, TacticVtRva, ForceVtRva, CastleVtRva, FacilityVtRva }.Select(r => (uint)(_base + r)).ToArray();
+                Timed("扫描内存", () => { _hits = _pm.ScanDwords(vts, Dword(OfficerAnchor), Dword(KokujinAnchor)); return 0; });
+            }
+            return _hits.TryGetValue(sig, out var l) ? l : new List<long>();
+        }
+        static uint Dword(string s) => BitConverter.ToUInt32(TextCodec.Encode(s), 0);
+
+        /// <summary>
+        /// 定位一张表：签名从某处起每隔 stride 字节连续出现 ≥ minRun 次。给了 near 就先看和它同一块区域的（静态表挨在一起）。
+        /// 一遍扫描里没有（不会发生在正常情况下）才退回逐表扫描。
+        /// </summary>
+        long FindTable(long vtRva, int minRun, int stride, long near = 0)
+        {
+            uint sig = (uint)(_base + vtRva);
+            foreach (long at in Hits(sig).OrderBy(h => near != 0 && _pm.SameRegion(near, h) ? 0 : 1))
+                if (RunLength(at, sig, stride, minRun) >= minRun) return at;
+            return _pm.FindRun(BitConverter.GetBytes(sig), minRun, stride, near);
+        }
+
         long OfficerTable()
         {
             if (_start >= 0) return _start;
@@ -369,8 +439,7 @@ namespace Nobu14Viewer.Data
 
         long LocateOfficers()
         {
-            var anchor = TextCodec.Encode("蠣崎");
-            foreach (var hit in _pm.Scan(anchor))
+            foreach (var hit in Hits(Dword(OfficerAnchor)).Concat(_pm.Scan(TextCodec.Encode(OfficerAnchor))))
             {
                 var rec = _pm.Read(hit, Step);
                 if (rec != null && rec.Length > OffGrowth && StatsValid(rec))
@@ -389,19 +458,19 @@ namespace Nobu14Viewer.Data
         long ForceTable()
         {
             if (_forceTable >= 0) return _forceTable;
-            return _forceTable = Timed("势力", () => _pm.FindRun(BitConverter.GetBytes((uint)(_base + ForceVtRva)), 3, ForceStep));
+            return _forceTable = Timed("势力", () => FindTable(ForceVtRva, 3, ForceStep));
         }
 
         long TacticTable()
         {
             if (_tacticTable >= 0) return _tacticTable;
-            return _tacticTable = Timed("战法", () => _pm.FindRun(BitConverter.GetBytes(TacticSig), 50, TacticStep));
+            return _tacticTable = Timed("战法", () => FindTable(TacticVtRva, 50, TacticStep));
         }
 
         long CastleTable()
         {
             if (_castleTable >= 0) return _castleTable;
-            return _castleTable = Timed("城池", () => _pm.FindRun(BitConverter.GetBytes((uint)(_base + CastleVtRva)), 50, CastleStep));
+            return _castleTable = Timed("城池", () => FindTable(CastleVtRva, 50, CastleStep));
         }
 
         // ================= 专长 / 成长类型 / 战法（静态表，读一次就缓存） =================
@@ -423,9 +492,9 @@ namespace Nobu14Viewer.Data
             if (_tables != null) return _tables;
             var t = new GameTables();
             long tt = TacticTable();
-            if (_skillTable < 0) _skillTable = Timed("专长", () => _pm.FindRun(BitConverter.GetBytes((uint)(_base + SkillVtRva)), 50, SkillStep, tt));
-            if (_growthTable < 0) _growthTable = Timed("成长类型", () => _pm.FindRun(BitConverter.GetBytes((uint)(_base + GrowthVtRva)), 50, GrowthStep, tt));
-            if (_condTable < 0) _condTable = Timed("专长条件", () => _pm.FindRun(BitConverter.GetBytes((uint)(_base + CondVtRva)), 40, CondStep, tt));
+            if (_skillTable < 0) _skillTable = Timed("专长", () => FindTable(SkillVtRva, 50, SkillStep, tt));
+            if (_growthTable < 0) _growthTable = Timed("成长类型", () => FindTable(GrowthVtRva, 50, GrowthStep, tt));
+            if (_condTable < 0) _condTable = Timed("专长条件", () => FindTable(CondVtRva, 40, CondStep, tt));
             if (_skillTable == 0 || _growthTable == 0 || _condTable == 0 || tt == 0) throw new InvalidOperationException("找不到专长 / 成长类型 / 专长条件 / 战法表");
 
             int ns = RunLength(_skillTable, _base + SkillVtRva, SkillStep, 1000);
@@ -812,7 +881,7 @@ namespace Nobu14Viewer.Data
         List<string> FacilityNames()
         {
             uint vt = (uint)(_base + FacilityVtRva);
-            if (_facTable < 0) _facTable = Timed("区块设施", () => _pm.FindRun(BitConverter.GetBytes(vt), 50, FacilityStep));
+            if (_facTable < 0) _facTable = Timed("区块设施", () => FindTable(FacilityVtRva, 50, FacilityStep));
             if (_facTable == 0) return null;
             long head = _facTable;
             var names = new List<string>();
@@ -1001,10 +1070,10 @@ namespace Nobu14Viewer.Data
         long LocateKokujin(long ot, long ft)
         {
             int bestScore = 0; long bestBase = 0;
-            foreach (var hit in _pm.Scan(TextCodec.Encode("津島眾")))
+            foreach (var hit in Hits(Dword(KokujinAnchor)).Concat(_pm.Scan(TextCodec.Encode(KokujinAnchor))))
             {
                 long kb = hit - KOffName;
-                if (kb <= 0 || ReadName(kb + KOffName) != "津島眾") continue;
+                if (kb <= 0 || ReadName(kb + KOffName) != KokujinAnchor) continue;
                 int score = TableScore(kb, ot);
                 if (score > bestScore) { bestScore = score; bestBase = kb; }
                 if (score >= 30) return kb;

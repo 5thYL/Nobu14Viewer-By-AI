@@ -45,9 +45,8 @@ namespace Nobu14Viewer.Core
             Read(t.Obj("officer"), OfficerGoal);
         }
 
-        public bool PersistTraining()
+        public bool PersistTraining() => Persist(d =>
         {
-            var d = FileData();
             var t = new JObj();
             JObj W(Dictionary<int, int> src)
             {
@@ -58,8 +57,7 @@ namespace Nobu14Viewer.Core
             t["growth"] = W(GrowthGoal);
             t["officer"] = W(OfficerGoal);
             d["training"] = t;
-            return Save(d);
-        }
+        });
 
         public void ResetTrainingFromDisk() => LoadTraining(FileData());
 
