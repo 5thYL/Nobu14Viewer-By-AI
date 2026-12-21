@@ -37,8 +37,8 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("name", "城池", 90, CellKind.Name, TextAlignment.Left) { Fill = true },
                 new Col("pop", "人口", 60, CellKind.Text) { Numeric = true },
                 new Col("troops", "兵力", 52, CellKind.Text) { Numeric = true },
-                new Col("teams", "队", 46, CellKind.Status) { Numeric = true },
-                new Col("loose", "散", 46, CellKind.Status) { Numeric = true },
+                new Col("teams", "队", 46) { Numeric = true, Tip = "计划部署到这座城的配队数（红 = 其中有人没就位）" },
+                new Col("loose", "散", 46) { Numeric = true, Tip = "计划放在这座城的散将数（红 = 其中有人没就位）" },
             }) { DragSelect = true, EmptyText = "当前势力没有城池" };
             CastleTable.GroupKey = r => St.RoleOf(r.Tag as Castle) == "front" ? 0 : St.RoleOf(r.Tag as Castle) == "rear" ? 2 : 1;
             _frame = new PageKit.FrameRefresh(RefreshRight);

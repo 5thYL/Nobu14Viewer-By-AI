@@ -33,6 +33,8 @@ namespace Nobu14Viewer.Ui
         public bool Numeric;
         /// <summary>占满剩余宽度（说明类长文字列）。Width 作为最小宽度。</summary>
         public bool Fill;
+        /// <summary>表头悬停时在标题下多说一句（单字表头用来解释含义），可为 null。</summary>
+        public string Tip;
         /// <summary>自定义排序键（返回 long 或 string）。</summary>
         public Func<string, object> SortKey;
 
@@ -47,7 +49,7 @@ namespace Nobu14Viewer.Ui
         public string[] T { get; set; }
         /// <summary>四维格的成长小字（与 T 对齐，可为 null）。</summary>
         public string[] G { get; set; }
-        /// <summary>每格的配色类别（与 T 对齐，可为 null）：CellKind.Squad 用它区分 当前 / 候补 / 目标；CellKind.Text 用 bad 把该格标红；CellKind.Status 用 bad 借用偏差的红色胶囊。</summary>
+        /// <summary>每格的配色类别（与 T 对齐，可为 null）：CellKind.Squad 用它区分 当前 / 候补 / 目标；CellKind.Text 填 bad = 这格画成红色胶囊（平时是普通文字，只有要处理时才醒目）。</summary>
         public string[] K { get; set; }
         /// <summary>CellKind.Need 每格的进度 0..1（与 T 对齐，可为 null；有值时优先于从整数文字算出的比例）。</summary>
         public double[] Frac { get; set; }
@@ -128,7 +130,7 @@ namespace Nobu14Viewer.Ui
         public HorizontalAlignment HAlign => Col.Align == TextAlignment.Left ? HorizontalAlignment.Left : Col.Align == TextAlignment.Right ? HorizontalAlignment.Right : HorizontalAlignment.Center;
         public bool CanFilter => Col.Filterable;
         /// <summary>表头悬停提示：完整标题 + 操作方式。</summary>
-        public string Tip => Col.Title + (Col.Sortable ? "\n左键：排序（降→升→取消）" : "") + (Col.Filterable ? "\n右键：筛选" + (_filtered ? "（已筛选）" : "") : "");
+        public string Tip => Col.Title + (string.IsNullOrEmpty(Col.Tip) ? "" : "：" + Col.Tip) + (Col.Sortable ? "\n左键：排序（降→升→取消）" : "") + (Col.Filterable ? "\n右键：筛选" + (_filtered ? "（已筛选）" : "") : "");
         string _badge = ""; bool _filtered;
         public string Badge { get => _badge; set { if (_badge != value) { _badge = value; On(nameof(Badge)); } } }
         public bool Filtered { get => _filtered; set { if (_filtered != value) { _filtered = value; On(nameof(Filtered)); On(nameof(Tip)); } } }
@@ -962,6 +964,9 @@ namespace Nobu14Viewer.Ui
         static readonly Brush[] Fg = { F(0xA7, 0xCF, 0x93), F(0xA8, 0xBF, 0xD0), F(0xE8, 0x9C, 0x90), F(0xE6, 0xB4, 0x6E), F(0xE3, 0xD4, 0xA2), F(0x8E, 0x8B, 0x84) };
         readonly bool _bg;
         public StatusConv(bool bg) { _bg = bg; }
+        /// <summary>「要处理」那档（红）的胶囊配色，给不是状态文字、但要标红的格子用（Row.K = bad）。</summary>
+        public static Brush BadBg => Bg[2];
+        public static Brush BadFg => Fg[2];
         public static int Tone(string s)
         {
             s = s ?? "";

@@ -98,7 +98,6 @@ namespace Nobu14Viewer.Ui
         static Brush BarTrack => _barTrack ?? (_barTrack = R("BarTrack"));
         static readonly Brush ProgTrack = Frozen(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
         static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
-        static readonly Brush IssueFg = Frozen(Color.FromRgb(0xE8, 0x9C, 0x90));
 
         static readonly StatBrushConv StatBrush = new StatBrushConv();
         static readonly GrowFgConv GrowFg = new GrowFgConv();
@@ -345,13 +344,7 @@ namespace Nobu14Viewer.Ui
                 case CellKind.Status:
                 {
                     if (string.IsNullOrEmpty(s)) return;
-                    string tone = r.K != null && _index < r.K.Length && r.K[_index] == "bad" ? "偏差" : s;
-                    var statusFg = Conv(StatusFg, tone);
-                    var t = Fit(Text(s, Ui, 13, FontWeights.Normal, statusFg), W - 16, Ui, 13, FontWeights.Normal, statusFg);
-                    double bw = Math.Min(W, Math.Ceiling(t.Width) + 16), bh = t.Height + 3;
-                    var box = new Rect(Px((W - bw) / 2), Px((H - bh) / 2), bw, bh);
-                    dc.DrawRoundedRectangle(Conv(StatusBg, tone), null, box, 5, 5);
-                    Draw(dc, t, box.X + 8, box.Y + 1);
+                    Pill(dc, s, Conv(StatusFg, s), Conv(StatusBg, s), W, H);
                     return;
                 }
                 case CellKind.Action:
@@ -374,7 +367,11 @@ namespace Nobu14Viewer.Ui
                 {
                     if (string.IsNullOrEmpty(s)) return;
                     FontFamily f2 = fam; double sz = size; FontWeight wt = FontWeights.Normal; Brush b = done ? Live : fg;
-                    if (_kind == CellKind.Text && r.K != null && _index < r.K.Length && r.K[_index] == "bad") b = IssueFg;
+                    if (_kind == CellKind.Text && r.K != null && _index < r.K.Length && r.K[_index] == "bad")
+                    {
+                        Pill(dc, s, StatusConv.BadFg, StatusConv.BadBg, W, H);   // 平时是普通文字，要处理时才画红胶囊
+                        return;
+                    }
                     switch (_kind)
                     {
                         case CellKind.Name: wt = FontWeights.SemiBold; break;
@@ -387,6 +384,16 @@ namespace Nobu14Viewer.Ui
                     return;
                 }
             }
+        }
+
+        /// <summary>居中的状态胶囊（13px 字，左右各留 8）。</summary>
+        void Pill(DrawingContext dc, string s, Brush fg, Brush bg, double W, double H)
+        {
+            var t = Fit(Text(s, Ui, 13, FontWeights.Normal, fg), W - 16, Ui, 13, FontWeights.Normal, fg);
+            double bw = Math.Min(W, Math.Ceiling(t.Width) + 16), bh = t.Height + 3;
+            var box = new Rect(Px((W - bw) / 2), Px((H - bh) / 2), bw, bh);
+            dc.DrawRoundedRectangle(bg, null, box, 5, 5);
+            Draw(dc, t, box.X + 8, box.Y + 1);
         }
 
         double AlignX(double tw, double W) => _align == TextAlignment.Left ? 0 : _align == TextAlignment.Right ? Math.Max(0, W - tw) : Math.Max(0, (W - tw) / 2);

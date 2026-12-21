@@ -217,8 +217,8 @@ namespace Nobu14Viewer
                     dep.Scroller == null ? "no scroller" : "scrollableWidth=" + dep.Scroller.ScrollableWidth);
                 var mkTable = ((DeployPage)w.Page("deploy")).MarkPanel.Table;
                 var mkView = mkTable.List.View as System.Windows.Controls.GridView;
-                Check("部署页：已标记列表列宽 武将 94 / 配队 78", mkView != null
-                    && Math.Abs(mkView.Columns[0].Width - 94) <= 0.5 && Math.Abs(mkView.Columns[1].Width - 78) <= 0.5,
+                Check("部署页：已标记列表 武将列宽于配队列（5 字名 / 4 字队名），没有横向滚动", mkView != null
+                    && mkView.Columns[0].Width > mkView.Columns[1].Width && mkTable.Scroller != null && mkTable.Scroller.ScrollableWidth <= 0.5,
                     $"list={mkTable.List.ActualWidth:0.#} name={mkView?.Columns[0].Width:0.#} squad={mkView?.Columns[1].Width:0.#}");
                 bool MineOf(Officer x) => st.PlayerCid == null || x.Force == st.PlayerCid;
                 List<Officer> Here(Castle cc) => cc.Officers.Where(i => st.ByIdx.ContainsKey(i)).Select(i => st.ByIdx[i]).Where(x => x.DebutText == "是" && MineOf(x)).ToList();
@@ -288,6 +288,19 @@ namespace Nobu14Viewer
                 sq.Bench.Remove(far.Idx);
                 rec = st.Reconcile();
                 Check("对账：城的偏差计数 = 需调动 + 失踪（计划外不算）", rec.CastleIssues[home.Idx] == 2 && rec.Issues == rec.Items.Count(i => i.Kind == ReconKind.Off || i.Kind == ReconKind.Missing || i.Kind == ReconKind.Conflict));
+                {
+                    // 城池表 队 / 散：平时是普通数字，只有这组里有人没就位时才是红胶囊（K = bad）
+                    var dpg = (DeployPage)w.Page("deploy");
+                    dpg.RefreshCastles(); await Idle();
+                    var hr = dep.Rows.FirstOrDefault(r => ((Castle)r.Tag).Idx == home.Idx);
+                    bool kOk = dep.Rows.All(r => r.K == null || ((r.K[3] == null || r.K[3] == "bad") && (r.K[4] == null || r.K[4] == "bad")
+                                                                 && (r.K[3] == null || r.T[3] != "") && (r.K[4] == null || r.T[4] != "")));
+                    // 本城此时：配队整队就位（队不红），散将里有调错城的和别家的人（散红）
+                    Check("部署页：城池表 队 / 散 是普通数字，组里有人没就位时只标那一格", kOk && dep.Cols[3].Kind == CellKind.Text
+                        && hr != null && hr.T[3] == st.Plan[home.Idx].Squads.Count.ToString() && hr.T[4] == st.Plan[home.Idx].Loose.Count.ToString()
+                        && hr.K != null && hr.K[3] == null && hr.K[4] == "bad",
+                        hr == null ? "本城不在表里" : $"{hr.T[0]} 队={hr.T[3]}/{hr.K?[3]} 散={hr.T[4]}/{hr.K?[4]}");
+                }
 
                 st.PlaceSquad(sq, other.Idx);
                 Check("部署：一个配队只能在一座城（挂到新城会从原城撤下）", !st.Plan[home.Idx].Squads.Contains(sq.Id) && st.Plan[other.Idx].Squads.Contains(sq.Id));
