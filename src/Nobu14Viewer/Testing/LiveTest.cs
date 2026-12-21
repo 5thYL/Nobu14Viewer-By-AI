@@ -78,7 +78,7 @@ namespace Nobu14Viewer
                     {
                         w.OnTab(tab); await Idle();
                     }
-                    Check("页面：8 个页签在真实数据上都能打开", true);
+                    Check("页面：全部页签在真实数据上都能打开", true);
                     var r = st.Reconcile();
                     Check("对账：在真实数据上能跑", r != null, $"{r.Items.Count} 条，要处理 {r.Issues}");
 

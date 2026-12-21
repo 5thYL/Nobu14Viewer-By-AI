@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -89,8 +90,12 @@ namespace Nobu14Viewer.Ui
         // ---------------- 资源与缓存 ----------------
         static Brush R(string k) => (Brush)Application.Current.FindResource(k);
         static FontFamily _ui;
+        static FontFamily _num;
+        static FontFamily Num => _num ?? (_num = (FontFamily)Application.Current.FindResource("NumFont"));
         static FontFamily Ui => _ui ?? (_ui = (FontFamily)Application.Current.FindResource("UiFont"));
         static Brush _muted, _cond, _live, _dim, _barTrack;
+        static Brush _koku; static Brush KokuFg => _koku ?? (_koku = R("KokuFg"));
+        static Brush _alert; static Brush Alert => _alert ?? (_alert = R("Alert"));
         static Brush Muted => _muted ?? (_muted = R("Muted"));
         static Brush CondFg => _cond ?? (_cond = R("CondFg"));
         static Brush Live => _live ?? (_live = R("Live"));
@@ -190,7 +195,7 @@ namespace Nobu14Viewer.Ui
         {
             switch (_kind)
             {
-                case CellKind.Need: return LineH(Ui, 13) + 5;
+                case CellKind.Need: case CellKind.Gauge: return LineH(Ui, 13) + 5;
                 case CellKind.Rank: return 20;
                 case CellKind.Status: return LineH(Ui, 13) + 3;
                 case CellKind.Action: return Math.Max(LineH(Ui, 13) + 2, LineH(FamilyOf(), (double)GetValue(FontSizeProperty)));
@@ -219,7 +224,7 @@ namespace Nobu14Viewer.Ui
         {
             switch (_kind)
             {
-                case CellKind.Muted: case CellKind.Cond: case CellKind.Squad: case CellKind.Status: case CellKind.Need: case CellKind.Plan: return Ui;
+                case CellKind.Muted: case CellKind.Cond: case CellKind.Squad: case CellKind.Status: case CellKind.Need: case CellKind.Plan: case CellKind.Gauge: return Ui;
                 default: return (FontFamily)GetValue(FontFamilyProperty);
             }
         }
@@ -228,7 +233,7 @@ namespace Nobu14Viewer.Ui
             switch (_kind)
             {
                 case CellKind.Muted: case CellKind.Cond: case CellKind.Squad: return 13.5;
-                case CellKind.Status: case CellKind.Need: return 13;
+                case CellKind.Status: case CellKind.Need: case CellKind.Gauge: return 13;
                 case CellKind.Plan: return 12;
                 default: return (double)GetValue(FontSizeProperty);
             }
@@ -252,6 +257,7 @@ namespace Nobu14Viewer.Ui
                 {
                     Use(cols[i]);
                     _cellCol = i;
+                    _numeric = cols[i].Header is HeaderVm nv && nv.Col.Numeric && nv.Col.Key != "service";   // 登场年份不是数量
                     dc.PushTransform(Shift(Px(x + CellPad + ind), 0));
                     DrawCell(dc, _row, W, H);
                     dc.Pop();
@@ -262,15 +268,24 @@ namespace Nobu14Viewer.Ui
                 dc.DrawRoundedRectangle(_row.Stripe == "bad" ? StatusConv.StripeBad : StatusConv.StripeOk, null, new Rect(3, 1, 3, Math.Max(0, H - 2)), 1.5, 1.5);
         }
 
+        bool _numeric;
         int _cellCol;   // 正在画的那一格是第几列（按钮悬停高亮用）
 
-        /// <summary>段标题文字色：rear = 蓝（后方），plain = 灰（未标），其余金。底色和底线在行模板 / 吸顶标题里按同一个 Style 配。</summary>
-        internal static Brush SectionFg(string style) => style == "rear" ? RearFg : style == "plain" ? Muted : Gold;
+        /// <summary>段标题文字色：rear = 蓝（后方），front = 金（前线），alert = 朱红（要处理），其余暖白。底色和底线在行模板 / 吸顶标题里按同一个 Style 配。</summary>
+        internal static Brush SectionFg(string style) => style == "rear" ? RearFg : style == "front" ? Gold : style == "alert" ? Alert : Fg;
 
         /// <summary>分段标题行：左边距 14，「◆」（9 号、七成透明）+ 间隔 9 + 标题（13.5 号半粗），纵向居中；颜色见 SectionFg。底色和底线由行模板给。</summary>
         void DrawSection(DrawingContext dc, string title, double H, Brush color)
         {
-            var dia = Text("◆", (FontFamily)GetValue(FontFamilyProperty), 9, FontWeights.Normal, color);
+            if (title != null && (title.StartsWith("▸") || title.StartsWith("▾")))   // 能折叠的段：自带三角，不再画小方块
+            {
+                var tri = Text(title.Substring(0, 1), Ui, 11, FontWeights.Normal, color);
+                var tt = Text(title.Substring(1).TrimStart(), Ui, 13.5, FontWeights.SemiBold, color);
+                dc.PushOpacity(0.7); Draw(dc, tri, 10, Px((H - tri.Height) / 2)); dc.Pop();
+                Draw(dc, tt, Px(10 + tri.Width + 6), Px((H - tt.Height) / 2));
+                return;
+            }
+            var dia = Text("■", (FontFamily)GetValue(FontFamilyProperty), 7, FontWeights.Normal, color);
             var t = Text(title ?? "", Ui, 13.5, FontWeights.SemiBold, color);
             dc.PushOpacity(0.7);
             Draw(dc, dia, 14, Px((H - dia.Height) / 2));
@@ -294,13 +309,13 @@ namespace Nobu14Viewer.Ui
                 {
                     if (string.IsNullOrEmpty(s)) return;
                     bool bold = int.TryParse(s, out int n) && n >= 90;
-                    var v = Text(s, fam, size, bold ? FontWeights.Bold : FontWeights.Normal, Conv(StatBrush, s) ?? fg);
+                    var v = Text(s, Num, size + 0.5, bold ? FontWeights.SemiBold : FontWeights.Normal, Conv(StatBrush, s) ?? fg);
                     string g = r.G != null && _index < r.G.Length ? r.G[_index] : null;
                     double x0 = (W - 55) / 2;   // [值 28 右对齐][3][成长 24]
                     Draw(dc, v, Px(x0 + 28 - v.Width), Px((H - v.Height) / 2));
                     if (!string.IsNullOrEmpty(g))
                     {
-                        var gt = Text(g, Ui, 11, FontWeights.Normal, Conv(GrowFg, g));
+                        var gt = Text(g, Num, 11.5, FontWeights.Normal, Conv(GrowFg, g));
                         Draw(dc, gt, Px(x0 + 31), Px(1 + (H - gt.Height) / 2));
                     }
                     return;
@@ -315,6 +330,24 @@ namespace Nobu14Viewer.Ui
                     dc.DrawRoundedRectangle(BarTrack, null, track, 1.5, 1.5);
                     double f = r.Frac != null && _index < r.Frac.Length ? r.Frac[_index] : NeedConv.Frac(s);
                     if (f > 0) dc.DrawRoundedRectangle(Conv(NeedBar, s), null, new Rect(track.X, track.Y, 48 * f, 3), 1.5, 1.5);
+                    return;
+                }
+                case CellKind.Gauge:
+                {
+                    // 「现在/上限」：现在值亮、上限灰，下面一条按比例的细条；颜色按 K（koku 石高绿 / com 商业金 / rear 兵舍蓝 / 其余暖白），满了整条亮
+                    if (string.IsNullOrEmpty(s)) return;
+                    int cut = s.IndexOf('/');
+                    long.TryParse(cut < 0 ? s : s.Substring(0, cut), out long now); long.TryParse(cut < 0 ? s : s.Substring(cut + 1), out long max);
+                    string kind = r.K != null && _index < r.K.Length ? r.K[_index] : null;
+                    Brush bar = kind == "koku" ? KokuFg : kind == "com" ? Gold : kind == "rear" ? RearFg : Muted;
+                    double f = max > 0 ? Math.Max(0, Math.Min(1, now / (double)max)) : 0;
+                    var a = Text(now.ToString("N0"), Num, 14, FontWeights.Normal, Fg);
+                    var m = Text(" / " + max.ToString("N0"), Num, 11.5, FontWeights.Normal, Dim);
+                    double tw = a.Width + m.Width, top = Px((H - a.Height - 5) / 2), x1 = Px((W - tw) / 2), bw2 = Math.Min(W - 8, 104), bx = Px((W - bw2) / 2);
+                    Draw(dc, a, x1, top);
+                    Draw(dc, m, x1 + a.Width, Px(top + (a.Height - m.Height) * 0.8));
+                    dc.DrawRoundedRectangle(BarTrack, null, new Rect(bx, top + a.Height + 2, bw2, 3), 1.5, 1.5);
+                    if (f > 0) { if (f < 1) dc.PushOpacity(0.75); dc.DrawRoundedRectangle(bar, null, new Rect(bx, top + a.Height + 2, Math.Max(3, bw2 * f), 3), 1.5, 1.5); if (f < 1) dc.Pop(); }
                     return;
                 }
                 case CellKind.Trainee:
@@ -404,6 +437,9 @@ namespace Nobu14Viewer.Ui
                         Pill(dc, s, StatusConv.BadFg, StatusConv.BadBg, W, H);   // 平时是普通文字，要处理时才画红胶囊
                         return;
                     }
+                    // 大数字加千位分隔（只是显示，筛选 / 复制 / 排序仍用原数字）
+                    if (_numeric && _kind == CellKind.Text && s.Length > 3 && s.All(char.IsDigit) && long.TryParse(s, out long big)) { s = big.ToString("N0"); f2 = Num; sz = size + 0.5; }
+                    else if (_kind == CellKind.Text && s.Length > 0 && s.All(char.IsDigit)) { f2 = Num; sz = size + 0.5; }
                     switch (_kind)
                     {
                         case CellKind.Name: wt = FontWeights.SemiBold; break;
@@ -483,9 +519,9 @@ namespace Nobu14Viewer.Ui
         static Brush RearFg => _rearFg ?? (_rearFg = R("RearFg"));
         static Brush BorderB => _borderB ?? (_borderB = R("BorderB"));
         static Brush Head => _head ?? (_head = R("Head"));
-        static readonly Brush SegGroupBg = Frozen(Color.FromRgb(0x18, 0x18, 0x1D)), MarkLine = Frozen(Color.FromRgb(0x55, 0x55, 0x5F)),
-            RearBg = Frozen(Color.FromRgb(0x2A, 0x3A, 0x47)), TgtBg = Frozen(Color.FromRgb(0x33, 0x30, 0x1F)), TgtFg = Frozen(Color.FromRgb(0xE3, 0xD4, 0xA2)),
-            BenchBg = Frozen(Color.FromRgb(0x1F, 0x2A, 0x33)), PickBg = Frozen(Color.FromRgb(0x20, 0x20, 0x27));
+        static readonly Brush SegGroupBg = Frozen(Color.FromRgb(0x15, 0x19, 0x22)), MarkLine = Frozen(Color.FromRgb(0x4A, 0x53, 0x68)),
+            RearBg = Frozen(Color.FromRgb(0x22, 0x32, 0x44)), TgtBg = Frozen(Color.FromRgb(0x2B, 0x31, 0x42)), TgtFg = Frozen(Color.FromRgb(0xD8, 0xC4, 0x8E)),
+            BenchBg = Frozen(Color.FromRgb(0x1B, 0x2A, 0x3A)), PickBg = Frozen(Color.FromRgb(0x24, 0x2B, 0x3B));
         static readonly Pen MarkPen = MakePen(MarkLine, 1.5);
         static Pen MakePen(Brush b, double w) { if (b == null) return null; var p = new Pen(b, w); p.Freeze(); return p; }
         static Pen _goldPen15, _groupPen, _checkPen;
@@ -582,8 +618,8 @@ namespace Nobu14Viewer.Ui
             {
                 var g = _segs[i];
                 Brush bg = g.On ? g.OnBg : _kind == CellKind.Pick ? PickBg : null;
-                Brush fg = g.On ? g.OnFg : HoverSeg() == i ? Fg : Dim;
-                if (bg != null) dc.DrawRoundedRectangle(bg, null, g.Box, 5, 5);
+                Brush fg = g.On ? g.OnFg : HoverSeg() == i ? Gold : _kind == CellKind.Pick ? CondFg : r.Style != null && r.Style.StartsWith("dim") ? Dim : Muted;
+                if (bg != null) dc.DrawRoundedRectangle(bg, _kind == CellKind.Pick && !g.On ? GroupBorder : null, _kind == CellKind.Pick && !g.On ? new Rect(g.Box.X + 0.5, g.Box.Y + 0.5, g.Box.Width - 1, g.Box.Height - 1) : g.Box, 5, 5);
                 var t = SegText(g.Label, fg);
                 double pad = _kind == CellKind.Role ? 9 : _kind == CellKind.Lineup ? 5 : 8;
                 Draw(dc, t, g.Box.X + pad, Px(g.Box.Y + (SegH - t.Height) / 2));

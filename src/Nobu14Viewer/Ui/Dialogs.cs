@@ -124,30 +124,4 @@ namespace Nobu14Viewer.Ui
             Loaded += (s, e) => { _box.Focus(); _box.SelectAll(); };
         }
     }
-
-    /// <summary>关闭时的「保存修改」对话框（Windows 惯例：保存 / 不保存 / 取消；Enter = 保存，Esc = 取消，Alt+N = 不保存）。</summary>
-    public sealed class SaveChangesDialog : DarkDialog
-    {
-        public enum Choice { Save, Discard, Cancel }
-        public Choice Result { get; private set; } = Choice.Cancel;
-
-        public SaveChangesDialog(Window owner, string what, string detail) : base(owner, "Nobu14Viewer-By-AI", "保存(_S)")
-        {
-            var msg = Label($"要保存对{what}的修改吗？", true);
-            msg.FontSize = 16;
-            Body.Children.Add(msg);
-            var d = Label(detail);
-            d.MaxWidth = 380;
-            Body.Children.Add(d);
-            Body.MinWidth = 380;
-            var foot = (StackPanel)OkBtn.Parent;
-            var discard = new Button { Content = "不保存(_N)", MinWidth = 84, Margin = new Thickness(8, 0, 0, 0) };
-            discard.Click += (s, e) => { Result = Choice.Discard; Finish(true); };
-            foot.Children.Insert(1, discard);
-            Loaded += (s, e) => OkBtn.Focus();
-            System.Media.SystemSounds.Question.Play();
-        }
-
-        protected override bool Accept() { Result = Choice.Save; return true; }
-    }
 }

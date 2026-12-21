@@ -136,7 +136,7 @@ namespace Nobu14Viewer.Ui
             var head = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             // 和页面其它小标题一个样子：标题 + 金色计数，后面每类几格（类型色）、特产
             head.Children.Add(Kit.Txt("城下区块", 15, "Fg", true));
-            head.Children.Add(Kit.Txt($"{_ds.Count} 格", 13.5, "Gold").Margin(10, 1, 6, 0));
+            head.Children.Add(Kit.Txt($"{_ds.Count} 格", 13.5, "Muted").Margin(10, 1, 6, 0));
             foreach (int k in new[] { District.Koku, District.Commerce, District.Barrack, District.Undeveloped })
             {
                 int n = _ds.Count(x => x.Kind == k);
@@ -314,7 +314,7 @@ namespace Nobu14Viewer.Ui
                 pill.Children.Add(Kit.Txt(p.Kind < 0 ? "不开发" : _plan.Fac(p.Fac)?.Name ?? "无设施", 12.5, p.Kind >= 0 ? KindFg[p.Kind] : "Muted", true, true));
                 wrap.Children.Add(new Border
                 {
-                    Background = Kit.B("Bg3"), BorderBrush = Kit.B("HeadLine"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(99),
+                    Background = Kit.B("Bg3"), BorderBrush = Kit.B("HeadLine"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5),
                     Padding = new Thickness(9, 1, 10, 2), Margin = new Thickness(0, 2, 6, 2), Child = pill,
                 });
             }
@@ -571,7 +571,7 @@ namespace Nobu14Viewer.Ui
             DockPanel.SetDock(right, Dock.Right);
             row1.Children.Add(right);
             var title = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            title.Children.Add(Kit.Txt($"第 {d.Slot + 1} 格", 24, "Gold", true, true).Margin(0, 0, 14, 0));
+            title.Children.Add(Kit.Txt($"第 {d.Slot + 1} 格", 24, "Fg", true, true).Margin(0, 0, 14, 0));
             title.Children.Add(KindPill(cur.Kind).Margin(0, 3, 6, 0));
             if (d.Resource.Length > 0) title.Children.Add(ResPill("◆ " + d.Resource).Margin(0, 3, 6, 0));
             title.Children.Add(Divider());
@@ -603,7 +603,7 @@ namespace Nobu14Viewer.Ui
                 if (!any) r.Children.Add(Kit.Txt("—", 12, "Dim").Margin(7, 0, 0, 0));
                 row3.Children.Add(new Border
                 {
-                    Background = Kit.B("Bg3"), BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(99),
+                    Background = Kit.B("Bg3"), BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5),
                     Padding = new Thickness(10, 2, 11, 3), Margin = new Thickness(0, 0, 6, 4), Child = r,
                 });
             }
@@ -669,7 +669,7 @@ namespace Nobu14Viewer.Ui
                     foreach (var f in missing)
                         mw.Children.Add(new Border
                         {
-                            BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(99), Padding = new Thickness(8, 0, 8, 1), Margin = new Thickness(0, 0, 4, 4),
+                            BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5), Padding = new Thickness(8, 0, 8, 1), Margin = new Thickness(0, 0, 4, 4),
                             Child = Kit.Txt($"{f.Name} 要{_plan.Fac(f.Resource)?.Name}", 11.5, "Dim"),
                         });
                     col.Children.Add(mw);
@@ -803,7 +803,7 @@ namespace Nobu14Viewer.Ui
                     if (f.Adj[t] > 0) adj.Children.Add(Kit.Txt($"{Short[t]}+{f.Adj[t]}", 11.5, KindFg[t], true).Margin(5, 0, 0, 0));
                 chips.Children.Add(new Border
                 {
-                    BorderBrush = Kit.B("BorderB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(99),
+                    BorderBrush = Kit.B("BorderB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5),
                     Padding = new Thickness(8, 0, 8, 1), Margin = new Thickness(0, 0, 5, 0), Child = adj,
                 });
             }
@@ -901,7 +901,7 @@ namespace Nobu14Viewer.Ui
         static Border Chip(string text, string bg, string fg, string line) => new Border
         {
             Background = bg == null ? Brushes.Transparent : Kit.B(bg), BorderBrush = Kit.B(line), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(99), Padding = new Thickness(8, 0, 8, 1), Margin = new Thickness(0, 0, 5, 3),
+            CornerRadius = new CornerRadius(5), Padding = new Thickness(8, 0, 8, 1), Margin = new Thickness(0, 0, 5, 3),
             Child = Kit.Txt(text, 11.5, fg),
         };
 
@@ -1000,7 +1000,7 @@ namespace Nobu14Viewer.Ui
             if (_map != null) _map.Hot = _hot;
         }
 
-        static readonly string[] KindBg = { "KokuBg", "Head", "RearBg" }, KindFg = { "KokuFg", "Gold", "RearFg" }, KindLine = { "KokuLine", "HeadLine", "RearLine" };
+        static readonly string[] KindBg = { "KokuBg", "ComBg", "RearBg" }, KindFg = { "KokuFg", "Gold", "RearFg" }, KindLine = { "KokuLine", "ComLine", "RearLine" };
         public static Border KindPill(int kind) => kind >= 0 && kind < 3
             ? Kit.Pill(District.KindName(kind), KindBg[kind], KindFg[kind], KindLine[kind])
             : Kit.Pill(District.KindName(kind), "Bg3", "Dim", "BorderB");

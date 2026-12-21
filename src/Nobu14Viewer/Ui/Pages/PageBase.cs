@@ -38,12 +38,18 @@ namespace Nobu14Viewer.Ui.Pages
         void ToggleMark(Officer o);
         /// <summary>标记集合整体变了（剔除 / 导入 / 重置）。</summary>
         void MarksChanged();
-        /// <summary>配队 / 部署的未保存状态变了。</summary>
-        void DirtyChanged();
         /// <summary>城池角色（前线/后方）变了。</summary>
         void RolesChanged();
-        /// <summary>配队 / 部署计划变了（刷新调度页签的待办数）。</summary>
+        /// <summary>配队 / 部署计划变了（刷新总览页签的待办数）。</summary>
         void PlanChanged();
+        /// <summary>按最新数据重画当前页（留在原位）。</summary>
+        void Redraw();
+        void ShowTactic(string name);
+        void ShowSquad(Squad s);
+        /// <summary>到部署页，选中这座城。</summary>
+        void ShowDeploy(Castle c);
+        /// <summary>弹出挑选窗：打字筛、回车定。</summary>
+        void Pick(string title, IEnumerable<FindItem> items);
     }
 
     public abstract class PageBase
@@ -51,8 +57,8 @@ namespace Nobu14Viewer.Ui.Pages
         protected readonly IShell Shell;
         protected Store St => Shell.Store;
         public abstract FrameworkElement View { get; }
-        /// <summary>副栏右侧的操作提示。</summary>
-        public virtual string Hint => "";
+        /// <summary>页头右边的操作（按钮、搜索框、筛选）。</summary>
+        public virtual FrameworkElement Actions => null;
         /// <summary>
         /// 放进副栏、紧跟在面包屑后面的东西（计数、范围标签、等级徽章、定位按钮…）。
         /// 页面标题就是面包屑本身，所以页面里不再单独占一行大标题，表格能多显示一两行。

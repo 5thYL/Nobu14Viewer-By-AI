@@ -17,7 +17,7 @@ namespace Nobu14Viewer.Ui.Pages
         const string All = "all";
         readonly Grid _root = Kit.Cols(Kit.Px(372), Kit.Px(14), Kit.Star);
         public readonly Table Types, Skills, Members;
-        readonly TextBlock _typeCount = Kit.Txt("", 13, "Gold"), _title = Kit.Txt("", 19, "Gold", true, true), _summary = Kit.Txt("", 13, "Muted");
+        readonly TextBlock _typeCount = Kit.Txt("", 13, "Muted"), _title = Kit.Txt("", 20, "Fg", true, true), _summary = Kit.Txt("", 13, "Muted");
         readonly FrameworkElement _skillBox;
         readonly TextBlock _hint;
         string _active = All;
@@ -115,7 +115,6 @@ namespace Nobu14Viewer.Ui.Pages
         }
 
         public override FrameworkElement View => _root;
-        public override string Hint => "「培养」列 = 设类型默认目标 · 统＋武＋智＋政＋ = 目标专长已有 / 需要的成长点 · 选武将 + 选专长 →「单独设为所选专长」·「操作」= 不培养 / 恢复默认";
         public override IEnumerable<Table> Tables { get { yield return Types; yield return Skills; yield return Members; } }
         public override void FocusMain() => Types.FocusSelectedOrList();
 

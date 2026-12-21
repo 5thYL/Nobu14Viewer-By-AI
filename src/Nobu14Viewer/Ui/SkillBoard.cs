@@ -12,7 +12,7 @@ namespace Nobu14Viewer.Ui
     {
         public int Sid;
         public string Name = "", Cond = "", Rank = "";
-        /// <summary>进度文字（「已解锁」「差 7 点」）或统计（「10 / 35」）。</summary>
+        /// <summary>进度文字（「已练成」「差 7 点」）或统计（「10 / 35」）。</summary>
         public string State = "";
         /// <summary>进度 0..1；小于 0 = 不适用。</summary>
         public double Frac = -1;
@@ -45,7 +45,7 @@ namespace Nobu14Viewer.Ui
         public event Action<SkillTile> Pick;
 
         readonly TextBlock _title = Kit.Txt("", 15, "Fg", true);
-        readonly TextBlock _sub = Kit.Txt("", 13.5, "Gold");
+        readonly TextBlock _sub = Kit.Txt("", 13.5, "Muted");
         readonly TextBlock _right = Kit.Txt("", 12, "Dim");
         readonly ContentControl _host = new ContentControl();
         Table _officer, _plain;
@@ -159,9 +159,9 @@ namespace Nobu14Viewer.Ui
             t.Need = need; t.Have = Enumerable.Range(0, 4).Select(o.Grow).ToArray();
             t.StatFrac = need == null ? null : Enumerable.Range(0, 4).Select(k => StaticData.Fraction(o, need[k], k)).ToArray();
             t.Points = pts; t.Exp = ok ? 0 : exp;
-            t.State = need == null ? "" : ok ? "已解锁" : $"差 {pts} 点";
+            t.State = need == null ? "" : ok ? "已练成" : $"差 {pts} 点";
             t.Frac = frac; t.Tone = ok ? 0 : 1; t.Goal = goal;
-            string detail = need == null ? null : ok ? "已解锁" : $"还差 {pts} 点（{exp:N0} 经验）：" + string.Join("、",
+            string detail = need == null ? null : ok ? "已练成" : $"还差 {pts} 点（{exp:N0} 经验）：" + string.Join("、",
                 Enumerable.Range(0, 4).Where(k => need[k] > o.Grow(k)).Select(k => $"{StatNames[k]} {o.Grow(k)}/{need[k]}"));
             t.Tip = Tip(sk, detail);
             return t;

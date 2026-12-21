@@ -157,25 +157,12 @@ namespace Nobu14Viewer.Ui.Pages
             return g;
         }
 
-        public static Grid Footer(string note, Action save, Action reset)
-        {
-            var foot = Kit.Cols(Kit.Star, Kit.Auto, Kit.Auto);
-            foot.Margin = new Thickness(0, 10, 0, 0);
-            foot.Children.Add(Kit.Txt(note, 12.5, "Muted").At(0, 0));
-            var bReset = Kit.Btn("重置", reset, null, "放弃未保存的修改，读回上次保存的内容");
-            var bSave = Kit.Btn("保存", save, "Btn.Primary", "写入 nobu14viewer_userdata.json（Ctrl+S）");
-            bSave.MinWidth = 88; bReset.MinWidth = 76; bReset.Margin = new Thickness(0, 0, 8, 0);
-            foot.Children.Add(bReset.At(0, 1));
-            foot.Children.Add(bSave.At(0, 2));
-            return foot;
-        }
-
         /// <summary>配队列表的状态：部署偏差看「当前 + 候补」（随配队部署的人）；待换 = 目标里还没进当前的人。</summary>
         public static string SquadStatus(Store st, Squad s, Recon r)
         {
             var dep = s.Deployed().ToList();
             int issues = dep.Count(i => r.Planned.TryGetValue(i, out var it) && it.IsIssue);
-            if (issues > 0) return $"偏差 {issues}";
+            if (issues > 0) return $"缺 {issues} 人";
             int pending = s.TargetPending().Count;
             if (pending > 0) return $"待换 {pending}";
             if (st.SquadCastle(s) == null) return s.All().Any() ? "未部署" : "空";

@@ -45,9 +45,9 @@ namespace Nobu14Viewer.Ui
         public BackToTop()
         {
             Width = Height = 40;
-            HorizontalAlignment = HorizontalAlignment.Right;
+            HorizontalAlignment = HorizontalAlignment.Center;   // 靠右会压住表格最后的操作列
             VerticalAlignment = VerticalAlignment.Bottom;
-            Margin = new Thickness(0, 0, 22, 20);
+            Margin = new Thickness(0, 0, 0, 16);
             Visibility = Visibility.Collapsed;
             Focusable = false;
             Cursor = System.Windows.Input.Cursors.Hand;

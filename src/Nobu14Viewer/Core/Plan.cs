@@ -198,6 +198,13 @@ namespace Nobu14Viewer.Core
             return ok;
         }
 
+        /// <summary>配队 + 部署一起存（界面上每次改动都走这里：立即保存，一步撤销）。</summary>
+        public bool PersistPlan()
+        {
+            bool a = !TeamDirty || PersistSquads(), b = !DeployDirty || PersistDeployPlan();
+            return a && b;
+        }
+
         public void ResetSquadsFromDisk()
         {
             var d = FileData();

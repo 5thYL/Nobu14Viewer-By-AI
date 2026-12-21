@@ -358,14 +358,72 @@ namespace Nobu14Viewer.Core
             bool ok = false;
             try
             {
+                var aside = UserData.SetAsidePath;
                 var d = UserData.Load(UserDataObj);
+                var before = Json.Write(d);
+                bool intact = aside == UserData.SetAsidePath && System.IO.File.Exists(UserData.DataPath);   // 文件坏了 / 不见了：内容没变也要写回去
                 edit(d);
+                var after = Json.Write(d);
+                if (after == before && intact) return true;   // 内容没变：不写盘，也不占一步撤销
                 ok = UserData.Save(d);
-                if (ok) UserDataObj = d;
+                if (ok) { UserDataObj = d; Remember(before, d); }
             }
             catch (System.IO.IOException) { }
             if (!ok) SaveFailed?.Invoke();
             return ok;
+        }
+
+        // ---- 撤销 ----
+        // 每次保存记下动过的键原来的值；一次操作连着写几次（比如设目标 + 标记）算一步。撤销只还原这些键，文件里别的内容不动。
+        const int UndoMax = 60;
+        readonly List<Dictionary<string, string>> _undo = new List<Dictionary<string, string>>();
+        DateTime _undoAt;
+        /// <summary>撤销步数有变化就变（界面据此决定提示条上给不给「撤销」）。</summary>
+        public int UndoStamp { get; private set; }
+        public bool CanUndo => _undo.Count > 0;
+        /// <summary>刚刚（一次操作之内）写过一步。</summary>
+        public bool JustChanged => (DateTime.UtcNow - _undoAt).TotalMilliseconds < 500;
+
+        void Remember(string before, JObj after)
+        {
+            var now = DateTime.UtcNow;
+            bool same = _undo.Count > 0 && (now - _undoAt).TotalMilliseconds < 60;
+            _undoAt = now;
+            if (!same)
+            {
+                _undo.Add(new Dictionary<string, string>());
+                if (_undo.Count > UndoMax) _undo.RemoveAt(0);
+                UndoStamp++;
+            }
+            var step = _undo[_undo.Count - 1];
+            var old = (JObj)Json.Parse(before);
+            foreach (var k in old.Keys.Concat(after.Keys).Distinct().ToList())
+            {
+                var was = old.Has(k) ? Json.Write(old[k]) : null;
+                if (!step.ContainsKey(k) && was != (after.Has(k) ? Json.Write(after[k]) : null)) step[k] = was;   // null = 原来没有这个键
+            }
+        }
+
+        /// <summary>退回上一步并重新读进来。没有可退的 / 写不了 = false。</summary>
+        public bool Undo()
+        {
+            if (_undo.Count == 0) return false;
+            JObj d;
+            try
+            {
+                d = UserData.Load(UserDataObj);
+                foreach (var kv in _undo[_undo.Count - 1])
+                    if (kv.Value == null) d.Remove(kv.Key); else d[kv.Key] = Json.Parse(kv.Value);
+                if (!UserData.Save(d)) { SaveFailed?.Invoke(); return false; }
+            }
+            catch (System.IO.IOException) { SaveFailed?.Invoke(); return false; }
+            _undo.RemoveAt(_undo.Count - 1);
+            _undoAt = default(DateTime);
+            UserDataObj = d;
+            var active = ActiveSquadId;
+            LoadMarks(d); LoadCastlePlan(d); LoadSquads(d); LoadDeployPlan(d); LoadTraining(d); LoadPlanOptions(d);
+            if (SquadById(active) != null) ActiveSquadId = active;
+            return true;
         }
 
         static List<object> SortedLongs(IEnumerable<int> s) => s.OrderBy(x => x).Select(x => (object)(long)x).ToList();

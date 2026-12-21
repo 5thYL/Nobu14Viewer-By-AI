@@ -69,10 +69,10 @@ if ($Release) {
     $rel = Join-Path $root 'release'
     $target = Join-Path $rel 'Nobu14Viewer.exe'
     New-Item -ItemType Directory -Force $rel | Out-Null
-    # 正常关掉正在运行的 release 版（和点关闭按钮一样：有未保存的修改它会问，不强杀）
+    # 正常关掉正在运行的 release 版（和点关闭按钮一样，不强杀）
     foreach ($p in Get-Process Nobu14Viewer -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $target }) {
         [void]$p.CloseMainWindow()
-        if (-not $p.WaitForExit(8000)) { throw "release 版（PID $($p.Id)）没有退出，可能在问是否保存：处理完再发布" }
+        if (-not $p.WaitForExit(8000)) { throw "release 版（PID $($p.Id)）没有退出，可能开着对话框：处理完再发布" }
     }
     Copy-Item $exe $target -Force
     Copy-Item (Join-Path $root 'docs\使用说明.txt') (Join-Path $rel '使用说明.txt') -Force

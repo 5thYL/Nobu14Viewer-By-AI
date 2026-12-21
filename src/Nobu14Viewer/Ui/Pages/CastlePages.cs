@@ -9,94 +9,85 @@ using Nobu14Viewer.Data;
 namespace Nobu14Viewer.Ui.Pages
 {
     // ============================== 城池列表 ==============================
+    /// <summary>城池：兵数 / 石高 / 商业 / 兵舍都是「现在 / 上限」加进度条，一眼看出哪座还没养满。</summary>
     public sealed class CastleListPage : PageBase
     {
         readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Star);
-        readonly TextBlock _count = PageKit.Count();
-        readonly Border _scope = Kit.Pill(""), _src = Kit.Pill("");
+        readonly TextBlock _count;
         public readonly Table Table;
-
+        readonly Parts.Seg _seg;
         readonly StackPanel _bar;
-        public override FrameworkElement HeadBar => _bar;
+        string _role = "all", _q = "";
+        public override FrameworkElement HeadBar => _count;
+        public override FrameworkElement Actions => _bar;
 
         public CastleListPage(IShell shell) : base(shell)
         {
+            Col G(string key, string title) => new Col(key, title, 154, CellKind.Gauge) { Filterable = false, SortKey = s => (object)(long.TryParse((s ?? "").Split('/')[0], out var v) ? v : -1) };
             Table = new Table(new List<Col>
             {
-                Rows.C("name", "城池", 150, CellKind.Name, TextAlignment.Left),
-                Rows.C("kind", "种类", 84),
-                Rows.C("n", "武将", 84, num: true),
-                Rows.C("pop", "人口", 104, num: true),
-                Rows.C("troops", "兵力", 96, num: true),
-                Rows.C("levy", "最大领民兵", 120, num: true),
-                Rows.C("standing", "最大常备兵", 120, num: true),
-                Rows.C("cur", "当前兵数", 104, num: true),
-                Rows.C("loyal", "民忠", 80, num: true),
-                Rows.C("marked", "已标记", 84, num: true),     // 城里已标记（要培养 / 要用）的武将数
-                Rows.C("plan", "部署计划", 104),               // 部署页给这座城排的配队 / 散将：「1队2散」
-                Rows.C("role", "定位", 190, CellKind.Role),   // 操作类按钮列统一放最后
-            }) { EmptyText = "当前势力没有城池" };
+                Rows.C("name", "城池", 124, CellKind.Name, TextAlignment.Left),
+                Rows.C("kind", "种类", 62),
+                Rows.C("n", "武将", 62, num: true),
+                Rows.C("marked", "已标记", 76, num: true),     // 城里已标记（要培养 / 要用）的武将数
+                new Col("plan", "部署计划", 104, CellKind.Plan) { SortKey = DeployPage.PlanSortKey, Tip = "部署到这座城的配队数 / 散将数，有人没到位就标红", Fill = true },
+                G("cur", "兵数"), G("koku", "石高"), G("com", "商业"), G("barrack", "兵舍"),
+                Rows.C("pop", "人口", 92, num: true),
+                Rows.C("loyal", "民忠", 66, num: true),
+                Rows.C("role", "定位", 184, CellKind.Role),   // 操作类按钮列统一放最后
+            }) { EmptyText = "没有符合的城池" };
             Table.Activated += r => { if (r.Tag is Castle c) Shell.ShowCastle(c); };
-            PageKit.Follow(_count, Table, "座");
+            _count = PageKit.Count(Table, "座");
             Table.RoleClicked += (r, role) =>
             {
                 if (!(r.Tag is Castle c)) return;
                 var msg = St.SetRole(c, role);
                 if (msg == null) return;
-                Shell.Status(msg);
                 Shell.RolesChanged();
+                Shell.Status(msg);
             };
             Table.Status += Shell.Status;
-            _bar = PageKit.Bar(_count, _scope, _src);
+            _seg = new Parts.Seg(k => { _role = k; Render(null); }, ("all", "全部"), ("front", "前线"), ("none", "未标"), ("rear", "后方"));
+            _bar = Kit.Row(10, _seg, Parts.Search("找城", 200, q => { _q = q; if (St.Source != null) Render(null); }));
             _root.Children.Add(Table.At(1));
         }
 
         public override FrameworkElement View => _root;
-        public override string Hint => "双击看城内武将 · 点「定位」直接设前线 / 后方（立即保存）· 武将数量只算已登场";
         public override IEnumerable<Table> Tables { get { yield return Table; } }
         public override void FocusMain() => Table.FocusSelectedOrList();
 
-        public static Row CastleRow(Store st, Castle c)
+        static readonly string[] Kinds = { null, null, null, null, null, null, "koku", "com", "rear", null, null, null };
+        public static Row CastleRow(Store st, Castle c, Recon rec)
         {
             var role = st.RoleOf(c);
+            st.Plan.TryGetValue(c.Idx, out var p);
+            var parts = new List<string>(); var bad = "";
+            bool Bad(IEnumerable<int> ids) => ids.Any(i => rec.Planned.TryGetValue(i, out var it) && it.IsIssue);
+            if (p != null && p.Squads.Count > 0) { if (p.Squads.Any(q => st.SquadById(q) is Squad sq && Bad(sq.Deployed()))) bad += parts.Count; parts.Add(p.Squads.Count + "队"); }
+            if (p != null && p.Loose.Count > 0) { if (Bad(p.Loose)) bad += parts.Count; parts.Add(p.Loose.Count + "散"); }
+            var k = (string[])Kinds.Clone();
+            k[4] = bad;
             return new Row
             {
-                Id = c.Id, Tag = c, Role = role, Style = role,
-                T = new[] { c.Name, c.Kind, c.NOfficers.ToString(), c.Population.ToString(), c.Troops.ToString(),
-                            c.MaxLevy.ToString(), c.MaxStanding.ToString(), c.CurrentSoldiers.ToString(), c.Loyalty.ToString(),
-                            c.Officers.Count(i => st.Marked.Contains(i) && st.ByIdx.ContainsKey(i)).ToString(), PlanText(st, c), Store.RoleText(role) },
+                Id = c.Id, Tag = c, Role = role, K = k,
+                T = new[] { c.Name, c.Kind, c.NOfficers.ToString(), c.Officers.Count(i => st.Marked.Contains(i) && st.ByIdx.ContainsKey(i)).ToString(), string.Join(" ", parts),
+                            c.CurrentSoldiers + "/" + c.Troops, c.Koku + "/" + c.KokuMax, c.Commercial + "/" + c.CommercialMax, c.Barrack + "/" + c.BarrackMax,
+                            c.Population.ToString(), c.Loyalty.ToString(), Store.RoleText(role) },
             };
-        }
-
-        /// <summary>部署计划的简写「1队2散」；没排 = 空。</summary>
-        public static string PlanText(Store st, Castle c)
-        {
-            if (!st.Plan.TryGetValue(c.Idx, out var p) || p == null || p.IsEmpty) return "";
-            return (p.Squads.Count > 0 ? p.Squads.Count + "队" : "") + (p.Loose.Count > 0 ? p.Loose.Count + "散" : "");
         }
 
         public override void Render(PageState s)
         {
-            var list = St.CastlesInScope();
-            Table.SetRows(list.Select(c => CastleRow(St, c)));
-            ((TextBlock)_scope.Child).Text = "当前势力：" + St.ScopeLabel;
-            bool snap = St.Source?.IsSnapshot ?? false;
-            ((TextBlock)_src.Child).Text = snap ? "游戏快照" : "实时内存数据";
-            _src.Background = snap ? Kit.B("Bg3") : new SolidColorBrush(Color.FromRgb(0x1D, 0x2A, 0x1A));
-            ((TextBlock)_src.Child).Foreground = snap ? Kit.B("Muted") : new SolidColorBrush(Color.FromRgb(0xA7, 0xCF, 0x93));
+            var all = St.CastlesInScope();
+            foreach (var (k, text) in new[] { ("all", "全部"), ("front", "前线"), ("none", "未标"), ("rear", "后方") })
+                _seg[k].Content = text + " " + all.Count(c => k == "all" || (St.RoleOf(c) ?? "none") == k);
+            _seg.Select(_role);
+            var rec = St.Reconcile();
+            Table.SetRows(all.Where(c => (_role == "all" || (St.RoleOf(c) ?? "none") == _role) && PageKit.Hit(_q, c.Name)).Select(c => CastleRow(St, c, rec)));
         }
 
-        /// <summary>角色变了：原地更新行（保留选中与排序）。</summary>
-        public void SyncRoles()
-        {
-            foreach (var r in Table.Rows)
-                if (r.Tag is Castle c)
-                {
-                    var role = St.RoleOf(c);
-                    r.Role = role; r.Style = role;
-                    r.T[r.T.Length - 1] = Store.RoleText(role);   // 定位在最后一列
-                }
-        }
+        /// <summary>定位变了（这页或别的页点的）：重画，保留选中与排序。</summary>
+        public void SyncRoles() { if (Table.Rows.Count > 0) Render(null); }
     }
 
     // ============================== 城池详情 ==============================
@@ -117,11 +108,13 @@ namespace Nobu14Viewer.Ui.Pages
 
         public CastleDetailPage(IShell shell) : base(shell)
         {
-            _title.FontFamily = Kit.GameFont; _title.FontSize = 24; _title.Foreground = Kit.B("Gold");
+            _title.FontFamily = Kit.GameFont; _title.FontSize = 24; 
             _bFront = Kit.Btn("前线", () => SetRole("front"), "Btn.Small", "设为前线（立即保存）");
             _bNone = Kit.Btn("未标", () => SetRole(null), "Btn.Small", "取消前线 / 后方");
             _bRear = Kit.Btn("后方", () => SetRole("rear"), "Btn.Small", "设为后方（立即保存）");
-            var seg = Kit.Row(4, _bFront, _bNone, _bRear);
+            var toPlan = Kit.Btn("部署计划 ›", () => { if (_cur != null) Shell.ShowDeploy(_cur); }, "Btn.Ghost");
+            toPlan.FontSize = 13;
+            var seg = Kit.Row(4, toPlan, _bFront, _bNone, _bRear);
 
             // 一张卡：第一行 城名 + 类型 + 武将人数，右边定位；分隔线；第二行六项数字一条（竖线隔开）
             var head = Kit.Cols(Kit.Star, Kit.Auto);
@@ -155,7 +148,6 @@ namespace Nobu14Viewer.Ui.Pages
         }
 
         public override FrameworkElement View => _scroll.Host;
-        public override string Hint => "双击武将看详情 · 右上角可直接改定位 · 鼠标停在区块上 = 高亮和它相连的区块 · 区块右上「规划」= 选设施算建完后的上限";
         public override IEnumerable<Table> Tables { get { yield return Table; } }
         public override List<string> Crumbs(PageState s) => new List<string> { s.Castle?.Name ?? "" };
         public override void FocusMain() => Table.FocusSelectedOrList();
@@ -203,11 +195,12 @@ namespace Nobu14Viewer.Ui.Pages
             _title.Text = c.Name;
             ((TextBlock)_kind.Child).Text = c.Kind;
             _tiles.Content = PageKit.KpiStrip(
+                ("兵数 / 兵力", $"{c.CurrentSoldiers:N0} / {c.Troops:N0}", "Fg"),
+                ("石高", $"{c.Koku:N0} / {c.KokuMax:N0}", "KokuFg"),
+                ("商业", $"{c.Commercial:N0} / {c.CommercialMax:N0}", "Gold"),
+                ("兵舍", $"{c.Barrack:N0} / {c.BarrackMax:N0}", "RearFg"),
                 ("人口", c.Population.ToString("N0"), "Fg"),
-                ("兵力", c.Troops.ToString("N0"), "Gold"),
-                ("当前兵数", c.CurrentSoldiers.ToString("N0"), "Fg"),
-                ("最大领民兵", c.MaxLevy.ToString("N0"), "Fg"),
-                ("最大常备兵", c.MaxStanding.ToString("N0"), "Fg"),
+                ("最多 领民兵 / 常备兵", $"{c.MaxLevy:N0} / {c.MaxStanding:N0}", "Fg"),
                 ("民忠", c.Loyalty.ToString(), "Fg"));
             DistrictView.Content = c.Districts.Count == 0 ? null : new DistrictPanel(c, St, St.RoleOf(c));
             SyncRole();

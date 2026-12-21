@@ -25,16 +25,32 @@ Ui/       Table.cs（虚拟化表格：多列排序、表头筛选、分段、�
           RowView.cs（整行自绘：所有格子种类，含状态胶囊、等级徽标、成长小字、进度条和行内按钮）
           SkillBoard.cs（专长表：武将详情 / 成长类型详情；四维「已有/需要」用 CellKind.Need 格子）
           Kit.cs（布局/控件小工具、InfoCard、Reserve、各表的标准列）· FilterPopup.cs · Dialogs.cs
-          Pages/：PageBase · BrowsePages（武将/成长类型/专长列表与详情）· CastlePages
-                  TrainPage · TeamPage（含 TeamSkillsDialog）· DeployPage · DispatchPage · PlanKit（这三页共用）
-                  · MarkedPanel（部署页的已标记武将）
-MainWindow.cs  页签、导航历史、刷新、顶栏（势力 / ★ / 属性 基准|当前 / 刷新）、关闭时保存提示
+          Parts.cs（页内搜索框、分段按钮 Seg、开关 Chip、进度条、FoldSide、提示条 Toast）
+          Palette.cs（全局搜索 / 挑选窗，FindItem.Score 决定排序）· Acts.cs（进出配队、上城等编制操作，规则和提示只此一份）
+          MapView.cs（总览的全国地图）· OfficerPanel.cs（右侧武将面板，武将 / 配队 / 部署三页共用）
+          Pages/：PageBase · HomePage（总览）· OfficerListPage（武将列表、战法）· BrowsePages（武将 / 成长类型 / 专长详情与列表）
+                  CastlePages · TrainPage · TeamPage（含 TeamSkillsDialog）· DeployPage · DispatchPage（完整对账）· PlanKit
+MainWindow.cs  导航（Nav = 顶栏 7 项，Tabs = 页面）、历史、刷新、撤销、提示条、窗口内模态层
 App.cs         入口、命令行、截图模式
 Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导出对比数据）· PerfTest.cs（帧预算压测）
 ```
 
 数据流：`RefreshAsync` 在后台线程 `Store.ReadAll(LiveGame | SnapshotGame)` → 主线程 `Store.Commit` → 当前页 `Render`。
-页面只读 `Store`；改计划的操作改 `Store` 后调用 `IShell.PlanChanged()`（刷新调度页签计数）。
+页面只读 `Store`；改编制一律走 `Acts`：改 `Store` → `PersistPlan` 立即存档 → `IShell.Redraw` 重画当前页 → 提示条（带撤销）。
+
+## 界面约定（3.0 起）
+
+- **颜色有固定意思**：金 = 选中 / 主按钮 / 高数值，朱红（`Alert`）= 要你处理，绿（`Live`）= 练成 / 到位，蓝（`RearFg`）= 后方 / 在路上 / 兵舍。
+  标题和名字用暖白，不用金色，免得到处都像重点。数字用 `NumFont`（Bahnschrift），数量列加千位分隔（只影响显示，筛选 / 复制 / 排序用原数字）。
+- **操作写在看得见的按钮上**，双击只是捷径；不写「双击怎样怎样」的长提示。
+- **没有保存按钮**：每次改动立即存档，`Ctrl+Z` 撤销。提示条只在「刚做的这件事」写了存档时才给「撤销」（`Store.JustChanged`），
+  否则会撤掉更早的别的改动。
+- **撤销**（`Store.Remember / Undo`）：每步只记动过的键原来的值，撤销只还原这些键，文件里别的内容不动；60 ms 内连着写的算一步，最多 60 步。
+- **总览地图**：城的位置 = 各区块多边形顶点的平均（游戏大地图坐标），领地 = 泰森多边形，外圈按城序号加起伏（只是示意，不是游戏数据）。
+  陆地画进 `DrawingGroup` 缓存，平移只挪不重画，悬停 / 选中只画上面一层；一座城的城区在屏幕上宽过 64 px 就按区块类型分色。
+- **右侧武将面板**重建一次约 10 ms，按住拖动换选时用 `ShowSoon`（停 70 ms 才画），旁边的表照样逐帧跟。
+- **窄窗口**：`Parts.FoldSide` 收起右侧面板，先保证主表和操作列放得下；顶栏先缩搜索框，再缩势力框。窗口最窄 1100。
+- 搜索 / 挑选窗钉在靠上的位置（`ModalHost.Show(typing: true)`），结果多少只往下伸缩，输入框不跳。
 
 ## 连接与刷新
 
@@ -110,7 +126,7 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
   命中测试后发 `SectionClicked` / `SectionActivated`。
 - 部署规则（Core/Plan.cs）：实际部署 = 已部署配队的当前 + 候补（`Squad.Deployed()`）+ 散将；目标阵容只是规划，不进对账。
   校验在 `Store.CheckJoin` / `CheckLoose`（UI 拦截）和 `Reconcile` 第 2 步（旧数据违规显示为冲突）。对账按目的地（`DestOf`，命令「去 X」）优先。
-- 状态尽量用颜色 / 样式表达，不另加列：已标记列表里整行变暗 = 已占用（dim，沉底；配队页按「加入到」看 `Store.TeamStrike`，部署页看 `Store.InAnyPlan`），绿色 = 培养目标已练成，两者可叠加（dim-done）；
+- 状态尽量用颜色 / 样式表达，不另加列：已标记列表里整行变暗 = 已占用（dim，沉底；看 `Store.TeamStrike`），绿色 = 培养目标已练成，两者可叠加（dim-done）；
   配队名颜色（CellKind.Squad，看 Row.K）：金 = 当前，蓝 = 候补，灰 = 目标；普通文字格 Row.K = bad 时画成红胶囊；
   `Row.Stripe`（bad / ok）在行首画 3px 状态色条（画在第一列左边距里，该列设 `Col.Indent` 让出位置，不占列宽），`CellKind.Plan` 把「1队 2散」每段画成小胶囊、K 里列出的段号标红——部署页城池表用这两样：
   总宽 294 不变，按前线 / 未标 / 后方分段（段内随表头排序），顶上三个筛选按钮代替原来的摘要文字；
@@ -119,19 +135,17 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 - 带分段的表滚动时，顶上那行所在段的标题吸在表头下面（`Table.UpdateSticky`，模板里的 `sticky` 位，在滚动条下层）；下一段标题滚上来时把它顶走；点它 = 点那段标题。
   行高按 `ExtentHeight / 行数` 实测（`Table.RowHeight`，实际 33 = 32 + 底线），不写死。段标题行可带 Style：rear = 蓝底蓝字，plain = 灰底灰字（部署页「未标」），其余金色（`RowView.SectionFg` + 行模板 + 吸顶标题同一套）。
 - 配队页上表按内容定高（`TeamPage.FitLineups`，最多占右边约一半）：先按 32 px 一行估，排版后若还能滚（`ScrollableHeight`，按像素）就补高，
-  撑到上限之前不出竖向滚动条。目标里已在当前的人并进当前段，当前段标题写「已合并目标 N 人」，目标全在当前时不出目标段。
+  撑到上限之前不出竖向滚动条。目标里已在当前的人并进当前段，当前段标题写「其中 N 人也是目标」，目标全在当前时不出目标段。
 - 配队页配队列表、部署页城池列表可以按住鼠标上下拖动换选（`Table.DragSelect`），出表上下沿自动滚；
   右侧每个渲染帧按最新选中刷新一次（`PageKit.FrameRefresh`：挂 `CompositionTarget.Rendering`，一帧内划过几行也只刷最后那行）。
 - `Table.MaxRows = N` 是**固定** N 行高（不是「最多 N 行」）：增删成员、切换选中时表格高度不变，下面的内容不跟着跳。
 - 筛选候选（`Table.FilterChoices`）：只列这张表里、通过了**其它列**筛选的行在这一列出现过的值（像 Excel），不列全部可能值；
   几列一起筛时互相收窄，这一列自己的筛选不收窄自己（勾掉的还能勾回来）。
-- 武将表尽量带「战法」列：武将列表、同类型、成长类型详情、专长详情能练成的武将、城池详情、培养武将进度、配队、部署计划、调度；
-  只有两列的「已标记武将」小表不带。自测「全部表格」逐页量每张表的余宽，加列前先看那里。
+- 武将表尽量带「战法」列：武将列表、同类型、成长类型详情、专长详情能练成的武将、城池详情、培养武将进度、配队、部署计划、调度。自测「全部表格」逐页量每张表的余宽，加列前先看那里。
 - 表头：没有可点的筛选按钮（容易误触）——左键只排序，右键才筛选；已筛选的列在标题后挂一个不可点的小漏斗。标题放不下时末尾省略，悬停提示完整标题和操作方式。列宽按「标题 + 排序徽标」留够（中文每字约 14 px）。
 - 专长表（SkillBoard）：有武将时列出统 / 武 / 智 / 政四格「已有/需要 + 进度条」和差的经验；进度条按经验值算小数（100 经验 = 1 成长点，文字仍显示整数）；没有武将时换成「本势力练成」列。
   信息优先：效果、说明直接成列，不靠悬停；表格整表展开随页面滚动。
-- 主列表页（武将 / 全部成长类型 / 全部专长 / 城池 / 调度）不单占一行大标题：页名就是副栏的面包屑，
-  计数和范围标签经 `PageBase.HeadBar`（`PageKit.Bar` 组装）放进副栏紧跟面包屑，表格直接从副栏下面开始。
+- 页头一行：页名（详情页是面包屑）+ 计数（`PageBase.HeadBar`）在左，筛选和搜索（`PageBase.Actions`）在右，表格直接从下面开始。
   详情页、培养 / 配队 / 部署页顶上那行是所选对象的名字和操作（不是重复的页名），保留。
 
 ## 表格性能（目标：160 Hz 下每帧 UI 线程工作 ≤ 3 ms）
@@ -161,8 +175,8 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 | `marked` | 标记 | 立即 |
 | `frontline_castles` / `rear_castles` | 城池角色 | 立即 |
 | `player_cid` | ★ 我的势力 | 立即 |
-| `squads` / `active_squad` | 配队页 | 点保存（Ctrl+S；关闭时提示） |
-| `deploy_plan` | 部署页 | 点保存（若文件还没有 `squads` 会一并写入，保证 id 对得上） |
+| `squads` / `active_squad` | 配队（`Acts`） | 立即 |
+| `deploy_plan` | 部署（`Acts`） | 立即（若文件还没有 `squads` 会一并写入，保证 id 对得上） |
 | `training` | 培养页 | 立即 |
 | `district_options` | 城池详情 · 区块规划的两个选项（全是默认值时没有这个键） | 立即 |
 
@@ -220,7 +234,7 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 | 命令 | 做什么 |
 |---|---|
 | `.\build.ps1` | 构建 + 离线自测（`SelfTest.cs`，测试快照 `testdata/game_snapshot.json` + 存档夹具 `testdata/nobu14viewer_userdata.json`）：存档逐字节兼容、排序/筛选、标记、导航、城池角色、对账状态（含目的地优先）、部署校验与划线规则、保存只写自己的键、条件码、成长换算（松永久秀 1308→+13/95）、属性模式切换、培养目标保存与读回、拼音 |
-| `.\build.ps1 -Release` | 再发布：正常关掉正在运行的 `release\Nobu14Viewer.exe`（有未保存的修改它会问，没退出就停下不发布），复制 exe / 使用说明 / 示例快照，启动新版 |
+| `.\build.ps1 -Release` | 再发布：正常关掉正在运行的 `release\Nobu14Viewer.exe`（没退出就停下不发布），复制 exe / 使用说明 / 示例快照，启动新版 |
 | `.\build.ps1 -Shots` | 再逐页截图到 `out\shots\`（1580×900） |
 | `.\build.ps1 -Perf` | 再跑帧预算压测，报告 `out\perf.txt` |
 | `.\build.ps1 -Live` | 再连游戏只读自测：各表定位耗时、战法 / 所在城等覆盖率下限、刷新沿用已定位的表；最后导出快照 `out\live_snapshot.json` 再读回逐字段核对 |

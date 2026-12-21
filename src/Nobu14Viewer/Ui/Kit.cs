@@ -32,12 +32,10 @@ namespace Nobu14Viewer.Ui
         public static Border Pill(string text, string bg = "Bg3", string fg = "Muted", string line = "BorderB")
             => new Border
             {
-                Background = B(bg), BorderBrush = B(line), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(99),
-                Padding = new Thickness(8, 1, 8, 2), VerticalAlignment = VerticalAlignment.Center,
+                Background = B(bg), BorderBrush = B(line), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5),
+                Padding = new Thickness(7, 1, 7, 2), VerticalAlignment = VerticalAlignment.Center,
                 Child = Txt(text, 12, fg),
             };
-
-        public static Border DirtyPill() => Pill("未保存", "DirtyBg", "DirtyFg", "DirtyLine");
 
         public static Button Btn(string text, Action click, string style = null, string tip = null, string name = null)
         {

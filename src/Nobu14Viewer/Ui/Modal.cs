@@ -49,17 +49,23 @@ namespace Nobu14Viewer.Ui
             Children.Add(_slot);
         }
 
+        /// <summary>卡片里要打字（搜索窗）：键盘不拦，只留 Esc 关闭。</summary>
+        public bool Typing { get; private set; }
         public bool IsOpen => _open;
         public FrameworkElement Card => _open ? _slot.Content as FrameworkElement : null;
 
         /// <summary>打开（已经开着就换内容，不再播进场动画）。onClose 在关的时候调一次。</summary>
-        public void Show(FrameworkElement card, Action onClose = null)
+        public void Show(FrameworkElement card, Action onClose = null, bool typing = false)
         {
+            Typing = typing;
             bool was = _open;
             _open = true;
             _gen++;
             _onClose = onClose;
             _slot.Content = card;
+            // 搜索窗钉在靠上的位置：结果多少只往下伸缩，输入框不跳
+            _slot.VerticalAlignment = typing ? VerticalAlignment.Top : VerticalAlignment.Center;
+            _slot.Margin = typing ? new Thickness(28, 84, 28, 20) : new Thickness(28, 20, 28, 20);
             IsHitTestVisible = true;
             Visibility = Visibility.Visible;
             Keyboard.Focus(this);

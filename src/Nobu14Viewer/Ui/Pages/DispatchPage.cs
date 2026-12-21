@@ -54,7 +54,6 @@ namespace Nobu14Viewer.Ui.Pages
         }
 
         public override FrameworkElement View => _root;
-        public override string Hint => "照着清单在游戏里调动，回来按 F5，处理完的会自动消失 · 双击看武将详情";
         public override IEnumerable<Table> Tables { get { yield return Table; } }
         public override void FocusMain() => Table.FocusSelectedOrList();
 

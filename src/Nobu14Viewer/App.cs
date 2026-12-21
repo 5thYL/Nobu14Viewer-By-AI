@@ -106,7 +106,11 @@ namespace Nobu14Viewer
             }
             try
             {
-                await Snap("01_list");
+                await Snap("00_home");
+                w.Pick("搜武将、城、专长、战法、配队、成长类型…", Find.All(w)); await Task.Delay(300);
+                ((Palette)w.Modal.Card).Box.Text = "song"; await Snap("00b_search"); w.Modal.Close();
+                { var mp = ((HomePage)w.Page("home")).Map; mp.FitAll(); await Snap("00c_home_all"); var zc = st.Castles.First(x => x.Name == "石山御坊"); mp.Focus(zc, 9); mp.Pick(zc); await Snap("00d_home_zoom"); mp.Layer = "troops"; mp.FitOwn(); await Snap("00e_home_troops"); mp.Layer = "force"; }
+                w.OnTab("list"); await Snap("01_list");
                 var o = st.CorpsMembers().OrderByDescending(x => x.Lead + x.Valor + x.Intel + x.Politics).FirstOrDefault();
                 if (o != null)
                 {
@@ -116,6 +120,7 @@ namespace Nobu14Viewer
                 }
                 w.Navigate(new PageState("allgrowth", "allgrowth")); await Snap("04_allgrowth");
                 w.Navigate(new PageState("allskill", "allskill")); await Snap("05_allskill");
+                w.ShowTactic("诡计百出"); await Snap("05b_alltactic");
                 var sk = st.S.Skills.FirstOrDefault();
                 // 专长详情挑一个四维条件、本势力还有人没练成的，截图里能看到「差在」
                 var sk4 = st.S.Skills.FirstOrDefault(k => st.S.GrowthTypes.Any(g => g.Skills.Any(e => e.skill == k.Id && st.S.ConditionShort(e.val).StartsWith("四维"))));
@@ -230,6 +235,11 @@ namespace Nobu14Viewer
                 lt.Filters["growth"] = new HashSet<string>(lt.Rows.Select(r => r.T[lt.Cols.FindIndex(c => c.Key == "growth")]).Take(1));
                 lt.Apply(); await Snap("14_list_filtered");
                 lt.Filters.Clear(); lt.Apply();
+                w.SetStatMode(false);
+                w.OnTab("home"); await Snap("20_home_side"); ((HomePage)w.Page("home")).Side.ScrollToEnd(); await Snap("20_home_side");
+                // 小窗口：主要页面不能挤坏
+                w.Width = 1280; w.Height = 760;
+                await Snap("21_small_home"); w.OnTab("list"); await Snap("22_small_list"); w.OnTab("team"); await Snap("23_small_team"); w.OnTab("deploy"); await Snap("24_small_deploy"); w.OnTab("castles"); await Snap("25_small_castles");
                 File.WriteAllText(Path.Combine(dir, "status.txt"), "OK\r\n" + w.StatusText, new UTF8Encoding(true));
             }
             catch (Exception ex)

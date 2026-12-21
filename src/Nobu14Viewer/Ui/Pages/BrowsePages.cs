@@ -13,7 +13,7 @@ namespace Nobu14Viewer.Ui.Pages
 {
     static class PageKit
     {
-        public static TextBlock Count() => Kit.Txt("", 15, "Gold");
+        public static TextBlock Count() => Kit.Txt("", 13.5, "Muted");
 
         /// <summary>
         /// 每个渲染帧最多做一次的刷新：拖动换选时鼠标一帧内可能划过好几行（4K DPI），每行都请求刷新，
@@ -52,6 +52,26 @@ namespace Nobu14Viewer.Ui.Pages
             public static void FlushAll() { foreach (var f in _pending.ToArray()) f.Now(); }
         }
 
+        /// <summary>打的字对不对得上：原文、简体、全拼、首字母。</summary>
+        public static bool Hit(string q, params string[] fields) =>
+            string.IsNullOrEmpty(q) || fields.Any(s => !string.IsNullOrEmpty(s) && (s.Contains(q) || Infra.Hans.FromHant(s).Contains(q) || Pinyin.Matches(q, s)));
+
+        /// <summary>页内找武将：名字 / 战法 / 成长类型 / 所在城；skills = 两个字以上时连会的专长一起找。</summary>
+        public static bool Match(Store st, Officer o, string q, bool skills = false)
+        {
+            if (string.IsNullOrEmpty(q)) return true;
+            if (Hit(q, o.Name, o.TacticName, o.GrowthName, o.Castle)) return true;
+            return skills && q.Length > 1 && st.S.GrowthById.TryGetValue(o.Growth, out var g) && g.Skills.Any(x => Hit(q, st.S.SkillName(x.skill)));
+        }
+
+        /// <summary>资料三页共用的页头操作：专长 / 成长类型 / 战法 切换 + 搜索。</summary>
+        public static StackPanel RefBar(IShell sh, string key, Action<string> search)
+        {
+            var seg = new Parts.Seg(k => { if (k != key) sh.Navigate(new PageState(k, k)); }, ("allskill", "专长"), ("allgrowth", "成长类型"), ("alltactic", "战法"));
+            seg.Select(key);
+            return Kit.Row(10, seg, Parts.Search("搜索", 200, search));
+        }
+
         /// <summary>副栏里紧跟面包屑的一串（计数、标签…），见 PageBase.HeadBar。列表页不再单占一行大标题。</summary>
         public static StackPanel Bar(params UIElement[] items)
         {
@@ -88,7 +108,7 @@ namespace Nobu14Viewer.Ui.Pages
             if (o.Exp[k] > 0)
                 head.Children.Add(Kit.Txt(grow >= Officer.MaxGrow ? "成长已满" : $"下一点差 {o.ToNext(k)}", 11.5, "Dim").At(0, 1));
             g.Children.Add(head);
-            var v = Kit.Txt(value.ToString(), 24, value >= 90 ? "Tier3" : value >= 80 ? "Tier2" : value < 60 ? "Muted" : "Fg", true, true);
+            var v = Parts.Num(value.ToString(), 26, value >= 90 ? "Tier3" : value >= 80 ? "Tier2" : value < 60 ? "Muted" : "Fg", true);
             v.FontWeight = FontWeights.Bold;
             var line = Kit.Row(6, v);
             // 「当前」模式数值已含成长：不再挂「+x」，拆分放到数值的悬停提示里
@@ -138,7 +158,7 @@ namespace Nobu14Viewer.Ui.Pages
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 var st = new StackPanel { Margin = new Thickness(i == 0 ? 0 : 20, 0, 8, 0) };
                 st.Children.Add(Kit.Txt(items[i].label, 12, "Muted"));
-                st.Children.Add(Kit.Txt(items[i].value, 22, items[i].brush, true, true).Margin(0, 2, 0, 0));
+                st.Children.Add(Parts.Num(items[i].value, 23, items[i].brush, true).Margin(0, 2, 0, 0));
                 g.Children.Add(new Border
                 {
                     BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(i == 0 ? 0 : 1, 0, 0, 0), Child = st,
@@ -250,49 +270,15 @@ namespace Nobu14Viewer.Ui.Pages
         }
     }
 
-    // ============================== 武将列表 ==============================
-    public sealed class OfficerListPage : PageBase
-    {
-        readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Star);
-        readonly TextBlock _count;
-        readonly Border _scope = Kit.Pill("");
-        readonly StackPanel _bar;
-        public override FrameworkElement HeadBar => _bar;
-        public readonly Table Table;
-
-        public OfficerListPage(IShell shell) : base(shell)
-        {
-            Table = new Table(Rows.ListCols(St)) { EmptyText = "当前势力没有武将" };
-            _count = PageKit.Count(Table, "人");
-            Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
-            Table.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
-            Table.Status += Shell.Status;
-            _bar = PageKit.Bar(_count, _scope);
-            _root.Children.Add(Table.At(1));
-        }
-
-        public override FrameworkElement View => _root;
-        public override string Hint => "双击或 Enter 看详情 · 点表头排序（降→升→取消，可多列）· 右键表头筛选 · Ctrl+C 复制";
-        public override IEnumerable<Table> Tables { get { yield return Table; } }
-        public override void FocusMain() => Table.FocusSelectedOrList();
-
-        public override void Render(PageState s)
-        {
-            var members = St.CorpsMembers();
-            Table.SetRows(members.Select(o => Rows.Officer(St, o, o.Addr.ToString(), true)));
-            ((TextBlock)_scope.Child).Text = St.CurCorpsItem?.Label ?? "全部势力";
-        }
-    }
-
     // ============================== 武将详情 ==============================
     public sealed class OfficerDetailPage : PageBase
     {
         readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto);
         readonly PageKit.PageScroll _scroll;
-        readonly TextBlock _name = Kit.Txt("", 28, "Gold", true, true);
+        readonly TextBlock _name = Kit.Txt("", 28, "Fg", true, true);
         readonly TextBlock _planCount = PageKit.Count();
         readonly FrameworkElement _planHead;
-        /// <summary>所属配队 / 部署：每个「配队 × 阵容」一行，散将一行；「移出」按钮直接拿掉（未保存，Ctrl+S 保存）。</summary>
+        /// <summary>所属配队 / 部署：每个「配队 × 阵容」一行，散将一行；「移出」按钮直接拿掉，立即保存。</summary>
         public readonly Table Plans;
         readonly Button _gchip;
         readonly WrapPanel _facts = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -303,6 +289,8 @@ namespace Nobu14Viewer.Ui.Pages
         public readonly SkillBoard Board = new SkillBoard();
         public readonly Table Table;
         Officer _cur;
+        /// <summary>信息卡平时显示的专长：培养目标，没有就第一个还没练成的。</summary>
+        SkillTile _first;
         PageState _state;
 
         public OfficerDetailPage(IShell shell) : base(shell)
@@ -341,7 +329,7 @@ namespace Nobu14Viewer.Ui.Pages
 
             Board.Margin = new Thickness(0, 0, 0, 14);
             Board.Open += sid => Shell.ShowSkill(sid);
-            Board.Hover += t => PageKit.ShowTile(_skill, t);
+            Board.Hover += t => PageKit.ShowTile(_skill, t ?? _first);
             Board.Pick += t =>
             {
                 if (_cur == null) return;
@@ -366,7 +354,7 @@ namespace Nobu14Viewer.Ui.Pages
                 else Shell.Navigate(new PageState("deploy", "deploy"));
             };
             Plans.Status += Shell.Status;
-            _planHead = PageKit.SubHead("所属配队 / 部署", _planCount, "在这里移出后记得 Ctrl+S 保存 · 双击 → 配队 / 部署页");
+            _planHead = PageKit.SubHead("所属配队 / 部署", _planCount, null);
 
             Table = new Table(Rows.ListCols(St)) { EmptyText = "当前势力没有同类型武将", FitAll = true };
             Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
@@ -383,7 +371,6 @@ namespace Nobu14Viewer.Ui.Pages
         }
 
         public override FrameworkElement View => _scroll.Host;
-        public override string Hint => "专长表「培养」列直接设 / 改培养目标 · 双击专长 → 专长详情 · 双击武将 → 武将详情 · 双击姓名 → 成长类型";
 
         /// <summary>头部右上的培养目标：「培养目标」+ 专长名（金）+ 进度（差几点 / 经验，练成绿）+ 类型默认；没目标不显示。</summary>
         FrameworkElement GoalPill(Officer o)
@@ -403,7 +390,7 @@ namespace Nobu14Viewer.Ui.Pages
             }
             return new Border
             {
-                Background = Kit.B("Head"), BorderBrush = Kit.B("HeadLine"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(99),
+                Background = Kit.B("Head"), BorderBrush = Kit.B("HeadLine"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5),
                 Padding = new Thickness(14, 4, 16, 5), Child = p,
             };
         }
@@ -452,24 +439,7 @@ namespace Nobu14Viewer.Ui.Pages
         public void RemovePlan(Row r)
         {
             if (_cur == null || !(r.Tag is PlanRef p)) return;
-            string what;
-            if (p.Squad != null)
-            {
-                if (!p.Squad.Lineup(p.Which).Remove(_cur.Idx)) return;
-                St.TeamDirty = true;
-                what = $"「{p.Squad.Name}」的{Squad.LineupText(p.Which)}";
-            }
-            else
-            {
-                if (!St.Plan.TryGetValue(p.Castle, out var cp) || !cp.Loose.Remove(_cur.Idx)) return;
-                St.DeployDirty = true;
-                what = (St.CastleByIdx(p.Castle)?.Name ?? "城#" + p.Castle) + " 的散将";
-            }
-            Shell.DirtyChanged();
-            Shell.PlanChanged();
-            Shell.MarksChanged();
-            Render(_state);
-            Shell.Status($"已把 {_cur.Name} 从{what}移出（未保存，Ctrl+S 保存）");
+            if (p.Squad != null) Acts.Leave(Shell, p.Squad, p.Which, _cur); else Acts.RemoveLoose(Shell, p.Castle, _cur.Idx);
         }
         public override void FocusMain() => Table.FocusSelectedOrList();
 
@@ -511,14 +481,15 @@ namespace Nobu14Viewer.Ui.Pages
 
             if (o.TacticName != "—") _tactic.ShowNormal(o.TacticName, St.S.TacticFullText(o.TacticName));
             else _tactic.ShowNormal("—", "没有取到这名武将的战法");
-            _skill.Placeholder(PageKit.SkillPlaceholder);
-
             var skills = g?.Skills ?? new List<(int, int)>();
             int goalSid = St.GoalOf(o)?.Skill ?? -1;
             var tiles = skills.Select(x => SkillBoard.ForOfficer(St.S, o, x.skill, x.val, x.skill == goalSid)).ToList();
             PlanKit.FillOfficerPicks(St, o, tiles);
             int got = tiles.Count(t => t.Tone == 0);
-            Board.Set("专长", $"{skills.Count} 种 · 已解锁 {got} · 培养：" + TrainSummary(St, o), tiles);
+            int gi = skills.FindIndex(x => x.Item1 == goalSid);
+            _first = gi >= 0 ? tiles[gi] : tiles.FirstOrDefault(t => t.Tone != 0) ?? tiles.FirstOrDefault();
+            PageKit.ShowTile(_skill, _first);
+            Board.Set("专长", $"{skills.Count} 种 · 已练成 {got} · 培养：" + TrainSummary(St, o), tiles);
 
             var same = St.CorpsMembers().Where(x => x.Growth == o.Growth).ToList();
             _sameCount.Text = same.Count + " 人";
@@ -534,7 +505,9 @@ namespace Nobu14Viewer.Ui.Pages
         public readonly Table Table;
 
         readonly StackPanel _bar;
-        public override FrameworkElement HeadBar => _bar;
+        string _q = "";
+        public override FrameworkElement HeadBar => _count;
+        public override FrameworkElement Actions => _bar;
 
         public GrowthListPage(IShell shell) : base(shell)
         {
@@ -548,19 +521,18 @@ namespace Nobu14Viewer.Ui.Pages
             Table.Activated += r => { if (r.Tag is GrowthType g) Shell.ShowGrowthType(g.Id); };
             PageKit.Follow(_count, Table, "种");
             Table.Status += Shell.Status;
-            _bar = PageKit.Bar(_count, Kit.Pill("静态数据 · 不随势力变化"));
+            _bar = PageKit.RefBar(shell, "allgrowth", q => { _q = q; Render(null); });
             _root.Children.Add(Table.At(1));
         }
 
         public override FrameworkElement View => _root;
-        public override string Hint => "双击查看该成长类型的专长与获得条件";
         public override IEnumerable<Table> Tables { get { yield return Table; } }
         public override void FocusMain() => Table.FocusSelectedOrList();
 
         public override void Render(PageState s)
         {
             var gs = St.S.GrowthTypes;
-            Table.SetRows(gs.Select(g => new Row
+            Table.SetRows(gs.Where(g => PageKit.Hit(_q, new[] { g.Name }.Concat(g.Skills.Select(e => St.S.SkillName(e.skill))).ToArray())).Select(g => new Row
             {
                 Id = g.Id.ToString(), Tag = g,
                 T = new[] { g.Id.ToString(), g.Name, g.Skills.Count.ToString(), string.Join("　", g.Skills.Select(e => St.S.SkillName(e.skill))) },
@@ -571,6 +543,8 @@ namespace Nobu14Viewer.Ui.Pages
     // ============================== 成长类型详情 ==============================
     public sealed class GrowthDetailPage : PageBase
     {
+        /// <summary>信息卡平时显示的专长：培养目标，没有就第一个还没练成的。</summary>
+        SkillTile _first;
         readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto);
         readonly PageKit.PageScroll _scroll;
         readonly TextBlock _title = Kit.H1(""), _sub = Kit.Txt("", 15, "Gold", false, true);
@@ -588,7 +562,6 @@ namespace Nobu14Viewer.Ui.Pages
         {
             _title.FontFamily = Kit.GameFont;
             _title.FontSize = 24;
-            _title.Foreground = Kit.B("Gold");
             _sub.VerticalAlignment = VerticalAlignment.Bottom;
             _sub.Margin = new Thickness(16, 0, 0, 3);
             var head = Kit.Row(16, _title, _sub);
@@ -600,7 +573,7 @@ namespace Nobu14Viewer.Ui.Pages
 
             Board.Margin = new Thickness(0, 0, 0, 14);
             Board.Open += sid => Shell.ShowSkill(sid);
-            Board.Hover += t => PageKit.ShowTile(_skill, t);
+            Board.Hover += t => PageKit.ShowTile(_skill, t ?? _first);
             // 从某个武将进来 = 设他的目标；直接看成长类型 = 设类型默认目标
             Board.Pick += t =>
             {
@@ -625,7 +598,6 @@ namespace Nobu14Viewer.Ui.Pages
         }
 
         public override FrameworkElement View => _scroll.Host;
-        public override string Hint => "专长表「培养」列：直接看成长类型 = 设类型默认目标，从武将进来 = 设他的目标 · 双击专长 → 专长详情 · 双击武将 → 武将详情";
         public override IEnumerable<Table> Tables { get { yield return Table; } }
         public override void FocusMain() => Table.FocusSelectedOrList();
 
@@ -655,8 +627,6 @@ namespace Nobu14Viewer.Ui.Pages
             Grid.SetColumn(_skillBox, showTac ? 1 : 0);
             Grid.SetColumnSpan(_skillBox, showTac ? 1 : 2);
             _skillBox.Margin = new Thickness(showTac ? 12 : 0, 0, 0, 0);
-            _skill.Placeholder(PageKit.SkillPlaceholder);
-
             var members = St.CorpsMembers().Where(x => x.Growth == g.Id).ToList();
             List<SkillTile> tiles;
             string sub;
@@ -665,7 +635,7 @@ namespace Nobu14Viewer.Ui.Pages
                 int goalSid = St.GoalOf(o)?.Skill ?? -1;
                 tiles = g.Skills.Select(x => SkillBoard.ForOfficer(St.S, o, x.skill, x.val, x.skill == goalSid)).ToList();
                 PlanKit.FillOfficerPicks(St, o, tiles);
-                sub = $"{g.Skills.Count} 种 · {o.Name} 已解锁 {tiles.Count(t => t.Tone == 0)} · 培养：" + OfficerDetailPage.TrainSummary(St, o);
+                sub = $"{g.Skills.Count} 种 · {o.Name} 已练成 {tiles.Count(t => t.Tone == 0)} · 培养：" + OfficerDetailPage.TrainSummary(St, o);
             }
             else
             {
@@ -681,6 +651,8 @@ namespace Nobu14Viewer.Ui.Pages
                 sub = $"{g.Skills.Count} 种 · 默认目标：" + (St.GrowthGoal.TryGetValue(g.Id, out var def) ? St.S.SkillName(def) : "无")
                       + (marked.Count > 0 ? $" · 已标记 {marked.Count} 人，有目标 {goals.Count}，已练成 {goals.Count(x => x.Ok)}" : " · 本势力没有已标记的这个类型武将");
             }
+            _first = tiles.FirstOrDefault(x => x.PickLit) ?? tiles.FirstOrDefault(x => x.Tone != 0) ?? tiles.FirstOrDefault();
+            PageKit.ShowTile(_skill, _first);
             Board.Set("专长", sub, tiles);
             Table.SetRows(members.Select(x => Rows.Officer(St, x, x.Addr.ToString(), true)));
         }
@@ -694,7 +666,9 @@ namespace Nobu14Viewer.Ui.Pages
         public readonly Table Table;
 
         readonly StackPanel _bar;
-        public override FrameworkElement HeadBar => _bar;
+        string _q = "";
+        public override FrameworkElement HeadBar => _count;
+        public override FrameworkElement Actions => _bar;
 
         public SkillListPage(IShell shell) : base(shell)
         {
@@ -713,18 +687,17 @@ namespace Nobu14Viewer.Ui.Pages
             Table.Activated += r => { if (r.Tag is Skill sk) Shell.ShowSkill(sk.Id); };
             PageKit.Follow(_count, Table, "种");
             Table.Status += Shell.Status;
-            _bar = PageKit.Bar(_count, Kit.Pill("静态数据 · 不随势力变化"));
+            _bar = PageKit.RefBar(shell, "allskill", q => { _q = q; Render(null); });
             _root.Children.Add(Table.At(1));
         }
 
         public override FrameworkElement View => _root;
-        public override string Hint => "双击查看该专长出现在哪些成长类型、谁会 · 系统 / 等级可筛选";
         public override IEnumerable<Table> Tables { get { yield return Table; } }
         public override void FocusMain() => Table.FocusSelectedOrList();
 
         public override void Render(PageState s)
         {
-            Table.SetRows(St.S.Skills.Select(k => new Row { Id = k.Id.ToString(), Tag = k, T = new[] { k.Id.ToString(), k.Name, k.Sys, k.Rank, k.Rate, k.EffectCell, k.Desc } }));
+            Table.SetRows(St.S.Skills.Where(k => PageKit.Hit(_q, k.Name, k.Sys, k.EffectCell, k.Desc)).Select(k => new Row { Id = k.Id.ToString(), Tag = k, T = new[] { k.Id.ToString(), k.Name, k.Sys, k.Rank, k.Rate, k.EffectCell, k.Desc } }));
         }
     }
 
@@ -740,7 +713,7 @@ namespace Nobu14Viewer.Ui.Pages
 
         public SkillDetailPage(IShell shell) : base(shell)
         {
-            _title.FontFamily = Kit.GameFont; _title.FontSize = 26; _title.Foreground = Kit.B("Gold");
+            _title.FontFamily = Kit.GameFont; _title.FontSize = 26;
             var head = Kit.Row(16, _title, _attrs);
             head.Margin = new Thickness(0, 0, 0, 10);
 
@@ -791,10 +764,10 @@ namespace Nobu14Viewer.Ui.Pages
             var right = Kit.Rows(Kit.Auto, Kit.Auto);
             right.Children.Add(PageKit.SubHead("当前势力可练成的武将", _mCount, "统＋ 武＋ 智＋ 政＋ = 已有成长点 / 需要（金 = 还差，绿 = 够了）").At(0));
             right.Children.Add(Members.At(1));
-            // 上下排列（宽度比高度珍贵）：固定数据（哪些成长类型带这个专长）在上，随势力变的武将表在下
+            // 上下排列（宽度比高度珍贵）：先看自己手下谁能练，再看哪些成长类型带这个专长
             var split = Kit.Rows(Kit.Auto, Kit.Auto);
-            split.Children.Add(left.At(0));
-            split.Children.Add(right.Margin(0, 18, 0, 0).At(1));
+            split.Children.Add(right.At(0));
+            split.Children.Add(left.Margin(0, 18, 0, 0).At(1));
 
             _root.Children.Add(head.At(0));
             _root.Children.Add(card.At(1));
@@ -803,7 +776,6 @@ namespace Nobu14Viewer.Ui.Pages
         }
 
         public override FrameworkElement View => _scroll.Host;
-        public override string Hint => "双击成长类型 → 成长类型详情 · 双击武将 → 武将详情";
         public override IEnumerable<Table> Tables { get { yield return Growths; yield return Members; } }
         public override void FocusMain() => Members.FocusSelectedOrList();
         public override List<string> Crumbs(PageState s) => new List<string> { St.S.SkillName(s.SkillId ?? -1) };
@@ -850,14 +822,14 @@ namespace Nobu14Viewer.Ui.Pages
                 if (ok) got++;
                 bool m = St.Marked.Contains(o.Idx);
                 var t = new[] { o.Name, o.Shown(0).ToString(), o.Shown(1).ToString(), o.Shown(2).ToString(), o.Shown(3).ToString(),
-                    o.GrowthName, o.TacticName, St.S.ConditionShort(val), ok ? "已解锁" : $"差 {pts} 点", Need(o, val, 0), Need(o, val, 1), Need(o, val, 2), Need(o, val, 3), o.DebutText, o.CorpsLabel, o.CastleText, o.ActionText, m ? Marks.On : Marks.Off };
+                    o.GrowthName, o.TacticName, St.S.ConditionShort(val), ok ? "已练成" : $"差 {pts} 点", Need(o, val, 0), Need(o, val, 1), Need(o, val, 2), Need(o, val, 3), o.DebutText, o.CorpsLabel, o.CastleText, o.ActionText, m ? Marks.On : Marks.Off };
                 var frac = new double[t.Length];
                 var need = StaticData.NeedOf(val);
                 if (need != null)
                     for (int k = 0; k < 4; k++) frac[9 + k] = StaticData.Fraction(o, need[k], k);
                 rows.Add(new Row { Id = "o" + o.Addr, Tag = o, T = t, Frac = frac, HasMark = true, Marked = m, G = Rows.Grows(o, t.Length, 1) });
             }
-            _mCount.Text = $"{members.Count} 人 · 已解锁 {got}";
+            _mCount.Text = $"{members.Count} 人 · 已练成 {got}";
             if (Members.SortStack.Count == 0) Members.SortStack.Add(("prog", false));
             Members.SetRows(rows);
         }

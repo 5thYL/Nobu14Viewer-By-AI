@@ -159,7 +159,7 @@ namespace Nobu14Viewer.Data
         {
             var (ok, pts, exp) = Progress(o, value);
             if (NeedOf(value) == null) return "";
-            return ok ? "✓ 已解锁" : $"差 {pts} 点 / {exp} 经验";
+            return ok ? "✓ 已练成" : $"差 {pts} 点 / {exp} 经验";
         }
 
         public string GrowthName(int gid) => GrowthById.TryGetValue(gid, out var g) ? g.Name : "#" + gid;
@@ -208,6 +208,14 @@ namespace Nobu14Viewer.Data
             foreach (var grp in t.Slots.Where(x => x.Duration != 0).GroupBy(x => x.Duration))
                 parts.Add(string.Join("、", grp.Select(SlotText)) + "（持续 " + grp.Key + "）");
             return string.Join("；", parts);
+        }
+
+        /// <summary>战法表的一行：系统、采配、效果（特性战法没有采配）。</summary>
+        public (string sys, string cost, string effect) TacticRow(string name)
+        {
+            var t = TacticOf(name);
+            if (t == null) return ("", "", "");
+            return (TacticSys.TryGetValue(t.System, out var s) ? s : t.System == 3 ? "特性" : "", t.System != 3 && t.Param != 0 ? t.Param.ToString() : "", TacticEffectText(t));
         }
 
         RawTactic TacticOf(string name) => name != null && _tacticByName.TryGetValue(name, out var r) ? r : null;

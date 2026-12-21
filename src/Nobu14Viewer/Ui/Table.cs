@@ -20,7 +20,7 @@ namespace Nobu14Viewer.Ui
     /// <summary>Squad = 配队名，颜色看 Row.K（current 金 / bench 蓝 / target 灰）。</summary>
     /// <summary>Trainee = 武将名 + 下面一条培养进度细条（看 Row.Prog / ProgTip）。</summary>
     /// <summary>Pick = 一个文字按钮（文字 = 单元格，亮 = Row.Role "pick-on"，悬停 = Row.ProgTip），点 → PickClicked。</summary>
-    public enum CellKind { Text, Name, Stat, Mark, Role, Action, Cond, Num, Muted, Status, Rank, Need, Lineup, Squad, Trainee, Pick, Plan }
+    public enum CellKind { Text, Name, Stat, Mark, Role, Action, Cond, Num, Muted, Status, Rank, Need, Lineup, Squad, Trainee, Pick, Plan, Gauge }
 
     /// <summary>列定义。</summary>
     public sealed class Col
@@ -261,7 +261,7 @@ namespace Nobu14Viewer.Ui
                 var gc = new GridViewColumn { Header = vm, Width = c.Width };   // 格子由 RowView 按列定义自绘，不用 CellTemplate
                 var minW = Math.Min(50, c.Width);   // 窄列的初始宽度本来就可以 <50
                 DependencyPropertyDescriptor.FromProperty(GridViewColumn.WidthProperty, typeof(GridViewColumn))
-                    .AddValueChanged(gc, (s, e) => { if (gc.Width < minW) gc.Width = minW; else { if (!c.Fill) FitFill(); InvalidateRowViews(); } });
+                    .AddValueChanged(gc, (s, e) => { if (gc.Width < minW && !_hidden.Contains(c.Key)) gc.Width = minW; else { if (!c.Fill) FitFill(); InvalidateRowViews(); } });
                 _view.Columns.Add(gc);
             }
             List.View = _view;
@@ -321,7 +321,7 @@ namespace Nobu14Viewer.Ui
             if (fi < 0) return;
             _fitting = true;
             double others = 0;
-            for (int i = 0; i < _view.Columns.Count; i++) if (i != fi) others += _view.Columns[i].ActualWidth > 0 ? _view.Columns[i].ActualWidth : _view.Columns[i].Width;
+            for (int i = 0; i < _view.Columns.Count; i++) if (i != fi) others += _hidden.Contains(Cols[i].Key) ? 0 : !double.IsNaN(_view.Columns[i].Width) ? _view.Columns[i].Width : _view.Columns[i].ActualWidth;
             double w = Math.Max(Cols[fi].Width, List.ActualWidth - others - 6);
             if (Math.Abs(_view.Columns[fi].Width - w) > 0.5) _view.Columns[fi].Width = w;
             _fitting = false;
@@ -427,6 +427,19 @@ namespace Nobu14Viewer.Ui
             }
             while (_items.Count > list.Count) _items.RemoveAt(_items.Count - 1);
         }
+
+        /// <summary>显示 / 收起一列（内容还在，排序筛选照常）。</summary>
+        public void ShowCol(string key, bool on)
+        {
+            int i = ColIndex(key);
+            if (i < 0 || on != _hidden.Contains(key)) return;
+            if (on) _hidden.Remove(key); else _hidden.Add(key);
+            _view.Columns[i].Width = on ? Cols[i].Width : 0;
+            FitFill();
+        }
+        readonly HashSet<string> _hidden = new HashSet<string>();
+        /// <summary>现在看得见的列（测试用）。</summary>
+        public IEnumerable<string> VisibleCols => Cols.Where(c => !_hidden.Contains(c.Key)).Select(c => c.Key);
 
         public int ColIndex(string key) => Cols.FindIndex(c => c.Key == key);
 
@@ -1006,7 +1019,7 @@ namespace Nobu14Viewer.Ui
     /// <summary>成长小字：+20（练满）绿色，其余淡金。</summary>
     sealed class GrowFgConv : IValueConverter
     {
-        static readonly Brush Full = Frozen(0x7F, 0xC0, 0x7A), Part = Frozen(0xC8, 0xA8, 0x60);
+        static readonly Brush Full = Frozen(0x86, 0xC8, 0x93), Part = Frozen(0xC9, 0xB0, 0x78);
         static Brush Frozen(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
         public object Convert(object v, Type t, object p, CultureInfo c) => (v as string) == "+20" ? Full : Part;
         public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
@@ -1034,16 +1047,16 @@ namespace Nobu14Viewer.Ui
     }
     sealed class ActionBgConv : IValueConverter
     {
-        static readonly Brush Go = Freeze(new SolidColorBrush(Color.FromRgb(0x1F, 0x2A, 0x33)));
-        static readonly Brush Act = Freeze(new SolidColorBrush(Color.FromRgb(0x2F, 0x2A, 0x1E)));
+        static readonly Brush Go = Freeze(new SolidColorBrush(Color.FromRgb(0x1B, 0x2A, 0x3A)));
+        static readonly Brush Act = Freeze(new SolidColorBrush(Color.FromRgb(0x2A, 0x30, 0x40)));
         public static Brush Freeze(Brush b) { b.Freeze(); return b; }
         public object Convert(object v, Type t, object p, CultureInfo c) => (v as string ?? "").StartsWith("去") ? Go : Act;
         public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
     }
     sealed class ActionFgConv : IValueConverter
     {
-        static readonly Brush Go = ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(0xA8, 0xBF, 0xD0)));
-        static readonly Brush Act = ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(0xE3, 0xD4, 0xA2)));
+        static readonly Brush Go = ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(0x9C, 0xC3, 0xE0)));
+        static readonly Brush Act = ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(0xD8, 0xC4, 0x8E)));
         public object Convert(object v, Type t, object p, CultureInfo c) => (v as string ?? "").StartsWith("去") ? Go : Act;
         public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
     }
@@ -1052,8 +1065,8 @@ namespace Nobu14Viewer.Ui
     sealed class StatusConv : IValueConverter
     {
         static Brush F(byte r, byte g, byte b) => ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(r, g, b)));
-        static readonly Brush[] Bg = { F(0x1D, 0x2A, 0x1A), F(0x1F, 0x2A, 0x33), F(0x3A, 0x20, 0x1F), F(0x33, 0x28, 0x1A), F(0x2F, 0x2A, 0x1E), F(0x26, 0x26, 0x2D) };
-        static readonly Brush[] Fg = { F(0xA7, 0xCF, 0x93), F(0xA8, 0xBF, 0xD0), F(0xE8, 0x9C, 0x90), F(0xE6, 0xB4, 0x6E), F(0xE3, 0xD4, 0xA2), F(0x8E, 0x8B, 0x84) };
+        static readonly Brush[] Bg = { F(0x1B, 0x2E, 0x23), F(0x1B, 0x2A, 0x3A), F(0x3B, 0x20, 0x24), F(0x33, 0x29, 0x1C), F(0x2A, 0x30, 0x40), F(0x24, 0x2A, 0x37) };
+        static readonly Brush[] Fg = { F(0x8F, 0xD0, 0xA0), F(0x9C, 0xC3, 0xE0), F(0xF0, 0x8A, 0x7E), F(0xE8, 0xB3, 0x6E), F(0xD8, 0xC4, 0x8E), F(0x8A, 0x92, 0xA3) };
         readonly bool _bg;
         public StatusConv(bool bg) { _bg = bg; }
         /// <summary>「要处理」那档（红）的胶囊配色，给不是状态文字、但要标红的格子用（Row.K = bad）。</summary>
@@ -1063,7 +1076,7 @@ namespace Nobu14Viewer.Ui
         public static Brush PlainBg => Bg[5];
         public static Brush PlainFg => Fg[5];
         /// <summary>行首状态色条（Row.Stripe）：bad = 红，ok = 绿，比胶囊字色深一档，细条上才看得清。</summary>
-        public static readonly Brush StripeBad = F(0xD0, 0x6A, 0x5C), StripeOk = F(0x7F, 0xB0, 0x6A);
+        public static readonly Brush StripeBad = F(0xE0, 0x6A, 0x5E), StripeOk = F(0x5F, 0xA8, 0x73);
         public static int Tone(string s)
         {
             s = s ?? "";
@@ -1071,7 +1084,7 @@ namespace Nobu14Viewer.Ui
             if (s.StartsWith("无此专长")) return 2;
             if (s == "默认目标") return 4;
             if (s.StartsWith("调动中")) return 1;
-            if (s.StartsWith("需调动") || s.StartsWith("失踪") || s.StartsWith("失去") || s.StartsWith("冲突") || s.Contains("偏差")) return 2;
+            if (s.StartsWith("需调动") || s.StartsWith("失踪") || s.StartsWith("失去") || s.StartsWith("冲突") || s.StartsWith("缺 ")) return 2;
             if (s.StartsWith("计划外")) return 3;
             if (s.StartsWith("待")) return 4;
             return 5;
@@ -1084,7 +1097,7 @@ namespace Nobu14Viewer.Ui
     public sealed class NeedConv : IValueConverter
     {
         static Brush F(byte r, byte g, byte b) => ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(r, g, b)));
-        static readonly Brush OkFg = F(0xA7, 0xCF, 0x93), OkBar = F(0x6F, 0xA8, 0x62), Fg = F(0xE3, 0xC5, 0x7A), Bar = F(0xC9, 0xA4, 0x4C), ZeroFg = F(0x8E, 0x8B, 0x84);
+        static readonly Brush OkFg = F(0x8F, 0xD0, 0xA0), OkBar = F(0x5F, 0xA8, 0x73), Fg = F(0xE8, 0xC6, 0x7A), Bar = F(0xD3, 0xA5, 0x4A), ZeroFg = F(0x8A, 0x92, 0xA3);
         readonly int _mode;   // 0 前景，1 进度条颜色，2 进度条宽度
         public NeedConv(int mode) { _mode = mode; }
         public static double Frac(string s)
@@ -1106,7 +1119,7 @@ namespace Nobu14Viewer.Ui
     /// <summary>培养进度细条：mode 0 = 可见性（&lt;0 不画），1 = 宽度（44 像素满），2 = 颜色（练成绿 / 未成金）。</summary>
     sealed class ProgConv : IValueConverter
     {
-        static readonly Brush Ok = ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(0x6F, 0xA8, 0x62))), Go = ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(0xC9, 0xA4, 0x4C)));
+        static readonly Brush Ok = ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(0x5F, 0xA8, 0x73))), Go = ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(0xD3, 0xA5, 0x4A)));
         readonly int _mode;
         public ProgConv(int mode) { _mode = mode; }
         public object Convert(object v, Type t, object p, CultureInfo c)
@@ -1126,7 +1139,7 @@ namespace Nobu14Viewer.Ui
     sealed class SquadFgConv : IValueConverter
     {
         static Brush F(byte r, byte g, byte b) => ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(r, g, b)));
-        static readonly Brush Cur = F(0xE6, 0xC0, 0x5C), Bench = F(0xA8, 0xBF, 0xD0), Tgt = F(0x8E, 0x8B, 0x84);
+        static readonly Brush Cur = F(0xE9, 0xBE, 0x62), Bench = F(0x9C, 0xC3, 0xE0), Tgt = F(0x8A, 0x92, 0xA3);
         public object Convert(object v, Type t, object p, CultureInfo c) => (v as string) == "current" ? Cur : (v as string) == "bench" ? Bench : Tgt;
         public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
     }
@@ -1135,8 +1148,8 @@ namespace Nobu14Viewer.Ui
     sealed class RankConv : IValueConverter
     {
         static Brush F(byte r, byte g, byte b) => ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(r, g, b)));
-        static readonly Brush[] Bg = { F(0x4A, 0x3C, 0x1A), F(0x33, 0x2C, 0x1C), F(0x2A, 0x2A, 0x31), F(0x22, 0x22, 0x28) };
-        static readonly Brush[] Fg = { F(0xF2, 0xD3, 0x6B), F(0xE3, 0xD4, 0xA2), F(0xC8, 0xC4, 0xBA), F(0x8E, 0x8B, 0x84) };
+        static readonly Brush[] Bg = { F(0x4A, 0x3A, 0x16), F(0x2F, 0x35, 0x48), F(0x26, 0x2C, 0x39), F(0x1F, 0x24, 0x30) };
+        static readonly Brush[] Fg = { F(0xF4, 0xCE, 0x74), F(0xD8, 0xC4, 0x8E), F(0xC3, 0xC9, 0xD5), F(0x8A, 0x92, 0xA3) };
         readonly bool _bg;
         public RankConv(bool bg) { _bg = bg; }
         public static int Tone(string s) => s == "S" || s == "A" ? 0 : s == "B" ? 1 : s == "C" ? 2 : 3;
