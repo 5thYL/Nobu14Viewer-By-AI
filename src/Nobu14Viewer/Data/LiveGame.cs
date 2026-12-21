@@ -248,9 +248,11 @@ namespace Nobu14Viewer.Data
         /// <summary>
         /// state5 行军命令对象（命令节点 +0x10/+0x14）。只有两种类：MoveCmdVtRva =「移動」（vtable 第 9 个虚函数返回命令编号 7），
         /// ReturnCmdVtRva =「返回」（编号 6）；早先误以为是「军团 / 大名军团」。两种的 +0x18 都是出发城；
-        /// 只有「移動」的 +0x0C → 目标据点对象，其 +0x18 = 目标城。「返回」的 +0x0C 不是目的地，读档后内容不固定，不能用。
+        /// 只有「移動」的 +0x0C 是目标表（+0x04 → 目标节点），**节点 +0x08 才是目标城**；「返回」不能读目标表。
+        /// 2026-12-21 实测 37 个「移動」全部解出，且目的地全属自己势力（松永久秀→吉田郡山城、遊佐信教→岸和田城）。
+        /// 之前错把目标表头的 +0x18 当目标城，才会显示去砥石城或读成 0。
         /// </summary>
-        const int PartyOffTarget = 0x0C, PartyOffOrigin = 0x18, TargetOffCastle = 0x18;
+        const int PartyOffTargetList = 0x0C, PartyOffOrigin = 0x18, TargetNodeOffCastle = 0x08;
         const int CastleStep = 0x2E4C, CastleCount = 601;
         const long PolicyMgrAbs = 0x42B5E08, GDivNumAbs = 0xCACE84, GDivDenAbs = 0xCACE8C, GStandAbs = 0xCACFCC;
         // ---- 国人众 ----
@@ -492,10 +494,9 @@ namespace Nobu14Viewer.Data
 
         /// <summary>
         /// state5（任務中）的命令列：先按行军命令对象的类认命令（和任务对象一样读 vtable 第 9 个虚函数的命令编号），
-        /// 「返回」就是返回；「移動」再读目的地：+0x0C → 目标据点 +0x18，显示「去<城名>」。
-        /// 旧做法不认命令类，拿「目标城 = 出发城」猜「返回」；可「返回」命令的 +0x0C 不是目的地、读档后内容不固定，
-        /// 同一份存档有时碰巧指向出发城（显示返回），有时指向别的城（错显示成「去某城」，如毛利櫻「去觀音寺城」）。
-        /// 2026-12-20 实测 56 人：「返回」类 19 人、「移動」类 37 人；松永久秀等 3 人「移動」備中高松城 → 吉田郡山城，与游戏一致。
+        /// 「返回」就是返回；「移動」再读目的地：+0x0C（目标表）→ +0x04（目标节点）→ +0x08 = 目标城，显示「去<城名>」。
+        /// 旧做法错把目标表头的 +0x18 当目标城；表头里的 +0x18 不是目的地，读出来会是别的城或 0。
+        /// 2026-12-21 实测 37 个「移動」全部解出，37 个目的地均属自己势力。
         /// </summary>
         string MarchAction(long node)
         {
@@ -505,8 +506,9 @@ namespace Nobu14Viewer.Data
             if (label != "移动") return label;
             var d = _pm.Read(party, 0x1C);
             if (d == null || d.Length < 0x1C) return label;
-            long tgt = U32(d, PartyOffTarget);
-            long dst = UserPtr(tgt) ? _pm.U32(tgt + TargetOffCastle) : 0;
+            long list = U32(d, PartyOffTargetList);
+            long first = UserPtr(list) ? _pm.U32(list + 4) : 0;
+            long dst = UserPtr(first) ? _pm.U32(first + TargetNodeOffCastle) : 0;
             string name = dst != 0 && dst != U32(d, PartyOffOrigin) ? CastleName(dst) : "";   // 读不到或 = 出发城：只写「移动」，不猜
             return name.Length > 0 ? "去" + name : label;
         }

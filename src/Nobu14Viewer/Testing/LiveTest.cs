@@ -52,10 +52,8 @@ namespace Nobu14Viewer
                     Check("所在城：本势力已登场武将都能定位到城或命令", placed == mine.Count, $"{placed}/{mine.Count}");
                     var marching = offs.Where(o => o.State == 5).ToList();
                     int nBack = marching.Count(o => o.Action == "返回"), nMove = marching.Count(o => o.Action.StartsWith("去"));
-                    // 移動命令的目标城暂时读不到时，ActionOf 会保守显示「移动」（不猜城名），也算认出了命令类。
-                    int nMovePlain = marching.Count(o => o.Action == "移动");
-                    Check("命令：任務中的武将都按命令类认出「返回」「去某城」或「移动」", nBack + nMove + nMovePlain == marching.Count,
-                        $"返回 {nBack}　去某城 {nMove}　移动 {nMovePlain}　认不出 {string.Join("、", marching.Where(o => o.Action != "返回" && o.Action != "移动" && !o.Action.StartsWith("去")).Select(o => o.Name + "=" + o.Action).Take(5))}");
+                    Check("命令：任務中的武将都按命令类认出「返回」或「去某城」", nBack + nMove == marching.Count,
+                        $"返回 {nBack}　去某城 {nMove}　认不出 {string.Join("、", marching.Where(o => o.Action != "返回" && !o.Action.StartsWith("去")).Select(o => o.Name + "=" + o.Action).Take(5))}");
 
                     foreach (var tab in new[] { "list", "allgrowth", "allskill", "castles", "train", "team", "deploy", "dispatch" })
                     {
