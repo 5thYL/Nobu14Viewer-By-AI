@@ -52,8 +52,8 @@ namespace Nobu14Viewer.Ui.Pages
                 Kit.Row(6, Kit.IconBtn("－", Del, "删除当前配队"), Kit.IconBtn("＋", Add, "新建配队"))).At(0));
             SquadTable = new Table(new List<Col>
             {
-                new Col("name", "配队", 90, CellKind.Name, TextAlignment.Left) { Sortable = false, Filterable = false, Fill = true },
-                new Col("castle", "部署于", 78, CellKind.Text, TextAlignment.Left) { Sortable = false, Filterable = false },
+                new Col("name", "配队", 78, CellKind.Name, TextAlignment.Left) { Sortable = false, Filterable = false, Fill = true },   // 4 字
+                new Col("castle", "部署于", 90, CellKind.Text, TextAlignment.Left) { Sortable = false, Filterable = false },   // 5 字
                 new Col("status", "状态", 76, CellKind.Status) { Sortable = false, Filterable = false },
             }) { DragSelect = true };
             _frame = new PageKit.FrameRefresh(RefreshRight);

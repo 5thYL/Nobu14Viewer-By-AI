@@ -199,8 +199,8 @@ namespace Nobu14Viewer
 
                 // ---------- 部署 + 对账 ----------
                 w.OnTab("deploy"); await Idle();
-                Check("部署页：城池表列为 城池/人口/兵力/队/散/偏，合计 300px 内",
-                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/人口/兵力/队/散/偏" && dep.Cols.Sum(c => c.Width) <= 300,
+                Check("部署页：城池表列为 城池/人口/兵力/队/散，合计 300px 内",
+                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/人口/兵力/队/散" && dep.Cols.Sum(c => c.Width) <= 300,
                     string.Join("/", dep.Cols.Select(c => c.Title)) + " = " + dep.Cols.Sum(c => c.Width));
                 Check("部署页：城池表没有横向滚动", dep.Scroller != null && dep.Scroller.ScrollableWidth <= 0.5,
                     dep.Scroller == null ? "no scroller" : "scrollableWidth=" + dep.Scroller.ScrollableWidth);
@@ -332,7 +332,12 @@ namespace Nobu14Viewer
                 var disp = ((DispatchPage)w.Page("dispatch")).Table;
                 Check("调度页：按类型分段列出待办", disp.Rows.Any(r => r.Id == "h" + (int)ReconKind.Off) && disp.Rows.Any(r => r.Id == "h" + (int)ReconKind.Extra) && disp.Rows.Count(r => !r.IsSection) == rec.Items.Count);
                 w.OnTab("team"); await Idle();
+                var squadList = ((TeamPage)w.Page("team")).SquadTable;
                 st.ActiveSquadId = sq.Id; ((TeamPage)w.Page("team")).RefreshAll(); await Idle();
+                var squadView = squadList.List.View as System.Windows.Controls.GridView;
+                Check("配队页：配队列留 4 字、部署于留 5 字（部署于更宽）",
+                    squadList.Cols[0].Width < squadList.Cols[1].Width && squadView != null && squadView.Columns[0].Width < squadView.Columns[1].Width,
+                    $"{squadView?.Columns[0].Width:0.#} / {squadView?.Columns[1].Width:0.#}");
 
                 // ---------- 保存 ----------
                 before = DiskObj();

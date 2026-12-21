@@ -47,7 +47,7 @@ namespace Nobu14Viewer.Ui
         public string[] T { get; set; }
         /// <summary>四维格的成长小字（与 T 对齐，可为 null）。</summary>
         public string[] G { get; set; }
-        /// <summary>每格的配色类别（与 T 对齐，可为 null）：CellKind.Squad 用它区分 当前 / 候补 / 目标；CellKind.Text 用 bad 把该格标红。</summary>
+        /// <summary>每格的配色类别（与 T 对齐，可为 null）：CellKind.Squad 用它区分 当前 / 候补 / 目标；CellKind.Text 用 bad 把该格标红；CellKind.Status 用 bad 借用偏差的红色胶囊。</summary>
         public string[] K { get; set; }
         /// <summary>CellKind.Need 每格的进度 0..1（与 T 对齐，可为 null；有值时优先于从整数文字算出的比例）。</summary>
         public double[] Frac { get; set; }
@@ -970,7 +970,6 @@ namespace Nobu14Viewer.Ui
             if (s == "默认目标") return 4;
             if (s.StartsWith("调动中")) return 1;
             if (s.StartsWith("需调动") || s.StartsWith("失踪") || s.StartsWith("失去") || s.StartsWith("冲突") || s.Contains("偏差")) return 2;
-            if (s.Length > 0 && s.All(char.IsDigit)) return 2;   // 部署页城池表的偏差数（列名已写「偏」）
             if (s.StartsWith("计划外")) return 3;
             if (s.StartsWith("待")) return 4;
             return 5;

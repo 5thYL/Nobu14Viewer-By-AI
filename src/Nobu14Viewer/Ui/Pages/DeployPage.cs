@@ -10,7 +10,7 @@ using Nobu14Viewer.Data;
 namespace Nobu14Viewer.Ui.Pages
 {
     // ============================== 部署 ==============================
-    /// <summary>部署页：左 城池（带偏差数）· 中 配队 + 已标记（加入来源）· 右 这座城的计划对照游戏实际。</summary>
+    /// <summary>部署页：左 城池（队/散按偏差标红）· 中 配队 + 已标记（加入来源）· 右 这座城的计划对照游戏实际。</summary>
     public sealed class DeployPage : PageBase
     {
         readonly Grid _root = Kit.Cols(Kit.Px(Left), Kit.Px(12), Kit.Px(Mid), Kit.Px(12), Kit.Star);
@@ -37,9 +37,8 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("name", "城池", 87, CellKind.Name, TextAlignment.Left) { Fill = true },
                 new Col("pop", "人口", 57, CellKind.Text) { Numeric = true },
                 new Col("troops", "兵力", 48, CellKind.Text) { Numeric = true },
-                new Col("teams", "队", 33) { Numeric = true },
-                new Col("loose", "散", 33) { Numeric = true },
-                new Col("issue", "偏", 36, CellKind.Status) { Numeric = true },
+                new Col("teams", "队", 51, CellKind.Status) { Numeric = true },
+                new Col("loose", "散", 51, CellKind.Status) { Numeric = true },
             }) { DragSelect = true, EmptyText = "当前势力没有城池" };
             CastleTable.GroupKey = r => St.RoleOf(r.Tag as Castle) == "front" ? 0 : St.RoleOf(r.Tag as Castle) == "rear" ? 2 : 1;
             _frame = new PageKit.FrameRefresh(RefreshRight);
@@ -157,12 +156,11 @@ namespace Nobu14Viewer.Ui.Pages
                 {
                     Id = c.Id, Tag = c, Style = St.RoleOf(c),
                     T = new[] { c.Name, c.Population.ToString(), c.Troops.ToString(),
-                        teams > 0 ? teams.ToString() : "", loose > 0 ? loose.ToString() : "",
-                        _r.CastleIssues.TryGetValue(c.Idx, out var n) ? n.ToString() : "" },
+                        teams > 0 ? teams.ToString() : "", loose > 0 ? loose.ToString() : "" },
                 };
                 if (teamBad || looseBad)
                 {
-                    row.K = new string[6];
+                    row.K = new string[5];
                     if (teamBad) row.K[3] = "bad";
                     if (looseBad) row.K[4] = "bad";
                 }

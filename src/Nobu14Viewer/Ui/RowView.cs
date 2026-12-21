@@ -345,10 +345,12 @@ namespace Nobu14Viewer.Ui
                 case CellKind.Status:
                 {
                     if (string.IsNullOrEmpty(s)) return;
-                    var t = Fit(Text(s, Ui, 13, FontWeights.Normal, Conv(StatusFg, s)), W - 16, Ui, 13, FontWeights.Normal, Conv(StatusFg, s));
+                    string tone = r.K != null && _index < r.K.Length && r.K[_index] == "bad" ? "偏差" : s;
+                    var statusFg = Conv(StatusFg, tone);
+                    var t = Fit(Text(s, Ui, 13, FontWeights.Normal, statusFg), W - 16, Ui, 13, FontWeights.Normal, statusFg);
                     double bw = Math.Min(W, Math.Ceiling(t.Width) + 16), bh = t.Height + 3;
                     var box = new Rect(Px((W - bw) / 2), Px((H - bh) / 2), bw, bh);
-                    dc.DrawRoundedRectangle(Conv(StatusBg, s), null, box, 5, 5);
+                    dc.DrawRoundedRectangle(Conv(StatusBg, tone), null, box, 5, 5);
                     Draw(dc, t, box.X + 8, box.Y + 1);
                     return;
                 }
