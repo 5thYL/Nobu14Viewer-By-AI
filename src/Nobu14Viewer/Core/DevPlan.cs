@@ -179,12 +179,42 @@ namespace Nobu14Viewer.Core
             return list;
         }
 
-        // 三项开发值之后再比的：负面效果 > 改动格数 > 费用；全加起来也不到最低一档开发值的 1 点（1,000,000）
-        const long NegPoint = 250_000, ChangePoint = 20_000;
+        // 三项开发值之后再比的：负面效果 > 费用 > 改动格数（费用都是 500 的倍数，改动每格算 1）。
+        // 费用最多 10 格 × 6,000，全加起来也不到最低一档开发值的 1 点（1,000,000）
+        const long NegPoint = 250_000, ChangePoint = 1;
+
+        /// <summary>扩张（未开发 → 开发）或更改类型的费用。</summary>
+        public const int RezoneCost = 3000;
+
+        /// <summary>f 的升级线，从第一级到 f（工匠館 → 教會 → 大聖堂）。</summary>
+        public List<RawFacility> Chain(RawFacility f)
+        {
+            var list = new List<RawFacility>();
+            for (var x = f; x != null && list.Count < 8; x = Fac(x.Pre)) list.Insert(0, x);
+            return list;
+        }
+
+        /// <summary>升级线上已经有、不用再花钱的级数：同类型、现在的设施就在这条线上时 = 它的级数，否则 0（要从第一级建起）。</summary>
+        public int StepsDone(District d, Pick p)
+            => p.Kind >= 0 && p.Kind == d.Kind ? Chain(Fac(p.Fac)).FindIndex(x => x.Id == d.FacId) + 1 : 0;
+
+        /// <summary>
+        /// 从游戏里现在的样子做到 p 要花多少。扩张或改类型 3,000；设施只能一级一级建（500 → 1,000 → 1,500），每级都要付；
+        /// 同类型换另一条线要先退回第一级，退回的价钱就是第一级的 500，所以等于从头建。
+        /// 数据里正在建的 32 处全是「升一级」或「退回第一级」；3,000 和退回 500 由玩家在游戏里确认（2026-12-21）。
+        /// </summary>
+        public int CostOf(District d, Pick p)
+        {
+            if (p.Kind < 0 || p.Equals(Current(d))) return 0;
+            return (p.Kind == d.Kind ? 0 : RezoneCost) + Chain(Fac(p.Fac)).Skip(StepsDone(d, p)).Sum(x => x.Cost);
+        }
+
+        /// <summary>整个规划要花多少。</summary>
+        public int TotalCost() => Districts.Sum(d => CostOf(d, Picks[d.Slot]));
 
         /// <summary>
         /// 自动规划：没锚定的格自动补全，锚定的格（自己在弹窗里选的）不动。目标按顺序比：
-        /// ① 第一优先（封顶 9999，溢出的不算）；② 第二优先；③ 剩下的（见 <see cref="DevAim"/>）；④ 负面效果少（降低創造性之类）；⑤ 改动的格少；⑥ 费用低。
+        /// ① 第一优先（封顶 9999，溢出的不算）；② 第二优先；③ 剩下的（见 <see cref="DevAim"/>）；④ 负面效果少（降低創造性之类）；⑤ 费用低（<see cref="CostOf"/>）；⑥ 改动的格少。
         /// 设施的正面效果（马价、米价……游戏里全局有上限）不算分：要哪个特殊设施，自己在那一格选上（锚定），其余的交给算法。
         /// 必须满足：石高 / 商业 / 兵舍每种至少一格（锚定的也算）；做不到就放弃并写进结果。
         ///
@@ -216,8 +246,7 @@ namespace Nobu14Viewer.Core
             if (needKinds && Enumerable.Range(0, 3).Any(k => Districts.All(d => Picks[d.Slot].Kind != k))) return null;
             long neg = Covered().Where(kv => RawFacility.IsNegative(kv.Key)).Sum(kv => (long)kv.Value);
             var pt = aim.Points();
-            long cost = Districts.Where(d => Changed(d.Slot)).Sum(d => (long)(Fac(Picks[d.Slot].Fac)?.Cost ?? 0));
-            return aim.Useful(t).Select((v, k) => pt[k] * v).Sum() - neg * NegPoint - ChangedCount * ChangePoint - cost;
+            return aim.Useful(t).Select((v, k) => pt[k] * v).Sum() - neg * NegPoint - ChangedCount * ChangePoint - TotalCost();
         }
 
         /// <summary>每格自动规划时的全部可选（测试穷举用）。</summary>
@@ -264,7 +293,7 @@ namespace Nobu14Viewer.Core
                 {
                     P = p, Kind = p.Kind, Own = p.Kind < 0 ? 0 : 3 * d.Cells * (d.Apt[p.Kind] + (f?.Self[p.Kind] ?? 0) + 1),
                     A0 = f?.Adj[0] ?? 0, A1 = f?.Adj[1] ?? 0, A2 = f?.Adj[2] ?? 0,
-                    Pen = p.Equals(cur) ? 0 : ChangePoint + (f?.Cost ?? 0),
+                    Pen = p.Equals(cur) ? 0 : ChangePoint + CostOf(d, p),
                     Neg = NegKeys.Select(k => eff.Where(x => x.key == k).Select(x => x.level).DefaultIfEmpty(0).Max()).ToArray(),
                 };
             }).ToList();

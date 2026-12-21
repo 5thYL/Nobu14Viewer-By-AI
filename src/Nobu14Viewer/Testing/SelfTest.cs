@@ -467,6 +467,16 @@ namespace Nobu14Viewer
                             notTop == 0 && missingTop == 0 && tips == 0 && !names8.Contains("市") && !names8.Contains("工匠館") && !names8.Contains("入會地")
                             && names8.Contains("鐵砲鍛造") && names8.Contains("工房") && !names8.Contains("教會"),
                             $"{panel.Tiles.Count} 块（全部能建 {opts8.Count}）：{string.Join(" ", names8)}；不是最高级 {notTop}，漏掉 {missingTop}，有提示的元素 {tips}");
+                        // 费用：一级一级算（第 9 格现在是商业 · 鍛造場）；要特产的排在每栏最上面
+                        {
+                            int Cost(string name, int kind, District at) => panel.Plan.CostOf(at, new DevPlan.Pick(kind, fac.First(f => f.IsDistrictFacility && f.Name == name).Id));
+                            var blank = new District { Kind = District.Undeveloped, Cells = 40 };
+                            var got = new[] { Cost("大聖堂", 2, blank), Cost("大聖堂", 2, d8), Cost("工房", 1, d8), Cost("兌幣屋", 1, d8), Cost("市", 1, d8), Cost("鍛造場", 1, d8), Cost("工匠館", 2, d8) };
+                            Check("区块费用：扩张 / 改类型 3,000 + 每级都付；升一级只付那级；同类型换线从第一级重来；现状不花钱",
+                                got.SequenceEqual(new[] { 6000, 6000, 1500, 3000, 500, 0, 3500 }), string.Join(" / ", got));
+                            bool top = Enumerable.Range(0, 3).All(k => { var col = tilePicks.Where(p => p.Kind == k).Select(p => panel.Plan.Fac(p.Fac).Resource >= 0).ToList(); return col.SequenceEqual(col.OrderByDescending(x => x)); });
+                            Check("区块规划：弹窗里要特产的设施排在每栏最上面", top && tilePicks.Any(p => panel.Plan.Fac(p.Fac).Resource >= 0), string.Join(" ", names8));
+                        }
                         // 下一格 / 上一格：换格不改规划
                         panel.Buttons["下一格"].RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Idle();
                         bool nextOk = panel.EditingSlot == 9 && w.Modal.IsOpen;

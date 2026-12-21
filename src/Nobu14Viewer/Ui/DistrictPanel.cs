@@ -226,15 +226,14 @@ namespace Nobu14Viewer.Ui
             for (int k = 0; k < 3; k++) g.Children.Add(Kpi(k, plan[k], now[k], usePlan[k], usePlan[k] - useNow[k]).At(0, k));
 
             int n = _plan.ChangedCount;
-            int cost = _ds.Where(d => _plan.Changed(d.Slot)).Sum(d => _plan.Fac(_plan.Picks[d.Slot].Fac)?.Cost ?? 0);
+            int cost = _plan.TotalCost(), rezone = _ds.Count(d => _plan.Picks[d.Slot].Kind >= 0 && _plan.Picks[d.Slot].Kind != d.Kind);
             var ch = new StackPanel { VerticalAlignment = VerticalAlignment.Center, MinWidth = 110 };
             ch.Children.Add(Kit.Txt("改动", 12, "Muted"));
             var big = new StackPanel { Orientation = Orientation.Horizontal };
             big.Children.Add(Kit.Txt(n.ToString(), 22, n > 0 ? "DirtyFg" : "Dim", true, true));
             big.Children.Add(Kit.Txt(" 格", 13, "Muted").Margin(2, 6, 0, 0));
             ch.Children.Add(big);
-            ch.Children.Add(Kit.Txt(n == 0 ? "和游戏现在一样" : $"新建费用 {cost:N0}", 11.5, "Dim"));
-            ch.ToolTip = "费用只算每格最终那个设施本身的价钱（升级路上的前置设施不算）";
+            ch.Children.Add(Kit.Txt(n == 0 ? "和游戏现在一样" : $"总费用 {cost:N0}" + (rezone > 0 ? $" · 扩张 / 改类型 {rezone} 格" : ""), 11.5, "Dim"));
             g.Children.Add(Sep(ch).At(0, 3));
 
             // 自动规划：第一优先 + 第二优先 + 按钮（换优先、换选项都不动规划，点「自动规划」才排）；下一行两个开关 + 清空 / 恢复
@@ -648,7 +647,8 @@ namespace Nobu14Viewer.Ui
                 col.Children.Add(new Border { Height = 2, Background = Kit.B(KindLine[k]), CornerRadius = new CornerRadius(1), Margin = new Thickness(0, 0, 0, 8) });
 
                 var opts = tops.Select(f => (f, sim: Simulate(slot, new DevPlan.Pick(k, f.Id))))
-                    .OrderByDescending(x => Rank(x.sim.totals)).ThenBy(x => Blocked(x.f)).ThenByDescending(x => x.sim.cap).ToList();
+                    .OrderByDescending(x => x.f.Resource >= 0)   // 要特产的只有这一格能建：排最上面，好找
+                    .ThenByDescending(x => Rank(x.sim.totals)).ThenBy(x => Blocked(x.f)).ThenByDescending(x => x.sim.cap).ToList();
                 long best = opts.Where(x => !Blocked(x.f)).Select(x => Rank(x.sim.totals)).DefaultIfEmpty(long.MinValue).Max();
                 var ug = new StackPanel();
                 bool bestTagged = false;
@@ -698,12 +698,12 @@ namespace Nobu14Viewer.Ui
             DockPanel.SetDock(fr, Dock.Right);
             foot.Children.Add(fr);
             var legend = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
-            void Leg(string mark, string markFg, string text) { legend.Children.Add(Kit.Txt(mark, 12, markFg, true).Margin(0, 0, 5, 0)); legend.Children.Add(Kit.Txt(text, 12, "Dim").Margin(0, 0, 18, 0)); }
+            void Leg(string mark, string markFg, string text) => legend.Children.Add(Kit.Row(0, Kit.Txt(mark, 12, markFg, true).Margin(0, 0, 5, 0), Kit.Txt(text, 12, "Dim").Margin(0, 0, 18, 0)));   // 一条一块，换行不拆开
             Leg("+369", "KokuFg", "换上后全城三项上限（各封顶 9999）合计的变化");
             Leg("最优", "Gold", Aim.First == DevAim.Sum ? "按合计" : $"按 {DevAim.Name(Aim.First)} → {DevAim.Name(Aim.Second)}");
             Leg("选了 = 锚定", "Gold", "自动规划不动它，只补全其余的格");
             Leg("▼", "DirtyFg", "负面效果");
-            Leg("›", "Muted", "升级线（只列能建到的最高一级）");
+            Leg("›", "Muted", "一级一级建，亮的要花钱：扩张 / 改类型 3,000，每级 500 / 1,000 / 1,500，换线先退回第一级");
             foot.Children.Add(legend);
 
             var grid = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto, Kit.Auto);
@@ -733,14 +733,6 @@ namespace Nobu14Viewer.Ui
         {
             var opts = _plan.Options(d, kind, true);
             return opts.Where(f => !opts.Any(g => g.Pre == f.Id && (!Blocked(g) || g.Cond == f.Cond))).ToList();
-        }
-
-        /// <summary>升级线：从最底下一级到 f。</summary>
-        List<RawFacility> Chain(RawFacility f)
-        {
-            var list = new List<RawFacility>();
-            for (var x = f; x != null && list.Count < 8; x = x.Pre >= 0 ? _plan.Fac(x.Pre) : null) list.Insert(0, x);
-            return list;
         }
 
         static FrameworkElement Fact(string label, string value, string fg = "Fg", bool game = false)
@@ -774,7 +766,7 @@ namespace Nobu14Viewer.Ui
         /// <summary>
         /// 一个设施（一行，不靠悬停，信息都摆出来；一栏竖着排下来，1580×900 不用滚动就能看完一格的全部设施）：
         /// 第一行 名字（游戏字体）+ 现 / 升级 / 最优 + 加成胶囊（本格、邻格、特产、条件）+ 右边换上后全城合计的变化（大字）；
-        /// 第二行 游戏里的效果（◆ 保留中、▼ 负面）+ 右边本格上限 · 费用；
+        /// 第二行 游戏里的效果（▼ 负面）+ 右边本格上限 · 从现状做到它总共花多少；
         /// 第三行（有才显示）升级线（现在建着的 / 已选的标出来）+ 右边各项上限的变化。
         /// </summary>
         Border Tile(District d, int kind, RawFacility f, (int cap, int total, int[] totals) sim, int[] baseT, int baseTotal, bool isBest)
@@ -782,7 +774,7 @@ namespace Nobu14Viewer.Ui
             var pick = new DevPlan.Pick(kind, f.Id);
             var curPick = _plan.Picks[d.Slot];
             bool chosen = curPick.Equals(pick);
-            var chain = Chain(f);
+            var chain = _plan.Chain(f);
             bool upgradeOfChosen = !chosen && curPick.Kind == kind && chain.Any(x => x.Id == curPick.Fac && x.Id != f.Id);
 
             // 第一行
@@ -827,7 +819,7 @@ namespace Nobu14Viewer.Ui
             nums.Children.Add(Kit.Txt("本格", 11.5, "Dim").Margin(0, 1, 4, 0));
             nums.Children.Add(Kit.Txt(sim.cap.ToString("N0"), 12.5, "Fg", true));
             nums.Children.Add(Kit.Txt("费用", 11.5, "Dim").Margin(10, 1, 4, 0));
-            nums.Children.Add(Kit.Txt(f.Cost.ToString("N0"), 12, "Muted"));
+            nums.Children.Add(Kit.Txt(_plan.CostOf(d, pick).ToString("N0"), 12.5, "Fg", true));
             DockPanel.SetDock(nums, Dock.Right); l2.Children.Add(nums);
             var effs = new WrapPanel();
             foreach (var e in f.Effects)
@@ -856,18 +848,27 @@ namespace Nobu14Viewer.Ui
                     int dt = useSim[t] - useBase[t];
                     if (dt != 0) kinds.Children.Add(Kit.Txt($"{Short[t]} {dt:+#,0;−#,0}", 11.5, dt > 0 ? KindFg[t] : "DirtyFg", true).Margin(8, 0, 0, 0));
                 }
-            if (chain.Count > 1 || kinds.Children.Count > 1)
+            // 要花钱的步骤亮、已经有的灰：扩张 › 工匠館 › 教會 › 大聖堂
+            int done = _plan.StepsDone(d, pick);
+            bool same = pick.Equals(DevPlan.Current(d));
+            string first = same || kind == d.Kind && (d.FacId < 0 || done > 0) ? "" : d.Kind < 0 ? "扩张" : kind != d.Kind ? "改类型" : "退回";
+            if (chain.Count > 1 || first.Length > 0 || kinds.Children.Count > 1)
             {
                 var l3 = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 3, 0, 0) };
                 if (kinds.Children.Count > 1) { DockPanel.SetDock(kinds, Dock.Right); l3.Children.Add(kinds); }
                 var path = new WrapPanel();
-                for (int i = 0; i < chain.Count && chain.Count > 1; i++)
+                void Step(string text, string fg)
+                {
+                    if (path.Children.Count > 0) path.Children.Add(Kit.Txt("›", 11.5, "Dim").Margin(5, 0, 5, 0));
+                    path.Children.Add(Kit.Txt(text, 11.5, fg));
+                }
+                if (first.Length > 0) Step(first, "DirtyFg");
+                for (int i = 0; i < chain.Count; i++)
                 {
                     var x = chain[i];
-                    if (i > 0) path.Children.Add(Kit.Txt("›", 11.5, "Dim").Margin(5, 0, 5, 0));
                     bool last = i == chain.Count - 1;
-                    string mark = x.Id == d.FacId && !last ? "（现）" : x.Id == curPick.Fac && curPick.Kind == kind && !last ? "（已选）" : "";
-                    path.Children.Add(Kit.Txt(x.Name + mark, 11.5, last ? "Muted" : mark.Length > 0 ? "Gold" : "Dim"));
+                    string mark = x.Id == d.FacId && kind == d.Kind && !last ? "（现）" : x.Id == curPick.Fac && curPick.Kind == kind && !last ? "（已选）" : "";
+                    Step(x.Name + mark, mark.Length > 0 ? "Gold" : same || i < done ? "Dim" : "Fg");
                 }
                 l3.Children.Add(path);
                 st.Children.Add(l3);
