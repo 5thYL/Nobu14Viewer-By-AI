@@ -196,19 +196,20 @@ namespace Nobu14Viewer.Ui.Pages
         Row MemberRow(Officer o, Goal g)
         {
             bool off = St.OfficerGoal.TryGetValue(o.Idx, out var v) && v == Store.NoGoal;
-            return new Row
+            var t = new[]
             {
-                Id = "o" + o.Idx, Tag = o,
-                ProgTip = St.OfficerGoal.ContainsKey(o.Idx) ? "去掉单独设置，恢复用成长类型默认目标" : "这名武将不培养（类型默认不再算他）",
-                T = new[]
-                {
-                    o.Name, Need(o, g, 0), Need(o, g, 1), Need(o, g, 2), Need(o, g, 3),
-                    g == null ? (off ? "不培养" : "—") : St.S.SkillName(g.Skill), g == null ? (off ? "单独" : "") : g.Own ? "单独" : "类型",
-                    g?.StateText ?? "", g == null || g.Ok || !g.Reachable ? "" : g.Exp.ToString(),
-                    PlanKit.Where(St, o), St.PlanText(o),
-                    St.OfficerGoal.ContainsKey(o.Idx) ? "恢复默认" : "不培养",
-                },
+                o.Name, Need(o, g, 0), Need(o, g, 1), Need(o, g, 2), Need(o, g, 3),
+                g == null ? (off ? "不培养" : "—") : St.S.SkillName(g.Skill), g == null ? (off ? "单独" : "") : g.Own ? "单独" : "类型",
+                g?.StateText ?? "", g == null || g.Ok || !g.Reachable ? "" : g.Exp.ToString(),
+                PlanKit.Where(St, o), St.PlanText(o),
+                St.OfficerGoal.ContainsKey(o.Idx) ? "恢复默认" : "不培养",
             };
+            var frac = new double[t.Length];
+            var need = g != null && g.Reachable ? StaticData.NeedOf(g.Cond) : null;
+            if (need != null)
+                for (int k = 0; k < 4; k++) frac[1 + k] = StaticData.Fraction(o, need[k], k);
+            return new Row { Id = "o" + o.Idx, Tag = o, T = t, Frac = frac,
+                ProgTip = St.OfficerGoal.ContainsKey(o.Idx) ? "去掉单独设置，恢复用成长类型默认目标" : "这名武将不培养（类型默认不再算他）" };
         }
 
         /// <summary>目标专长在第 k 维的「已有成长点/需要」；没目标 / 不要求这一维 = 空。</summary>

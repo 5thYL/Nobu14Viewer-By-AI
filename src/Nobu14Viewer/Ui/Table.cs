@@ -49,6 +49,8 @@ namespace Nobu14Viewer.Ui
         public string[] G { get; set; }
         /// <summary>每格的配色类别（与 T 对齐，可为 null）：CellKind.Squad 用它区分 当前 / 候补 / 目标。</summary>
         public string[] K { get; set; }
+        /// <summary>CellKind.Need 每格的进度 0..1（与 T 对齐，可为 null；有值时优先于从整数文字算出的比例）。</summary>
+        public double[] Frac { get; set; }
         /// <summary>培养进度 0..1（名字下面的细条，CellKind.Trainee）；小于 0 = 没有培养目标，不画。ProgTip = 悬停说明。</summary>
         public double Prog { get; set; } = -1;
         public string ProgTip { get; set; }
@@ -74,7 +76,7 @@ namespace Nobu14Viewer.Ui
         public Row Copy() { var r = new Row(); r.Fill(this); return r; }
         void Fill(Row o)
         {
-            Id = o.Id; T = o.T; G = o.G; K = o.K; Prog = o.Prog; ProgTip = o.ProgTip; Tag = o.Tag; Section = o.Section; HasMark = o.HasMark;
+            Id = o.Id; T = o.T; G = o.G; K = o.K; Frac = o.Frac; Prog = o.Prog; ProgTip = o.ProgTip; Tag = o.Tag; Section = o.Section; HasMark = o.HasMark;
             _marked = o._marked; _role = o._role; _style = o._style;
         }
 
@@ -94,9 +96,17 @@ namespace Nobu14Viewer.Ui
         public bool SameAs(Row o) =>
             o != null && Id == o.Id && ReferenceEquals(Tag, o.Tag) && Section == o.Section && HasMark == o.HasMark && Marked == o.Marked
             && Role == o.Role && Style == o.Style && Prog.Equals(o.Prog) && ProgTip == o.ProgTip
-            && Same(T, o.T) && Same(G, o.G) && Same(K, o.K);
+            && Same(T, o.T) && Same(G, o.G) && Same(K, o.K) && SameFrac(Frac, o.Frac);
 
         static bool Same(string[] a, string[] b)
+        {
+            if (ReferenceEquals(a, b)) return true;
+            if (a == null || b == null || a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+            return true;
+        }
+
+        static bool SameFrac(double[] a, double[] b)
         {
             if (ReferenceEquals(a, b)) return true;
             if (a == null || b == null || a.Length != b.Length) return false;

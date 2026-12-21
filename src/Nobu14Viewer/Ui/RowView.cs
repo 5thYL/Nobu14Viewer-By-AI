@@ -306,7 +306,7 @@ namespace Nobu14Viewer.Ui
                     Draw(dc, t, Px(x0 + (56 - t.Width) / 2), y);
                     var track = new Rect(x0 + 4, y + t.Height + 2, 48, 3);
                     dc.DrawRoundedRectangle(BarTrack, null, track, 1.5, 1.5);
-                    double f = NeedConv.Frac(s);
+                    double f = r.Frac != null && _index < r.Frac.Length ? r.Frac[_index] : NeedConv.Frac(s);
                     if (f > 0) dc.DrawRoundedRectangle(Conv(NeedBar, s), null, new Rect(track.X, track.Y, 48 * f, 3), 1.5, 1.5);
                     return;
                 }

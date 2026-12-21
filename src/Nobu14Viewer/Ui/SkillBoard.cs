@@ -22,6 +22,8 @@ namespace Nobu14Viewer.Ui
         public string Tip;
         /// <summary>统·武·智·政各要多少成长点（0 = 不要求）/ 已有多少；没有武将时 Have = null。</summary>
         public int[] Need, Have;
+        /// <summary>统·武·智·政四格按经验算的进度 0..1（未满 100 经验也计小数）；没有武将时 null。</summary>
+        public double[] StatFrac;
         public int Points, Exp;
         public string Sys = "", Rate = "", Effect = "", Desc = "";
         /// <summary>「培养」列按钮的文字（「设为目标」「◎ 目标」…）；PickLit = 亮（就是现在的目标）。</summary>
@@ -118,14 +120,23 @@ namespace Nobu14Viewer.Ui
             if (!ReferenceEquals(_host.Content, t)) _host.Content = t;
             _right.Text = officer ? "统 / 武 / 智 / 政 = 已有 / 需要的成长点 · 点表头排序 · 双击 → 专长详情"
                                   : "本势力练成 = 已练成人数 / 该类型人数 · 点表头排序 · 双击 → 专长详情";
-            t.SetRows(list.Select((x, i) => new Row
+            t.SetRows(list.Select((x, i) =>
             {
-                Id = x.Sid + ":" + i, Tag = x, Role = x.PickLit ? "pick-on" : null, ProgTip = x.PickTip,
-                T = officer
-                    ? new[] { (x.Goal ? "◎ " : "") + x.Name, x.Rank, x.Cond, x.State,
-                              Cell(x, 0), Cell(x, 1), Cell(x, 2), Cell(x, 3), x.Exp > 0 ? x.Exp.ToString("N0") : "",
-                              x.Sys, x.Rate, x.Effect, x.Desc, x.Pick }
-                    : new[] { x.Name, x.Rank, x.Cond, x.State, x.Sys, x.Rate, x.Effect, x.Desc, x.Pick },
+                var row = new Row
+                {
+                    Id = x.Sid + ":" + i, Tag = x, Role = x.PickLit ? "pick-on" : null, ProgTip = x.PickTip,
+                    T = officer
+                        ? new[] { (x.Goal ? "◎ " : "") + x.Name, x.Rank, x.Cond, x.State,
+                                  Cell(x, 0), Cell(x, 1), Cell(x, 2), Cell(x, 3), x.Exp > 0 ? x.Exp.ToString("N0") : "",
+                                  x.Sys, x.Rate, x.Effect, x.Desc, x.Pick }
+                        : new[] { x.Name, x.Rank, x.Cond, x.State, x.Sys, x.Rate, x.Effect, x.Desc, x.Pick },
+                };
+                if (officer && x.StatFrac != null)
+                {
+                    row.Frac = new double[row.T.Length];
+                    for (int k = 0; k < 4; k++) row.Frac[4 + k] = x.StatFrac[k];
+                }
+                return row;
             }));
         }
 
@@ -138,16 +149,11 @@ namespace Nobu14Viewer.Ui
         {
             var (ok, pts, exp) = StaticData.Progress(o, val);
             var need = StaticData.NeedOf(val);
-            double frac = -1;
-            if (need != null)
-            {
-                int tot = need.Sum(), have = 0;
-                for (int k = 0; k < 4; k++) have += Math.Min(need[k], o.Grow(k));
-                frac = tot == 0 ? 1 : (double)have / tot;
-            }
+            double frac = need == null ? -1 : ok ? 1 : StaticData.Fraction(o, val);
             s.SkillById.TryGetValue(sid, out var sk);
             var t = Base(s, sk, sid, val);
             t.Need = need; t.Have = Enumerable.Range(0, 4).Select(o.Grow).ToArray();
+            t.StatFrac = need == null ? null : Enumerable.Range(0, 4).Select(k => StaticData.Fraction(o, need[k], k)).ToArray();
             t.Points = pts; t.Exp = ok ? 0 : exp;
             t.State = need == null ? "" : ok ? "已解锁" : $"差 {pts} 点";
             t.Frac = frac; t.Tone = ok ? 0 : 1; t.Goal = goal;

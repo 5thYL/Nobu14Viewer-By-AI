@@ -125,6 +125,25 @@ namespace Nobu14Viewer.Data
             return (pts == 0, pts, exp);
         }
 
+        /// <summary>某一维按经验算的完成度 0..1：每 100 经验 1 成长点，未满 100 也算小数进度。</summary>
+        public static double Fraction(Officer o, int need, int k)
+        {
+            if (need <= 0) return 0;
+            return System.Math.Max(0, System.Math.Min(1, o.Exp[k] / (need * 100.0)));
+        }
+
+        /// <summary>条件要求的合计完成度 0..1：按各维需要的成长点加权，经验未满 100 也计入。</summary>
+        public static double Fraction(Officer o, int value)
+        {
+            var need = NeedOf(value);
+            if (need == null) return 0;
+            int total = need.Sum() * 100;
+            if (total == 0) return 1;
+            double got = 0;
+            for (int k = 0; k < 4; k++) got += System.Math.Min(need[k] * 100, System.Math.Max(0, o.Exp[k]));
+            return System.Math.Max(0, System.Math.Min(1, got / total));
+        }
+
         /// <summary>条件的简写（多项相同时合并：四维+15、统武+16、智政+8），用于空间紧的地方。</summary>
         public string ConditionShort(int value)
         {

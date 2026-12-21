@@ -81,10 +81,7 @@ namespace Nobu14Viewer.Core
             if (g.Reachable)
             {
                 (g.Ok, g.Points, g.Exp) = StaticData.Progress(o, g.Cond);
-                var need = StaticData.NeedOf(g.Cond);
-                int tot = need.Sum(), have = 0;
-                for (int k = 0; k < 4; k++) have += System.Math.Min(need[k], o.Grow(k));
-                g.Frac = g.Ok || tot == 0 ? 1 : (double)have / tot;
+                g.Frac = g.Ok ? 1 : StaticData.Fraction(o, g.Cond);
             }
             return g;
         }

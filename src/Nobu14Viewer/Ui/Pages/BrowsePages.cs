@@ -704,7 +704,11 @@ namespace Nobu14Viewer.Ui.Pages
                 bool m = St.Marked.Contains(o.Idx);
                 var t = new[] { o.Name, o.Shown(0).ToString(), o.Shown(1).ToString(), o.Shown(2).ToString(), o.Shown(3).ToString(),
                     o.GrowthName, St.S.ConditionShort(val), ok ? "已解锁" : $"差 {pts} 点", Need(o, val, 0), Need(o, val, 1), Need(o, val, 2), Need(o, val, 3), o.CastleText, o.ActionText, m ? Marks.On : Marks.Off };
-                rows.Add(new Row { Id = "o" + o.Addr, Tag = o, T = t, HasMark = true, Marked = m, G = Rows.Grows(o, t.Length, 1) });
+                var frac = new double[t.Length];
+                var need = StaticData.NeedOf(val);
+                if (need != null)
+                    for (int k = 0; k < 4; k++) frac[8 + k] = StaticData.Fraction(o, need[k], k);
+                rows.Add(new Row { Id = "o" + o.Addr, Tag = o, T = t, Frac = frac, HasMark = true, Marked = m, G = Rows.Grows(o, t.Length, 1) });
             }
             _mCount.Text = $"{members.Count} 人 · 已解锁 {got}";
             if (Members.SortStack.Count == 0) Members.SortStack.Add(("prog", false));

@@ -376,6 +376,20 @@ namespace Nobu14Viewer
                         return gg != null && gg.Reachable && gap != gg.Points;
                     }).Count();
                     Check("培养页：四维列 = 目标专长的已有/需要，差值之和 = 差的点数", bad == 0, bad + " 行不符");
+
+                    var fracBad = 0; bool hasPartialExp = false;
+                    foreach (var r in tp.Members.Rows)
+                    {
+                        if (r.IsSection || !(r.Tag is Officer oo) || r.Frac == null || r.Frac.Length <= 4) continue;
+                        var need = st.GoalOf(oo) is Goal gg && gg.Reachable ? StaticData.NeedOf(gg.Cond) : null;
+                        for (int k = 0; k < 4; k++)
+                        {
+                            double want = need == null ? 0 : StaticData.Fraction(oo, need[k], k);
+                            if (Math.Abs(r.Frac[1 + k] - want) > 1e-9) fracBad++;
+                            if (need != null && need[k] > 0 && oo.Exp[k] % 100 != 0 && r.Frac[1 + k] > 0) hasPartialExp = true;
+                        }
+                    }
+                    Check("培养页：四维进度条按经验值给小数进度（未满 100 经验也计）", fracBad == 0 && hasPartialExp, "不符 " + fracBad);
                 }
                 var unmarked = st.CorpsMembers().FirstOrDefault(x => !st.Marked.Contains(x.Idx) && st.GrowthGoal.ContainsKey(x.Growth));
                 Check("培养：没标记的武将不参与（类型有默认目标也不算）", unmarked == null || st.GoalOf(unmarked) == null);
