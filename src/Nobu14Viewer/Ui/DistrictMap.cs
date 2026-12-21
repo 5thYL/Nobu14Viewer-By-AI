@@ -40,6 +40,12 @@ namespace Nobu14Viewer.Ui
             foreach (var d in _ds) _label[d.Slot] = LabelPoint(d.Poly);
         }
 
+        /// <summary>规划模式：按格号改显示的类型（null = 现状）；改完调 InvalidateVisual。</summary>
+        public Func<District, int> KindOf;
+        /// <summary>悬停提示文字（null = Describe 现状）。</summary>
+        public Func<District, string> TipOf;
+        int K(District d) => KindOf?.Invoke(d) ?? d.Kind;
+
         public int? Hot
         {
             get => _hot;
@@ -100,14 +106,22 @@ namespace Nobu14Viewer.Ui
         {
             if (_hot == slot) return;
             Hot = slot;
-            ToolTip = slot is int s && _bySlot.TryGetValue(s, out var d) ? Describe(d) : null;
+            ToolTip = slot is int s && _bySlot.TryGetValue(s, out var d) ? (TipOf ?? Describe)(d) : null;
             HotChanged?.Invoke(slot);
         }
 
         public static string Describe(District d) =>
-            $"第 {d.Slot + 1} 格 · {d.KindText}" + (d.Cap > 0 ? $" 上限 {d.Cap:N0}" : "") + (d.Facility.Length > 0 ? $"\n设施：{d.Facility}" : "")
+            $"第 {d.Slot + 1} 格 · {d.KindText}" + (d.Cap > 0 ? $" 上限 {d.Cap:N0}" : "") + Formula(d) + (d.Facility.Length > 0 ? $"\n设施：{d.Facility}" : "")
             + (d.Building.Length > 0 ? $"\n建设中：{d.Building}" : "") + (d.Resource.Length > 0 ? $"\n特产：{d.Resource}" : "")
             + "\n" + (d.Links.Count == 0 ? "不和其它区块相连" : "相连：第 " + string.Join("、", d.Links.Select(j => j + 1)) + " 格");
+
+        /// <summary>「上限 = 3 × 格数 × (适性 + 加成 + 1)」那一行；没有格数（旧快照）= 空。未开发的格列三种基础适性。</summary>
+        public static string Formula(District d)
+        {
+            if (d.Cells <= 0) return "";
+            if (d.Kind < 0) return $"\n{d.Cells} 格 · 基础适性 石高 {d.Apt[0]}　商业 {d.Apt[1]}　兵舍 {d.Apt[2]}";
+            return $"\n= 3 × {d.Cells} 格 × (适性 {d.Apt[d.Kind]}" + (d.Inc[d.Kind] > 0 ? $" + 设施 {d.Inc[d.Kind]}" : "") + " + 1)";
+        }
 
         static readonly string[] KindFg = { "KokuFg", "Gold", "RearFg" };
         static Color C(string key) => ((SolidColorBrush)Kit.B(key)).Color;
@@ -125,11 +139,12 @@ namespace Nobu14Viewer.Ui
             // 地块
             foreach (var d in _ds)
             {
-                var col = KindColor(d.Kind);
+                int kind = K(d);
+                var col = KindColor(kind);
                 bool isHot = hotD == d, isLit = lit.Contains(d.Slot);
-                var pen = isHot ? new Pen(Kit.B("Gold"), 2.2) : isLit ? new Pen(A(gold, 0xD0), 1.6) : new Pen(A(col, d.Kind < 0 ? (byte)0x80 : (byte)0xB0), 1.2);
-                if (d.Kind < 0 && !isHot && !isLit) pen.DashStyle = new DashStyle(new double[] { 3, 3 }, 0);
-                byte fill = d.Kind < 0 ? (byte)0x18 : isHot ? (byte)0x70 : (byte)0x40;
+                var pen = isHot ? new Pen(Kit.B("Gold"), 2.2) : isLit ? new Pen(A(gold, 0xD0), 1.6) : new Pen(A(col, kind < 0 ? (byte)0x80 : (byte)0xB0), 1.2);
+                if (kind < 0 && !isHot && !isLit) pen.DashStyle = new DashStyle(new double[] { 3, 3 }, 0);
+                byte fill = kind < 0 ? (byte)0x18 : isHot ? (byte)0x70 : (byte)0x40;
                 dc.DrawGeometry(A(col, fill), pen, Shape(d));
             }
 
@@ -156,7 +171,7 @@ namespace Nobu14Viewer.Ui
             foreach (var d in _ds)
             {
                 // 图上只标格号 + 类型和特产（像游戏的图标）；上限、设施在右边卡片和悬停提示里，标多了地块小的城会挤成一团
-                var lines = new List<FormattedText> { T($"{d.Slot + 1} {d.KindText}", 12, new SolidColorBrush(KindColor(d.Kind)), true) };
+                var lines = new List<FormattedText> { T($"{d.Slot + 1} {District.KindName(K(d))}", 12, new SolidColorBrush(KindColor(K(d))), true) };
                 if (d.Resource.Length > 0) lines.Add(T("◆ " + d.Resource, 11.5, Kit.B("ResFg"), false, true));
                 double w = lines.Max(t => t.Width), h = lines.Sum(t => t.Height);
                 var c = LabelAt(d.Slot);

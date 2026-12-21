@@ -56,10 +56,14 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 - 详情页（武将 / 成长类型 / 专长 / 城池）：表格 `FitAll = true` 整表展开（关掉表内竖向滚动，按内容撑开），
   页面外面包 `PageKit.PageScroll` 整页滚动；滚轮在表格上也转给页面。换了实体回到顶部，同一实体刷新保持位置。
   宽度比高度珍贵：多张表上下排，不左右分栏。
-- 城池详情的「城下区块」（`CastleDetailPage.DistrictStrip`）：左边 `DistrictMap`（自绘，高 360，宽按区块范围的长宽比；
+- 城池详情的「城下区块」（`Ui/DistrictPanel.cs`）：左边 `DistrictMap`（自绘，高 360，宽按区块范围的长宽比；
   标注点取形状内离边最远的点，凹形区块不会标到外面；`HitSlot` / `LabelAt` / `Hot` / `HotChanged`），右边 5 列 `UniformGrid` 卡片；
   类型胶囊配色 石高 `KokuBg/KokuFg`（绿）、商业 `Head/Gold`、兵舍 `RearBg/RearFg`、未开发灰，特产胶囊 `ResBg/ResFg`（紫），建设中用 `Dirty*`（橙）；
   悬停一张卡 = 它和 `District.Links` 里的卡描金边（MouseEnter / Leave），测试从 `DistrictView` 找 `Tag is District` 的 Border。
+  标题行右边「现状 / 规划」：规划模式多一行工具栏（左：建完后上限合计和增减；右：自动规划四个目标、两个开关胶囊、恢复现状），
+  卡片的设施行换成下拉框（`DevPlan.Options`，按类型分组，「名字　+本格　邻 …　◆特产　（条件）」），改了就原地刷新上限 / 合计 / 地图颜色
+  （`DistrictMap.KindOf` / `TipOf`），不重建卡片，免得下拉框丢焦点；改过的卡描橙边。规划和模式只在这次运行里按城记住（静态字典），不写文件。
+  自动规划（`DevPlan.Optimize`）：逐格换最优直到不再变好，固定种子多起点重复；自测里在 ≤ 3 格的小城上和穷举结果比对。
 - 工作页（培养 / 配队 / 部署 / 调度）不整页滚动，高度留给表格：区块标题、概况、操作提示尽量压在一行
   （概况放不下时末尾省略，悬停看全文），不为一句说明单占一行。
 - 两张表对齐成一张（配队页）：下表 `Follow(上表)` 共享排序栈、筛选和列宽，自己 `HeaderHidden`；

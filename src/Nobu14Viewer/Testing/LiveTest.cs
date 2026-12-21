@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Threading;
+using Nobu14Viewer.Core;
 using Nobu14Viewer.Data;
 using Nobu14Viewer.Infra;
 using Nobu14Viewer.Ui.Pages;
@@ -53,6 +54,14 @@ namespace Nobu14Viewer
                     Check("专长：读到发动率和分級（有发动率的 ≥ 40 条，衝鋒 20%，鬼 = A）", rated >= 40 && st.Tables.Skills.Count > 84
                         && st.Tables.Skills[3].Rate == 20 && st.Tables.Skills[49].Grade == 4 && st.Tables.Skills.All(k => k.Grade <= 5), rated + " 条");
                     Check("城池：≥ 200 座，且都有名字", st.Castles.Count >= 200 && st.Castles.All(c => c.Name.Length > 0), st.Castles.Count + " 座");
+                    var fac = st.Tables.Facilities;
+                    var devd = st.Castles.SelectMany(c => c.Districts).Where(d => d.Kind >= 0).ToList();
+                    Check("区块设施表：≥ 75 条都有名字，区块设施 ≥ 40 种", fac.Count >= 75 && fac.All(f => f.Name.Length > 0) && fac.Count(f => f.IsDistrictFacility) >= 40,
+                        $"{fac.Count} 条，区块设施 {fac.Count(f => f.IsDistrictFacility)} 种");
+                    int capOk = devd.Count(d => d.Cells > 0 && 3 * d.Cells * (d.Apt[d.Kind] + d.Inc[d.Kind] + 1) == d.Cap);
+                    Check("区块上限：已开发的格全部 = 3 × 格数 × (适性 + 加成 + 1)", devd.Count >= 500 && capOk == devd.Count, $"{capOk}/{devd.Count}");
+                    int planOk = st.Castles.Sum(c => { var p = new DevPlan(c.Districts, fac); return c.Districts.Count(d => d.Kind >= 0 && p.Cap(d.Slot) == d.Cap); });
+                    Check("区块加成：按设施表（本格 + 相连格）重算的上限全部和游戏一致", planOk == devd.Count, $"{planOk}/{devd.Count}");
                     Check("势力：识别出玩家势力", st.PlayerCid != null, st.PlayerCid?.ToString() ?? "");
                     var mine = st.CorpsMembers().Where(o => o.DebutText == "是").ToList();
                     int placed = mine.Count(o => st.CastleOfOfficer(o) != null || o.Action.Length > 0);
@@ -92,7 +101,10 @@ namespace Nobu14Viewer
                             (long)c.CurrentSoldiers, (long)c.Loyalty, (long)c.Commercial, (long)c.Koku, (long)c.Barrack, (long)c.CommercialMax, (long)c.KokuMax,
                             (long)c.BarrackMax, c.MaxLevy, c.MaxStanding, c.LevyBase, c.StandingBase, (long)c.PolicyModStand, (long)c.F8, (long)c.F9,
                             (long)c.P11, (long)c.P12, (long)c.P45, string.Join(";", c.FacilityDetail.Select(f => f.name + "/" + f.v8 + "/" + f.v9)) });
+                        string Df(Castle c) => string.Join("|", c.Districts.Select(d => string.Join(",", d.Slot, d.Kind, d.Cap, d.Facility, d.Building, d.Resource,
+                            d.FacId, d.ResId, d.Cells, string.Join(".", d.Apt), string.Join(".", d.Inc), string.Join(".", d.Links), string.Join(".", d.Poly))));
                         var bo = back.Officers(); var bc = back.Castles();
+                        Check("快照：导出后读回，城下区块逐字段一致", bc.Count == st.Castles.Count && bc.Zip(st.Castles, (x, y) => Df(x) == Df(y)).All(b => b));
                         Check("快照：导出后读回，武将逐字段一致", bo.Count == st.Offs.Count && bo.Zip(st.Offs, (x, y) => Of(x) == Of(y)).All(b => b), $"{bo.Count} 条 → {snap}");
                         Check("快照：导出后读回，城池逐字段一致", bc.Count == st.Castles.Count && bc.Zip(st.Castles, (x, y) => Cf(x) == Cf(y)).All(b => b), $"{bc.Count} 座");
                         Check("快照：专长 / 成长类型 / 战法三张表读回一致", Json.Write(back.Tables().ToJson()) == Json.Write(st.Tables.ToJson()));

@@ -277,6 +277,8 @@ namespace Nobu14Viewer.Data
         /// +0x24 起 (u32 x, u32 y) × 边界点数 = 边界多边形（地图坐标，x 向东、y 向南）；
         /// +0x134 u16 = 相连格位图（bit j = 和第 j 格相连，左右对称）；+0x136 u16 = 边界点数（0 = 这格不存在）；+0x13A u16 特产（0xFFFF = 无）。
         /// 设施和特产都是「城郭」表（FacilityVtRva，步长 0x11C，75 条，名字在 +4）的序号：0–64 设施、65 整備中、66–74 特产。
+        /// +0x132 u16 = 格数；+0x148 u32 位域，每 5 位一项：石高 / 商业 / 兵舍基础适性、三种设施加成（只有已开发的格存）、最高两位 = 已开发 3 / 未开发 1。
+        /// 上限 = 3 × 格数 × (基础适性 + 设施加成 + 1)，全部 961 个已开发区块逐个对上（修改器「区画信息」只标了 +0x130 / +0x132，没解释）。
         /// 区块的当前值（游戏悬停显示的「商業 B 595/1032」的 595）不在记录里，应是显示时算的，没读。
         /// </summary>
         const long DistrictVtRva = 0xB45148, FacilityVtRva = 0xB4561C;
@@ -480,6 +482,7 @@ namespace Nobu14Viewer.Data
                 }
                 t.Tactics.Add(x);
             }
+            t.Facilities.AddRange(FacilityTable());
             return _tables = t;
         }
 
@@ -781,7 +784,11 @@ namespace Nobu14Viewer.Data
                 {
                     Slot = k,
                     Facility = Name(d[o + 0x1A], 0xFF), Building = Name(d[o + 0x1B], 0xFF), Resource = Name(U16(d, o + 0x13A), 0xFFFF),
+                    FacId = d[o + 0x1A] == 0xFF ? -1 : d[o + 0x1A], ResId = U16(d, o + 0x13A) == 0xFFFF ? -1 : U16(d, o + 0x13A),
+                    Cells = U16(d, o + 0x132),
                 };
+                uint bits = U32(d, o + 0x148);
+                for (int t = 0; t < 3; t++) { x.Apt[t] = (int)(bits >> (5 * t) & 31); x.Inc[t] = (int)(bits >> (15 + 5 * t) & 31); }
                 for (int t = 0; t < 3; t++)
                 {
                     int cap = U16(d, o + 0x124 + t * 2);
@@ -816,6 +823,33 @@ namespace Nobu14Viewer.Data
                 names.Add(TextCodec.Decode(r, 4, 56));
             }
             return names;
+        }
+
+        /// <summary>
+        /// 「城郭」表全部条目的数值（字段名照修改器「设施信息」：+0xF8 必要设施指针、+0xFC 耐久、+0xFE 费用、+0x106 要求特产、
+        /// +0x108..0x10A 本区画石高 / 商业 / 兵舍适性增量、+0x10E..0x110 邻接区画适性增量、+0x111 创造性增量 s8、+0x115 档次、+0x11A 区块类型位、+0x11B 条件位）。
+        /// </summary>
+        List<RawFacility> FacilityTable()
+        {
+            var outp = new List<RawFacility>();
+            uint vt = (uint)(_base + FacilityVtRva);
+            if (FacilityNames() == null) return outp;   // 顺便定位表头
+            long head = _facTable;
+            for (int n = 0; n < FacilityMax; n++)
+            {
+                var r = _pm.Read(head + (long)n * FacilityStep, FacilityStep);
+                if (r == null || r.Length < FacilityStep || U32(r, 0) != vt) break;
+                long pre = U32(r, 0xF8);
+                outp.Add(new RawFacility
+                {
+                    Id = n, Name = TextCodec.Decode(r, 4, 56),
+                    Pre = pre == 0 || pre < head || (pre - head) % FacilityStep != 0 ? -1 : (int)((pre - head) / FacilityStep),
+                    Resource = U16(r, 0x106) == 0xFFFF ? -1 : U16(r, 0x106),
+                    Cost = U16(r, 0xFE), Creat = (sbyte)r[0x111], Tier = r[0x115], Mask = r[0x11A], Cond = r[0x11B],
+                    Self = new[] { (int)r[0x108], r[0x109], r[0x10A] }, Adj = new[] { (int)r[0x10E], r[0x10F], r[0x110] },
+                });
+            }
+            return outp;
         }
 
         public List<Castle> Castles()

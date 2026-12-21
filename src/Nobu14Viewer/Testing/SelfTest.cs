@@ -221,6 +221,28 @@ namespace Nobu14Viewer
                         all.All(x => x.Resource.Length == 0 || resSet.Contains(x.Resource)) && dev.Count(x => x.Facility.Length > 0) * 10 >= dev.Count * 8
                         && all.Where(x => x.Kind == District.Undeveloped).All(x => x.Facility.Length == 0 && x.Cap == 0),
                         $"已开发有设施 {dev.Count(x => x.Facility.Length > 0)} / {dev.Count}");
+                    var fac = st.Tables.Facilities;
+                    int capOk = dev.Count(x => x.Cells > 0 && 3 * x.Cells * (x.Apt[x.Kind] + x.Inc[x.Kind] + 1) == x.Cap);
+                    int planOk = st.Castles.Sum(k => { var p = new DevPlan(k.Districts, fac); return k.Districts.Count(x => x.Kind >= 0 && p.Cap(x.Slot) == x.Cap); });
+                    Check("区块：上限 = 3 × 格数 × (适性 + 加成 + 1)，按设施表重算的加成也全对", capOk == dev.Count && planOk == dev.Count, $"{capOk} / {planOk} / {dev.Count}");
+                    // 自动规划：小城（≤ 3 格）穷举所有组合，自动规划的「总和最大」必须等于穷举的最大值
+                    int brute = 0, worse = 0;
+                    foreach (var k in st.Castles.Where(k => k.Districts.Count <= 3).Take(25))
+                    {
+                        var p = new DevPlan(k.Districts, fac);
+                        var opts = k.Districts.Select(x => Enumerable.Range(0, 3).SelectMany(t => p.Options(x, t, false).Select(f => new DevPlan.Pick(t, f.Id))).ToList()).ToList();
+                        int best = 0;
+                        void Walk(int i)
+                        {
+                            if (i == opts.Count) { best = Math.Max(best, p.Totals().Sum()); return; }
+                            foreach (var o in opts[i]) { p.Picks[k.Districts[i].Slot] = o; Walk(i + 1); }
+                        }
+                        Walk(0);
+                        p.Optimize(DevGoal.Total, false, false);
+                        brute++;
+                        if (p.Totals().Sum() != best) worse++;
+                    }
+                    Check("区块规划：自动「总和最大」在小城上等于穷举的最大值", brute >= 10 && worse == 0, $"{brute} 座城，不一致 {worse}");
                     var ish = st.Castles.FirstOrDefault(k => k.Name == "石山御坊");
                     var d8 = ish?.Districts.FirstOrDefault(x => x.Slot == 8);
                     Check("区块：石山御坊第 9 格 = 商业 1032 · 鍛造場 · 鐵 · 相连 1/2/8/10（游戏画面对过）",
@@ -248,6 +270,36 @@ namespace Nobu14Viewer
                         c9.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0) { RoutedEvent = System.Windows.Input.Mouse.MouseLeaveEvent });
                         Check("区块：鼠标停在卡片上 = 它和相连的卡片描金边、地图同一格加亮，移开恢复", gold.SequenceEqual(new[] { 0, 1, 7, 8, 9 }) && cards.All(b => b.BorderBrush != Kit.B("Gold"))
                             && hotOnMap == 8 && map.Hot == null, string.Join(",", gold) + $"　地图 {hotOnMap}");
+
+                        // 规划模式
+                        var panel = Descendants<DistrictPanel>(cp.DistrictView).First();
+                        void Press(string name) => panel.Buttons[name].RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                        Press("规划"); await Idle();
+                        var combos = ish.Districts.Select(x => panel.ComboOf(x.Slot)).ToList();
+                        bool sameAsGame = ish.Districts.All(x => panel.CapOf(x.Slot).Text == (x.Cap > 0 ? x.Cap.ToString("N0") : ""));
+                        Check("区块规划：切到规划 = 每格一个设施下拉框，选中的就是现状，上限和游戏一样", panel.PlanMode && combos.All(cb => cb != null && cb.SelectedItem != null) && sameAsGame && panel.Plan.ChangedCount == 0);
+                        var tools = panel.Buttons["恢复现状"];
+                        double toolsRight = tools.TranslatePoint(new System.Windows.Point(tools.ActualWidth, 0), cp.View).X;
+                        var cardsNow = panel.Cards.ToList();
+                        Check("区块规划：工具栏和卡片都在页面里（1580×900 不出横向滚动）", toolsRight <= pageW + 0.5
+                            && cardsNow.All(b => b.TranslatePoint(new System.Windows.Point(b.ActualWidth, 0), cp.View).X <= pageW + 0.5), $"工具栏右边 {toolsRight:0} / 页宽 {pageW:0}");
+                        // 第 9 格 鍛造場（商业 +2）→ 工房（+4）：上限多 3 × 格数 × 2
+                        var kobo = fac.First(f => f.Name == "工房");
+                        var item = combos[8].Items.Cast<System.Windows.Controls.ComboBoxItem>().First(it => it.Tag is DevPlan.Pick q && q.Fac == kobo.Id);
+                        combos[8].SelectedItem = item; await Idle();
+                        int want = d8.Cap + 3 * d8.Cells * (kobo.Self[1] - fac[d8.FacId].Self[1]);
+                        Check("区块规划：第 9 格换成工房 = 上限按公式变（+3 × 格数 × 2），卡片和合计都更新", panel.CapOf(8).Text == want.ToString("N0") && panel.Plan.Totals()[1] == ish.CommercialMax + want - d8.Cap
+                            && panel.Plan.ChangedCount == 1, $"{panel.CapOf(8).Text} / 应为 {want:N0}");
+                        Press("总和最大"); await Idle();
+                        var tot = panel.Plan.Totals();
+                        bool keepKinds = ish.Districts.Where(x => x.Kind >= 0).All(x => panel.Plan.Picks[x.Slot].Kind == x.Kind);
+                        bool legal = ish.Districts.All(x => { var pk = panel.Plan.Picks[x.Slot]; var f = panel.Plan.Fac(pk.Fac); return f == null || f.Fits(pk.Kind) && (f.Resource < 0 || f.Resource == x.ResId) && f.Cond == 0; });
+                        Check("区块规划：自动「总和最大」比现状大、已开发的不改类型、设施都合规（类型、特产、无特殊条件）",
+                            tot.Sum() > ish.KokuMax + ish.CommercialMax + ish.BarrackMax && keepKinds && legal, $"{tot[0]:N0} / {tot[1]:N0} / {tot[2]:N0}");
+                        Press("恢复现状"); await Idle();
+                        Check("区块规划：恢复现状 = 没有改动的格、合计回到游戏的上限", panel.Plan.ChangedCount == 0 && panel.Plan.Totals().SequenceEqual(new[] { ish.KokuMax, ish.CommercialMax, ish.BarrackMax }));
+                        Press("现状"); await Idle();
+                        Check("区块规划：切回现状 = 没有下拉框", !panel.PlanMode && ish.Districts.All(x => panel.ComboOf(x.Slot) == null));
                         w.GoBack(); await Idle();
                     }
                 }

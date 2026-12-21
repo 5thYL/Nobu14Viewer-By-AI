@@ -83,6 +83,15 @@ namespace Nobu14Viewer.Data
         public List<int> Links = new List<int>();
         /// <summary>边界多边形（游戏地图坐标：x 向东、y 向南，同一城的各格在同一坐标系里）。</summary>
         public List<(int x, int y)> Poly = new List<(int, int)>();
+        /// <summary>已建设施、特产在「城郭」表（GameTables.Facilities）里的序号；没有 = -1。</summary>
+        public int FacId = -1, ResId = -1;
+        /// <summary>格数（区块的大小）。上限 = 3 × 格数 × (适性 + 1)。</summary>
+        public int Cells;
+        /// <summary>
+        /// 石高 / 商业 / 兵舍三种适性：Apt = 区块本身的基础值，Inc = 设施加成（本格设施的「本区画」加成 + 相连各格设施的「邻接区画」加成）。
+        /// 游戏只给已开发的格存 Inc（未开发的格存 0，开发后才算）。
+        /// </summary>
+        public int[] Apt = new int[3], Inc = new int[3];
 
         public string KindText => KindName(Kind);
         public static string KindName(int k) => k == Koku ? "石高" : k == Commerce ? "商业" : k == Barrack ? "兵舍" : "未开发";

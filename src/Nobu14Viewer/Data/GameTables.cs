@@ -17,6 +17,8 @@ namespace Nobu14Viewer.Data
         public readonly List<RawTactic> Tactics = new List<RawTactic>();
         /// <summary>专长条件表：下标 = 成长类型里的条件码。</summary>
         public readonly List<RawCondition> Conditions = new List<RawCondition>();
+        /// <summary>「城郭」表：下标 = 序号（区块的 FacId / ResId 指这里）。0–8 城、9–50 区块设施、51–64 其它、65 整備中、66–74 特产。</summary>
+        public readonly List<RawFacility> Facilities = new List<RawFacility>();
 
         public static readonly GameTables Empty = new GameTables();
         public bool IsEmpty => Skills.Count == 0 && Growths.Count == 0 && Tactics.Count == 0 && Conditions.Count == 0;
@@ -52,6 +54,14 @@ namespace Nobu14Viewer.Data
                 j["id"] = L(t.Id); j["name"] = t.Name; j["desc"] = t.Desc;
                 j["system"] = L(t.System); j["param"] = L(t.Param); j["kind"] = L(t.Kind);
                 j["slots"] = t.Slots.Select(s => (object)new List<object> { L(s.Type), L(s.Duration), L(s.Target), L(s.Value) }).ToList();
+                return (object)j;
+            }).ToList();
+            root["facilities"] = Facilities.Select(f =>
+            {
+                var j = new JObj();
+                j["id"] = L(f.Id); j["name"] = f.Name; j["pre"] = L(f.Pre); j["resource"] = L(f.Resource);
+                j["mask"] = L(f.Mask); j["tier"] = L(f.Tier); j["cost"] = L(f.Cost); j["creat"] = L(f.Creat); j["cond"] = L(f.Cond);
+                j["self"] = f.Self.Select(v => (object)(long)v).ToList(); j["adj"] = f.Adj.Select(v => (object)(long)v).ToList();
                 return (object)j;
             }).ToList();
             return root;
@@ -94,6 +104,14 @@ namespace Nobu14Viewer.Data
                         x.Slots.Add(new TacticSlot { Type = I(p[0]), Duration = I(p[1]), Target = I(p[2]), Value = I(p[3]) });
                 t.Tactics.Add(x);
             }
+            int[] Three(List<object> a) => Enumerable.Range(0, 3).Select(k => a != null && k < a.Count ? I(a[k]) : 0).ToArray();
+            foreach (JObj f in root.Arr("facilities") ?? new List<object>())
+                t.Facilities.Add(new RawFacility
+                {
+                    Id = f.Int("id"), Name = f.Str("name"), Pre = f.Int("pre", -1), Resource = f.Int("resource", -1),
+                    Mask = f.Int("mask"), Tier = f.Int("tier"), Cost = f.Int("cost"), Creat = f.Int("creat"), Cond = f.Int("cond"),
+                    Self = Three(f.Arr("self")), Adj = Three(f.Arr("adj")),
+                });
             return t;
         }
     }
@@ -108,6 +126,23 @@ namespace Nobu14Viewer.Data
         public int Id, Cat, Grade, Amount, Rate, Tier;
         public int[] Vals = new int[0];
         public string Name = "", Desc = "";
+    }
+
+    /// <summary>
+    /// 「城郭」表一条（区块设施 / 特产等）。2026-12-21 用全部 961 个已开发区块验证：
+    /// 区块上限 = 3 × 格数 × (基础适性 + 本格设施 Self + 相连各格设施 Adj 之和 + 1)，加成只算已建成的设施。
+    /// Mask：能建在哪类区块（bit1 石高、bit2 商业、bit3 兵舍）；Pre：由哪个设施升级来（-1 = 直接建）；
+    /// Resource：要求这一格有的特产（-1 = 不要）；Tier 档次 1–3；Cost 费用；Creat 创造性增减；
+    /// Cond 特殊条件位（铁砲锻造 2、教会 / 大圣堂 4，含义推测是铁炮传来 / 基督教传入，修改器也没标）。
+    /// </summary>
+    public sealed class RawFacility
+    {
+        public int Id, Pre = -1, Resource = -1, Mask, Tier, Cost, Creat, Cond;
+        public int[] Self = new int[3], Adj = new int[3];
+        public string Name = "";
+        /// <summary>能建在区块里的设施（有类型、要花钱；特产、城、港之类不算）。</summary>
+        public bool IsDistrictFacility => (Mask & 0xE) != 0 && Cost > 0;
+        public bool Fits(int kind) => kind >= 0 && kind < 3 && (Mask >> (kind + 1) & 1) != 0;
     }
 
     /// <summary>成长类型：能学的专长 → 条件码（StaticData.NeedOf 解释）。</summary>

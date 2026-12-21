@@ -132,6 +132,19 @@ namespace Nobu14Viewer
                     var dc = st.Castles.FirstOrDefault(x => x.Name == nm);
                     if (dc != null) { w.ShowCastle(dc); await Snap(shot); }
                 }
+                // 区块规划：石山御坊切到规划、自动「总和最大」，截完切回现状（规划模式是全局记住的）
+                var ishi = st.Castles.FirstOrDefault(x => x.Name == "石山御坊");
+                if (ishi != null)
+                {
+                    w.ShowCastle(ishi);
+                    if (((CastleDetailPage)w.Page("castle")).DistrictView.Content is DistrictPanel dp)
+                    {
+                        void Press(string n) => dp.Buttons[n].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                        Press("规划"); Press("总和最大");
+                        await Snap("08d_castle_plan");
+                        Press("恢复现状"); Press("现状");
+                    }
+                }
                 var busy = st.Squads.OrderByDescending(q => q.TargetPending().Count * 10 + q.Current.Count + (st.SquadCastle(q) != null ? 5 : 0)).First();
                 // 迁移后的配队全在候补：截图时只在内存里挑人放进当前 / 目标（截图模式不写存档）
                 if (busy.Current.Count == 0 && busy.Bench.Count >= 3)

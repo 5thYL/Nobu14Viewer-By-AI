@@ -92,11 +92,14 @@ namespace Nobu14Viewer.Data
                     foreach (var it in fd)
                         if (it is List<object> t && t.Count >= 3)
                             x.FacilityDetail.Add((Convert.ToString(t[0]), (int)Json.ToLong(t[1]), (int)Json.ToLong(t[2])));
+                int[] Three(List<object> a) => Enumerable.Range(0, 3).Select(k => a != null && k < a.Count ? (int)Json.ToLong(a[k]) : 0).ToArray();
                 foreach (JObj q in c.Arr("districts") ?? new List<object>())
                     x.Districts.Add(new District
                     {
                         Slot = q.Int("slot"), Kind = q.Int("kind"), Cap = q.Int("cap"),
                         Facility = q.Str("facility"), Building = q.Str("building"), Resource = q.Str("resource"),
+                        FacId = q.Int("fac_id", -1), ResId = q.Int("res_id", -1), Cells = q.Int("cells"),
+                        Apt = Three(q.Arr("apt")), Inc = Three(q.Arr("inc")),
                         Links = (q.Arr("links") ?? new List<object>()).Select(v => (int)Json.ToLong(v)).ToList(),
                         Poly = q.Str("poly").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)
                             .Select(p => p.Split(',')).Where(p => p.Length == 2).Select(p => (int.Parse(p[0]), int.Parse(p[1]))).ToList(),
@@ -164,6 +167,8 @@ namespace Nobu14Viewer.Data
                     var q = new JObj();
                     q["slot"] = L(x.Slot); q["kind"] = L(x.Kind); q["cap"] = L(x.Cap);
                     q["facility"] = x.Facility; q["building"] = x.Building; q["resource"] = x.Resource;
+                    q["fac_id"] = L(x.FacId); q["res_id"] = L(x.ResId); q["cells"] = L(x.Cells);
+                    q["apt"] = x.Apt.Select(v => (object)L(v)).ToList(); q["inc"] = x.Inc.Select(v => (object)L(v)).ToList();
                     q["links"] = x.Links.Select(v => (object)L(v)).ToList();
                     q["poly"] = string.Join(" ", x.Poly.Select(p => p.x + "," + p.y));   // 一行字符串，免得快照每个坐标占一行
                     return (object)q;
