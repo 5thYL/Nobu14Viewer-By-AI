@@ -235,10 +235,6 @@ namespace Nobu14Viewer.Data
         static readonly Dictionary<string, string> SysName = new Dictionary<string, string>
         { ["合戦"] = "合战", ["内政"] = "内政", ["役職"] = "役职", ["統率"] = "统率", ["武勇"] = "武勇", ["知略"] = "智略", ["政治"] = "政治", ["官位"] = "官位" };
 
-        static bool Truthy(object v) =>
-            v != null && !(v is string s && s.Length == 0) && !(v is long l && l == 0) && !(v is bool b && !b)
-            && !(v is double d && d == 0) && !(v is List<object> a && a.Count == 0);
-
         static string PyStr(object v)
         {
             switch (v)
@@ -249,7 +245,13 @@ namespace Nobu14Viewer.Data
             }
         }
 
-        /// <summary>专长属性拆开：系统 / 等级 / 发动率 / 效果（没有逐项效果时给「强度 …」）。分类、强度读自游戏，其余来自 atwiki。</summary>
+        /// <summary>专长属性拆开：系统 / 等级 / 发动率 / 效果（没有逐项效果时给「强度 …」）。分類、分級、强度、发动率读自游戏，系統名和逐项效果来自 atwiki。</summary>
+        /// <summary>发动率字节 → 文字：0xFF = 常时（显示 100%，和合战里一直生效一致）；0 = 没有发动率（内政类）。</summary>
+        /// <summary>分級字节 0..5 → E D C B A S（游戏专长说明里的「分級」）。</summary>
+        const string Grades = "EDCBAS";
+
+        public static string RateText(int rate) => rate == 0xFF ? "100%" : rate > 0 ? rate + "%" : "";
+
         static (string sys, string rank, string rate, string effect) SkillParts(RawSkill s)
         {
             Wiki.TryGetValue(s.Id, out var r);
@@ -257,8 +259,8 @@ namespace Nobu14Viewer.Data
             if (sys.Length == 0) SkillCat.TryGetValue(s.Cat, out sys);
             sys = sys ?? "";
             if (SysName.TryGetValue(sys, out var mapped)) sys = mapped;
-            string rank = r != null && Truthy(r["rank"]) ? PyStr(r["rank"]) : "";
-            string rate = r != null && Truthy(r["rate"]) ? PyStr(r["rate"]) + "%" : "";
+            string rank = s.Grade >= 0 && s.Grade < Grades.Length ? Grades[s.Grade].ToString() : "";
+            string rate = RateText(s.Rate);
             string effect = "";
             var eff = r?.Arr("effect");
             if (eff != null && eff.Count > 0)

@@ -49,6 +49,9 @@ namespace Nobu14Viewer
                         st.Tables.Skills.Count >= 200 && st.Tables.Growths.Count >= 100 && st.Tables.Tactics.Count >= 100
                         && st.Tables.Growths.All(g => g.Name.Length > 0 && g.Conds.Count > 0) && st.Tables.Tactics.All(t => t.Name.Length > 0),
                         $"专长 {st.Tables.Skills.Count}　成长类型 {st.Tables.Growths.Count}　战法 {st.Tables.Tactics.Count}");
+                    int rated = st.Tables.Skills.Count(k => k.Rate > 0 && k.Rate <= 100);
+                    Check("专长：读到发动率和分級（有发动率的 ≥ 40 条，衝鋒 20%，鬼 = A）", rated >= 40 && st.Tables.Skills.Count > 84
+                        && st.Tables.Skills[3].Rate == 20 && st.Tables.Skills[49].Grade == 4 && st.Tables.Skills.All(k => k.Grade <= 5), rated + " 条");
                     Check("城池：≥ 200 座，且都有名字", st.Castles.Count >= 200 && st.Castles.All(c => c.Name.Length > 0), st.Castles.Count + " 座");
                     Check("势力：识别出玩家势力", st.PlayerCid != null, st.PlayerCid?.ToString() ?? "");
                     var mine = st.CorpsMembers().Where(o => o.DebutText == "是").ToList();

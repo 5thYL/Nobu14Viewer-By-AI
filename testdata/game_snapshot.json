@@ -1,7 +1,7 @@
 {
  "_meta": {
   "schema": "nobu14pk-viewer-snapshot-v1",
-  "generated_at": "2026-12-21T01:35:14-08:00",
+  "generated_at": "2026-12-21T01:53:34-08:00",
   "source": "PID 10088",
   "officers": 2362,
   "castles": 267
@@ -79952,2223 +79952,2223 @@
     "name": "疾行",
     "desc": "部隊移動速度略微上升。",
     "cat": 0,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 1,
     "name": "電光石火",
     "desc": "部隊移動速度上升。",
     "cat": 0,
-    "catidx": 2,
+    "grade": 2,
     "amount": 40,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 2,
     "name": "神速",
     "desc": "部隊移動速度大幅上升。",
     "cat": 0,
-    "catidx": 3,
+    "grade": 3,
     "amount": 50,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 3,
     "name": "衝鋒",
     "desc": "部隊攻擊力偶爾會因敵我統率差距而上升。",
     "cat": 0,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 4,
     "name": "槍衾",
     "desc": "部隊守備力偶爾會因敵我統率差距而上升。",
     "cat": 0,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 5,
     "name": "名將",
     "desc": "更改形態時間會偶爾增加，相對的則是守備力大幅上升。",
     "cat": 0,
-    "catidx": 4,
+    "grade": 4,
     "amount": 40,
-    "level": 0
+    "rate": 5
    },
    {
     "id": 6,
     "name": "氣勢",
     "desc": "部隊兵數不滿４成時，攻擊力略微上升。",
     "cat": 1,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 7,
     "name": "捨身",
     "desc": "部隊兵數不滿４成時，攻擊力上升。",
     "cat": 1,
-    "catidx": 2,
+    "grade": 2,
     "amount": 30,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 8,
     "name": "背水",
     "desc": "部隊兵數不滿４成時，攻擊力大幅上升。",
     "cat": 1,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 9,
     "name": "猛攻",
     "desc": "部隊攻擊力偶爾會因敵我武勇差距而上升。",
     "cat": 1,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 10,
     "name": "鐵壁",
     "desc": "部隊守備力偶爾會因敵我武勇差距而上升。",
     "cat": 1,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 11,
     "name": "猛將",
     "desc": "部隊移動速度會偶爾降低，相對的則是攻擊力大幅上升。",
     "cat": 1,
-    "catidx": 4,
+    "grade": 4,
     "amount": 40,
-    "level": 0
+    "rate": 5
    },
    {
     "id": 12,
     "name": "策士",
     "desc": "更改形態時間略微減少。",
     "cat": 2,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 13,
     "name": "兵家",
     "desc": "部隊夾擊效果上升。",
     "cat": 2,
-    "catidx": 2,
+    "grade": 2,
     "amount": 30,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 14,
     "name": "軍略家",
     "desc": "更改形態時間減少。",
     "cat": 2,
-    "catidx": 3,
+    "grade": 3,
     "amount": 30,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 15,
     "name": "鬼謀",
     "desc": "部隊攻擊力偶爾會因敵我智略差距而上升。",
     "cat": 2,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 16,
     "name": "神算",
     "desc": "部隊守備力偶爾會因敵我智略差距而上升。",
     "cat": 2,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 17,
     "name": "智將",
     "desc": "部隊守備力會偶爾降低，相對的則是夾擊效果上升。",
     "cat": 2,
-    "catidx": 4,
+    "grade": 4,
     "amount": 10,
-    "level": 0
+    "rate": 5
    },
    {
     "id": 18,
     "name": "幹練",
     "desc": "普請的需要勞力有時會略微減少。",
     "cat": 3,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 1
+    "rate": 0
    },
    {
     "id": 19,
     "name": "能吏",
     "desc": "普請的需要勞力有時會減少。",
     "cat": 3,
-    "catidx": 2,
+    "grade": 2,
     "amount": 30,
-    "level": 1
+    "rate": 0
    },
    {
     "id": 20,
     "name": "宰相",
     "desc": "普請的需要勞力有時會大幅減少。",
     "cat": 3,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 1
+    "rate": 0
    },
    {
     "id": 21,
     "name": "沾潤",
     "desc": "在原本可獲得的經驗值之外，偶爾會獲得其他能力的經驗值。",
     "cat": 3,
-    "catidx": 4,
+    "grade": 4,
     "amount": 60,
-    "level": 2
+    "rate": 0
    },
    {
     "id": 22,
     "name": "民心掌握",
     "desc": "任城主時，據點的最大民忠和民忠恢復量會增加。",
     "cat": 3,
-    "catidx": 2,
+    "grade": 2,
     "amount": 50,
-    "level": 2
+    "rate": 0
    },
    {
     "id": 23,
     "name": "土木名人",
     "desc": "執行營造，陣會上升２段，執行修繕，街道會上升２段。",
     "cat": 3,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 1
+    "rate": 0
    },
    {
     "id": 24,
     "name": "治水巧者",
     "desc": "任奉行時，執行開發時容易上升石高。",
     "cat": 4,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 1
+    "rate": 0
    },
    {
     "id": 25,
     "name": "牟利專家",
     "desc": "任奉行時，執行開發時容易上升商業。",
     "cat": 4,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 1
+    "rate": 0
    },
    {
     "id": 26,
     "name": "築城名手",
     "desc": "築好城時，會成為高耐久的據點。",
     "cat": 4,
-    "catidx": 4,
+    "grade": 4,
     "amount": 30,
-    "level": 1
+    "rate": 0
    },
    {
     "id": 27,
     "name": "外交術",
     "desc": "執行工作時容易上升信用。",
     "cat": 4,
-    "catidx": 2,
+    "grade": 2,
     "amount": 20,
-    "level": 2
+    "rate": 0
    },
    {
     "id": 28,
     "name": "數寄者",
     "desc": "偶爾能獲得家寶。",
     "cat": 4,
-    "catidx": 4,
+    "grade": 4,
     "amount": 40,
-    "level": 2
+    "rate": 0
    },
    {
     "id": 29,
     "name": "八面玲瓏",
     "desc": "任大名或城主時，家臣的忠誠會上升。",
     "cat": 4,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 2
+    "rate": 0
    },
    {
     "id": 30,
     "name": "創造",
     "desc": "不受限於創造性而可實施所有政策。",
     "cat": 4,
-    "catidx": 5,
+    "grade": 5,
     "amount": 70,
-    "level": 2
+    "rate": 0
    },
    {
     "id": 31,
     "name": "馬術",
     "desc": "部隊配有軍馬時，攻擊力偶爾上升。",
     "cat": 5,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 32,
     "name": "赤備",
     "desc": "部隊配有軍馬時，攻擊力偶爾大幅上升。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 33,
     "name": "槍術",
     "desc": "部隊未配有軍馬及鐵砲時，攻擊力偶爾上升。",
     "cat": 5,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 34,
     "name": "槍彈正",
     "desc": "部隊未配有軍馬及鐵砲時，攻擊力偶爾大幅上升。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 35,
     "name": "長射程",
     "desc": "部隊配有鐵砲時，攻擊力偶爾上升。",
     "cat": 5,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 36,
     "name": "神彈",
     "desc": "部隊配有鐵砲時，攻擊力偶爾大幅上升。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 37,
     "name": "不屈",
     "desc": "部隊兵數不滿３成時，在特定時間內偶爾守備力上升，更改形態時間減少。",
     "cat": 5,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 10
    },
    {
     "id": 38,
     "name": "堅守",
     "desc": "部隊所滯留的要衝，營造效果上升。",
     "cat": 5,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 39,
     "name": "識破",
     "desc": "部隊在行軍形態時，移動速度上升，更改形態時間減少，守備力降低。",
     "cat": 5,
-    "catidx": 1,
+    "grade": 1,
     "amount": 10,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 40,
     "name": "堅陣",
     "desc": "兵數比敵方部隊多時，部隊的守備力上升。",
     "cat": 5,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 41,
     "name": "波狀攻擊",
     "desc": "我方部隊為３人編制時，攻擊力和夾擊效果上升。",
     "cat": 5,
-    "catidx": 2,
+    "grade": 2,
     "amount": 30,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 42,
     "name": "公主武者",
     "desc": "敵方部隊武將是男性時，交戰偶爾不受損傷。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 5
    },
    {
     "id": 43,
     "name": "俘虜",
     "desc": "容易俘虜敵方武將。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 50,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 44,
     "name": "幸運",
     "desc": "不容易被俘虜。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 50,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 45,
     "name": "背運",
     "desc": "容易被俘虜。",
     "cat": 5,
-    "catidx": 0,
+    "grade": 0,
     "amount": 0,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 46,
     "name": "毅力",
     "desc": "戰鬥開始的特定時間內，部隊的攻擊力和守備力會漸漸上升。",
     "cat": 5,
-    "catidx": 2,
+    "grade": 2,
     "amount": 40,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 47,
     "name": "急躁",
     "desc": "戰鬥開始的特定時間內，部隊的攻擊力和守備力會漸漸降低。",
     "cat": 5,
-    "catidx": 0,
+    "grade": 0,
     "amount": 0,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 48,
     "name": "夜叉",
     "desc": "部隊攻擊力和守備力會偶爾上升。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 30
    },
    {
     "id": 49,
     "name": "鬼",
     "desc": "部隊攻擊力和守備力會偶爾大幅上升。",
     "cat": 5,
-    "catidx": 4,
+    "grade": 4,
     "amount": 50,
-    "level": 0
+    "rate": 30
    },
    {
     "id": 50,
     "name": "快奔",
     "desc": "部隊移動速度不受修繕和大雪影響。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 51,
     "name": "韋馱天",
     "desc": "部隊移動速度上升，且不受修繕和大雪影響。",
     "cat": 5,
-    "catidx": 4,
+    "grade": 4,
     "amount": 50,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 52,
     "name": "攻城拙劣",
     "desc": "包圍敵方據點時，士氣計量表減少速度降低。",
     "cat": 5,
-    "catidx": 0,
+    "grade": 0,
     "amount": 0,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 53,
     "name": "攻城",
     "desc": "包圍敵方據點時，士氣計量表減少速度上升。",
     "cat": 5,
-    "catidx": 2,
+    "grade": 2,
     "amount": 30,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 54,
     "name": "攻城專家",
     "desc": "包圍敵方據點時，士氣計量表的減少速度大幅上升，猛攻敵方據點時的攻擊力上升。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 55,
     "name": "進攻彈正",
     "desc": "包圍敵方據點時，士氣計量表的減少速度超大幅上升，猛攻敵方據點時的攻擊力上升。",
     "cat": 5,
-    "catidx": 4,
+    "grade": 4,
     "amount": 50,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 56,
     "name": "謀神",
     "desc": "偶爾會讓敵方部隊混亂。",
     "cat": 5,
-    "catidx": 5,
+    "grade": 5,
     "amount": 70,
-    "level": 0
+    "rate": 10
    },
    {
     "id": 57,
     "name": "守城",
     "desc": "守城時，我方據點的士氣計量表減少速度降低，不會投降。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 58,
     "name": "守城專家",
     "desc": "守城時，我方據點的士氣計量表減少速度降低，攻擊力上升，不會投降。",
     "cat": 5,
-    "catidx": 4,
+    "grade": 4,
     "amount": 50,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 59,
     "name": "先驅",
     "desc": "戰鬥時，第一擊的攻擊力略微上升。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 60,
     "name": "地黃八幡",
     "desc": "戰鬥時，第一擊的攻擊力上升。",
     "cat": 5,
-    "catidx": 4,
+    "grade": 4,
     "amount": 50,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 61,
     "name": "殿軍",
     "desc": "撤退時，部隊的移動速度上升。",
     "cat": 5,
-    "catidx": 2,
+    "grade": 2,
     "amount": 30,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 62,
     "name": "逃走彈正",
     "desc": "撤退時，部隊的移動速度、攻擊力、守備力、更改形態時間減少上升。",
     "cat": 5,
-    "catidx": 4,
+    "grade": 4,
     "amount": 40,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 63,
     "name": "捨奸",
     "desc": "撤退時，部隊的移動速度、攻擊力、守備力上升。",
     "cat": 5,
-    "catidx": 4,
+    "grade": 4,
     "amount": 40,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 64,
     "name": "殿軍佐久間",
     "desc": "撤退時，部隊的移動速度、守備力上升。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 30,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 65,
     "name": "副將",
     "desc": "任副將出征時，部隊攻擊力上升。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 66,
     "name": "百萬一心",
     "desc": "部隊內有同血緣族人時，攻擊力上升，更改形態時間減少。",
     "cat": 5,
-    "catidx": 4,
+    "grade": 4,
     "amount": 40,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 67,
     "name": "信仰心",
     "desc": "兵數比敵方部隊少時，部隊的攻擊力降低，守備力上升。",
     "cat": 5,
-    "catidx": 2,
+    "grade": 2,
     "amount": 20,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 68,
     "name": "奮起",
     "desc": "部隊兵數不滿６成時，攻擊力上升。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 30,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 69,
     "name": "七難八苦",
     "desc": "部隊兵數不滿６成時，攻擊力上升，守備力降低。",
     "cat": 5,
-    "catidx": 4,
+    "grade": 4,
     "amount": 30,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 70,
     "name": "奮不顧身",
     "desc": "部隊兵數不滿６成時，攻擊力大幅上升，守備力降低。",
     "cat": 5,
-    "catidx": 4,
+    "grade": 4,
     "amount": 30,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 71,
     "name": "野戰名人",
     "desc": "部隊所在地形是平地、山地，攻擊力和守備力上升。",
     "cat": 5,
-    "catidx": 4,
+    "grade": 4,
     "amount": 60,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 72,
     "name": "海戰名人",
     "desc": "部隊所在地形是海時，攻擊力和守備力上升。",
     "cat": 5,
-    "catidx": 4,
+    "grade": 4,
     "amount": 60,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 73,
     "name": "風林火山",
     "desc": "部隊守備力大幅上升，各種能力上升。",
     "cat": 5,
-    "catidx": 5,
+    "grade": 5,
     "amount": 70,
-    "level": 0
+    "rate": 10
    },
    {
     "id": 74,
     "name": "大筒",
     "desc": "部隊所在地形是平地、山地，攻擊力會偶爾大幅上升。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 75,
     "name": "鐵甲船",
     "desc": "部隊所在地形是海時，攻擊力偶爾大幅上升。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 76,
     "name": "封殺",
     "desc": "智略比敵方部隊高時，偶爾會讓敵方部隊的攻擊力大幅降低。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 77,
     "name": "忍者",
     "desc": "偶爾會讓敵方部隊的更改形態時間增加。",
     "cat": 5,
-    "catidx": 2,
+    "grade": 2,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 78,
     "name": "名人",
     "desc": "複數能力略微上升。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 79,
     "name": "跋涉長途",
     "desc": "口糧的消耗量略微減少。",
     "cat": 5,
-    "catidx": 2,
+    "grade": 2,
     "amount": 30,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 80,
     "name": "善用輜重",
     "desc": "口糧的消耗量減少。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 30,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 81,
     "name": "傾奇者",
     "desc": "偶爾無法下令，但此時攻擊力和守備力大幅上升。",
     "cat": 5,
-    "catidx": 4,
+    "grade": 4,
     "amount": 40,
-    "level": 0
+    "rate": 10
    },
    {
     "id": 82,
     "name": "慧眼",
     "desc": "戰鬥開始時，特定時間內敵方部隊無法行動。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 50,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 83,
     "name": "真武士",
     "desc": "部隊兵數不滿６成時，守備力大幅上升。",
     "cat": 5,
-    "catidx": 4,
+    "grade": 4,
     "amount": 40,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 84,
     "name": "軍神",
     "desc": "特定時間內攻擊力上升，並重創敵方部隊。",
     "cat": 5,
-    "catidx": 5,
+    "grade": 5,
     "amount": 70,
-    "level": 0
+    "rate": 10
    },
    {
     "id": 85,
     "name": "劍豪",
     "desc": "戰鬥時的第１擊攻擊力大幅上升。",
     "cat": 5,
-    "catidx": 4,
+    "grade": 4,
     "amount": 60,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 86,
     "name": "獨眼龍",
     "desc": "戰鬥開始起的特定時間內，更改形態時間會漸漸減少，攻擊力和移動速度漸漸上升。",
     "cat": 5,
-    "catidx": 5,
+    "grade": 5,
     "amount": 60,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 87,
     "name": "才貌雙全",
     "desc": "偶爾部隊攻擊力和守備力上升，更改形態時間減少。",
     "cat": 5,
-    "catidx": 5,
+    "grade": 5,
     "amount": 60,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 88,
     "name": "西國無雙",
     "desc": "偶爾部隊攻擊力和守備力上升，更改形態時間減少。",
     "cat": 5,
-    "catidx": 5,
+    "grade": 5,
     "amount": 60,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 89,
     "name": "信長之野望",
     "desc": "其野心無可計量。",
     "cat": 5,
-    "catidx": 5,
+    "grade": 5,
     "amount": 60,
-    "level": 0
+    "rate": 5
    },
    {
     "id": 90,
     "name": "守護",
     "desc": "【正六位上】包圍敵方據點時士氣計量表的減少速度會上升。",
     "cat": 6,
-    "catidx": 0,
+    "grade": 0,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 91,
     "name": "探題",
     "desc": "【正五位上】包圍敵方據點時士氣計量表的減少速度會大幅上升。",
     "cat": 6,
-    "catidx": 1,
+    "grade": 1,
     "amount": 40,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 92,
     "name": "關東管領",
     "desc": "【從三位】敵方部隊的移動速度偶爾會降低，敵方據點的士氣計量表的減少速度會上升。",
     "cat": 6,
-    "catidx": 3,
+    "grade": 3,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 93,
     "name": "管領",
     "desc": "【從二位】敵方部隊的移動速度偶爾會降低，敵方據點的士氣計量表的減少速會上升。",
     "cat": 6,
-    "catidx": 4,
+    "grade": 4,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 94,
     "name": "征夷大將軍",
     "desc": "【正一位】敵方部隊無法行動，使其攻擊力與守備力降低。",
     "cat": 6,
-    "catidx": 5,
+    "grade": 5,
     "amount": 60,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 95,
     "name": "右大臣",
     "desc": "【正二位】禮物的效果期間巨幅增加，在工作上的信用變為容易增加。",
     "cat": 7,
-    "catidx": 4,
+    "grade": 4,
     "amount": 20,
-    "level": 2
+    "rate": 0
    },
    {
     "id": 96,
     "name": "左大臣",
     "desc": "【從一位】禮物的效果期間巨幅增加，在工作上的信用變為容易增加。",
     "cat": 7,
-    "catidx": 5,
+    "grade": 5,
     "amount": 20,
-    "level": 2
+    "rate": 0
    },
    {
     "id": 97,
     "name": "關白",
     "desc": "【正一位】禮物的效果期間巨幅增加，在工作上的信用變為容易增加。",
     "cat": 7,
-    "catidx": 5,
+    "grade": 5,
     "amount": 20,
-    "level": 2
+    "rate": 0
    },
    {
     "id": 98,
     "name": "補給補正",
     "desc": "",
     "cat": 9,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 99,
     "name": "補給補正",
     "desc": "",
     "cat": 9,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 100,
     "name": "虎",
     "desc": "部隊的攻擊力與守備力偶爾會大幅上升。",
     "cat": 5,
-    "catidx": 4,
+    "grade": 4,
     "amount": 50,
-    "level": 0
+    "rate": 30
    },
    {
     "id": 101,
     "name": "改修創造補正",
     "desc": "",
     "cat": 9,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 102,
     "name": "改修中道補正",
     "desc": "",
     "cat": 9,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 103,
     "name": "改修保守補正",
     "desc": "",
     "cat": 9,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 104,
     "name": "無法行動",
     "desc": "",
     "cat": 9,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 105,
     "name": "上忍",
     "desc": "包圍敵方據點時使射擊台的反擊效果無效化。",
     "cat": 5,
-    "catidx": 4,
+    "grade": 4,
     "amount": 40,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 106,
     "name": "君臣分祿",
     "desc": "以大將出征時，副降的能力會上升。",
     "cat": 5,
-    "catidx": 4,
+    "grade": 4,
     "amount": 40,
-    "level": 1
+    "rate": 0
    },
    {
     "id": 107,
     "name": "內助之功",
     "desc": "以副將出征時，部隊的守備力會上升。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 108,
     "name": "傾城",
     "desc": "敵方部隊的武將為男性時，在交戰時敵方的攻擊力偶爾會下降。",
     "cat": 5,
-    "catidx": 3,
+    "grade": 3,
     "amount": 40,
-    "level": 0
+    "rate": 30
    },
    {
     "id": 109,
     "name": "下剋上",
     "desc": "敵軍勢力較大時，部隊的攻擊力與守備力會大幅上升。",
     "cat": 5,
-    "catidx": 4,
+    "grade": 4,
     "amount": 60,
-    "level": 0
+    "rate": 255
    },
    {
     "id": 110,
     "name": "祿壽應穩",
     "desc": "作為所在據點的城主時，最大民忠與民忠、兵回復量會增加及人口變得容易增加。",
     "cat": 4,
-    "catidx": 4,
+    "grade": 4,
     "amount": 50,
-    "level": 2
+    "rate": 0
    },
    {
     "id": 111,
     "name": "密使",
     "desc": "使密談變得容易增加叛心。",
     "cat": 4,
-    "catidx": 2,
+    "grade": 2,
     "amount": 20,
-    "level": 2
+    "rate": 0
    },
    {
     "id": 112,
     "name": "御供眾",
     "desc": "【從五位下】包圍敵方據點時士氣計量表的減少速度會上升。",
     "cat": 6,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 113,
     "name": "御供眾",
     "desc": "【從五位下】包圍敵方據點時士氣計量表的減少速度會上升。",
     "cat": 6,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 114,
     "name": "御供眾",
     "desc": "【從五位下】包圍敵方據點時士氣計量表的減少速度會上升。",
     "cat": 6,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 115,
     "name": "外樣眾",
     "desc": "【從五位下】包圍敵方據點時士氣計量表的減少速度會上升。",
     "cat": 6,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 116,
     "name": "外樣眾",
     "desc": "【從五位下】包圍敵方據點時士氣計量表的減少速度會上升。",
     "cat": 6,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 117,
     "name": "外樣眾",
     "desc": "【從五位下】包圍敵方據點時士氣計量表的減少速度會上升。",
     "cat": 6,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 118,
     "name": "國持眾",
     "desc": "【從五位下】包圍敵方據點時士氣計量表的減少速度會上升。",
     "cat": 6,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 119,
     "name": "國持眾",
     "desc": "【從五位下】包圍敵方據點時士氣計量表的減少速度會上升。",
     "cat": 6,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 120,
     "name": "國持眾",
     "desc": "【從五位下】包圍敵方據點時士氣計量表的減少速度會上升。",
     "cat": 6,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 121,
     "name": "御相伴眾",
     "desc": "【從五位上】包圍敵方據點時士氣計量表的減少速度會上升。",
     "cat": 6,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 122,
     "name": "御相伴眾",
     "desc": "【從五位上】包圍敵方據點時士氣計量表的減少速度會上升。",
     "cat": 6,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 123,
     "name": "御相伴眾",
     "desc": "【從五位上】包圍敵方據點時士氣計量表的減少速度會上升。",
     "cat": 6,
-    "catidx": 1,
+    "grade": 1,
     "amount": 30,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 124,
     "name": "評定眾",
     "desc": "【從四位上】包圍敵方據點時士氣計量表的減少速度會大幅上升。",
     "cat": 6,
-    "catidx": 2,
+    "grade": 2,
     "amount": 40,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 125,
     "name": "評定眾",
     "desc": "【從四位上】包圍敵方據點時士氣計量表的減少速度會大幅上升。",
     "cat": 6,
-    "catidx": 2,
+    "grade": 2,
     "amount": 40,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 126,
     "name": "引付頭人",
     "desc": "【正四位下】包圍敵方據點時士氣計量表的減少速度會大幅上升。",
     "cat": 6,
-    "catidx": 2,
+    "grade": 2,
     "amount": 40,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 127,
     "name": "問注所執事",
     "desc": "【正四位下】包圍敵方據點時士氣計量表的減少速度會大幅上升。",
     "cat": 6,
-    "catidx": 2,
+    "grade": 2,
     "amount": 40,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 128,
     "name": "政所執事",
     "desc": "【正四位上】包圍敵方據點時士氣計量表的減少速度會大幅上升。",
     "cat": 6,
-    "catidx": 2,
+    "grade": 2,
     "amount": 40,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 129,
     "name": "侍所所司",
     "desc": "【正四位上】包圍敵方據點時士氣計量表的減少速度會大幅上升。",
     "cat": 6,
-    "catidx": 2,
+    "grade": 2,
     "amount": 40,
-    "level": 0
+    "rate": 20
    },
    {
     "id": 130,
     "name": "薩摩守",
     "desc": "【正六位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 0,
+    "grade": 0,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 131,
     "name": "大隅守",
     "desc": "【正六位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 0,
+    "grade": 0,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 132,
     "name": "日向守",
     "desc": "【正六位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 0,
+    "grade": 0,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 133,
     "name": "土佐守",
     "desc": "【正六位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 0,
+    "grade": 0,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 134,
     "name": "長門守",
     "desc": "【正六位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 0,
+    "grade": 0,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 135,
     "name": "石見守",
     "desc": "【正六位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 0,
+    "grade": 0,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 136,
     "name": "丹後守",
     "desc": "【正六位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 0,
+    "grade": 0,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 137,
     "name": "佐渡守",
     "desc": "【正六位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 0,
+    "grade": 0,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 138,
     "name": "能登守",
     "desc": "【正六位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 0,
+    "grade": 0,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 139,
     "name": "若狹守",
     "desc": "【正六位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 0,
+    "grade": 0,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 140,
     "name": "安房守",
     "desc": "【正六位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 0,
+    "grade": 0,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 141,
     "name": "上野介",
     "desc": "【正六位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 0,
+    "grade": 0,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 142,
     "name": "常陸介",
     "desc": "【正六位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 0,
+    "grade": 0,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 143,
     "name": "上總介",
     "desc": "【正六位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 0,
+    "grade": 0,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 144,
     "name": "右近將監",
     "desc": "【正六位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 0,
+    "grade": 0,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 145,
     "name": "左近將監",
     "desc": "【正六位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 0,
+    "grade": 0,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 146,
     "name": "豐後守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 147,
     "name": "豐前守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 148,
     "name": "肥前守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 149,
     "name": "筑後守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 150,
     "name": "筑前守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 151,
     "name": "伊予守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 152,
     "name": "讚岐守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 153,
     "name": "阿波守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 154,
     "name": "安藝守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 155,
     "name": "備後守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 156,
     "name": "備中守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 157,
     "name": "備前守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 158,
     "name": "美作守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 159,
     "name": "出雲守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 160,
     "name": "伯耆守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 161,
     "name": "但馬守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 162,
     "name": "丹波守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 163,
     "name": "越後守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 164,
     "name": "越中守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 165,
     "name": "加賀守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 166,
     "name": "出羽守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 167,
     "name": "信濃守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 168,
     "name": "美濃守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 169,
     "name": "相模守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 170,
     "name": "甲斐守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 171,
     "name": "駿河守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 172,
     "name": "遠江守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 173,
     "name": "三河守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 174,
     "name": "尾張守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 175,
     "name": "攝津守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 176,
     "name": "山城守",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 177,
     "name": "勘解由次官",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 178,
     "name": "掃部頭",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 179,
     "name": "大炊頭",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 180,
     "name": "修理亮",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 181,
     "name": "大膳亮",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 182,
     "name": "右京亮",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 183,
     "name": "左京亮",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 184,
     "name": "宮內少輔",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 185,
     "name": "刑部少輔",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 186,
     "name": "治部少輔",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 187,
     "name": "侍從",
     "desc": "【從五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 188,
     "name": "肥後守",
     "desc": "【從五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 189,
     "name": "播磨守",
     "desc": "【從五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 190,
     "name": "越前守",
     "desc": "【從五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 191,
     "name": "陸奧守",
     "desc": "【從五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 192,
     "name": "近江守",
     "desc": "【從五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 193,
     "name": "下總守",
     "desc": "【從五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 194,
     "name": "武藏守",
     "desc": "【從五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 195,
     "name": "伊勢守",
     "desc": "【從五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 196,
     "name": "河內守",
     "desc": "【從五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 197,
     "name": "大和守",
     "desc": "【從五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 198,
     "name": "右衛門佐",
     "desc": "【從五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 199,
     "name": "左衛門佐",
     "desc": "【從五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 200,
     "name": "右馬頭",
     "desc": "【從五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 201,
     "name": "左馬頭",
     "desc": "【從五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 202,
     "name": "主計頭",
     "desc": "【從五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 203,
     "name": "雅樂頭",
     "desc": "【從五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 204,
     "name": "右近衛少將",
     "desc": "【正五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 205,
     "name": "左近衛少將",
     "desc": "【正五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 206,
     "name": "彈正少弼",
     "desc": "【正五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 207,
     "name": "宮內大輔",
     "desc": "【正五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 208,
     "name": "大藏大輔",
     "desc": "【正五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 209,
     "name": "刑部大輔",
     "desc": "【正五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 210,
     "name": "兵部大輔",
     "desc": "【正五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 211,
     "name": "民部大輔",
     "desc": "【正五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 212,
     "name": "治部大輔",
     "desc": "【正五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 213,
     "name": "式部大輔",
     "desc": "【正五位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 214,
     "name": "大宰少貳",
     "desc": "【正五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 215,
     "name": "修理大夫",
     "desc": "【正五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 216,
     "name": "大膳大夫",
     "desc": "【正五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 217,
     "name": "中務大輔",
     "desc": "【正五位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 1,
+    "grade": 1,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 218,
     "name": "勘解由長官",
     "desc": "【從四位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 219,
     "name": "大宰大貳",
     "desc": "【從四位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 220,
     "name": "右兵衛督",
     "desc": "【從四位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 221,
     "name": "左兵衛督",
     "desc": "【從四位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 222,
     "name": "右衛門督",
     "desc": "【從四位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 223,
     "name": "左衛門督",
     "desc": "【從四位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 224,
     "name": "右近衛中將",
     "desc": "【從四位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 225,
     "name": "左近衛中將",
     "desc": "【從四位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 226,
     "name": "彈正大弼",
     "desc": "【從四位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 227,
     "name": "右京大夫",
     "desc": "【從四位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 228,
     "name": "左京大夫",
     "desc": "【從四位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 229,
     "name": "宮內卿",
     "desc": "【從四位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 230,
     "name": "大藏卿",
     "desc": "【從四位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 231,
     "name": "刑部卿",
     "desc": "【從四位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 232,
     "name": "兵部卿",
     "desc": "【從四位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 233,
     "name": "民部卿",
     "desc": "【從四位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 234,
     "name": "治部卿",
     "desc": "【從四位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 235,
     "name": "式部卿",
     "desc": "【從四位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 236,
     "name": "參議",
     "desc": "【正四位下】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 237,
     "name": "中務卿",
     "desc": "【正四位上】工作上信用變得容易增加。",
     "cat": 7,
-    "catidx": 2,
+    "grade": 2,
     "amount": 0,
-    "level": 0
+    "rate": 0
    },
    {
     "id": 238,
     "name": "大宰帥",
     "desc": "【從三位】禮物的效果期間少許增加，工作的信用變得容易增加。",
     "cat": 7,
-    "catidx": 3,
+    "grade": 3,
     "amount": 20,
-    "level": 2
+    "rate": 0
    },
    {
     "id": 239,
     "name": "右近衛大將",
     "desc": "【從三位】禮物的效果期間少許增加，工作的信用變得容易增加。",
     "cat": 7,
-    "catidx": 3,
+    "grade": 3,
     "amount": 20,
-    "level": 2
+    "rate": 0
    },
    {
     "id": 240,
     "name": "左近衛大將",
     "desc": "【從三位】禮物的效果期間少許增加，工作的信用變得容易增加。",
     "cat": 7,
-    "catidx": 3,
+    "grade": 3,
     "amount": 20,
-    "level": 2
+    "rate": 0
    },
    {
     "id": 241,
     "name": "權中納言",
     "desc": "【從三位】禮物的效果期間少許增加，工作的信用變得容易增加。",
     "cat": 7,
-    "catidx": 3,
+    "grade": 3,
     "amount": 20,
-    "level": 2
+    "rate": 0
    },
    {
     "id": 242,
     "name": "權中納言",
     "desc": "【從三位】禮物的效果期間少許增加，工作的信用變得容易增加。",
     "cat": 7,
-    "catidx": 3,
+    "grade": 3,
     "amount": 20,
-    "level": 2
+    "rate": 0
    },
    {
     "id": 243,
     "name": "中納言",
     "desc": "【從三位】禮物的效果期間少許增加，工作的信用變得容易增加。",
     "cat": 7,
-    "catidx": 3,
+    "grade": 3,
     "amount": 20,
-    "level": 2
+    "rate": 0
    },
    {
     "id": 244,
     "name": "權大納言",
     "desc": "【從三位】禮物的效果期間少許增加，工作的信用變得容易增加。",
     "cat": 7,
-    "catidx": 3,
+    "grade": 3,
     "amount": 20,
-    "level": 2
+    "rate": 0
    },
    {
     "id": 245,
     "name": "大納言",
     "desc": "【從三位】禮物的效果期間少許增加，工作的信用變得容易增加。",
     "cat": 7,
-    "catidx": 3,
+    "grade": 3,
     "amount": 20,
-    "level": 2
+    "rate": 0
    },
    {
     "id": 246,
     "name": "內大臣",
     "desc": "【從二位】禮物的效果期間大幅增加，在工作上的信用變為容易增加。",
     "cat": 7,
-    "catidx": 4,
+    "grade": 4,
     "amount": 20,
-    "level": 2
+    "rate": 0
    }
   ],
   "growth_types": [

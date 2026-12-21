@@ -27,7 +27,7 @@ namespace Nobu14Viewer.Data
             {
                 var j = new JObj();
                 j["id"] = L(s.Id); j["name"] = s.Name; j["desc"] = s.Desc;
-                j["cat"] = L(s.Cat); j["catidx"] = L(s.CatIdx); j["amount"] = L(s.Amount); j["level"] = L(s.Level);
+                j["cat"] = L(s.Cat); j["grade"] = L(s.Grade); j["amount"] = L(s.Amount); j["rate"] = L(s.Rate);
                 return (object)j;
             }).ToList();
             root["growth_types"] = Growths.Select(g =>
@@ -57,7 +57,7 @@ namespace Nobu14Viewer.Data
                 t.Skills.Add(new RawSkill
                 {
                     Id = s.Int("id"), Name = s.Str("name"), Desc = s.Str("desc"),
-                    Cat = s.Int("cat"), CatIdx = s.Int("catidx"), Amount = s.Int("amount"), Level = s.Int("level"),
+                    Cat = s.Int("cat"), Grade = s.Int("grade"), Amount = s.Int("amount"), Rate = s.Int("rate"),
                 });
             foreach (JObj g in root.Arr("growth_types") ?? new List<object>())
             {
@@ -82,10 +82,13 @@ namespace Nobu14Viewer.Data
         }
     }
 
-    /// <summary>专长（游戏叫「特性」）。Cat 分类、CatIdx 分类内序号、Amount 强度档位、Level 等级（docs/10 第四节）。</summary>
+    /// <summary>
+    /// 专长（游戏叫「特性」）。Cat 分类、Grade 分級（0..5 = E D C B A S，游戏专长说明里的「分級」）、Amount 强度档位（docs/10 第四节）；
+    /// Rate 发动率（百分数；0xFF = 常时、不用发动；0 = 没有发动这回事，如内政类）。
+    /// </summary>
     public sealed class RawSkill
     {
-        public int Id, Cat, CatIdx, Amount, Level;
+        public int Id, Cat, Grade, Amount, Rate;
         public string Name = "", Desc = "";
     }
 

@@ -506,6 +506,24 @@ namespace Nobu14Viewer
                     st.S.Skills.Count >= 200 && st.S.GrowthTypes.Count >= 100 && st.S.TacticById.Count >= 100
                     && new[] { "game_data.json", "tactic_effects.json", "tactic_by_id.json", "tactics.json", "skill_effects.json" }.All(f => StaticData.LoadResource(f) == null),
                     $"专长 {st.S.Skills.Count}　成长类型 {st.S.GrowthTypes.Count}　战法 {st.S.TacticById.Count}");
+                {
+                    string R(int id) => st.S.SkillById.TryGetValue(id, out var k) ? k.Rate : "?";
+                    bool wikiNoRate = StaticData.LoadResource("skill_wiki.json") is JObj wj && (wj.Arr("skills") ?? new List<object>()).Cast<JObj>().All(x => x["rate"] == null);
+                    Check("专长：发动率从游戏读（+0xAF；0xFF = 常时 100%，0 = 没有），atwiki 资料不再带发动率",
+                        R(3) == "20%" && R(0) == "100%" && R(18) == "" && R(84) == "10%" && R(42) == "5%" && wikiNoRate,
+                        $"衝鋒 {R(3)}　疾行 {R(0)}　幹練 {R(18)}　軍神 {R(84)}　姬武者 {R(42)}");
+                    string G(int id) => st.S.SkillById.TryGetValue(id, out var k) ? k.Rank : "?";
+                    Check("专长：分級从游戏读（+0xA8 = E D C B A S），atwiki 资料不再带等级",
+                        G(49) == "A" && G(84) == "S" && G(0) == "D" && G(26) == "A" && G(200).Length == 1
+                        && StaticData.LoadResource("skill_wiki.json") is JObj wj2 && (wj2.Arr("skills") ?? new List<object>()).Cast<JObj>().All(x => x["rank"] == null),
+                        $"鬼 {G(49)}　軍神 {G(84)}　疾行 {G(0)}　築城名手 {G(26)}　右馬頭 {G(200)}");
+                    // atwiki 资料按编号对应：以前按名字配错的 7 条（快奔 / 君臣分祿、跋涉長途 / 善用輜重、三个官位）
+                    var jp = (StaticData.LoadResource("skill_wiki.json") as JObj)?.Arr("skills")?.Cast<JObj>().ToDictionary(x => x.Int("id"), x => x.Str("name_jp")) ?? new Dictionary<int, string>();
+                    string Jp(int id) => jp.TryGetValue(id, out var n) ? n : "";
+                    Check("专长：atwiki 资料对到正确的编号（快奔 = 早駆、君臣分祿 = 君臣分禄、跋涉長途 = 遠路踏破、大藏卿 = 大蔵卿）",
+                        Jp(50) == "早駆" && Jp(106) == "君臣分禄" && Jp(79) == "遠路踏破" && Jp(80) == "兵站上手" && Jp(230) == "大蔵卿" && Jp(95) == "",
+                        $"{Jp(50)} {Jp(106)} {Jp(79)} {Jp(80)} {Jp(230)} [{Jp(95)}]");
+                }
                 Check("战法：采配只给可下令的战法（特性战法那个数是关联专长）",
                     st.S.TacticFullText("叫阵").Contains("采配 1000") && !st.S.TacticFullText("冲锋").Contains("采配") && !st.S.TacticFullText("虎").Contains("采配"));
                 Check("战法：说明和名字转成简体（於 → 于）", st.S.TacticDesc("赤备").Length > 0 && st.S.TacticById.Values.Contains("挑衅")

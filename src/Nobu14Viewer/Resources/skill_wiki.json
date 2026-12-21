@@ -1,12 +1,10 @@
 {
- "_note": "atwiki「武将特性」表（信長の野望・創造PK 攻略wiki）的外部资料，游戏内存里没有：系統 / 格付 / 発動率 / 逐项效果。按专长编号对应（同名专长共用一份）；专长名字、说明、分类、强度都从游戏读（docs/05、docs/10 第四节）。",
+ "_note": "atwiki「武将特性」表（信長の野望・創造PK 攻略wiki）的外部资料，游戏内存里没有：系統名 / 逐项效果。按专长编号对应（同名专长共用一份；2026-12-21 改正 7 条编号错位）；专长名字、说明、分類、分級、强度、发动率都从游戏读（docs/05、docs/10 第四节）。",
  "skills": [
   {
    "id": 0,
    "name_jp": "疾走",
    "system_jp": "統率",
-   "rank": "D",
-   "rate": "100",
    "effect": [
     {
      "key": "移動",
@@ -19,8 +17,6 @@
    "id": 1,
    "name_jp": "電光石火",
    "system_jp": "統率",
-   "rank": "C",
-   "rate": "100",
    "effect": [
     {
      "key": "移動",
@@ -33,8 +29,6 @@
    "id": 2,
    "name_jp": "神速",
    "system_jp": "統率",
-   "rank": "B",
-   "rate": "100",
    "effect": [
     {
      "key": "移動",
@@ -47,8 +41,6 @@
    "id": 3,
    "name_jp": "突貫",
    "system_jp": "統率",
-   "rank": "B",
-   "rate": "20",
    "effect": [
     {
      "key": "発攻",
@@ -66,8 +58,6 @@
    "id": 4,
    "name_jp": "槍衾",
    "system_jp": "統率",
-   "rank": "B",
-   "rate": "20",
    "effect": [
     {
      "key": "発守",
@@ -85,8 +75,6 @@
    "id": 5,
    "name_jp": "名将",
    "system_jp": "統率",
-   "rank": "A",
-   "rate": "5",
    "effect": [
     {
      "key": "常守",
@@ -104,8 +92,6 @@
    "id": 6,
    "name_jp": "気合",
    "system_jp": "武勇",
-   "rank": "D",
-   "rate": "100",
    "effect": [
     {
      "key": "常攻",
@@ -118,8 +104,6 @@
    "id": 7,
    "name_jp": "捨て身",
    "system_jp": "武勇",
-   "rank": "C",
-   "rate": "100",
    "effect": [
     {
      "key": "常攻",
@@ -132,8 +116,6 @@
    "id": 8,
    "name_jp": "背水",
    "system_jp": "武勇",
-   "rank": "B",
-   "rate": "100",
    "effect": [
     {
      "key": "常攻",
@@ -146,8 +128,6 @@
    "id": 9,
    "name_jp": "猛攻",
    "system_jp": "武勇",
-   "rank": "B",
-   "rate": "20",
    "effect": [
     {
      "key": "発攻",
@@ -165,8 +145,6 @@
    "id": 10,
    "name_jp": "鉄壁",
    "system_jp": "武勇",
-   "rank": "B",
-   "rate": "20",
    "effect": [
     {
      "key": "発守",
@@ -184,8 +162,6 @@
    "id": 11,
    "name_jp": "猛将",
    "system_jp": "武勇",
-   "rank": "A",
-   "rate": "5",
    "effect": [
     {
      "key": "常攻",
@@ -203,8 +179,6 @@
    "id": 12,
    "name_jp": "策士",
    "system_jp": "知略",
-   "rank": "D",
-   "rate": "100",
    "effect": [
     {
      "key": "形態",
@@ -217,8 +191,6 @@
    "id": 13,
    "name_jp": "兵家",
    "system_jp": "知略",
-   "rank": "C",
-   "rate": "100",
    "effect": [
     {
      "key": "挟撃",
@@ -231,8 +203,6 @@
    "id": 14,
    "name_jp": "軍略家",
    "system_jp": "知略",
-   "rank": "B",
-   "rate": "100",
    "effect": [
     {
      "key": "形態",
@@ -245,8 +215,6 @@
    "id": 15,
    "name_jp": "鬼謀",
    "system_jp": "知略",
-   "rank": "B",
-   "rate": "20",
    "effect": [
     {
      "key": "発攻",
@@ -264,8 +232,6 @@
    "id": 16,
    "name_jp": "神算",
    "system_jp": "知略",
-   "rank": "B",
-   "rate": "20",
    "effect": [
     {
      "key": "発守",
@@ -283,8 +249,6 @@
    "id": 17,
    "name_jp": "知将",
    "system_jp": "知略",
-   "rank": "A",
-   "rate": "5",
    "effect": [
     {
      "key": "常守",
@@ -302,7 +266,6 @@
    "id": 18,
    "name_jp": "敏腕",
    "system_jp": "政治",
-   "rank": "D",
    "effect": [
     {
      "key": "労力",
@@ -315,7 +278,6 @@
    "id": 19,
    "name_jp": "能吏",
    "system_jp": "政治",
-   "rank": "C",
    "effect": [
     {
      "key": "労力",
@@ -328,7 +290,6 @@
    "id": 20,
    "name_jp": "宰相",
    "system_jp": "政治",
-   "rank": "B",
    "effect": [
     {
      "key": "労力",
@@ -341,7 +302,6 @@
    "id": 21,
    "name_jp": "余禄",
    "system_jp": "政治",
-   "rank": "A",
    "effect": [
     {
      "key": "経験",
@@ -354,7 +314,6 @@
    "id": 22,
    "name_jp": "民心掌握",
    "system_jp": "政治",
-   "rank": "C",
    "effect": [
     {
      "key": "民忠",
@@ -367,7 +326,6 @@
    "id": 23,
    "name_jp": "土木名人",
    "system_jp": "政治",
-   "rank": "B",
    "effect": [
     {
      "key": "整備",
@@ -380,7 +338,6 @@
    "id": 24,
    "name_jp": "治水巧者",
    "system_jp": "内政",
-   "rank": "D",
    "effect": [
     {
      "key": "開発",
@@ -393,7 +350,6 @@
    "id": 25,
    "name_jp": "利殖達人",
    "system_jp": "内政",
-   "rank": "D",
    "effect": [
     {
      "key": "開発",
@@ -406,7 +362,6 @@
    "id": 26,
    "name_jp": "築城名手",
    "system_jp": "内政",
-   "rank": "C",
    "effect": [
     {
      "key": "築城",
@@ -419,7 +374,6 @@
    "id": 27,
    "name_jp": "外交術",
    "system_jp": "内政",
-   "rank": "C",
    "effect": [
     {
      "key": "信用",
@@ -432,7 +386,6 @@
    "id": 28,
    "name_jp": "数寄者",
    "system_jp": "内政",
-   "rank": "A",
    "effect": [
     {
      "key": "獲得",
@@ -445,7 +398,6 @@
    "id": 29,
    "name_jp": "人たらし",
    "system_jp": "内政",
-   "rank": "B",
    "effect": [
     {
      "key": "忠誠",
@@ -457,15 +409,12 @@
   {
    "id": 30,
    "name_jp": "創造",
-   "system_jp": "内政",
-   "rank": "S"
+   "system_jp": "内政"
   },
   {
    "id": 31,
    "name_jp": "馬術",
    "system_jp": "合戦",
-   "rank": "D",
-   "rate": "20",
    "effect": [
     {
      "key": "発攻",
@@ -478,8 +427,6 @@
    "id": 32,
    "name_jp": "赤備え",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "20",
    "effect": [
     {
      "key": "発攻",
@@ -492,8 +439,6 @@
    "id": 33,
    "name_jp": "槍術",
    "system_jp": "合戦",
-   "rank": "D",
-   "rate": "20",
    "effect": [
     {
      "key": "発攻",
@@ -506,8 +451,6 @@
    "id": 34,
    "name_jp": "槍弾正",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "20",
    "effect": [
     {
      "key": "発攻",
@@ -520,8 +463,6 @@
    "id": 35,
    "name_jp": "遠当て",
    "system_jp": "合戦",
-   "rank": "D",
-   "rate": "20",
    "effect": [
     {
      "key": "発攻",
@@ -534,8 +475,6 @@
    "id": 36,
    "name_jp": "神弾",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "20",
    "effect": [
     {
      "key": "発攻",
@@ -548,8 +487,6 @@
    "id": 37,
    "name_jp": "不屈",
    "system_jp": "合戦",
-   "rank": "D",
-   "rate": "10",
    "effect": [
     {
      "key": "常守",
@@ -567,8 +504,6 @@
    "id": 38,
    "name_jp": "堅守",
    "system_jp": "合戦",
-   "rank": "D",
-   "rate": "100",
    "effect": [
     {
      "key": "設営",
@@ -581,8 +516,6 @@
    "id": 39,
    "name_jp": "見切り",
    "system_jp": "合戦",
-   "rank": "D",
-   "rate": "100",
    "effect": [
     {
      "key": "常守",
@@ -600,8 +533,6 @@
    "id": 40,
    "name_jp": "堅陣",
    "system_jp": "合戦",
-   "rank": "D",
-   "rate": "100",
    "effect": [
     {
      "key": "常守",
@@ -614,8 +545,6 @@
    "id": 41,
    "name_jp": "波状攻撃",
    "system_jp": "合戦",
-   "rank": "C",
-   "rate": "100",
    "effect": [
     {
      "key": "常攻",
@@ -633,8 +562,6 @@
    "id": 42,
    "name_jp": "姫武者",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "5",
    "effect": [
     {
      "key": "発守",
@@ -647,8 +574,6 @@
    "id": 43,
    "name_jp": "捕縛",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "100",
    "effect": [
     {
      "key": "捕縛率",
@@ -661,8 +586,6 @@
    "id": 44,
    "name_jp": "幸運",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "100",
    "effect": [
     {
      "key": "逃走率",
@@ -675,8 +598,6 @@
    "id": 45,
    "name_jp": "不運",
    "system_jp": "合戦",
-   "rank": "E",
-   "rate": "100",
    "effect": [
     {
      "key": "逃走率",
@@ -689,8 +610,6 @@
    "id": 46,
    "name_jp": "根気",
    "system_jp": "合戦",
-   "rank": "C",
-   "rate": "100",
    "effect": [
     {
      "key": "特殊",
@@ -703,8 +622,6 @@
    "id": 47,
    "name_jp": "短気",
    "system_jp": "合戦",
-   "rank": "E",
-   "rate": "100",
    "effect": [
     {
      "key": "特殊",
@@ -717,8 +634,6 @@
    "id": 48,
    "name_jp": "夜叉",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "30",
    "effect": [
     {
      "key": "発攻",
@@ -736,8 +651,6 @@
    "id": 49,
    "name_jp": "鬼",
    "system_jp": "合戦",
-   "rank": "A",
-   "rate": "30",
    "effect": [
     {
      "key": "発攻",
@@ -753,17 +666,20 @@
   },
   {
    "id": 50,
-   "name_jp": "君臣分禄",
+   "name_jp": "早駆",
    "system_jp": "合戦",
-   "rank": "A",
-   "rate": "100"
+   "effect": [
+    {
+     "key": "影響",
+     "dir": "↑",
+     "val": 1
+    }
+   ]
   },
   {
    "id": 51,
    "name_jp": "韋駄天",
    "system_jp": "合戦",
-   "rank": "A",
-   "rate": "100",
    "effect": [
     {
      "key": "影響",
@@ -781,8 +697,6 @@
    "id": 52,
    "name_jp": "攻城下手",
    "system_jp": "合戦",
-   "rank": "E",
-   "rate": "100",
    "effect": [
     {
      "key": "包囲",
@@ -795,8 +709,6 @@
    "id": 53,
    "name_jp": "攻城",
    "system_jp": "合戦",
-   "rank": "C",
-   "rate": "100",
    "effect": [
     {
      "key": "包囲",
@@ -809,8 +721,6 @@
    "id": 54,
    "name_jp": "攻城達人",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "100",
    "effect": [
     {
      "key": "常攻",
@@ -828,8 +738,6 @@
    "id": 55,
    "name_jp": "攻め弾正",
    "system_jp": "合戦",
-   "rank": "A",
-   "rate": "100",
    "effect": [
     {
      "key": "常攻",
@@ -847,8 +755,6 @@
    "id": 56,
    "name_jp": "謀神",
    "system_jp": "合戦",
-   "rank": "S",
-   "rate": "10",
    "effect": [
     {
      "key": "混乱",
@@ -861,8 +767,6 @@
    "id": 57,
    "name_jp": "籠城",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "100",
    "effect": [
     {
      "key": "包囲",
@@ -875,8 +779,6 @@
    "id": 58,
    "name_jp": "籠城達人",
    "system_jp": "合戦",
-   "rank": "A",
-   "rate": "100",
    "effect": [
     {
      "key": "常攻",
@@ -894,8 +796,6 @@
    "id": 59,
    "name_jp": "先駆け",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "100",
    "effect": [
     {
      "key": "発攻",
@@ -908,8 +808,6 @@
    "id": 60,
    "name_jp": "地黄八幡",
    "system_jp": "合戦",
-   "rank": "A",
-   "rate": "100",
    "effect": [
     {
      "key": "発攻",
@@ -922,8 +820,6 @@
    "id": 61,
    "name_jp": "殿軍",
    "system_jp": "合戦",
-   "rank": "C",
-   "rate": "100",
    "effect": [
     {
      "key": "移動",
@@ -936,8 +832,6 @@
    "id": 62,
    "name_jp": "逃げ弾正",
    "system_jp": "合戦",
-   "rank": "A",
-   "rate": "100",
    "effect": [
     {
      "key": "常攻",
@@ -965,8 +859,6 @@
    "id": 63,
    "name_jp": "捨て奸",
    "system_jp": "合戦",
-   "rank": "A",
-   "rate": "100",
    "effect": [
     {
      "key": "常攻",
@@ -989,8 +881,6 @@
    "id": 64,
    "name_jp": "退き佐久間",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "100",
    "effect": [
     {
      "key": "常守",
@@ -1008,8 +898,6 @@
    "id": 65,
    "name_jp": "副将",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "100",
    "effect": [
     {
      "key": "常攻",
@@ -1022,8 +910,6 @@
    "id": 66,
    "name_jp": "百万一心",
    "system_jp": "合戦",
-   "rank": "A",
-   "rate": "100",
    "effect": [
     {
      "key": "常攻",
@@ -1041,8 +927,6 @@
    "id": 67,
    "name_jp": "信仰心",
    "system_jp": "合戦",
-   "rank": "C",
-   "rate": "100",
    "effect": [
     {
      "key": "常攻",
@@ -1060,8 +944,6 @@
    "id": 68,
    "name_jp": "奮迅",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "100",
    "effect": [
     {
      "key": "常攻",
@@ -1074,8 +956,6 @@
    "id": 69,
    "name_jp": "七難八苦",
    "system_jp": "合戦",
-   "rank": "A",
-   "rate": "100",
    "effect": [
     {
      "key": "常攻",
@@ -1093,8 +973,6 @@
    "id": 70,
    "name_jp": "不惜身命",
    "system_jp": "合戦",
-   "rank": "A",
-   "rate": "100",
    "effect": [
     {
      "key": "常攻",
@@ -1112,8 +990,6 @@
    "id": 71,
    "name_jp": "野戦名人",
    "system_jp": "合戦",
-   "rank": "A",
-   "rate": "100",
    "effect": [
     {
      "key": "常攻",
@@ -1131,8 +1007,6 @@
    "id": 72,
    "name_jp": "海戦名人",
    "system_jp": "合戦",
-   "rank": "A",
-   "rate": "100",
    "effect": [
     {
      "key": "常攻",
@@ -1150,8 +1024,6 @@
    "id": 73,
    "name_jp": "風林火山",
    "system_jp": "合戦",
-   "rank": "S",
-   "rate": "10",
    "effect": [
     {
      "key": "発守",
@@ -1184,8 +1056,6 @@
    "id": 74,
    "name_jp": "大筒",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "20",
    "effect": [
     {
      "key": "発攻",
@@ -1198,8 +1068,6 @@
    "id": 75,
    "name_jp": "鉄甲船",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "20",
    "effect": [
     {
      "key": "発攻",
@@ -1212,8 +1080,6 @@
    "id": 76,
    "name_jp": "封殺",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "30",
    "effect": [
     {
      "key": "常攻",
@@ -1226,8 +1092,6 @@
    "id": 77,
    "name_jp": "忍",
    "system_jp": "合戦",
-   "rank": "C",
-   "rate": "20",
    "effect": [
     {
      "key": "形態",
@@ -1240,8 +1104,6 @@
    "id": 78,
    "name_jp": "名人",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "100",
    "effect": [
     {
      "key": "常攻",
@@ -1277,24 +1139,8 @@
   },
   {
    "id": 79,
-   "name_jp": "兵站上手",
-   "system_jp": "合戦",
-   "rank": "B",
-   "rate": "100",
-   "effect": [
-    {
-     "key": "腰兵",
-     "dir": "↓",
-     "val": 15
-    }
-   ]
-  },
-  {
-   "id": 80,
    "name_jp": "遠路踏破",
    "system_jp": "合戦",
-   "rank": "C",
-   "rate": "100",
    "effect": [
     {
      "key": "腰兵",
@@ -1304,11 +1150,21 @@
    ]
   },
   {
+   "id": 80,
+   "name_jp": "兵站上手",
+   "system_jp": "合戦",
+   "effect": [
+    {
+     "key": "腰兵",
+     "dir": "↓",
+     "val": 15
+    }
+   ]
+  },
+  {
    "id": 81,
    "name_jp": "傾奇者",
    "system_jp": "合戦",
-   "rank": "A",
-   "rate": "30",
    "effect": [
     {
      "key": "常攻",
@@ -1331,8 +1187,6 @@
    "id": 82,
    "name_jp": "慧眼",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "100",
    "effect": [
     {
      "key": "行動不能",
@@ -1345,8 +1199,6 @@
    "id": 83,
    "name_jp": "真の武士",
    "system_jp": "合戦",
-   "rank": "A",
-   "rate": "100",
    "effect": [
     {
      "key": "常守",
@@ -1359,8 +1211,6 @@
    "id": 84,
    "name_jp": "軍神",
    "system_jp": "合戦",
-   "rank": "S",
-   "rate": "10",
    "effect": [
     {
      "key": "発攻",
@@ -1378,8 +1228,6 @@
    "id": 85,
    "name_jp": "剣豪",
    "system_jp": "合戦",
-   "rank": "A",
-   "rate": "100",
    "effect": [
     {
      "key": "発攻",
@@ -1392,8 +1240,6 @@
    "id": 86,
    "name_jp": "独眼竜",
    "system_jp": "合戦",
-   "rank": "S",
-   "rate": "100",
    "effect": [
     {
      "key": "移動",
@@ -1406,8 +1252,6 @@
    "id": 87,
    "name_jp": "花実兼備",
    "system_jp": "合戦",
-   "rank": "S",
-   "rate": "20",
    "effect": [
     {
      "key": "常攻",
@@ -1430,8 +1274,6 @@
    "id": 88,
    "name_jp": "西国無双",
    "system_jp": "合戦",
-   "rank": "S",
-   "rate": "20",
    "effect": [
     {
      "key": "常攻",
@@ -1454,8 +1296,6 @@
    "id": 89,
    "name_jp": "信長の野望",
    "system_jp": "合戦",
-   "rank": "S",
-   "rate": "10",
    "effect": [
     {
      "key": "常攻",
@@ -1498,8 +1338,6 @@
    "id": 90,
    "name_jp": "守護",
    "system_jp": "役職",
-   "rank": "E",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1512,8 +1350,6 @@
    "id": 91,
    "name_jp": "探題",
    "system_jp": "役職",
-   "rank": "D",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1526,8 +1362,6 @@
    "id": 92,
    "name_jp": "関東管領",
    "system_jp": "役職",
-   "rank": "B",
-   "rate": "20",
    "effect": [
     {
      "key": "移動",
@@ -1545,8 +1379,6 @@
    "id": 93,
    "name_jp": "管領",
    "system_jp": "役職",
-   "rank": "A",
-   "rate": "20",
    "effect": [
     {
      "key": "移動",
@@ -1564,8 +1396,6 @@
    "id": 94,
    "name_jp": "征夷大将軍",
    "system_jp": "役職",
-   "rank": "S",
-   "rate": "20",
    "effect": [
     {
      "key": "常攻",
@@ -1585,50 +1415,9 @@
    ]
   },
   {
-   "id": 95,
-   "name_jp": "大宰少弐",
-   "system_jp": "官位",
-   "rank": "D",
-   "effect": [
-    {
-     "key": "工作",
-     "dir": "↑",
-     "val": 4
-    }
-   ]
-  },
-  {
-   "id": 96,
-   "name_jp": "大蔵卿",
-   "system_jp": "官位",
-   "rank": "C",
-   "effect": [
-    {
-     "key": "工作",
-     "dir": "↑",
-     "val": 6
-    }
-   ]
-  },
-  {
-   "id": 97,
-   "name_jp": "宮内卿",
-   "system_jp": "官位",
-   "rank": "C",
-   "effect": [
-    {
-     "key": "工作",
-     "dir": "↑",
-     "val": 6
-    }
-   ]
-  },
-  {
    "id": 100,
    "name_jp": "虎",
    "system_jp": "合戦",
-   "rank": "A",
-   "rate": "30",
    "effect": [
     {
      "key": "発攻",
@@ -1645,30 +1434,17 @@
   {
    "id": 105,
    "name_jp": "上忍",
-   "system_jp": "合戦",
-   "rank": "A",
-   "rate": "100"
+   "system_jp": "合戦"
   },
   {
    "id": 106,
-   "name_jp": "早駆",
-   "system_jp": "合戦",
-   "rank": "B",
-   "rate": "100",
-   "effect": [
-    {
-     "key": "影響",
-     "dir": "↑",
-     "val": 1
-    }
-   ]
+   "name_jp": "君臣分禄",
+   "system_jp": "合戦"
   },
   {
    "id": 107,
    "name_jp": "内助の功",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "100",
    "effect": [
     {
      "key": "常守",
@@ -1681,8 +1457,6 @@
    "id": 108,
    "name_jp": "傾城",
    "system_jp": "合戦",
-   "rank": "B",
-   "rate": "30",
    "effect": [
     {
      "key": "発攻",
@@ -1695,7 +1469,6 @@
    "id": 109,
    "name_jp": "下剋上",
    "system_jp": "合戦",
-   "rank": "A",
    "effect": [
     {
      "key": "常攻",
@@ -1718,7 +1491,6 @@
    "id": 110,
    "name_jp": "禄寿応穏",
    "system_jp": "内政",
-   "rank": "A",
    "effect": [
     {
      "key": "各項目",
@@ -1731,7 +1503,6 @@
    "id": 111,
    "name_jp": "密使",
    "system_jp": "内政",
-   "rank": "C",
    "effect": [
     {
      "key": "叛心",
@@ -1744,8 +1515,6 @@
    "id": 112,
    "name_jp": "御供衆",
    "system_jp": "役職",
-   "rank": "D",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1758,8 +1527,6 @@
    "id": 113,
    "name_jp": "御供衆",
    "system_jp": "役職",
-   "rank": "D",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1772,8 +1539,6 @@
    "id": 114,
    "name_jp": "御供衆",
    "system_jp": "役職",
-   "rank": "D",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1786,8 +1551,6 @@
    "id": 115,
    "name_jp": "外様衆",
    "system_jp": "役職",
-   "rank": "D",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1800,8 +1563,6 @@
    "id": 116,
    "name_jp": "外様衆",
    "system_jp": "役職",
-   "rank": "D",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1814,8 +1575,6 @@
    "id": 117,
    "name_jp": "外様衆",
    "system_jp": "役職",
-   "rank": "D",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1828,8 +1587,6 @@
    "id": 118,
    "name_jp": "国持衆",
    "system_jp": "役職",
-   "rank": "D",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1842,8 +1599,6 @@
    "id": 119,
    "name_jp": "国持衆",
    "system_jp": "役職",
-   "rank": "D",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1856,8 +1611,6 @@
    "id": 120,
    "name_jp": "国持衆",
    "system_jp": "役職",
-   "rank": "D",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1870,8 +1623,6 @@
    "id": 121,
    "name_jp": "御相伴衆",
    "system_jp": "役職",
-   "rank": "D",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1884,8 +1635,6 @@
    "id": 122,
    "name_jp": "御相伴衆",
    "system_jp": "役職",
-   "rank": "D",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1898,8 +1647,6 @@
    "id": 123,
    "name_jp": "御相伴衆",
    "system_jp": "役職",
-   "rank": "D",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1912,8 +1659,6 @@
    "id": 124,
    "name_jp": "評定衆",
    "system_jp": "役職",
-   "rank": "C",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1926,8 +1671,6 @@
    "id": 125,
    "name_jp": "評定衆",
    "system_jp": "役職",
-   "rank": "C",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1940,8 +1683,6 @@
    "id": 126,
    "name_jp": "引付頭人",
    "system_jp": "役職",
-   "rank": "C",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1954,8 +1695,6 @@
    "id": 127,
    "name_jp": "問注所執事",
    "system_jp": "役職",
-   "rank": "C",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1968,8 +1707,6 @@
    "id": 128,
    "name_jp": "政所執事",
    "system_jp": "役職",
-   "rank": "C",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1982,8 +1719,6 @@
    "id": 129,
    "name_jp": "侍所所司",
    "system_jp": "役職",
-   "rank": "C",
-   "rate": "20",
    "effect": [
     {
      "key": "包囲",
@@ -1996,7 +1731,6 @@
    "id": 130,
    "name_jp": "薩摩守",
    "system_jp": "官位",
-   "rank": "E",
    "effect": [
     {
      "key": "工作",
@@ -2009,7 +1743,6 @@
    "id": 131,
    "name_jp": "大隅守",
    "system_jp": "官位",
-   "rank": "E",
    "effect": [
     {
      "key": "工作",
@@ -2022,7 +1755,6 @@
    "id": 132,
    "name_jp": "日向守",
    "system_jp": "官位",
-   "rank": "E",
    "effect": [
     {
      "key": "工作",
@@ -2035,7 +1767,6 @@
    "id": 133,
    "name_jp": "土佐守",
    "system_jp": "官位",
-   "rank": "E",
    "effect": [
     {
      "key": "工作",
@@ -2048,7 +1779,6 @@
    "id": 134,
    "name_jp": "長門守",
    "system_jp": "官位",
-   "rank": "E",
    "effect": [
     {
      "key": "工作",
@@ -2061,7 +1791,6 @@
    "id": 135,
    "name_jp": "石見守",
    "system_jp": "官位",
-   "rank": "E",
    "effect": [
     {
      "key": "工作",
@@ -2074,7 +1803,6 @@
    "id": 136,
    "name_jp": "丹後守",
    "system_jp": "官位",
-   "rank": "E",
    "effect": [
     {
      "key": "工作",
@@ -2087,7 +1815,6 @@
    "id": 137,
    "name_jp": "佐渡守",
    "system_jp": "官位",
-   "rank": "E",
    "effect": [
     {
      "key": "工作",
@@ -2100,7 +1827,6 @@
    "id": 138,
    "name_jp": "能登守",
    "system_jp": "官位",
-   "rank": "E",
    "effect": [
     {
      "key": "工作",
@@ -2113,7 +1839,6 @@
    "id": 140,
    "name_jp": "安房守",
    "system_jp": "官位",
-   "rank": "E",
    "effect": [
     {
      "key": "工作",
@@ -2126,7 +1851,6 @@
    "id": 141,
    "name_jp": "上野介",
    "system_jp": "官位",
-   "rank": "E",
    "effect": [
     {
      "key": "工作",
@@ -2139,7 +1863,6 @@
    "id": 142,
    "name_jp": "常陸介",
    "system_jp": "官位",
-   "rank": "E",
    "effect": [
     {
      "key": "工作",
@@ -2152,7 +1875,6 @@
    "id": 144,
    "name_jp": "右近将監",
    "system_jp": "官位",
-   "rank": "E",
    "effect": [
     {
      "key": "工作",
@@ -2165,7 +1887,6 @@
    "id": 145,
    "name_jp": "左近将監",
    "system_jp": "官位",
-   "rank": "E",
    "effect": [
     {
      "key": "工作",
@@ -2178,7 +1899,6 @@
    "id": 148,
    "name_jp": "肥前守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2191,7 +1911,6 @@
    "id": 149,
    "name_jp": "筑後守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2204,7 +1923,6 @@
    "id": 150,
    "name_jp": "筑前守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2217,7 +1935,6 @@
    "id": 151,
    "name_jp": "伊予守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2230,7 +1947,6 @@
    "id": 153,
    "name_jp": "阿波守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2243,7 +1959,6 @@
    "id": 155,
    "name_jp": "備後守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2256,7 +1971,6 @@
    "id": 156,
    "name_jp": "備中守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2269,7 +1983,6 @@
    "id": 157,
    "name_jp": "備前守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2282,7 +1995,6 @@
    "id": 158,
    "name_jp": "美作守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2295,7 +2007,6 @@
    "id": 159,
    "name_jp": "出雲守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2308,7 +2019,6 @@
    "id": 160,
    "name_jp": "伯耆守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2321,7 +2031,6 @@
    "id": 161,
    "name_jp": "但馬守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2334,7 +2043,6 @@
    "id": 162,
    "name_jp": "丹波守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2347,7 +2055,6 @@
    "id": 163,
    "name_jp": "越後守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2360,7 +2067,6 @@
    "id": 164,
    "name_jp": "越中守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2373,7 +2079,6 @@
    "id": 165,
    "name_jp": "加賀守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2386,7 +2091,6 @@
    "id": 166,
    "name_jp": "出羽守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2399,7 +2103,6 @@
    "id": 167,
    "name_jp": "信濃守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2412,7 +2115,6 @@
    "id": 168,
    "name_jp": "美濃守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2425,7 +2127,6 @@
    "id": 169,
    "name_jp": "相模守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2438,7 +2139,6 @@
    "id": 170,
    "name_jp": "甲斐守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2451,7 +2151,6 @@
    "id": 171,
    "name_jp": "駿河守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2464,7 +2163,6 @@
    "id": 172,
    "name_jp": "遠江守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2477,7 +2175,6 @@
    "id": 173,
    "name_jp": "三河守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2490,7 +2187,6 @@
    "id": 174,
    "name_jp": "尾張守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2503,7 +2199,6 @@
    "id": 176,
    "name_jp": "山城守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2516,7 +2211,6 @@
    "id": 177,
    "name_jp": "勘解由次官",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2529,7 +2223,6 @@
    "id": 178,
    "name_jp": "掃部頭",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2542,7 +2235,6 @@
    "id": 179,
    "name_jp": "大炊頭",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2555,7 +2247,6 @@
    "id": 180,
    "name_jp": "修理亮",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2568,7 +2259,6 @@
    "id": 181,
    "name_jp": "大膳亮",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2581,7 +2271,6 @@
    "id": 182,
    "name_jp": "右京亮",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2594,7 +2283,6 @@
    "id": 183,
    "name_jp": "左京亮",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2607,7 +2295,6 @@
    "id": 184,
    "name_jp": "宮内少輔",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2620,7 +2307,6 @@
    "id": 185,
    "name_jp": "刑部少輔",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2633,7 +2319,6 @@
    "id": 186,
    "name_jp": "治部少輔",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2646,7 +2331,6 @@
    "id": 188,
    "name_jp": "肥後守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2659,7 +2343,6 @@
    "id": 189,
    "name_jp": "播磨守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2672,7 +2355,6 @@
    "id": 190,
    "name_jp": "越前守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2685,7 +2367,6 @@
    "id": 192,
    "name_jp": "近江守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2698,7 +2379,6 @@
    "id": 195,
    "name_jp": "伊勢守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2711,7 +2391,6 @@
    "id": 197,
    "name_jp": "大和守",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2724,7 +2403,6 @@
    "id": 198,
    "name_jp": "右衛門佐",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
@@ -2737,12 +2415,47 @@
    "id": 199,
    "name_jp": "左衛門佐",
    "system_jp": "官位",
-   "rank": "D",
    "effect": [
     {
      "key": "工作",
      "dir": "↑",
      "val": 2
+    }
+   ]
+  },
+  {
+   "id": 214,
+   "name_jp": "大宰少弐",
+   "system_jp": "官位",
+   "effect": [
+    {
+     "key": "工作",
+     "dir": "↑",
+     "val": 4
+    }
+   ]
+  },
+  {
+   "id": 229,
+   "name_jp": "宮内卿",
+   "system_jp": "官位",
+   "effect": [
+    {
+     "key": "工作",
+     "dir": "↑",
+     "val": 6
+    }
+   ]
+  },
+  {
+   "id": 230,
+   "name_jp": "大蔵卿",
+   "system_jp": "官位",
+   "effect": [
+    {
+     "key": "工作",
+     "dir": "↑",
+     "val": 6
     }
    ]
   }

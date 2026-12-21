@@ -247,7 +247,7 @@ namespace Nobu14Viewer.Data
         // ---- 专长 / 成长类型（2026-12-21 实测：都有自己的 vtable，和战法表在同一块堆内存里，按签名定位，不依赖地址）----
         const long SkillVtRva = 0xB16F00, GrowthVtRva = 0xB16F64;
         /// <summary>专长条目：+0x04 名字、+0x26 说明、+0xA8 分类内序号、+0xA9 分类、+0xAA 强度、+0xAB 等级。共 247 条（200 起是官位）。</summary>
-        const int SkillStep = 0xF4, SkOffName = 0x04, SkOffDesc = 0x26, SkOffCatIdx = 0xA8;
+        const int SkillStep = 0xF4, SkOffName = 0x04, SkOffDesc = 0x26, SkOffGrade = 0xA8, SkOffCat = 0xA9, SkOffAmount = 0xAA, SkOffRate = 0xAF;
         /// <summary>成长类型条目：+0x04 名字、+0x13 起每个专长一字节条件码（下标 = 专长编号，0xFF = 学不到）。名字为空 = 表尾。</summary>
         const int GrowthStep = 0x10C, GrOffName = 0x04, GrOffConds = 0x13;
         /// <summary>战法条目类的 vtable RVA（base=0x40000 时的 0x00B86E20）。必须按基址换算，写死绝对值会在基址变化后全部读空。</summary>
@@ -418,7 +418,7 @@ namespace Nobu14Viewer.Data
                 t.Skills.Add(new RawSkill
                 {
                     Id = i, Name = Text(r, SkOffName, 0x0D), Desc = Text(r, SkOffDesc, 0x51),
-                    CatIdx = r[SkOffCatIdx], Cat = r[SkOffCatIdx + 1], Amount = r[SkOffCatIdx + 2], Level = r[SkOffCatIdx + 3],
+                    Grade = r[SkOffGrade], Cat = r[SkOffCat], Amount = r[SkOffAmount], Rate = r[SkOffRate],
                 });
             }
             int condCount = Math.Min(ns, GrowthStep - GrOffConds);
