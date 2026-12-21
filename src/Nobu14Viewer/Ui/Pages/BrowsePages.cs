@@ -151,7 +151,15 @@ namespace Nobu14Viewer.Ui.Pages
                 Margin = new Thickness(0, 0, -14, 0);
                 content.Margin = new Thickness(0, 0, 14, 0);
                 Content = content;
+                Host = new Grid();
+                Host.Children.Add(this);
+                Top = new BackToTop { Margin = new Thickness(0, 0, 24, 20) };
+                Host.Children.Add(Top);
+                Top.Attach(this);
             }
+            /// <summary>页面放这个（滚动区 + 右下角「回到顶部」）。</summary>
+            public readonly Grid Host;
+            public readonly BackToTop Top;
             /// <summary>换了一个实体（另一个武将 / 专长…）就回到顶部；同一实体刷新时保持滚动位置。</summary>
             public void TopIfNew(object key)
             {
@@ -347,7 +355,7 @@ namespace Nobu14Viewer.Ui.Pages
             _scroll = new PageKit.PageScroll(_root);
         }
 
-        public override FrameworkElement View => _scroll;
+        public override FrameworkElement View => _scroll.Host;
         public override string Hint => "专长表「培养」列直接设 / 改培养目标 · 双击专长 → 专长详情 · 双击武将 → 武将详情 · 双击姓名 → 成长类型";
 
         /// <summary>专长表标题后的一句培养状态。</summary>
@@ -561,7 +569,7 @@ namespace Nobu14Viewer.Ui.Pages
             _scroll = new PageKit.PageScroll(_root);
         }
 
-        public override FrameworkElement View => _scroll;
+        public override FrameworkElement View => _scroll.Host;
         public override string Hint => "专长表「培养」列：直接看成长类型 = 设类型默认目标，从武将进来 = 设他的目标 · 双击专长 → 专长详情 · 双击武将 → 武将详情";
         public override IEnumerable<Table> Tables { get { yield return Table; } }
         public override void FocusMain() => Table.FocusSelectedOrList();
@@ -739,7 +747,7 @@ namespace Nobu14Viewer.Ui.Pages
             _scroll = new PageKit.PageScroll(_root);
         }
 
-        public override FrameworkElement View => _scroll;
+        public override FrameworkElement View => _scroll.Host;
         public override string Hint => "双击成长类型 → 成长类型详情 · 双击武将 → 武将详情";
         public override IEnumerable<Table> Tables { get { yield return Growths; yield return Members; } }
         public override void FocusMain() => Members.FocusSelectedOrList();

@@ -150,7 +150,7 @@ namespace Nobu14Viewer.Ui.Pages
             _scroll = new PageKit.PageScroll(_root);
         }
 
-        public override FrameworkElement View => _scroll;
+        public override FrameworkElement View => _scroll.Host;
         public override string Hint => "双击武将看详情 · 右上角可直接改定位 · 鼠标停在区块上 = 高亮和它相连的区块 · 区块右上「规划」= 选设施算建完后的上限";
         public override IEnumerable<Table> Tables { get { yield return Table; } }
         public override List<string> Crumbs(PageState s) => new List<string> { s.Castle?.Name ?? "" };

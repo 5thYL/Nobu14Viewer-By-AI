@@ -259,9 +259,17 @@
                 <ControlTemplate TargetType="ScrollBar">
                     <Border Background="{TemplateBinding Background}" CornerRadius="4">
                         <Track x:Name="PART_Track" IsDirectionReversed="True" Margin="1,2">
+                            <Track.ViewportSize>
+                                <MultiBinding Converter="{x:Static u:ThumbViewport.Instance}">
+                                    <Binding Path="ViewportSize" RelativeSource="{RelativeSource TemplatedParent}"/>
+                                    <Binding Path="Minimum" RelativeSource="{RelativeSource TemplatedParent}"/>
+                                    <Binding Path="Maximum" RelativeSource="{RelativeSource TemplatedParent}"/>
+                                    <Binding Path="ActualHeight" RelativeSource="{RelativeSource Self}"/>
+                                </MultiBinding>
+                            </Track.ViewportSize>
                             <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource PageBtn}" Command="ScrollBar.PageUpCommand"/></Track.DecreaseRepeatButton>
                             <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource PageBtn}" Command="ScrollBar.PageDownCommand"/></Track.IncreaseRepeatButton>
-                            <Track.Thumb><Thumb Style="{StaticResource ThumbStyle}" MinHeight="28"/></Track.Thumb>
+                            <Track.Thumb><Thumb Style="{StaticResource ThumbStyle}"/></Track.Thumb>
                         </Track>
                     </Border>
                 </ControlTemplate>
@@ -282,9 +290,17 @@
                         <ControlTemplate TargetType="ScrollBar">
                             <Border Background="{TemplateBinding Background}" CornerRadius="4">
                                 <Track x:Name="PART_Track" IsDirectionReversed="False" Margin="2,1">
+                                    <Track.ViewportSize>
+                                        <MultiBinding Converter="{x:Static u:ThumbViewport.Instance}">
+                                            <Binding Path="ViewportSize" RelativeSource="{RelativeSource TemplatedParent}"/>
+                                            <Binding Path="Minimum" RelativeSource="{RelativeSource TemplatedParent}"/>
+                                            <Binding Path="Maximum" RelativeSource="{RelativeSource TemplatedParent}"/>
+                                            <Binding Path="ActualWidth" RelativeSource="{RelativeSource Self}"/>
+                                        </MultiBinding>
+                                    </Track.ViewportSize>
                                     <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource PageBtn}" Command="ScrollBar.PageLeftCommand"/></Track.DecreaseRepeatButton>
                                     <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource PageBtn}" Command="ScrollBar.PageRightCommand"/></Track.IncreaseRepeatButton>
-                                    <Track.Thumb><Thumb Style="{StaticResource ThumbStyle}" MinWidth="28"/></Track.Thumb>
+                                    <Track.Thumb><Thumb Style="{StaticResource ThumbStyle}"/></Track.Thumb>
                                 </Track>
                             </Border>
                         </ControlTemplate>
@@ -853,6 +869,27 @@
         <Setter Property="HorizontalAlignment" Value="Left"/>
         <Setter Property="Background" Value="#2F2A1E"/>
         <Setter Property="TextElement.Foreground" Value="#E3D4A2"/>
+    </Style>
+
+    <!-- 「回到顶部」圆按钮（BackToTop）：浮在长列表右下角 -->
+    <Style x:Key="Btn.Top" TargetType="Button">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="b" CornerRadius="20" Background="{StaticResource PopBg}" BorderBrush="{StaticResource BorderB}" BorderThickness="1">
+                        <Path x:Name="a" Data="M0,7 L6,1 12,7 M6,1 L6,14" Stroke="{StaticResource Muted}" StrokeThickness="1.8"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="b" Property="BorderBrush" Value="#6E5C36"/>
+                            <Setter TargetName="b" Property="Background" Value="{StaticResource Head}"/>
+                            <Setter TargetName="a" Property="Stroke" Value="{StaticResource Gold}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- 信息条（战法 / 专长） -->

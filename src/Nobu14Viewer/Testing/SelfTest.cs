@@ -59,6 +59,23 @@ namespace Nobu14Viewer
                 list.ClearSortAndFilters();
                 Check("清空排序筛选后恢复原顺序", list.Shown.Select(r => r.Id).SequenceEqual(origOrder));
 
+                // ---------- 滚动条 / 回到顶部 ----------
+                {
+                    var sv = list.Scroller;
+                    var bar = sv?.Template.FindName("PART_VerticalScrollBar", sv) as System.Windows.Controls.Primitives.ScrollBar;
+                    var thumb = bar?.Track?.Thumb;
+                    Check("滚动条：几百行的长表，滑块也不短于 36 px（够鼠标点住拖）", thumb != null && thumb.ActualHeight >= ThumbViewport.Min - 0.5,
+                        thumb == null ? "没找到滑块" : $"滑块 {thumb.ActualHeight:0} px / 轨道 {bar.Track.ActualHeight:0} px，{list.Shown.Count} 行");
+                    bool hidAtTop = list.TopButton.Visibility != System.Windows.Visibility.Visible;
+                    sv.ScrollToVerticalOffset(sv.ViewportHeight * 2); await Idle();
+                    bool shown = list.TopButton.Visibility == System.Windows.Visibility.Visible;
+                    double thumbY = thumb.TranslatePoint(new System.Windows.Point(0, 0), bar).Y;
+                    list.TopButton.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Idle();
+                    Check("回到顶部：长列表在顶部不显示，往下滚出现，点了回到顶部又隐藏", hidAtTop && shown && sv.VerticalOffset == 0 && list.TopButton.Visibility != System.Windows.Visibility.Visible,
+                        $"{hidAtTop} / {shown} / {sv.VerticalOffset:0}");
+                    Check("滚动条：滑块位置跟着滚动走（放大滑块后位置换算没乱）", thumbY > 0 && thumbY + thumb.ActualHeight <= bar.ActualHeight + 0.5, $"滑块顶 {thumbY:0}");
+                }
+
                 // ---------- 筛选 ----------
                 var g = list.Rows.GroupBy(r => r.T[5]).OrderByDescending(x => x.Count()).First();
                 list.Filters["growth"] = new HashSet<string> { g.Key };
@@ -165,9 +182,15 @@ namespace Nobu14Viewer
                     var sdp = (SkillDetailPage)w.Page("skill");
                     int shown = sdp.Members.Shown.Count;
                     Check("详情页：表格整表展开（高度 = 全部行）、整页滚动",
-                        shown > 20 && sdp.Members.List.ActualHeight >= 36 + 32 * shown && sdp.View is System.Windows.Controls.ScrollViewer
+                        shown > 20 && sdp.Members.List.ActualHeight >= 36 + 32 * shown && sdp.View is System.Windows.Controls.Grid hg && hg.Children[0] is PageKit.PageScroll
                         && sdp.Members.List.Template.FindName("sv", sdp.Members.List) is System.Windows.Controls.ScrollViewer isv && isv.ScrollableHeight == 0 && isv.VerticalScrollBarVisibility == System.Windows.Controls.ScrollBarVisibility.Disabled,
                         $"{shown} 行");
+                    var ps = (PageKit.PageScroll)((System.Windows.Controls.Grid)sdp.View).Children[0];
+                    bool topHidden = ps.Top.Visibility != System.Windows.Visibility.Visible;
+                    ps.ScrollToVerticalOffset(ps.ViewportHeight * 2); await Idle();
+                    bool topShown = ps.Top.Visibility == System.Windows.Visibility.Visible;
+                    ps.Top.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Idle();
+                    Check("回到顶部：整页滚动的详情页也有（长页往下滚出现，点了回顶）", topHidden && topShown && ps.VerticalOffset == 0, $"{topHidden} / {topShown}");
                     var keys = sdp.Members.Cols.Select(c => c.Key).ToList();
                     int iSv = keys.IndexOf("service"), iCo = keys.IndexOf("corps");
                     var r0 = sdp.Members.Shown.FirstOrDefault();

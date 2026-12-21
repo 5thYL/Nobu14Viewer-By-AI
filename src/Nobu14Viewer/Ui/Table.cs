@@ -307,6 +307,8 @@ namespace Nobu14Viewer.Ui
             var g = new Grid();
             g.Children.Add(List);
             g.Children.Add(_empty);
+            g.Children.Add(TopButton);
+            List.Loaded += (s, e) => { if (!_fitAll && FindScroll() is ScrollViewer sv) TopButton.Attach(sv); };   // 整表展开的表不自己滚，按钮在页面上
             Child = g;
             UpdateHeaders();
         }
@@ -933,6 +935,9 @@ namespace Nobu14Viewer.Ui
             try { Clipboard.SetText(line); Status?.Invoke("已复制 1 行"); }
             catch { Status?.Invoke("复制失败：剪贴板被占用"); }
         }
+
+        /// <summary>右下角「回到顶部」（长列表滚离顶部才出现）。</summary>
+        public readonly BackToTop TopButton = new BackToTop();
 
         /// <summary>表格自己的滚动区（性能测试用）。</summary>
         public ScrollViewer Scroller => FindScroll();
