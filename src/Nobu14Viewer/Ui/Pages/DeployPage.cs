@@ -183,7 +183,7 @@ namespace Nobu14Viewer.Ui.Pages
                 {
                     var s = St.SquadById(sid);
                     if (s == null) continue;
-                    rows.Add(Row.Sec("q" + sid, $"{s.Name}　·　当前 {s.Current.Count}/{Squad.MaxLineup}" + (s.Bench.Count > 0 ? $" · 候补 {s.Bench.Count}" : "") + "　·　双击这一行撤下配队"));
+                    rows.Add(Row.Sec("q" + sid, $"{s.Name}　·　当前 {s.Current.Count}" + (s.Bench.Count > 0 ? $" · 候补 {s.Bench.Count}" : "") + "　·　双击这一行撤下配队"));
                     foreach (var idx in s.Deployed())
                     {
                         _r.Planned.TryGetValue(idx, out var it);

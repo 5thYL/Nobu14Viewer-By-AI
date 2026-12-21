@@ -8,13 +8,12 @@ namespace Nobu14Viewer.Core
 {
     /// <summary>
     /// 配队（存档 squads[]）：固定 id，供部署引用。
-    /// 当前阵容 ≤3（现在实际出征）· 目标阵容 ≤3（最优组合）· 候补（不限）。
+    /// 当前阵容（现在实际出征）· 目标阵容（最优组合）· 候补；人数都不限（游戏里一队通常 3 人，但不强制，方便自由规划）。
     /// 实际部署只认「当前 + 候补」（随配队整队部署）；目标只是规划，人可能还在别处练级，不进部署 / 调度。
     /// 规则：一个人只能在一个配队的当前里；在当前里就不能再作为散将（见 Store.CheckJoin / CheckLoose）。
     /// </summary>
     public sealed class Squad
     {
-        public const int MaxLineup = 3;
         public readonly JObj Raw;
         public readonly List<int> Current, Target, Bench;
 

@@ -231,18 +231,21 @@ namespace Nobu14Viewer.Ui.Pages
             string Deploy(int i) => ci == null ? "未部署" : _r.Planned.TryGetValue(i, out var it) ? it.StatusText : "";
             string Trained(Officer o) => St.GoalOf(o)?.Ok == true ? "done" : null;
             var rows = new List<Row>();
-            void Sec(string id, string title, List<int> members, string prefix, Func<int, string> status)
+            void Sec(string id, string title, List<int> members, string prefix, Func<int, string> status, bool keepTitle = false)
             {
-                if (members.Count == 0) return;   // 空段连标题都不显示：放人用行内按钮或双击下面的已标记武将
+                if (members.Count == 0 && !keepTitle) return;   // 空段连标题都不显示：放人用行内按钮或双击下面的已标记武将
                 bool shut = _collapsed.Contains(id);
                 rows.Add(Row.Sec(id, (shut ? "▸ " : "▾ ") + title));
                 if (shut) return;
                 foreach (var i in members)
                     if (St.ByIdx.TryGetValue(i, out var o)) rows.Add(OfficerRow(o, prefix + i, status(i), Trained(o)));
             }
-            Sec(SecCur, $"当前阵容　{s.Current.Count}/{Squad.MaxLineup}　·　现在实际出征" + (s.Current.Count == 0 ? "　·　空" : ""), s.Current, "c", Deploy);
-            Sec(SecTgt, $"目标阵容　{s.Target.Count}/{Squad.MaxLineup}　·　最优组合，只是规划（不进部署 / 调度）" + (s.Target.Count == 0 ? "　·　空" : ""), s.Target, "t",
-                i => s.Current.Contains(i) ? "已在当前" : PendingText(St, St.ByIdx[i]));
+            Sec(SecCur, $"当前阵容　{s.Current.Count}　·　现在实际出征" + (s.Current.Count == 0 ? "　·　空" : ""), s.Current, "c", Deploy);
+            // 目标里已经在当前的人不再重复列一行（上面当前段已经有他），标题里注明几人已就位
+            var tgtLeft = s.Target.Where(i => !s.Current.Contains(i)).ToList();
+            int tgtIn = s.Target.Count - tgtLeft.Count;
+            Sec(SecTgt, $"目标阵容　{s.Target.Count}" + (tgtIn > 0 ? (tgtLeft.Count == 0 ? "　·　全部已在当前" : $"　·　{tgtIn} 人已在当前，不重复列") : "")
+                + "　·　最优组合，只是规划（不进部署 / 调度）", tgtLeft, "t", i => PendingText(St, St.ByIdx[i]), keepTitle: s.Target.Count > 0);
             Sec(SecBench, $"候补　{s.Bench.Count}" + (ci.HasValue ? "　·　随配队部署" : "") + (s.Bench.Count == 0 ? "　·　空" : ""), s.Bench, "b",
                 i => ci == null ? "" : Deploy(i));
             Lineups.SetRows(rows);
@@ -393,7 +396,6 @@ namespace Nobu14Viewer.Ui.Pages
             if (l.Contains(idx)) { Shell.Status($"{o.Name} 已在{Squad.LineupText(dest)}"); return false; }
             var why = St.CheckJoin(s, dest, idx);
             if (why != null) { Shell.Status($"不能把 {o.Name} 加入{Squad.LineupText(dest)}：{why}"); return false; }
-            if (dest != "bench" && l.Count >= Squad.MaxLineup) { Shell.Status($"{Squad.LineupText(dest)}已满 {Squad.MaxLineup} 人：先双击移出一人"); return false; }
             if (dest == "bench") { s.Current.Remove(idx); s.Target.Remove(idx); }
             else s.Bench.Remove(idx);
             l.Add(idx);

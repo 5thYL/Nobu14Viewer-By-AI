@@ -112,7 +112,7 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 格式：
 
 ```json
-"squads": [{"id": "s1", "name": "谋神", "current": [idx…≤3], "target": [idx…≤3], "bench": [idx…]}],
+"squads": [{"id": "s1", "name": "谋神", "current": [idx…], "target": [idx…], "bench": [idx…]}],
 "deploy_plan": {"<城 idx>": {"squads": ["s1"], "loose": [idx…]}},
 "training": {"growth": {"<成长类型 id>": 专长id}, "officer": {"<武将 idx>": 专长id | -1(不培养)}}
 ```

@@ -403,9 +403,20 @@ namespace Nobu14Viewer
                     TeamPage.PoolStyle(true, true) == "dim-done" && TeamPage.PoolStyle(false, true) == "done");
                 Check("配队页：变暗的沉底", team.Pool.Shown.SkipWhile(r => r.Style == null || !r.Style.StartsWith("dim")).All(r => r.Style != null && r.Style.StartsWith("dim")));
                 var asq = st.ActiveSquad;
-                Check("配队页：本队三段 = 当前 / 目标 / 候补（空段不显示标题），成员数一致",
+                Check("配队页：本队三段 = 当前 / 目标 / 候补（空段不显示标题），目标里已在当前的人不重复列",
                     team.Lineups.Rows.Count(r => r.IsSection) == new[] { asq.Current, asq.Target, asq.Bench }.Count(l => l.Count > 0) &&
-                    team.Lineups.Rows.Count(r => !r.IsSection) == st.ActiveSquad.Current.Concat(st.ActiveSquad.Target).Concat(st.ActiveSquad.Bench).Count(st.ByIdx.ContainsKey));
+                    team.Lineups.Rows.Count(r => !r.IsSection) == asq.Current.Concat(asq.Target.Where(i => !asq.Current.Contains(i))).Concat(asq.Bench).Count(st.ByIdx.ContainsKey) &&
+                    !team.Lineups.Rows.Any(r => r.Id.StartsWith("t") && asq.Current.Contains(((Officer)r.Tag).Idx)));
+                {
+                    // 人数不限：当前阵容能加到 4 人以上（只动内存，测完还原）
+                    var extra = st.Marked.Where(i => !asq.All().Contains(i) && st.CheckJoin(asq, "current", i) == null).Take(Math.Max(0, 4 - asq.Current.Count)).ToList();
+                    var cur0 = asq.Current.ToList(); bool dirty0 = st.TeamDirty;
+                    foreach (var i in extra) team.ClickLineup(new Row { Tag = st.ByIdx[i] }, "current");
+                    bool over3 = extra.Count == 0 || asq.Current.Count >= 4;
+                    asq.Current.Clear(); asq.Current.AddRange(cur0);
+                    st.TeamDirty = dirty0; team.SyncDirty(); team.RefreshAll(); await Idle();
+                    Check("配队页：当前 / 目标人数不限（能加到 4 人以上）", over3, $"加了 {extra.Count} 人");
+                }
                 team.Lineups.ToggleSort("lead"); await Idle();
                 Check("配队页：点上面表头，下面的已标记武将一起排序、列宽一致", team.Pool.SortStack == team.Lineups.SortStack && team.Pool.SortStack.Count > 0 &&
                     team.Pool.Shown.Where(r => r.Style == null).Select(r => ((Officer)r.Tag).Shown(0)).SequenceEqual(team.Pool.Shown.Where(r => r.Style == null).Select(r => ((Officer)r.Tag).Shown(0)).OrderByDescending(x => x)) &&
