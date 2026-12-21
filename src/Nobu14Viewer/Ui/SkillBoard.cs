@@ -38,6 +38,7 @@ namespace Nobu14Viewer.Ui
     /// </summary>
     public sealed class SkillBoard : StackPanel
     {
+        /// <summary>信息条该显示哪个专长：悬停的行，鼠标不在表上时是选中的行；null = 回到提示。</summary>
         public event Action<SkillTile> Hover;
         public event Action<int> Open;
         /// <summary>点「培养」列按钮：设 / 取消培养目标（武将详情 = 武将目标，成长类型详情 = 类型默认）。</summary>
@@ -103,7 +104,9 @@ namespace Nobu14Viewer.Ui
             cols.Add(new Col("desc", "说明", 240, CellKind.Muted, TextAlignment.Left) { Fill = true });
             cols.Add(new Col("pick", "培养", 92, CellKind.Pick) { Sortable = false, Filterable = false });   // 操作类按钮列统一放最后
             var t = new Table(cols) { FitAll = true, EmptyText = "这个成长类型没有专长" };
-            t.Hover += r => Hover?.Invoke(r?.Tag as SkillTile);
+            // 悬停看哪行就说明哪行；鼠标离开表格回到选中的那行（没选中才回到提示）。键盘换选中时鼠标不在表上，说明跟着选中走
+            t.Hover += r => Hover?.Invoke((r ?? t.List.SelectedItem as Row)?.Tag as SkillTile);
+            t.SelectionChanged += r => { if (!t.List.IsMouseOver) Hover?.Invoke(r?.Tag as SkillTile); };
             t.Activated += r => { if (r.Tag is SkillTile x) Open?.Invoke(x.Sid); };
             t.EnterPressed += r => { if (r.Tag is SkillTile x) Open?.Invoke(x.Sid); };
             t.PickClicked += r => { if (r.Tag is SkillTile x) Pick?.Invoke(x); };

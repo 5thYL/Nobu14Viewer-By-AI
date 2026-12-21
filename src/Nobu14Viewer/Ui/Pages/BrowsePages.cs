@@ -164,9 +164,9 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>专长信息条的固定高度：名称一行 + 说明两行。</summary>
         public const double InfoH = 90;
 
-        public const string SkillPlaceholder = "把鼠标移到下面的专长行上，这里显示完整说明和差在哪几维";
+        public const string SkillPlaceholder = "把鼠标移到下面的专长行上（或点选一行），这里显示完整说明和差在哪几维";
 
-        /// <summary>悬停专长卡 → 信息条显示说明（离开时回到提示）。</summary>
+        /// <summary>悬停 / 选中的专长 → 信息条显示说明（都没有时回到提示）。</summary>
         public static void ShowTile(InfoCard card, SkillTile t)
         {
             if (t == null) card.Placeholder(SkillPlaceholder);

@@ -129,6 +129,17 @@ namespace Nobu14Viewer
                 }
                 if (odp.Board.Count > 0)
                 {
+                    // 鼠标不在表上时选中一行 → 信息条显示这行（离开表格时也回到它，不回提示）
+                    SkillTile shown = null; Action<SkillTile> spy = x => shown = x;
+                    odp.Board.Hover += spy;
+                    var pickRow = odp.Board.Table.Shown[Math.Min(1, odp.Board.Table.Shown.Count - 1)];
+                    odp.Board.Table.List.SelectedItem = pickRow; await Idle();
+                    odp.Board.Hover -= spy;
+                    Check("武将详情：选中专长行 → 信息条显示它（鼠标移出表格也停在选中行）", ReferenceEquals(shown, pickRow.Tag), shown?.Name);
+                    odp.Board.Table.List.SelectedItem = null; await Idle();
+                }
+                if (odp.Board.Count > 0)
+                {
                     // 专长表「培养」列：点 = 单独设为目标（没标记会顺便标记）、按钮亮；再点 = 恢复类型默认。测完还原
                     var fileBefore = File.ReadAllBytes(path);
                     int? before0 = st.OfficerGoal.TryGetValue(o.Idx, out var ov0) ? ov0 : (int?)null;
