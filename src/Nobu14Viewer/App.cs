@@ -143,6 +143,8 @@ namespace Nobu14Viewer
                         Press("规划"); Press("一:兵舍");
                         dp.BringIntoView();
                         await Snap("08d_castle_plan");
+                        Press("可改已开发类型"); await Snap("08h_castle_plan_locked");
+                        Press("可改已开发类型");
                         Press("兵舍不超过石高"); await Snap("08f_castle_plan_link");
                         Press("兵舍不超过石高");
                         Press("一:商业"); await Snap("08g_castle_plan_rear");

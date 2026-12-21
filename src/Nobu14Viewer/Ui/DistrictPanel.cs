@@ -188,7 +188,7 @@ namespace Nobu14Viewer.Ui
             b.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
         }
 
-        /// <summary>开关胶囊：开 = 金边金字带 ✓，关 = 灰边灰字。内容是「圆点 + 字」时只改字。</summary>
+        /// <summary>开关胶囊：开 = 金边金字 ☑，关 = 灰边灰字 ☐。内容是「圆点 + 字」时只改字。</summary>
         Button Toggle(string key, string text, Func<bool> get, Action flip, string tip)
         {
             var b = Kit.Btn(text, () => { }, "Btn.Small", tip);
@@ -196,7 +196,7 @@ namespace Nobu14Viewer.Ui
             void Look()
             {
                 bool on = get();
-                var label = (on ? "✓ " : "") + text;
+                var label = (on ? Marks.On : Marks.Off) + " " + text;   // 关着也画个空框：只变灰看不出它是「关」还是个普通按钮
                 if (b.Content is StackPanel sp && sp.Children.Count > 1 && sp.Children[1] is TextBlock inner) inner.Text = label; else b.Content = label;
                 b.Background = on ? Kit.B("Head") : Brushes.Transparent;
                 b.BorderBrush = on ? Kit.B("HeadLine") : Kit.B("BorderB");
@@ -295,7 +295,7 @@ namespace Nobu14Viewer.Ui
             {
                 void Offer(Button b) { b.Margin(10, 0, 0, 0); b.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(b, Dock.Right); row2.Children.Add(b); }
                 if (_other != null) Offer(SwapBtn("另一种取舍", Aim.Rate == 0 ? "也可以" : "换回", _other, () => Auto(Aim.WithRate(Aim.Rate == 0 ? LeastRate(Aim) : 0))));
-                if (_freed != null) Offer(SwapBtn("放开类型", "放开类型", _freed, () => { _st.PlanRetype = true; _st.PersistPlanOptions(); Auto(Aim); }));
+                if (_freed != null) Offer(SwapBtn("放开类型", "勾上「可改已开发类型」", _freed, () => { _st.PlanRetype = true; _st.PersistPlanOptions(); Auto(Aim); }));
             }
             var wrap = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
             var pinned = _ds.Where(x => Anchors.Contains(x.Slot)).ToList();
@@ -429,7 +429,7 @@ namespace Nobu14Viewer.Ui
         /// </summary>
         static int LeastRate(DevAim aim) => aim.Link && aim.First == District.Barrack ? 4 : 2;
         int[] _other;   // 另一种取舍的三项上限（和现在的一样 = null）
-        int[] _freed;   // 放开「不改已开发类型」后的三项上限（第一优先不会更多 = null）
+        int[] _freed;   // 勾上「可改已开发类型」后的三项上限（第一优先不会更多 = null）
 
         /// <summary>「也可以　兵舍 −144　商业 +372　石高 +63」：写出三项各差多少，点一下换成那一种。</summary>
         Button SwapBtn(string name, string text, int[] to, Action click)
