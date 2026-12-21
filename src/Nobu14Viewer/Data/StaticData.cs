@@ -224,7 +224,9 @@ namespace Nobu14Viewer.Data
         /// <summary>
         /// 效果数值 Vals[k]（条目 +0xB4 + 2k）各位置是哪种效果。和 atwiki 逐项效果对照得出（docs/02 第五节）。
         /// 0 号位置是「参数」：含义随专长而定（劳力、开发、经验…；官位 = 礼物效果期间），名字取 skill_wiki.json 的 param。
-        /// 正数 = 上升，负数 = 下降；口粮（1 号）正数表示消耗减少。行动不能 / 混乱是开关（1 = 有）。
+        /// 正数 = 上升，负数 = 下降。行动不能 / 混乱是开关（1 = 有）。
+        /// 口粮（1 号）不是百分比，是周期 N：部队每 N 天免一天兵粮消耗（游戏代码里按日期取余），所以越小越强，
+        /// 一支部队取成员里最小的 N，不叠加（docs/10 四之三）。
         /// </summary>
         static readonly string[] SkillValSlots = { "", "口粮消耗", "发动时攻击", "发动时守备", "常时攻击", "常时守备", "移动", "形态", "包围", "设营", "夹击", "行动不能", "混乱" };
 
@@ -254,8 +256,8 @@ namespace Nobu14Viewer.Data
                 if (k >= SkillValSlots.Length) { bits.Add($"未知 +0x{0xB4 + 2 * k:X} = {v}"); continue; }
                 string lab = SkillValSlots[k];
                 if ((k == 11 || k == 12) && v == 1) { bits.Add(lab); continue; }
-                bool down = k == 1 ? v > 0 : v < 0;
-                bits.Add(lab + (down ? "↓" : "↑") + Math.Abs(v));
+                if (k == 1 && v > 0) { bits.Add($"{lab}↓{100.0 / v:0.#}%（每 {v} 天免一天）"); continue; }
+                bits.Add(lab + (v < 0 ? "↓" : "↑") + Math.Abs(v));
             }
             return string.Join("、", bits);
         }
