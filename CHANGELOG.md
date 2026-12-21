@@ -1,5 +1,18 @@
 # 变更记录
 
+## 删掉旧版兼容层和 Python 版 · 精简构建流程 — 2026-12-20
+
+- 一次性迁移全部删掉：旧格式配队 / 部署（`teams` / `deployments` → `squads` / `deploy_plan`）的自动转换、
+  旧位置文件搬回程序文件夹、`tools/migrate-from-old-version.ps1`。本机存档已正式转换一次（转换前后每个人的计划城一致，原件备份在本地 `archive\`）。
+- Python / Tkinter 旧版（`viewer/`）和两套采集端互相对比的工具（`check_offsets.py`、`compare_live.py`）移出仓库，在 git 标签 `python-viewer-last`；
+  只讲旧版的文档（01、04、07、11、12、13）一并移出。
+- 静态数据：删掉 `officer_meta.json`（生卒年、战法本来就从内存读；「身分」是早年抄录时的状态，早已过时，武将详情不再显示）
+  和 `value_map.json`（条件文字改由代码算）。其余静态表挪到 `src/Nobu14Viewer/Resources/`，测试快照挪到 `testdata/`；
+  每个静态文件为什么还存着写在 docs/05。
+- 快照改由程序自己导出：`--livetest` 导出 `live_snapshot.json` 并读回逐字段核对。
+- `build.ps1` 精简：默认只做构建 + 离线自测（几秒钟，不再需要 Python）；`-Release` 自己正常关掉旧的 release 版、复制、启动新版；
+  新增 `-Perf`。
+
 ## 表格整行自绘 · 拖动换选实时跟手 — 2026-12-21
 
 - 配队页的配队列表、部署页的城池列表可以按住鼠标上下拖动换选，选中跟着鼠标走，右侧（阵容、已标记武将 / 部署计划）每帧跟着刷新，不再等停手；拖出表格上下沿自动滚动。

@@ -2,7 +2,7 @@
 
 namespace Nobu14Viewer.Data
 {
-    /// <summary>一条武将记录（字段与旧版 memread / 快照一致）。</summary>
+    /// <summary>一条武将记录（字段与快照一致）。</summary>
     public sealed class Officer
     {
         public long Addr;
@@ -30,7 +30,6 @@ namespace Nobu14Viewer.Data
         public string CorpsLabel = "—";
         public string CastleText => string.IsNullOrEmpty(Castle) ? "—" : Castle;
         public string ActionText => string.IsNullOrEmpty(Action) ? "—" : Action;
-        public JMeta Meta;
 
         /// <summary>全局显示模式：false = 基准（原四维），true = 当前（原四维 + 成长）。</summary>
         public static bool ShowCurrent;
@@ -43,15 +42,6 @@ namespace Nobu14Viewer.Data
         public int Shown(int k) => ShowCurrent ? Now(k) : Base(k);
         public static string GrowText(int g) => g > 0 ? "+" + g : "";
         public string StatsText => $"{Shown(0)}·{Shown(1)}·{Shown(2)}·{Shown(3)}";
-    }
-
-    /// <summary>officer_meta.json 的一行（身分、生没年等静态信息）。</summary>
-    public sealed class JMeta
-    {
-        public string Status = "";
-        public int Birth, Death;
-        public int Lead, Valor, Intel, Politics;
-        public string Tactic = "";
     }
 
     public sealed class Castle

@@ -21,8 +21,8 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
   <ItemGroup>
-    <!-- 静态数据与 Python 版共用一份：viewer/data（离线快照只用于测试，不打进 exe） -->
-    <EmbeddedResource Include="..\..\viewer\data\*.json" Exclude="..\..\viewer\data\game_snapshot.json" LogicalName="%(Filename)%(Extension)" />
+    <!-- 内置静态数据（专长 / 成长类型 / 战法 / 自造字 / 拼音），编进 exe -->
+    <EmbeddedResource Include="Resources\*.json" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="Themes\Theme.xaml" LogicalName="Theme.xaml" />
   </ItemGroup>
 </Project>

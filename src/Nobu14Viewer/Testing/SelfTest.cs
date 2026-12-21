@@ -38,7 +38,7 @@ namespace Nobu14Viewer
             {
                 var original = Disk();
                 // ---------- 存档格式 ----------
-                Check("存档：解析后原样写回与 Python json.dump(indent=1) 逐字节一致", J(Json.Parse(original)).Replace("\n", "\r\n") == original);
+                Check("存档：解析后原样写回与原文件逐字节一致", J(Json.Parse(original)).Replace("\n", "\r\n") == original);
 
                 // ---------- 排序 ----------
                 w.OnTab("list"); await Idle();
@@ -87,25 +87,7 @@ namespace Nobu14Viewer
                 w.ToggleMark(o); await Idle();
                 Check("标记：取消后文件与原来逐字节一致", Disk() == original);
 
-                // ---------- 文件只放程序文件夹：旧位置一次性搬回（临时目录模拟，不碰真实位置） ----------
-                {
-                    string root = Path.Combine(Path.GetTempPath(), "n14v_mig_" + Guid.NewGuid().ToString("N"));
-                    string ud = Path.Combine(root, "home"), lo = Path.Combine(root, "local"), dst = Path.Combine(root, "app");
-                    Directory.CreateDirectory(ud); Directory.CreateDirectory(lo); Directory.CreateDirectory(dst);
-                    File.WriteAllText(Path.Combine(ud, UserData.FileName), "{\"marked\": [1]}");
-                    File.WriteAllText(Path.Combine(lo, "window.json"), "{\"left\": 1}");
-                    var note = AppFiles.MigrateLegacy(ud, lo, dst);
-                    Check("文件位置：旧位置的用户数据 / 窗口位置搬进程序文件夹，旧文件和空目录删掉",
-                          File.ReadAllText(Path.Combine(dst, UserData.FileName)) == "{\"marked\": [1]}" && File.Exists(Path.Combine(dst, AppFiles.WindowFile))
-                          && !Directory.Exists(ud) && !Directory.Exists(lo) && note != null, note);
-                    Directory.CreateDirectory(ud);
-                    File.WriteAllText(Path.Combine(ud, UserData.FileName), "{\"marked\": [2]}");
-                    note = AppFiles.MigrateLegacy(ud, lo, dst);
-                    Check("文件位置：程序文件夹已有数据时不覆盖，旧的那份也不删",
-                          File.ReadAllText(Path.Combine(dst, UserData.FileName)) == "{\"marked\": [1]}" && File.Exists(Path.Combine(ud, UserData.FileName)) && note != null, note);
-                    Check("文件位置：用户数据默认就在 exe 旁边", Path.GetDirectoryName(Path.GetFullPath(AppFiles.PathOf(UserData.FileName))).TrimEnd('\\') == Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory).TrimEnd('\\'));
-                    try { Directory.Delete(root, true); } catch { }
-                }
+                Check("文件位置：用户数据默认就在 exe 旁边", Path.GetDirectoryName(Path.GetFullPath(AppFiles.PathOf(UserData.FileName))).TrimEnd('\\') == Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory).TrimEnd('\\'));
 
                 // ---------- 合战触发效果（同名特性战法） ----------
                 {
@@ -206,31 +188,9 @@ namespace Nobu14Viewer
                 st.SetRole(c, role0); w.RolesChanged(); await Idle();
                 Check("城池：恢复原角色后文件与原来逐字节一致", Disk() == original);
 
-                // ---------- 配队：旧版迁移 ----------
-                var legacy = DiskObj();
-                var legacyTeams = (legacy.Arr("teams") ?? new List<object>()).OfType<JObj>().ToList();
-                Check("迁移：旧版 teams → 配队（数量一致）", legacy.Arr("squads") == null && st.Squads.Count == Math.Max(1, legacyTeams.Count), $"{st.Squads.Count} 队");
-                if (legacyTeams.Count > 0)
-                {
-                    var lm = (legacyTeams[0].Arr("members") ?? new List<object>()).Select(x => (int)Json.ToLong(x)).ToList();
-                    Check("迁移：旧配队成员全部进候补，当前 / 目标留空",
-                        st.Squads[0].Bench.SequenceEqual(lm) && st.Squads.All(q => q.Current.Count == 0 && q.Target.Count == 0));
-                }
-                // 旧版 deployments：每个人的计划位置和旧版一样（整队都在一城的挂成配队，其余作散将）
-                var legacyDep = legacy.Obj("deployments");
-                if (legacyDep != null)
-                {
-                    bool same = true;
-                    foreach (var k in legacyDep.Keys)
-                        foreach (var x in (legacyDep.Arr(k) ?? new List<object>()))
-                        {
-                            var pl = st.PlacesOf((int)Json.ToLong(x));
-                            if (pl.Count != 1 || pl[0].castle.ToString() != k) same = false;
-                        }
-                    int placed = st.Plan.Values.Sum(p => p.Squads.Count);
-                    Check("迁移：旧部署里每个人的计划城不变（整队同城的挂成配队）", same && placed > 0, $"挂成配队 {placed} 个");
-                }
-                Check("迁移：每个配队都有唯一 id", st.Squads.Select(q => q.Id).Distinct().Count() == st.Squads.Count && st.Squads.All(q => !string.IsNullOrEmpty(q.Id)));
+                // ---------- 配队：读入 ----------
+                Check("配队：读入存档里的全部配队", st.Squads.Count == Math.Max(1, (DiskObj().Arr("squads") ?? new List<object>()).Count), $"{st.Squads.Count} 队");
+                Check("配队：每个配队都有唯一 id", st.Squads.Select(q => q.Id).Distinct().Count() == st.Squads.Count && st.Squads.All(q => !string.IsNullOrEmpty(q.Id)));
 
                 // ---------- 部署 + 对账 ----------
                 w.OnTab("deploy"); await Idle();
@@ -333,10 +293,15 @@ namespace Nobu14Viewer
 
                 // ---------- 保存 ----------
                 before = DiskObj();
+                ((TeamPage)w.Page("team")).Save(); await Idle();
+                after = DiskObj();
+                Check("保存配队：写入新配队，只动 squads / active_squad", !st.TeamDirty && ((JObj)after.Arr("squads").Last()).Str("id") == sq.Id
+                    && after.Keys.Where(k => k != "squads" && k != "active_squad").All(k => before.Has(k) && J(after[k]) == J(before[k])));
+                before = DiskObj();
                 ((DeployPage)w.Page("deploy")).Save(); await Idle();
                 after = DiskObj();
-                Check("保存部署：写入 deploy_plan（并顺带写入还没保存过的配队）", after.Obj("deploy_plan") != null && after.Arr("squads") != null && !st.DeployDirty && !st.TeamDirty);
-                Check("保存部署：旧版 teams / deployments / marked 原样不动", new[] { "teams", "deployments", "marked", "active_team" }.All(k => !before.Has(k) || J(after[k]) == J(before[k])));
+                Check("保存部署：写入 deploy_plan", after.Obj("deploy_plan") != null && !st.DeployDirty);
+                Check("保存部署：只写 deploy_plan，其它字段不动", after.Keys.Where(k => k != "deploy_plan").All(k => before.Has(k) && J(after[k]) == J(before[k])));
                 var planJson = J(after["deploy_plan"]);
                 st.ResetDeployPlanFromDisk();
                 st.ResetSquadsFromDisk();

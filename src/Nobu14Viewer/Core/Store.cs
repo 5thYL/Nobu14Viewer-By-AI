@@ -6,37 +6,6 @@ using Nobu14Viewer.Infra;
 
 namespace Nobu14Viewer.Core
 {
-    /// <summary>旧版（≤2.0）配队格式，只用于把存档里的 teams 迁移成 squads；新版不再写入。</summary>
-    public sealed class Team
-    {
-        public readonly JObj Raw;
-        public readonly List<int> Members = new List<int>();
-
-        public Team(JObj raw)
-        {
-            Raw = raw ?? new JObj();
-            if (Raw.Arr("members") is List<object> m)
-                foreach (var x in m)
-                    if (Json.IsNumber(x) || x is string) { int v = (int)Json.ToLong(x, int.MinValue); if (v != int.MinValue && !Members.Contains(v)) Members.Add(v); }
-        }
-
-        public static Team New(string name)
-        {
-            var o = new JObj();
-            o["name"] = name; o["members"] = new List<object>(); o["deployed"] = false;
-            return new Team(o);
-        }
-
-        public string Name { get => Raw.Str("name"); set => Raw["name"] = value; }
-        public bool Deployed { get => Raw.Bool("deployed"); set => Raw["deployed"] = value; }
-
-        public JObj ToJson()
-        {
-            Raw["members"] = Members.Select(x => (object)(long)x).ToList();
-            return Raw;
-        }
-    }
-
     public sealed class CorpsItem
     {
         /// <summary>null = 全部势力；-1 = 无势力；其余 = 势力序号。</summary>
@@ -59,7 +28,6 @@ namespace Nobu14Viewer.Core
 
     /// <summary>
     /// 应用状态：游戏数据 + 派生显示值 + 用户数据（标记 / 配队 / 前线后方 / 部署计划）。
-    /// 对应旧版 app.py 里的数据与持久化部分。
     /// </summary>
     public sealed partial class Store
     {
@@ -83,21 +51,18 @@ namespace Nobu14Viewer.Core
         // ---- 用户数据 ----
         public JObj UserDataObj;
         public HashSet<int> Marked = new HashSet<int>();
-        public List<Team> Teams = new List<Team>();
-        public int ActiveTeam;
         public bool TeamDirty;
         public HashSet<int> FrontIds = new HashSet<int>();
         public HashSet<int> RearIds = new HashSet<int>();
-        public Dictionary<int, List<int>> Deployments = new Dictionary<int, List<int>>();
         public bool DeployDirty;
 
         public Store()
         {
             UserDataObj = UserData.Load();
-            LoadTeamsAndMarks(UserDataObj);
+            LoadMarks(UserDataObj);
             LoadCastlePlan(UserDataObj);
-            LoadSquads(UserDataObj);         // 新格式；没有就从旧版 teams 迁移
-            LoadDeployPlan(UserDataObj);     // 新格式；没有就从旧版 deployments 迁移
+            LoadSquads(UserDataObj);
+            LoadDeployPlan(UserDataObj);
             LoadTraining(UserDataObj);
         }
 
@@ -140,10 +105,8 @@ namespace Nobu14Viewer.Core
                 if (o.Idx >= 0) ByIdx[o.Idx] = o;
                 ByAddr[o.Addr] = o;
             }
-            var meta = S.Align(Offs);
             foreach (var o in Offs)
             {
-                meta.TryGetValue(o.Addr, out o.Meta);
                 o.GrowthName = S.GrowthName(o.Growth);
                 o.TacticName = TacticName(o);
                 if (o.TacticName.Length == 0) o.TacticName = "—";
@@ -214,17 +177,14 @@ namespace Nobu14Viewer.Core
 
         string TacticName(Officer o)
         {
-            if (o.TacticId.HasValue && S.TacticById.TryGetValue(o.TacticId.Value, out var nm) && !string.IsNullOrEmpty(nm)) return nm;
-            return o.Meta?.Tactic ?? "";
+            return o.TacticId.HasValue && S.TacticById.TryGetValue(o.TacticId.Value, out var nm) ? nm ?? "" : "";
         }
 
         /// <summary>武将详情第二行用的 生 / 没年（动态武将用内存值兜底，占位年份不显示）。</summary>
         public int MetaYear(Officer o, bool birth)
         {
             if (PlaceholderYears(o)) return 0;
-            int v = o.Meta == null ? 0 : (birth ? o.Meta.Birth : o.Meta.Death);
-            if (v == 0) v = birth ? o.Birth : o.Death;
-            return v;
+            return birth ? o.Birth : o.Death;
         }
 
         public string ForceLabel(int fid) => fid == 0 ? "—" : (ForceNames.TryGetValue(fid, out var n) ? n : "#" + fid);
@@ -343,7 +303,7 @@ namespace Nobu14Viewer.Core
         }
 
         // ======================= 用户数据 =======================
-        void LoadTeamsAndMarks(JObj d)
+        void LoadMarks(JObj d)
         {
             Marked = new HashSet<int>();
             foreach (var x in d.Arr("marked") ?? new List<object>())
@@ -351,10 +311,6 @@ namespace Nobu14Viewer.Core
                 long v = Json.ToLong(x, long.MinValue);
                 if (v != long.MinValue) Marked.Add((int)v);
             }
-            Teams = (d.Arr("teams") ?? new List<object>()).OfType<JObj>().Select(t => new Team(t)).ToList();
-            if (Teams.Count == 0) Teams.Add(Team.New("配队 1"));
-            ActiveTeam = Math.Max(0, Math.Min(d.Int("active_team"), Teams.Count - 1));
-            TeamDirty = false;
         }
 
         public void LoadCastlePlan(JObj d)
@@ -371,22 +327,7 @@ namespace Nobu14Viewer.Core
             }
             FrontIds = Ids("frontline_castles");
             RearIds = Ids("rear_castles");
-            RearIds.ExceptWith(FrontIds);     // 互斥：旧数据重叠时前线优先
-            Deployments = new Dictionary<int, List<int>>();
-            if (d.Obj("deployments") is JObj deps)
-                foreach (var k in deps.Keys)
-                {
-                    if (!int.TryParse(k, out int cid)) continue;
-                    if (!(deps[k] is List<object> v)) continue;
-                    var vals = new List<int>();
-                    foreach (var x in v)
-                    {
-                        long xi = Json.ToLong(x, long.MinValue);
-                        if (xi != long.MinValue && !vals.Contains((int)xi)) vals.Add((int)xi);
-                    }
-                    Deployments[cid] = vals;
-                }
-            DeployDirty = false;
+            RearIds.ExceptWith(FrontIds);     // 互斥：重叠时前线优先
         }
 
         /// <summary>读回磁盘上最后一次保存的内容（不覆盖内存里未保存的修改）。</summary>

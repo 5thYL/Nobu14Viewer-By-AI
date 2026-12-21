@@ -353,8 +353,6 @@ namespace Nobu14Viewer.Ui.Pages
 
             var parts = new List<string>();
             if (o.CorpsLabel != "—") parts.Add("势力　" + o.CorpsLabel);
-            var stt = o.Meta?.Status ?? "";
-            if (stt.Length > 0 && stt != "-") parts.Add("身分　" + stt);
             parts.Add("登场　" + o.DebutText);
             int b = St.MetaYear(o, true), d = St.MetaYear(o, false);
             if (b != 0) parts.Add($"{b} - {(d != 0 ? d.ToString() : "?")}");

@@ -12,9 +12,9 @@
 ```
 Nobu14Viewer-By-AI/
 ├─ src/Nobu14Viewer/   ★ 主程序：WPF / .NET Framework 4.8，单个 exe，Windows 10/11 零依赖
-├─ viewer/             Python 版（Tkinter）：采集端参考实现 memread/、静态数据 data/、快照导出、回归脚本
-├─ tools/              跨两边的工具（compare_live.py 在线逐字段对比 + 覆盖率；check_offsets.py 两边偏移核对）
-├─ testdata/           测试夹具（旧格式存档，用来测迁移）
+│  └─ Resources/       内置静态数据（专长 / 成长类型 / 战法 / 自造字 / 拼音），编译时嵌入 exe
+├─ tools/              推送守门钩子（install-git-hooks.ps1）
+├─ testdata/           测试夹具：测试快照 + 存档
 ├─ docs/               知识库：内存结构、采集原理、战法链路、交互规格、WPF 架构（docs/README.md 是索引）
 ├─ release/            交付物（build.ps1 -Release 生成；exe 不入库）
 ├─ archive/            旧版 exe、历次交付包、用户数据原件（本地保留，不入库）
@@ -23,23 +23,15 @@ Nobu14Viewer-By-AI/
 └─ Nobu14Viewer.sln
 ```
 
-`viewer/data/*.json` 是两边共用的唯一一份静态数据：WPF 编译时直接嵌入，Python 版运行时读取。
+早期的 Python / Tkinter 版已移出仓库，在 git 标签 `python-viewer-last` 里。
 
 ## 用
 
 进 `release/`，双击 `Nobu14Viewer.exe`。开着就行：游戏启动、存档载入后会自动连上；之后游戏里有变化按 F5 重读（约 50 ms）。
 没开游戏时可以「打开快照文件…」离线浏览。操作说明见 [`docs/使用说明.txt`](docs/使用说明.txt)。
 
-从旧版 NobuViewer 换过来：先用 `-DryRun` 看一遍，再正式运行
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\migrate-from-old-version.ps1 -DryRun
-```
-
-它把旧的用户数据复制成新文件名放到 `release\` 里，再删掉旧版在系统里留下的两个目录；旧项目目录不会动。
-
 程序的文件（用户数据、窗口位置、出错日志）全部放在 exe 所在的文件夹里，不往 C 盘别处写，整个文件夹拷走就是全部。
-换电脑、从旧版迁移、反编译资料怎么放：见 [`docs/17-交接与迁移.md`](docs/17-交接与迁移.md)。
+换电脑、反编译资料怎么放：见 [`docs/17-交接与迁移.md`](docs/17-交接与迁移.md)。
 本地仓库根目录如果有 `README.local.md`（不在 GitHub 上），接手前先读它：那是这台机器上的交接说明。
 
 ## 开发
@@ -47,28 +39,22 @@ powershell -ExecutionPolicy Bypass -File tools\migrate-from-old-version.ps1 -Dry
 需要 .NET SDK 8+（只用于编译；运行只要 Windows 自带的 .NET Framework 4.8）。
 
 ```powershell
-.\build.ps1                 # 构建 + 离线自测（快照 + 旧格式存档副本，原件不动）+ 两套采集端偏移核对
+.\build.ps1                 # 构建 + 离线自测（测试快照 + 存档副本，原件不动）
+.\build.ps1 -Release        # + 发布：正常关掉正在运行的 release 版，复制，启动新版
 .\build.ps1 -Shots          # + 各页面截图到 out\shots\
-.\build.ps1 -Live           # + 连正在运行的游戏只读自测，并与 Python 采集端逐字段对比
-.\build.ps1 -Release        # + 发布到 release\
+.\build.ps1 -Perf           # + 帧预算压测，报告 out\perf.txt
+.\build.ps1 -Live           # + 连正在运行的游戏只读自测，导出快照并读回核对
 ```
 
-程序本身的开发开关（`--snapshot` / `--userdata` / `--selftest` / `--livetest` / `--shot`）见
+开关可以叠加。程序本身的开发开关（`--snapshot` / `--userdata` / `--selftest` / `--livetest` / `--shot` / `--perf`）见
 [`docs/15-WPF前端.md`](docs/15-WPF前端.md)。
-
-Python 版（采集端、快照导出、旧界面）见 [`viewer/README.md`](viewer/README.md)：
-
-```powershell
-cd viewer
-python tools/export_game_snapshot.py     # 从运行中的游戏导出快照到 data/game_snapshot.json
-python tests/verify_tactics.py           # 在线：战法链路 2365/2365
-```
 
 ## 约定
 
-- **只读**：两套采集端都只用 `PROCESS_VM_READ | PROCESS_QUERY_INFORMATION` 打开游戏进程。
-- **改内存偏移**：按 [`docs/16-内存采集方法论.md`](docs/16-内存采集方法论.md) §5 的流程，两边同步并跑 `build.ps1 -Live`。
-- **存档兼容**：`nobu14viewer_userdata.json` 与 Python `json.dump(ensure_ascii=False, indent=1)` 逐字节一致（CRLF）；
+- **只读**：只用 `PROCESS_VM_READ | PROCESS_QUERY_INFORMATION` 打开游戏进程。
+- **改内存偏移**：按 [`docs/16-内存采集方法论.md`](docs/16-内存采集方法论.md) §5 的流程，跑 `build.ps1 -Live`。
+- **能从内存读的就不存**：静态数据只放游戏里没有的东西（见 [`docs/05-数据文件.md`](docs/05-数据文件.md)）；一次性的迁移做完就删，不留兼容层。
+- **存档**：`nobu14viewer_userdata.json` 读进来原样写回逐字节一致（缩进 1、CRLF）；
   每次保存先读回文件、只改自己负责的键，其它键原样保留。
 - **测试不碰真数据**：自测一律用 `--userdata` 指向副本。
 - 文档、界面、提交信息用中文；版本号在 `src/Nobu14Viewer/Nobu14Viewer.csproj`，变更记录在 [`CHANGELOG.md`](CHANGELOG.md)。
@@ -88,8 +74,8 @@ Van 大是那款修改器的原作者，本项目在此致谢。我们没能联�
 
 - **本仓库不包含任何反编译出的代码**，也不包含修改器本身或它的脱壳副本。
 - 后来所有关键数据都改为直接读游戏内存，查看器运行时完全不依赖修改器。
-- `viewer/data/officer_meta.json` 的部分静态字段（身分、生卒年、军团长等）最初整理自修改器里显示的武将数据；
-  `viewer/data/koei_chars.json` 的自造字对照，是拿修改器显示的姓名核对游戏原始字节建立的。
+- 早期的武将静态表（身分、生卒年、军团长等，2026-12 已删除，改为全部从内存读）最初整理自修改器里显示的武将数据；
+  `Resources/koei_chars.json` 的自造字对照，是拿修改器显示的姓名核对游戏原始字节建立的。
 
 如果 Van 大对此有任何意见，请开 issue，我们会照办。
 

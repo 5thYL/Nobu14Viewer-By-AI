@@ -111,8 +111,6 @@ namespace Nobu14Viewer.Core
         public List<Squad> Squads = new List<Squad>();
         public string ActiveSquadId;
         public Dictionary<int, CastlePlan> Plan = new Dictionary<int, CastlePlan>();
-        /// <summary>本次启动是从旧版 teams / deployments 迁移来的（还没以新格式保存过）。</summary>
-        public bool SquadsMigrated, PlanMigrated;
 
         internal static List<int> Ints(List<object> arr)
         {
@@ -125,74 +123,33 @@ namespace Nobu14Viewer.Core
             return l;
         }
 
-        // ======================= 读取 / 迁移 =======================
+        // ======================= 读取 =======================
         void LoadSquads(JObj d)
         {
             Squads = new List<Squad>();
-            SquadsMigrated = false;
-            if (d.Arr("squads") is List<object> arr)
-            {
-                foreach (var o in arr.OfType<JObj>()) Squads.Add(new Squad(o));
-            }
-            else
-            {
-                // 旧版 teams：成员全部进候补（当前 / 目标留空，由你自己挑），不替你塞满阵容
-                foreach (var t in Teams)
-                {
-                    var s = Squad.New("", t.Name);
-                    s.Bench.AddRange(t.Members);
-                    Squads.Add(s);
-                }
-                SquadsMigrated = Teams.Any(t => t.Members.Count > 0);
-            }
+            foreach (var o in (d.Arr("squads") ?? new List<object>()).OfType<JObj>()) Squads.Add(new Squad(o));
             // id 补齐 / 去重
             var seen = new HashSet<string>();
             foreach (var s in Squads)
                 if (string.IsNullOrEmpty(s.Id) || !seen.Add(s.Id)) { s.Id = NewSquadId(); seen.Add(s.Id); }
             if (Squads.Count == 0) Squads.Add(Squad.New(NewSquadId(), "配队 1"));
             ActiveSquadId = d.Str("active_squad", null);
-            if (SquadById(ActiveSquadId) == null)
-                ActiveSquadId = Squads[Math.Max(0, Math.Min(d.Int("active_team"), Squads.Count - 1))].Id;
+            if (SquadById(ActiveSquadId) == null) ActiveSquadId = Squads[0].Id;
             TeamDirty = false;
         }
 
         void LoadDeployPlan(JObj d)
         {
             Plan = new Dictionary<int, CastlePlan>();
-            PlanMigrated = false;
-            if (d.Obj("deploy_plan") is JObj dp)
+            var dp = d.Obj("deploy_plan") ?? new JObj();
+            foreach (var k in dp.Keys)
             {
-                foreach (var k in dp.Keys)
-                {
-                    if (!int.TryParse(k, out int cid) || !(dp[k] is JObj e)) continue;
-                    var p = new CastlePlan();
-                    foreach (var x in e.Arr("squads") ?? new List<object>())
-                        if (x is string sid && SquadById(sid) != null && !p.Squads.Contains(sid) && SquadCastle(SquadById(sid)) == null) p.Squads.Add(sid);
-                    p.Loose.AddRange(Ints(e.Arr("loose")));
-                    if (!p.IsEmpty) Plan[cid] = p;
-                }
-            }
-            else
-            {
-                // 旧版 deployments（城 → 武将）：配队全体成员（迁移后都在候补）都部署在同一座城 → 整队挂到这座城；
-                // 其余部署过的人作为散将留在原城。这样每个人的计划位置和旧版完全一样。
-                foreach (var kv in Deployments)
-                {
-                    var left = kv.Value.ToList();
-                    var p = new CastlePlan();
-                    foreach (var s in Squads)
-                    {
-                        var members = s.Deployed().ToList();
-                        if (members.Count > 0 && members.All(left.Contains) && SquadCastle(s) == null)
-                        {
-                            p.Squads.Add(s.Id);
-                            left.RemoveAll(members.Contains);
-                        }
-                    }
-                    p.Loose.AddRange(left);
-                    if (!p.IsEmpty) Plan[kv.Key] = p;
-                }
-                PlanMigrated = Plan.Count > 0;
+                if (!int.TryParse(k, out int cid) || !(dp[k] is JObj e)) continue;
+                var p = new CastlePlan();
+                foreach (var x in e.Arr("squads") ?? new List<object>())
+                    if (x is string sid && SquadById(sid) != null && !p.Squads.Contains(sid) && SquadCastle(SquadById(sid)) == null) p.Squads.Add(sid);
+                p.Loose.AddRange(Ints(e.Arr("loose")));
+                if (!p.IsEmpty) Plan[cid] = p;
             }
             DeployDirty = false;
         }
@@ -212,7 +169,7 @@ namespace Nobu14Viewer.Core
             d["squads"] = Squads.Select(s => (object)s.ToJson()).ToList();
             d["active_squad"] = ActiveSquadId;
             bool ok = Save(d);
-            if (ok) { TeamDirty = false; SquadsMigrated = false; }
+            if (ok) TeamDirty = false;
             return ok;
         }
 
@@ -230,7 +187,7 @@ namespace Nobu14Viewer.Core
                 dp[kv.Key.ToString()] = e;
             }
             d["deploy_plan"] = dp;
-            // 部署引用了配队：配队若还是迁移来的（文件里没有 squads），一起写入，避免 id 对不上
+            // 部署引用了配队：文件里还没有配队（新用户的默认「配队 1」）时一起写入，避免 id 对不上
             if (!(d.Arr("squads") is List<object>))
             {
                 d["squads"] = Squads.Select(s => (object)s.ToJson()).ToList();
@@ -238,7 +195,7 @@ namespace Nobu14Viewer.Core
                 wroteSquads = true;
             }
             bool ok = Save(d);
-            if (ok) { DeployDirty = false; PlanMigrated = false; if (wroteSquads) { TeamDirty = false; SquadsMigrated = false; } }
+            if (ok) { DeployDirty = false; if (wroteSquads) TeamDirty = false; }
             return ok;
         }
 
@@ -246,7 +203,7 @@ namespace Nobu14Viewer.Core
         {
             var d = UserData.Load();
             UserDataObj = d;
-            LoadTeamsAndMarks(d);
+            LoadMarks(d);
             LoadSquads(d);
             // 配队变了，部署里引用不到的配队要剔掉
             foreach (var p in Plan.Values) p.Squads.RemoveAll(id => SquadById(id) == null);

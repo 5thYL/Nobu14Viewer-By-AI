@@ -12,8 +12,8 @@ using Nobu14Viewer.Ui.Pages;
 namespace Nobu14Viewer
 {
     /// <summary>
-    /// --livetest &lt;report&gt;：连正在运行的游戏（只读）做一遍检查，并把读到的武将 / 城池写成
-    /// &lt;report 同目录&gt;\live_dump.json，供 tools\compare_live.py 与 Python 采集端逐字段对比。
+    /// --livetest &lt;report&gt;：连正在运行的游戏（只读）做一遍检查，并把读到的数据导出成快照
+    /// &lt;report 同目录&gt;\live_snapshot.json，再读回来逐字段核对（导出 / 读取两边对得上，快照模式看到的就和在线一样）。
     /// 不写游戏内存；不保存存档（应配合 --userdata 副本使用）。
     /// </summary>
     static class LiveTest
@@ -69,8 +69,26 @@ namespace Nobu14Viewer
                     Check("刷新：第二次 F5 沿用已定位的表、不再扫内存", ReferenceEquals(first, st.Source) && ms < 1500, $"{ms:0} ms");
                     Check("刷新：第二次读到的人数不变", st.Offs.Count(o => !o.Blank) == offs.Count);
 
-                    Dump(st, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(report)) ?? ".", "live_dump.json"));
-                    Check("导出：live_dump.json（给 compare_live.py 对比）", true);
+                    var snap = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(report)) ?? ".", "live_snapshot.json");
+                    SnapshotGame.Export(st, snap);
+                    using (var back = new SnapshotGame(snap))
+                    {
+                        string Of(Officer o) => Json.Write(new List<object> { o.Addr, o.Name, (long)o.Lead, (long)o.Valor, (long)o.Intel, (long)o.Politics,
+                            string.Join(",", o.Exp), (long)o.Growth, o.ForcePtr, o.LocPtr, o.CastlePtr, o.Castle, (long)o.Birth, (long)o.Debut, (long)o.Death,
+                            o.State, (long)o.ExtraFlag, (long)o.AppearStatus, (long)o.Service, (long)o.Idx, o.IsDaimyo, o.Blank, (long)o.Force,
+                            o.TacticId.HasValue ? (object)(long)o.TacticId.Value : null, o.Action });
+                        string Cf(Castle c) => Json.Write(new List<object> { c.Id, (long)c.Idx, c.Addr, c.Name, c.Kind, c.IsMain, (long)c.Force, c.Population,
+                            (long)c.CurrentSoldiers, (long)c.Loyalty, (long)c.Commercial, (long)c.Koku, (long)c.Barrack, (long)c.CommercialMax, (long)c.KokuMax,
+                            (long)c.BarrackMax, c.MaxLevy, c.MaxStanding, c.LevyBase, c.StandingBase, (long)c.PolicyModStand, (long)c.F8, (long)c.F9,
+                            (long)c.P11, (long)c.P12, (long)c.P45, string.Join(";", c.FacilityDetail.Select(f => f.name + "/" + f.v8 + "/" + f.v9)) });
+                        var bo = back.Officers(); var bc = back.Castles();
+                        Check("快照：导出后读回，武将逐字段一致", bo.Count == st.Offs.Count && bo.Zip(st.Offs, (x, y) => Of(x) == Of(y)).All(b => b), $"{bo.Count} 条 → {snap}");
+                        Check("快照：导出后读回，城池逐字段一致", bc.Count == st.Castles.Count && bc.Zip(st.Castles, (x, y) => Cf(x) == Cf(y)).All(b => b), $"{bc.Count} 座");
+                        Check("快照：势力名 / 国人众 / 玩家势力 / 年份一致", back.CurrentYear == st.CurrentYear
+                            && st.ForceNames.All(kv => back.ForceName(kv.Key) == kv.Value)
+                            && Json.Write(back.KokujinHeads().OrderBy(k => k.Key).Select(k => (object)(k.Key + "=" + k.Value)).ToList()) == Json.Write(st.Source.KokujinHeads().OrderBy(k => k.Key).Select(k => (object)(k.Key + "=" + k.Value)).ToList())
+                            && back.FindPlayerForce()?.Idx == st.Source.FindPlayerForce()?.Idx);
+                    }
                 }
             }
             catch (Exception ex)
@@ -84,26 +102,5 @@ namespace Nobu14Viewer
             w.Close();
         }
 
-        static void Dump(Core.Store st, string path)
-        {
-            var root = new JObj();
-            root["officers"] = st.Offs.Select(o =>
-            {
-                var j = new JObj();
-                j["idx"] = (long)o.Idx; j["blank"] = o.Blank; j["name"] = o.Name;
-                j["lead"] = (long)o.Lead; j["valor"] = (long)o.Valor; j["intel"] = (long)o.Intel; j["politics"] = (long)o.Politics;
-                j["lead_exp"] = (long)o.Exp[0]; j["valor_exp"] = (long)o.Exp[1]; j["intel_exp"] = (long)o.Exp[2]; j["politics_exp"] = (long)o.Exp[3];
-                j["growth"] = (long)o.Growth; j["force"] = (long)o.Force; j["castle"] = o.Castle; j["action"] = o.Action;
-                j["castle_ptr"] = o.CastlePtr; j["tactic_id"] = o.TacticId.HasValue ? (object)(long)o.TacticId.Value : null;
-                return (object)j;
-            }).ToList();
-            root["castles"] = st.Castles.Select(c =>
-            {
-                var j = new JObj();
-                j["idx"] = (long)c.Idx; j["name"] = c.Name; j["force"] = (long)c.Force; j["addr"] = c.Addr;
-                return (object)j;
-            }).ToList();
-            File.WriteAllText(path, Json.Write(root), new UTF8Encoding(false));
-        }
     }
 }

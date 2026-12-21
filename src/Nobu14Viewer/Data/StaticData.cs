@@ -9,7 +9,7 @@ using Nobu14Viewer.Infra;
 
 namespace Nobu14Viewer.Data
 {
-    /// <summary>内置静态表：构建时把 viewer/data/*.json（快照除外）作为嵌入资源编进 exe，与 Python 采集端共用一份。</summary>
+    /// <summary>内置静态表：构建时把 Resources/*.json 作为嵌入资源编进 exe。</summary>
     public sealed class StaticData
     {
         public readonly List<Skill> Skills = new List<Skill>();
@@ -17,8 +17,6 @@ namespace Nobu14Viewer.Data
         public readonly Dictionary<int, Skill> SkillById = new Dictionary<int, Skill>();
         public readonly Dictionary<int, GrowthType> GrowthById = new Dictionary<int, GrowthType>();
         public readonly Dictionary<int, string> TacticById = new Dictionary<int, string>();
-        public readonly List<JMeta> MetaRows = new List<JMeta>();
-        readonly Dictionary<int, string> _valueMap = new Dictionary<int, string>();
         readonly Dictionary<string, string> _tacticDesc = new Dictionary<string, string>();
         readonly Dictionary<string, JObj> _tacticEff = new Dictionary<string, JObj>();
         readonly Dictionary<string, JObj> _skillEff = new Dictionary<string, JObj>();
@@ -52,11 +50,6 @@ namespace Nobu14Viewer.Data
                 GrowthById[gt.Id] = gt;
             }
 
-            if (LoadResource("value_map.json") is JObj vm)
-                foreach (var k in vm.Keys)
-                    if (!k.StartsWith("_") && int.TryParse(k, out int n) && vm[k] is string t)
-                        _valueMap[n] = t;
-
             if (LoadResource("tactic_by_id.json") is JObj tb)
                 foreach (var k in tb.Keys)
                     if (int.TryParse(k, out int n)) TacticById[n] = Convert.ToString(tb[k]);
@@ -72,21 +65,10 @@ namespace Nobu14Viewer.Data
             if (LoadResource("skill_effects.json") is List<object> se)
                 foreach (JObj r in se) _skillEff[r.Str("name")] = r;
 
-            if (LoadResource("officer_meta.json") is List<object> om)
-                foreach (JObj r in om)
-                    MetaRows.Add(new JMeta
-                    {
-                        Status = r.Str("status"),
-                        Birth = r.Int("birth"), Death = r.Int("death"),
-                        Lead = r.Int("lead"), Valor = r.Int("valor"),
-                        Intel = r.Int("intel"), Politics = r.Int("politics"),
-                        Tactic = r.Str("tactic"),
-                    });
-
             foreach (var s in Skills)
             {
                 (s.Sys, s.Rank, s.Rate, s.Effect) = SkillParts(s.Name);
-                // 合战触发效果：skill_effects.json 的 tactic 字段指向同名特性战法（对应关系见 viewer/tools/link_skill_tactics.py）
+                // 合战触发效果：skill_effects.json 的 tactic 字段指向同名特性战法（对应关系由旧版脚本 link_skill_tactics.py 生成，见 git 标签 python-viewer-last）
                 if (_skillEff.TryGetValue(s.Name, out var se2) && se2.Has("tactic") && tacById.TryGetValue(se2.Long("tactic", -1), out var tr)
                     && tr.Arr("effects") is List<object> fx && fx.Count > 0)
                     s.Trigger = string.Join("、", fx.Select(x => Convert.ToString(x)));
@@ -95,10 +77,16 @@ namespace Nobu14Viewer.Data
         }
 
         // ---------------- 条件值 ----------------
+        static readonly string[] StatName = { "统率", "武勇", "智略", "政治" };
+
+        /// <summary>条件文字（由 NeedOf 生成）：初期所有 / 统率+5 / 统率+4 武勇+4 …，女性版本后缀「　女」。</summary>
         public string ConditionOf(int value)
         {
             if (value == 0xFF) return "—";
-            if (!_valueMap.TryGetValue(value, out var text)) return "条件#" + value;
+            var n = NeedOf(value);
+            if (n == null) return "条件#" + value;
+            var parts = Enumerable.Range(0, 4).Where(k => n[k] > 0).Select(k => StatName[k] + "+" + n[k]).ToList();
+            var text = parts.Count == 0 ? "初期所有" : string.Join(" ", parts);
             return value >= 22 ? text + "　女" : text;
         }
 
@@ -277,28 +265,9 @@ namespace Nobu14Viewer.Data
             }
             return sub;
         }
-
-        // ---------------- 武将 meta 对齐（处理动态武将造成的错位） ----------------
-        public Dictionary<long, JMeta> Align(List<Officer> offs)
-        {
-            var outp = new Dictionary<long, JMeta>();
-            if (MetaRows.Count == 0 || offs.Count == 0) return outp;
-            int j = 0, n = MetaRows.Count;
-            foreach (var o in offs.OrderBy(x => x.Addr))
-            {
-                int hit = -1;
-                for (int k = j; k < Math.Min(j + 80, n); k++)
-                {
-                    var m = MetaRows[k];
-                    if (m.Lead == o.Lead && m.Valor == o.Valor && m.Intel == o.Intel && m.Politics == o.Politics) { hit = k; break; }
-                }
-                if (hit >= 0) { outp[o.Addr] = MetaRows[hit]; j = hit + 1; }
-            }
-            return outp;
-        }
     }
 
-    /// <summary>拼音搜索：原文 / 全拼 / 首字母 / 多音字（data/pinyin.json 离线表，不依赖第三方库）。</summary>
+    /// <summary>拼音搜索：原文 / 全拼 / 首字母 / 多音字（Resources/pinyin.json 离线表，不依赖第三方库）。</summary>
     public static class Pinyin
     {
         static Dictionary<char, string[]> _tbl;

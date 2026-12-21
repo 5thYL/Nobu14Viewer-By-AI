@@ -126,7 +126,6 @@ namespace Nobu14Viewer.Ui
 
     /// <summary>
     /// 通用数据表：虚拟化 ListView + 三态多列排序 + 列筛选 + 分段标题行 + 固定分组 + 选择恢复。
-    /// 交互语义逐条对应旧版 SortableTree（见 docs/11-前端重构交接.md §4）。
     /// </summary>
     public sealed class Table : Border
     {
@@ -537,7 +536,7 @@ namespace Nobu14Viewer.Ui
             return text;
         }
 
-        /// <summary>数字在前按数值，其它按码位（与 Python 默认字符串比较一致）。</summary>
+        /// <summary>数字在前按数值，其它按码位。</summary>
         public static int Compare(object a, object b)
         {
             if (a is long x && b is long y) return x.CompareTo(y);

@@ -1,25 +1,25 @@
 # 15 · WPF 前端（src/Nobu14Viewer）
 
-2.0 起主程序从 Tkinter 改为原生 WPF。本篇说明代码怎么分层、数据怎么流、存档怎么写、怎么测。
-交互规格仍以 [11-前端重构交接](11-前端重构交接.md) 为准，内存偏移以 [02-内存结构](02-内存结构.md) 为准。
+主程序（也是唯一的实现）。本篇说明代码怎么分层、数据怎么流、存档怎么写、怎么测。内存偏移以 [02-内存结构](02-内存结构.md) 为准。
+早期的 Tkinter / Python 版和它的交互规格文档已移出仓库，在 git 标签 `python-viewer-last` 里。
 
 ## 技术选择
 
 - .NET Framework 4.8 + WPF：Windows 10/11 自带运行时，单个 exe（约 1.2 MB），无第三方依赖。
 - SDK 风格 csproj（`LangVersion latest`），用 .NET SDK 8+ 编译。
 - 界面全部用代码构建；模板/样式在 `Themes/Theme.xaml`（嵌入资源，启动时加载）。
-- 静态数据直接嵌入 `viewer/data/*.json`（与 Python 版共用一份，`game_snapshot.json` 除外）。
+- 静态数据（`Resources/*.json`，见 [05-数据文件](05-数据文件.md)）编译时嵌入 exe。
 - DPI：manifest 声明 PerMonitorV2；跨显示器缩放开关在 `App.Main` 里用 `AppContext.SetSwitch` 设置（省掉 .config）。
 
 ## 分层
 
 ```
-Infra/    Json.cs（保序 JObj，写出与 Python json.dump(indent=1, ensure_ascii=False) 逐字节一致）
+Infra/    Json.cs（保序 JObj；写出缩进 1、非 ASCII 原样，解析后原样写回逐字节一致）
           Native.cs（OpenProcess / ReadProcessMemory / VirtualQueryEx，只读）
 Data/     Models.cs（Officer / Castle / GrowthType…；Officer 带成长经验与 Base/Grow/Now/Shown）
-          IGameSource：LiveGame.cs（读运行中的 NOBU14PK.exe）/ GameSource.cs（读快照 JSON）
+          IGameSource：LiveGame.cs（读运行中的 NOBU14PK.exe）/ GameSource.cs（快照 JSON 的读取与导出）
           StaticData.cs（嵌入的静态表、条件码 NeedOf/Progress）· UserData.cs（存档路径、读写、CRLF）
-Core/     Store.cs（一次刷新的全部数据 + 标记 / 城池角色 + 旧版 teams 迁移源）
+Core/     Store.cs（一次刷新的全部数据 + 标记 / 城池角色）
           Plan.cs（配队 Squad、部署 CastlePlan、对账 Reconcile）· Training.cs（培养目标 Goal）
 Ui/       Table.cs（虚拟化表格：多列排序、表头筛选、分段、拖动换选、行对象复用）
           RowView.cs（整行自绘：所有格子种类，含状态胶囊、等级徽标、成长小字、进度条和行内按钮）
@@ -106,7 +106,8 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 | `squads` / `active_squad` | 配队页 | 点保存（Ctrl+S；关闭时提示） |
 | `deploy_plan` | 部署页 | 点保存（若文件还没有 `squads` 会一并写入，保证 id 对得上） |
 | `training` | 培养页 | 立即 |
-| `teams` / `active_team` / `deployments` | 旧版 | 只读（用于迁移），不再写入 |
+
+旧版的 `teams` / `active_team` / `deployments` 已在 2026-12-20 一次性转换成上面的格式，程序不再读它们。
 
 格式：
 
@@ -146,7 +147,7 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 | `--snapshot <json>` | 读快照而不是游戏（也可设环境变量 `NOBU14VIEWER_SNAPSHOT`） |
 | `--userdata <json>` | 存档路径（测试一律指向副本） |
 | `--selftest <report>` | 离线自测后退出，第一行「通过 N　失败 M」 |
-| `--livetest <report>` | 连运行中的游戏自测，并在同目录写 `live_dump.json` |
+| `--livetest <report>` | 连运行中的游戏自测，并在同目录导出快照 `live_snapshot.json`、读回逐字段核对 |
 | `--shot <dir>` | 逐页截图到目录后退出 |
 | `--perf <report>` | 帧预算压测后退出：拖动换选（右侧每步刷新）和各表滚动，每步 UI 线程工作的中位 / P95 / P99（目标 P99 ≤ 3 ms） |
 | `--no-window-state` | 不读写窗口位置 |
@@ -155,10 +156,15 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 
 ## 测试
 
-`build.ps1` 串起来：
+全部走 `build.ps1`（每个开关都用 `testdata/` 夹具的副本，原件不动）：
 
-- 离线自测（85 项，`SelfTest.cs`，必须配 `--userdata` 副本）：存档逐字节兼容、排序/筛选、标记、导航、城池角色、旧数据迁移、对账状态（含目的地优先）、部署校验与划线规则、
-  保存只写自己的键、条件码、成长换算（松永久秀 1308→+13/95）、属性模式切换、培养目标保存与读回、拼音。
-- 偏移核对（每次构建，不需要游戏）：`tools/check_offsets.py` 比对 Python 采集端与 `LiveGame.cs` 的 42 个内存偏移常量。
-- 在线（`-Live`）：连游戏只读自测（含各表定位耗时、战法覆盖率），然后用 Python 采集端导出同一时刻的数据，`tools/compare_live.py` 逐字段对比
-  （名字、四维、成长经验、成长类型、势力、所在城、命令、战法）。对比时游戏请暂停，避免两次读取之间数值变化。
+| 命令 | 做什么 |
+|---|---|
+| `.\build.ps1` | 构建 + 离线自测（`SelfTest.cs`，测试快照 `testdata/game_snapshot.json` + 存档夹具 `testdata/nobu14viewer_userdata.json`）：存档逐字节兼容、排序/筛选、标记、导航、城池角色、对账状态（含目的地优先）、部署校验与划线规则、保存只写自己的键、条件码、成长换算（松永久秀 1308→+13/95）、属性模式切换、培养目标保存与读回、拼音 |
+| `.\build.ps1 -Release` | 再发布：正常关掉正在运行的 `release\Nobu14Viewer.exe`（有未保存的修改它会问，没退出就停下不发布），复制 exe / 使用说明 / 示例快照，启动新版 |
+| `.\build.ps1 -Shots` | 再逐页截图到 `out\shots\`（1580×900） |
+| `.\build.ps1 -Perf` | 再跑帧预算压测，报告 `out\perf.txt` |
+| `.\build.ps1 -Live` | 再连游戏只读自测：各表定位耗时、战法 / 所在城等覆盖率下限、刷新沿用已定位的表；最后导出快照 `out\live_snapshot.json` 再读回逐字段核对 |
+
+开关可以叠加（`.\build.ps1 -Shots -Release`）；`-SkipTest` 跳过离线自测。
+要换测试快照：开着游戏跑 `-Live`，把 `out\live_snapshot.json` 复制成 `testdata\game_snapshot.json`（自测里有按这份快照写的断言，比如松永久秀的数值，换了要跟着改）。

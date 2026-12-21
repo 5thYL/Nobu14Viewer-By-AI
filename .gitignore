@@ -51,7 +51,5 @@ obj/
 # ---- Python ----
 __pycache__/
 *.py[cod]
-viewer/build/
-viewer/dist/
 *.log
 out/

@@ -7,7 +7,7 @@ using Nobu14Viewer.Infra;
 
 namespace Nobu14Viewer.Data
 {
-    /// <summary>KOEI 自定义字符 + Big5 解码（同旧版 textcodec.py）。</summary>
+    /// <summary>KOEI 自定义字符 + Big5 解码。</summary>
     static class TextCodec
     {
         static Dictionary<int, string> _map;
@@ -225,7 +225,7 @@ namespace Nobu14Viewer.Data
     }
 
     /// <summary>
-    /// 运行中的 NOBU14PK.exe 只读门面（移植自 viewer/memread/，偏移与判定逻辑逐条保留；改动偏移须两边同步并跑 build.ps1 -Live 对比）。
+    /// 运行中的 NOBU14PK.exe 只读门面（偏移与判定依据见 docs/02、docs/16；改动偏移后跑 build.ps1 -Live）。
     /// 只调用 ReadProcessMemory / VirtualQueryEx，从不写游戏内存。
     /// </summary>
     public sealed class LiveGame : IGameSource
@@ -253,7 +253,6 @@ namespace Nobu14Viewer.Data
         const int KStep = 0x324, KCount = 200, KOffHead = 0x200, KOffName = 0x2FC, KForceToTable = 0x576DC;
         // ---- 命令 ----
         const long CommandLabelRva = 0xC95DE8;
-        // 以上常量与 viewer/memread/*.py 一一对应，tools/check_offsets.py 在 build.ps1 里核对两边是否一致
 
         readonly ProcessMemory _pm;
         long _base, _start = -1, _forceTable = -1, _tacticTable = -1, _castleTable = -1, _kokujinTable = -1;

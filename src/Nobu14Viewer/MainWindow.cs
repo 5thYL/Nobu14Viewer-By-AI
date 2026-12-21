@@ -98,8 +98,6 @@ namespace Nobu14Viewer
         bool _busy, _syncCorps;
 
         public string SnapshotPath;
-        /// <summary>启动时要在状态栏说一次的话（如：旧位置的文件已搬回程序文件夹）。</summary>
-        public string StartupNote;
         public Func<Task> AfterFirstRefresh;
 
         public MainWindow(Store store)
@@ -331,7 +329,7 @@ namespace Nobu14Viewer
                     _pending = null;
                 }
                 Store.Commit(snap);
-                // 刷新时清空主列表 / 成长类型详情 / 专长详情的排序和筛选（同旧版）
+                // 刷新时清空主列表 / 成长类型详情 / 专长详情的排序和筛选
                 foreach (var k in new[] { "list", "growth", "skill" })
                     foreach (var t in _pages[k].Tables) t.ClearSortAndFilters();
                 SyncCorps();
@@ -347,8 +345,6 @@ namespace Nobu14Viewer
                 }
                 else hint = Store.PlayerSrc == "saved" ? "　|　已记住「我的势力」"
                     : Store.PlayerSrc != "game" ? "　|　未识别玩家势力：请在下拉选好势力后点 ★ 指定" : "";
-                if (Store.SquadsMigrated || Store.PlanMigrated) hint += "　|　已把旧版配队/部署转换成新格式（点保存后写入）";
-                if (StartupNote != null) { hint += "　|　" + StartupNote; StartupNote = null; }
                 Status($"读取完成：武将 {Store.Offs.Count} 人 · 城池 {Store.Castles.Count} 座（{(DateTime.Now - t0).TotalMilliseconds:0} ms）{hint}");
             }
             catch (Exception ex)

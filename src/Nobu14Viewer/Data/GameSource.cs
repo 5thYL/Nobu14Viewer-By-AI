@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using Nobu14Viewer.Infra;
 
@@ -19,7 +20,7 @@ namespace Nobu14Viewer.Data
         PlayerForce FindPlayerForce();
     }
 
-    /// <summary>离线快照：data/game_snapshot.json（与旧版 snapshot_mode.SnapshotGame 同语义）。</summary>
+    /// <summary>离线快照（JSON）：读用构造函数，写用 Export（--export、--livetest 用）；两边字段一一对应。</summary>
     public sealed class SnapshotGame : IGameSource
     {
         readonly JObj _snap;
@@ -104,5 +105,58 @@ namespace Nobu14Viewer.Data
         }
 
         public void Dispose() { }
+
+        /// <summary>把当前读到的全部游戏数据写成快照（字段与上面的读取一一对应）。</summary>
+        public static void Export(Core.Store st, string path)
+        {
+            long L(int v) => v;
+            var meta = new JObj();
+            meta["schema"] = "nobu14pk-viewer-snapshot-v1";
+            meta["generated_at"] = DateTime.Now.ToString("yyyy-MM-ddTHH:mm:sszzz");
+            meta["source"] = st.Source?.SourceLabel ?? "";
+            meta["officers"] = (long)st.Offs.Count;
+            meta["castles"] = (long)st.Castles.Count;
+            var root = new JObj();
+            root["_meta"] = meta;
+            root["current_year"] = L(st.CurrentYear);
+            root["officers"] = st.Offs.Select(o =>
+            {
+                var j = new JObj();
+                j["addr"] = o.Addr; j["name"] = o.Name;
+                j["lead"] = L(o.Lead); j["valor"] = L(o.Valor); j["intel"] = L(o.Intel); j["politics"] = L(o.Politics);
+                j["lead_exp"] = L(o.Exp[0]); j["valor_exp"] = L(o.Exp[1]); j["intel_exp"] = L(o.Exp[2]); j["politics_exp"] = L(o.Exp[3]);
+                j["growth"] = L(o.Growth); j["force_ptr"] = o.ForcePtr; j["loc_ptr"] = o.LocPtr; j["castle"] = o.Castle;
+                j["birth"] = L(o.Birth); j["debut"] = L(o.Debut); j["death"] = L(o.Death);
+                j["state"] = o.State; j["extra_flag"] = L(o.ExtraFlag); j["appear_status"] = L(o.AppearStatus); j["service"] = L(o.Service);
+                j["idx"] = L(o.Idx); j["is_daimyo"] = o.IsDaimyo; j["blank"] = o.Blank; j["force"] = L(o.Force);
+                j["tactic_id"] = o.TacticId.HasValue ? (object)(long)o.TacticId.Value : null;
+                j["castle_ptr"] = o.CastlePtr; j["action"] = o.Action;
+                return (object)j;
+            }).ToList();
+            root["castles"] = st.Castles.Select(c =>
+            {
+                var j = new JObj();
+                j["id"] = c.Id; j["idx"] = L(c.Idx); j["addr"] = c.Addr; j["name"] = c.Name; j["kind"] = c.Kind; j["is_main"] = c.IsMain;
+                j["force"] = L(c.Force); j["population"] = c.Population; j["current_soldiers"] = L(c.CurrentSoldiers); j["loyalty"] = L(c.Loyalty);
+                j["commercial"] = L(c.Commercial); j["koku"] = L(c.Koku); j["barrack"] = L(c.Barrack);
+                j["commercial_max"] = L(c.CommercialMax); j["koku_max"] = L(c.KokuMax); j["barrack_max"] = L(c.BarrackMax);
+                j["max_levy"] = c.MaxLevy; j["max_standing"] = c.MaxStanding; j["levy_base"] = c.LevyBase; j["standing_base"] = c.StandingBase;
+                j["policy_mod_stand"] = L(c.PolicyModStand);
+                j["facility_mods"] = new List<object> { L(c.F8), L(c.F9) };
+                j["policy_mods"] = new List<object> { L(c.P11), L(c.P12), L(c.P45) };
+                j["facility_detail"] = c.FacilityDetail.Select(f => (object)new List<object> { f.name, L(f.v8), L(f.v9) }).ToList();
+                return (object)j;
+            }).ToList();
+            var kh = new JObj();
+            foreach (var kv in (st.Source?.KokujinHeads() ?? new Dictionary<int, string>()).OrderBy(k => k.Key)) kh[kv.Key.ToString()] = kv.Value;
+            root["kokujin_heads"] = kh;
+            var fn = new JObj();
+            foreach (var kv in st.ForceNames.OrderBy(k => k.Key)) fn[kv.Key.ToString()] = kv.Value;
+            root["force_names"] = fn;
+            var pf = st.Source?.FindPlayerForce();
+            if (pf != null) { var p = new JObj(); p["idx"] = L(pf.Idx); p["name"] = pf.Name; root["player_force"] = p; }
+            else root["player_force"] = null;
+            File.WriteAllText(path, Json.Write(root, 1), new UTF8Encoding(false));
+        }
     }
 }

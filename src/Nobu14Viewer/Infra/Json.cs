@@ -5,7 +5,7 @@ using System.Text;
 
 namespace Nobu14Viewer.Infra
 {
-    /// <summary>保持键顺序的 JSON 对象（与 Python dict 写回顺序一致，文件 diff 干净）。</summary>
+    /// <summary>保持键顺序的 JSON 对象（写回时键顺序不变，文件 diff 干净）。</summary>
     public sealed class JObj
     {
         readonly List<string> _keys = new List<string>();
@@ -194,7 +194,7 @@ namespace Nobu14Viewer.Infra
             }
         }
 
-        // ---------------- 写出（格式等同 Python json.dump(ensure_ascii=False, indent=1)） ----------------
+        // ---------------- 写出（缩进 1、非 ASCII 原样输出） ----------------
         public static string Write(object v, int indent = 1)
         {
             var sb = new StringBuilder(4096);

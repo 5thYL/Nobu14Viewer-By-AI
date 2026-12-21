@@ -5,7 +5,7 @@ using Nobu14Viewer.Data;
 
 namespace Nobu14Viewer.Ui.Pages
 {
-    /// <summary>页面状态（同旧版 ui/pagestate.PageState）：页签 + 页面 + 该页面的实体。</summary>
+    /// <summary>页面状态：页签 + 页面 + 该页面的实体。</summary>
     public sealed class PageState
     {
         public readonly string Tab, Page;

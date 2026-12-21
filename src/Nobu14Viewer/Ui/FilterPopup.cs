@@ -14,7 +14,7 @@ using Nobu14Viewer.Data;
 namespace Nobu14Viewer.Ui
 {
     /// <summary>
-    /// 列筛选弹窗（docs/11-前端重构交接.md §4.2）：
+    /// 列筛选弹窗：
     /// 搜索支持原文 / 全拼 / 首字母 / 多音字；第 0 行永远是「全部」；点行只切换勾选，不动滚动位置；
     /// 全选 / 清空作用于整个值域；Enter 或「确定」应用，Esc / 点弹窗外 = 取消。
     /// </summary>
