@@ -391,6 +391,22 @@ namespace Nobu14Viewer
                     }
                     Check("培养页：四维进度条按经验值给小数进度（未满 100 经验也计）", fracBad == 0 && hasPartialExp, "不符 " + fracBad);
                 }
+                {
+                    // 名字下的培养细条按属性分段：段数 = 目标要求的属性数，每段 = 那一项的进度
+                    int segBad = 0, multi = 0;
+                    foreach (var oo in st.CorpsMembers())
+                    {
+                        var gg = st.GoalOf(oo);
+                        if (gg == null || !gg.Reachable) continue;
+                        var rr = new Row(); TeamPage.Train(st, rr, oo);
+                        var need = StaticData.NeedOf(gg.Cond);
+                        var ks = Enumerable.Range(0, 4).Where(k => need[k] > 0).ToList();
+                        if (ks.Count > 1) multi++;
+                        if (rr.ProgParts == null || rr.ProgParts.Length != ks.Count
+                            || ks.Select((k, j) => Math.Abs(rr.ProgParts[j] - (gg.Ok ? 1 : StaticData.Fraction(oo, need[k], k)))).Any(d => d > 1e-9)) segBad++;
+                    }
+                    Check("培养细条：按要求的属性分段（每段一项）", segBad == 0 && multi > 0, $"多属性 {multi} 人，不符 {segBad}");
+                }
                 var unmarked = st.CorpsMembers().FirstOrDefault(x => !st.Marked.Contains(x.Idx) && st.GrowthGoal.ContainsKey(x.Growth));
                 Check("培养：没标记的武将不参与（类型有默认目标也不算）", unmarked == null || st.GoalOf(unmarked) == null);
                 w.OnTab("team"); await Idle();

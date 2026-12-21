@@ -155,9 +155,12 @@ namespace Nobu14Viewer
                 var big = st.CorpsMembers().Where(x => x.DebutText == "是" && st.Marked.Contains(x.Idx)).GroupBy(x => x.Growth).OrderByDescending(g => g.Count()).First().Key;
                 if (st.S.GrowthById.TryGetValue(big, out var bg) && bg.Skills.Count > 0)
                 {
-                    // 选「已有人练成、但还没全练成」的专长，截图里「还在练 / 已练成」两段和标记列表的绿色名字都看得到
+                    // 选「已有人练成、但还没全练成」的专长，截图里「还在练 / 已练成」两段和标记列表的绿色名字都看得到；
+                    // 同等情况下优先要求多项属性的，名字下的细条能看到分段
                     var mk = st.CorpsMembers().Where(x => x.DebutText == "是" && st.Marked.Contains(x.Idx) && x.Growth == big).ToList();
-                    st.GrowthGoal[big] = bg.Skills.OrderByDescending(x => { int ok = mk.Count(o => StaticData.Progress(o, x.val).ok); return ok > 0 && ok < mk.Count ? ok : -1; }).First().skill;
+                    st.GrowthGoal[big] = bg.Skills.OrderByDescending(x => { int ok = mk.Count(o => StaticData.Progress(o, x.val).ok); return ok > 0 && ok < mk.Count ? 1 : 0; })
+                        .ThenByDescending(x => StaticData.NeedOf(x.val)?.Count(n => n > 0) > 1)
+                        .ThenByDescending(x => mk.Count(o => StaticData.Progress(o, x.val).ok)).First().skill;
                 }
                 w.Navigate(new PageState("train", "train"));
                 ((TrainPage)w.Page("train")).RefreshAll();
@@ -165,7 +168,8 @@ namespace Nobu14Viewer
                 await Snap("12_train");
                 w.Navigate(new PageState("team", "team"));
                 var mpt = ((TeamPage)w.Page("team")).Pool;
-                var trained = mpt.Rows.FirstOrDefault(r => r.Style == "done" || r.Style == "dim-done");
+                // 优先露出一个还在练、细条分段的人（看得到哪段没满），没有就露出练成的
+                var trained = mpt.Rows.FirstOrDefault(r => r.ProgParts?.Length > 1 && r.Prog < 1) ?? mpt.Rows.FirstOrDefault(r => r.Style == "done" || r.Style == "dim-done");
                 await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 if (trained != null) mpt.Reveal(trained.Id, focus: false);
                 await Snap("15_team_trained");

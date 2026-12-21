@@ -53,6 +53,8 @@ namespace Nobu14Viewer.Ui
         public double[] Frac { get; set; }
         /// <summary>培养进度 0..1（名字下面的细条，CellKind.Trainee）；小于 0 = 没有培养目标，不画。ProgTip = 悬停说明。</summary>
         public double Prog { get; set; } = -1;
+        /// <summary>培养进度按属性分段（要求的那几项，按统武智政顺序，各 0..1）；null = 只画一条总进度。</summary>
+        public double[] ProgParts { get; set; }
         public string ProgTip { get; set; }
         public object Tag;
         public string Section { get; set; }
@@ -76,7 +78,7 @@ namespace Nobu14Viewer.Ui
         public Row Copy() { var r = new Row(); r.Fill(this); return r; }
         void Fill(Row o)
         {
-            Id = o.Id; T = o.T; G = o.G; K = o.K; Frac = o.Frac; Prog = o.Prog; ProgTip = o.ProgTip; Tag = o.Tag; Section = o.Section; HasMark = o.HasMark;
+            Id = o.Id; T = o.T; G = o.G; K = o.K; Frac = o.Frac; Prog = o.Prog; ProgParts = o.ProgParts; ProgTip = o.ProgTip; Tag = o.Tag; Section = o.Section; HasMark = o.HasMark;
             _marked = o._marked; _role = o._role; _style = o._style;
         }
 
@@ -95,7 +97,7 @@ namespace Nobu14Viewer.Ui
         /// <summary>显示内容完全相同（同 Id、同一个 Tag 对象、各格文字与样式一致）：重填表格时可以沿用旧行，不重建它的格子。</summary>
         public bool SameAs(Row o) =>
             o != null && Id == o.Id && ReferenceEquals(Tag, o.Tag) && Section == o.Section && HasMark == o.HasMark && Marked == o.Marked
-            && Role == o.Role && Style == o.Style && Prog.Equals(o.Prog) && ProgTip == o.ProgTip
+            && Role == o.Role && Style == o.Style && Prog.Equals(o.Prog) && SameFrac(ProgParts, o.ProgParts) && ProgTip == o.ProgTip
             && Same(T, o.T) && Same(G, o.G) && Same(K, o.K) && SameFrac(Frac, o.Frac);
 
         static bool Same(string[] a, string[] b)

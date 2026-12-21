@@ -314,13 +314,21 @@ namespace Nobu14Viewer.Ui
                 {
                     var t = Text(s ?? "", fam, size, FontWeights.SemiBold, done ? Live : fg);
                     t = Fit(t, W, fam, size, FontWeights.SemiBold, done ? Live : fg);
-                    Draw(dc, t, Px(AlignX(t.Width, W)), Px((H - t.Height) / 2));
-                    if (r.Prog >= 0)
+                    if (r.Prog < 0) { Draw(dc, t, Px(AlignX(t.Width, W)), Px((H - t.Height) / 2)); return; }
+                    // 名字和细条一起在本行内居中（细条以前画在行外下方，会被下一行的选中底色盖住）
+                    double ty = Px((H - t.Height - 3) / 2);
+                    Draw(dc, t, Px(AlignX(t.Width, W)), ty);
+                    double by = ty + t.Height;
+                    // 按要求的属性分段：每段一个属性（统 / 武 / 智 / 政 中要求的那几项），一眼看出哪项还没练够
+                    var parts = r.ProgParts;
+                    int n = parts != null && parts.Length > 0 ? parts.Length : 1;
+                    double gap = 2, sw = (44 - gap * (n - 1)) / n;
+                    for (int k = 0; k < n; k++)
                     {
-                        var track = new Rect(0, H + 2, 44, 3);   // 原模板：细条贴格子底边往下 5 像素
-                        dc.DrawRoundedRectangle(ProgTrack, null, track, 1.5, 1.5);
-                        double f = Math.Max(0, Math.Min(1, r.Prog));
-                        if (f > 0) dc.DrawRoundedRectangle(Conv(ProgBar, r.Prog), null, new Rect(0, track.Y, 44 * f, 3), 1.5, 1.5);
+                        double f = Math.Max(0, Math.Min(1, parts != null && parts.Length > 0 ? parts[k] : r.Prog));
+                        var seg = new Rect(k * (sw + gap), by, sw, 3);
+                        dc.DrawRoundedRectangle(ProgTrack, null, seg, 1.5, 1.5);
+                        if (f > 0) dc.DrawRoundedRectangle(Conv(ProgBar, f), null, new Rect(seg.X, by, sw * f, 3), 1.5, 1.5);
                     }
                     return;
                 }

@@ -279,6 +279,12 @@ namespace Nobu14Viewer.Ui.Pages
         {
             var g = st.GoalOf(o);
             r.Prog = g == null || !g.Reachable ? -1 : g.Frac;
+            r.ProgParts = null;
+            if (r.Prog >= 0)
+            {
+                var need = StaticData.NeedOf(g.Cond);
+                r.ProgParts = Enumerable.Range(0, 4).Where(k => need[k] > 0).Select(k => g.Ok ? 1 : StaticData.Fraction(o, need[k], k)).ToArray();
+            }
             r.ProgTip = st.GoalTip(o);
         }
 
