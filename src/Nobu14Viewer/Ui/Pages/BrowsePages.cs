@@ -644,10 +644,10 @@ namespace Nobu14Viewer.Ui.Pages
             var right = Kit.Rows(Kit.Auto, Kit.Auto);
             right.Children.Add(PageKit.SubHead("当前势力可练成的武将", _mCount, "统＋ 武＋ 智＋ 政＋ = 已有成长点 / 需要（金 = 还差，绿 = 够了）").At(0));
             right.Children.Add(Members.At(1));
-            // 上下排列（宽度比高度珍贵）：先看能练成的武将，再看哪些成长类型带这个专长
+            // 上下排列（宽度比高度珍贵）：固定数据（哪些成长类型带这个专长）在上，随势力变的武将表在下
             var split = Kit.Rows(Kit.Auto, Kit.Auto);
-            split.Children.Add(right.At(0));
-            split.Children.Add(left.Margin(0, 18, 0, 0).At(1));
+            split.Children.Add(left.At(0));
+            split.Children.Add(right.Margin(0, 18, 0, 0).At(1));
 
             _root.Children.Add(head.At(0));
             _root.Children.Add(card.At(1));
