@@ -525,7 +525,9 @@ namespace Nobu14Viewer.Ui
             if (!ReferenceEquals(_stickyRow, sec))
             {
                 _stickyRow = sec; _stickyView.DataContext = sec;
-                box.Background = (Brush)Application.Current.FindResource(sec.Style == "rear" ? "RearBg" : "Head");   // 同行模板：后方段蓝底，其余金底
+                // 同行模板：后方段蓝底，中性段（plain）灰底，其余金底
+                box.Background = (Brush)Application.Current.FindResource(sec.Style == "rear" ? "RearBg" : sec.Style == "plain" ? "Bg3" : "Head");
+                box.BorderBrush = (Brush)Application.Current.FindResource(sec.Style == "plain" ? "BorderB" : "HeadLine");
             }
             _stickyView.InvalidateVisual();
             slot.Visibility = Visibility.Visible;

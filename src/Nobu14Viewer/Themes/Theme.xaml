@@ -568,6 +568,11 @@
                             <Setter TargetName="b" Property="Background" Value="{StaticResource Head}"/>
                             <Setter TargetName="b" Property="BorderBrush" Value="{StaticResource HeadLine}"/>
                         </DataTrigger>
+                        <!-- 中性段标题（部署页「未标」段）：灰底灰字，和前线金、后方蓝区分开 -->
+                        <DataTrigger Binding="{Binding Style}" Value="plain">
+                            <Setter TargetName="b" Property="Background" Value="{StaticResource Bg3}"/>
+                            <Setter TargetName="b" Property="BorderBrush" Value="{StaticResource BorderB}"/>
+                        </DataTrigger>
                         <DataTrigger Binding="{Binding Style}" Value="front">
                             <Setter TargetName="b" Property="Background" Value="{StaticResource Head}"/>
                             <Setter Property="Foreground" Value="{StaticResource Gold}"/>

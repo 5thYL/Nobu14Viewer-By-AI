@@ -207,7 +207,7 @@ namespace Nobu14Viewer.Ui.Pages
                 int bad = cs.Count(c => _r.CastleIssues.ContainsKey(c.Idx));
                 bool shut = _collapsed.Contains(sec);
                 var head = Row.Sec(sec, (shut ? "▸ " : "▾ ") + Store.RoleText(role) + "　" + cs.Count + (bad > 0 ? "　·　偏差 " + bad : ""));
-                head.Style = role;   // 段标题按定位配色：前线金、后方蓝（行本身不再染色）
+                head.Style = role ?? "plain";   // 段标题按定位配色：前线金、后方蓝、未标灰（行本身不再染色）
                 rows.Add(head);
                 if (!shut) rows.AddRange(cs.Select(CastleRow));
             }

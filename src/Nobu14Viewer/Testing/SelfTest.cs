@@ -331,11 +331,34 @@ namespace Nobu14Viewer
                         var atTop = dep.StickyRow;
                         stickyOk = first != null && first.Id == shownNow.First(r => r.IsSection).Id
                                    && second != null && second.Id == shownNow[lastSec].Id && atTop == null
-                                   && shownNow.Where(r => r.IsSection).All(r => r.Style == (r.Id == DeployPage.SecFront ? "front" : r.Id == DeployPage.SecRear ? "rear" : null))
+                                   && shownNow.Where(r => r.IsSection).All(r => r.Style == (r.Id == DeployPage.SecFront ? "front" : r.Id == DeployPage.SecRear ? "rear" : "plain"))
                                    && dep.Rows.Where(r => !r.IsSection).All(r => r.Style == null);
                         stickyInfo = $"行高 {h:0.##}：{first?.Id} → {second?.Id} → 顶 {atTop?.Id ?? "无"}";
                     }
                     Check("部署页：城池行不再按定位染色，段标题前线金 / 后方蓝；滚动时当前段标题吸顶", stickyOk, stickyInfo);
+                    {
+                        // 未标段：临时把一座前线城取消定位（只改内存里的集合，不经 SetRole，不写存档），三段配色各不相同
+                        var fx = st.CastlesInScope().FirstOrDefault(cc => st.RoleOf(cc) == "front");
+                        bool fileSame0 = true; string secInfo = "没有前线城，跳过";
+                        bool threeOk = true;
+                        if (fx != null)
+                        {
+                            var disk0 = Disk();
+                            st.FrontIds.Remove(fx.Idx);
+                            dpg.RefreshCastles(); await Idle();
+                            // 先抄下来：表格会把行对象借给下次刷新的内容，还原后再读就不是这一刻的段标题了
+                            var heads = dep.Shown.Where(r => r.IsSection).Select(r => (r.Id, r.Style, r.Section)).ToList();
+                            st.FrontIds.Add(fx.Idx);
+                            dpg.RefreshCastles(); await Idle();
+                            fileSame0 = Disk() == disk0;
+                            threeOk = heads.Select(r => r.Style).SequenceEqual(new[] { "front", "plain", "rear" }.Where(x => x != "rear" || heads.Any(r => r.Id == DeployPage.SecRear)))
+                                      && heads.Any(r => r.Id == DeployPage.SecNone && r.Section.Contains("未标"));
+                            // 三种样式的文字色也各不相同（同一套 SectionFg）
+                            threeOk &= new[] { RowView.SectionFg("front"), RowView.SectionFg("plain"), RowView.SectionFg("rear") }.Select(x => ((System.Windows.Media.SolidColorBrush)x).Color).Distinct().Count() == 3;
+                            secInfo = string.Join(" / ", heads.Select(r => r.Id + "=" + r.Style));
+                        }
+                        Check("部署页：未标段灰色，和前线金、后方蓝各不相同（临时取消定位，不写存档）", threeOk && fileSame0, secInfo);
+                    }
                     Check("部署页：城池表筛选 有偏差 / 有计划，点段标题折叠 / 展开", issueOk && planOk && shut && reopen,
                         $"偏差 {issueRows.Count} 座 · 有计划 {planOk} · 折叠 {shut} · 展开 {reopen}");
                 }

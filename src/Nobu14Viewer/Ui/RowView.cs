@@ -241,7 +241,7 @@ namespace Nobu14Viewer.Ui
             dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, RenderSize.Width, H));   // 整行可命中（悬停提示、拖动按纵坐标找行）
             var cols = Columns;
             if (_row == null || cols == null) return;
-            if (_row.IsSection) { DrawSection(dc, _row.Section, H, _row.Style == "rear" ? RearFg : Gold); return; }
+            if (_row.IsSection) { DrawSection(dc, _row.Section, H, SectionFg(_row.Style)); return; }
             double x = 0;
             for (int i = 0; i < cols.Count; i++)
             {
@@ -264,7 +264,10 @@ namespace Nobu14Viewer.Ui
 
         int _cellCol;   // 正在画的那一格是第几列（按钮悬停高亮用）
 
-        /// <summary>分段标题行：左边距 14，「◆」（9 号、七成透明）+ 间隔 9 + 标题（13.5 号半粗），纵向居中；默认金色，Style = rear 的段（后方）蓝色。底色和底线由行模板给。</summary>
+        /// <summary>段标题文字色：rear = 蓝（后方），plain = 灰（未标），其余金。底色和底线在行模板 / 吸顶标题里按同一个 Style 配。</summary>
+        internal static Brush SectionFg(string style) => style == "rear" ? RearFg : style == "plain" ? Muted : Gold;
+
+        /// <summary>分段标题行：左边距 14，「◆」（9 号、七成透明）+ 间隔 9 + 标题（13.5 号半粗），纵向居中；颜色见 SectionFg。底色和底线由行模板给。</summary>
         void DrawSection(DrawingContext dc, string title, double H, Brush color)
         {
             var dia = Text("◆", (FontFamily)GetValue(FontFamilyProperty), 9, FontWeights.Normal, color);

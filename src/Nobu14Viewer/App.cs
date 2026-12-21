@@ -149,17 +149,27 @@ namespace Nobu14Viewer
                 var rc = st.Reconcile();
                 var hot = st.Plan.Keys.OrderByDescending(k => rc.CastleIssues.TryGetValue(k, out var n) ? n : 0).Select(k => st.CastleByIdx(k)).FirstOrDefault(x => x != null);
                 if (hot != null) ((DeployPage)w.Page("deploy")).CastleTable.Select(hot.Id);
-                await Snap("10_deploy");
                 {
                     // 城池表滚到后方段标题快到顶的位置：看吸顶段标题被下一段顶上去的样子
                     var ct = ((DeployPage)w.Page("deploy")).CastleTable;
+                    await w.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);   // 等表格排版完（Scroller 要模板加载后才有）
                     int rearAt = ct.Shown.ToList().FindLastIndex(r => r.IsSection);
                     if (rearAt > 0 && ct.Scroller != null)
                     {
+                        // 截图模式不写存档：临时把最后两座前线城取消定位（只改内存），让「未标」段也出现在图里，拍完还原
+                        var dp = (DeployPage)w.Page("deploy");
+                        var unmark = ct.Shown.Where(r => !r.IsSection && r.Tag is Castle cc && st.RoleOf(cc) == "front").Select(r => ((Castle)r.Tag).Idx).Reverse().Take(2).ToList();
+                        foreach (var i in unmark) st.FrontIds.Remove(i);
+                        dp.RefreshCastles(); await Snap("10_deploy");
                         double h = ct.RowHeight;
-                        ct.Scroller.ScrollToVerticalOffset(Math.Max(0, rearAt * h - 14)); await Snap("10b_deploy_sticky");
+                        int noneAt = ct.Shown.ToList().FindIndex(r => r.Id == DeployPage.SecNone);
+                        ct.Scroller.ScrollToVerticalOffset(Math.Max(0, (noneAt > 0 ? noneAt : rearAt) * h - 14)); await Snap("10b_deploy_sticky");
+                        rearAt = ct.Shown.ToList().FindLastIndex(r => r.IsSection);
                         ct.Scroller.ScrollToVerticalOffset(rearAt * h + 3 * h); await Snap("10c_deploy_sticky");
+                        foreach (var i in unmark) st.FrontIds.Add(i);
+                        dp.RefreshCastles();
                     }
+                    else await Snap("10_deploy");
                 }
                 w.Navigate(new PageState("dispatch", "dispatch")); await Snap("11_dispatch");
                 // 培养：只在内存里给最大的成长类型设一个默认目标（截图模式不写存档）
