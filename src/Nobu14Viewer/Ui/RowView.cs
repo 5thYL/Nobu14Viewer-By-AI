@@ -1,0 +1,599 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace Nobu14Viewer.Ui
+{
+    /// <summary>
+    /// 自绘表格行：一行就是一个元素，按 GridView 的列宽把每格直接画出来（OnRender），没有子控件、绑定和转换器。
+    /// 取代原来的 GridViewRowPresenter + 每格一棵 XAML 小树。
+    ///
+    /// 为什么：原来每格 6~8 个绑定 + 转换器，一行十几格就是上百个对象；拖动换配队、快速滚动时要成批新建 / 换绑行，
+    /// 一下就是几十毫秒。现在新建一行只多一个元素，换内容只重画；排版好的文字录成冻结的字形绘图按
+    /// （内容、字体、字号、颜色）缓存，同样的字只排一次（FormattedText 每次 Draw 都会重排，采样里占三成时间）。
+    ///
+    /// 外观与原 XAML 模板一一对应：格子左右各留 6（同 GridViewRowPresenter），配色调用原来的转换器类；
+    /// 选中 / 前线 / 后方行变色走继承的前景色，只重画不重新布局。
+    ///
+    /// 按钮类格子（标记、前线/未标/后方、当前/目标/候补、培养）也自绘：自己算按钮区域、画悬停和提示，
+    /// 按下时吃掉事件（不改行选中、不起拖动），松开在同一个按钮上就发 ButtonBase.ClickEvent
+    /// （OriginalSource = 本行，ClickTag = 原来按钮的 Tag），Table.OnClick 照旧分发。
+    /// </summary>
+    public sealed class RowView : FrameworkElement
+    {
+        public static readonly DependencyProperty ColumnsProperty = DependencyProperty.Register("Columns", typeof(GridViewColumnCollection), typeof(RowView),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
+        public GridViewColumnCollection Columns { get => (GridViewColumnCollection)GetValue(ColumnsProperty); set => SetValue(ColumnsProperty, value); }
+
+        public static readonly DependencyProperty ForegroundProperty = TextElement.ForegroundProperty.AddOwner(typeof(RowView),
+            new FrameworkPropertyMetadata(Brushes.White, FrameworkPropertyMetadataOptions.Inherits | FrameworkPropertyMetadataOptions.AffectsRender));
+        public static readonly DependencyProperty FontFamilyProperty = TextElement.FontFamilyProperty.AddOwner(typeof(RowView),
+            new FrameworkPropertyMetadata(SystemFonts.MessageFontFamily, FrameworkPropertyMetadataOptions.Inherits | FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
+        public static readonly DependencyProperty FontSizeProperty = TextElement.FontSizeProperty.AddOwner(typeof(RowView),
+            new FrameworkPropertyMetadata(15.0, FrameworkPropertyMetadataOptions.Inherits | FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
+
+        /// <summary>GridViewRowPresenter 给每格留的左右边距。</summary>
+        const double CellPad = 6;
+
+        Row _row;
+
+        public RowView()
+        {
+            DataContextChanged += (s, e) =>
+            {
+                if (_row != null) _row.PropertyChanged -= OnRowChanged;
+                _row = e.NewValue as Row;
+                if (_row != null) _row.PropertyChanged += OnRowChanged;
+                _hoverCol = _hoverSeg = -1;
+                InvalidateVisual();
+            };
+        }
+
+        void OnRowChanged(object s, PropertyChangedEventArgs e) { SyncHover(); InvalidateVisual(); }
+
+        // ---------------- 列 ----------------
+        /// <summary>第 i 列：表头上的 HeaderVm 带着列定义（种类、对齐）和它在 Row.T 里的下标。</summary>
+        static bool Spec(GridViewColumn c, out CellKind kind, out int index, out TextAlignment align)
+        {
+            if (c.Header is HeaderVm vm) { kind = vm.Col.Kind; index = vm.Index; align = vm.Col.Align; return true; }
+            kind = CellKind.Text; index = -1; align = TextAlignment.Center; return false;
+        }
+        static double ColW(GridViewColumn c) => double.IsNaN(c.Width) ? c.ActualWidth : c.Width;
+
+        /// <summary>某横坐标落在哪一列（-1 = 不在任何列）及该列左边界。</summary>
+        int ColAt(double x, out double left)
+        {
+            left = 0;
+            var cols = Columns;
+            if (cols == null) return -1;
+            for (int i = 0; i < cols.Count; i++)
+            {
+                double w = ColW(cols[i]);
+                if (x >= left && x < left + w) return i;
+                left += w;
+            }
+            return -1;
+        }
+
+        // ---------------- 当前正在画 / 命中的那一格 ----------------
+        CellKind _kind; int _index; TextAlignment _align;
+        void Use(GridViewColumn c) => Spec(c, out _kind, out _index, out _align);
+
+        // ---------------- 资源与缓存 ----------------
+        static Brush R(string k) => (Brush)Application.Current.FindResource(k);
+        static FontFamily _ui;
+        static FontFamily Ui => _ui ?? (_ui = (FontFamily)Application.Current.FindResource("UiFont"));
+        static Brush _muted, _cond, _live, _dim, _barTrack;
+        static Brush Muted => _muted ?? (_muted = R("Muted"));
+        static Brush CondFg => _cond ?? (_cond = R("CondFg"));
+        static Brush Live => _live ?? (_live = R("Live"));
+        static Brush Dim => _dim ?? (_dim = R("Dim"));
+        static Brush BarTrack => _barTrack ?? (_barTrack = R("BarTrack"));
+        static readonly Brush ProgTrack = Frozen(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+        static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+
+        static readonly StatBrushConv StatBrush = new StatBrushConv();
+        static readonly GrowFgConv GrowFg = new GrowFgConv();
+        static readonly NeedConv NeedFg = new NeedConv(0), NeedBar = new NeedConv(1);
+        static readonly ProgConv ProgBar = new ProgConv(2);
+        static readonly SquadFgConv SquadFg = new SquadFgConv();
+        static readonly StatusConv StatusBg = new StatusConv(true), StatusFg = new StatusConv(false);
+        static readonly RankConv RankBg = new RankConv(true), RankFg = new RankConv(false);
+        static readonly ActionBgConv ActionBg = new ActionBgConv();
+        static readonly ActionFgConv ActionFg = new ActionFgConv();
+        static Brush Conv(System.Windows.Data.IValueConverter c, object v) => c.Convert(v, typeof(Brush), null, CultureInfo.InvariantCulture) as Brush;
+
+        struct Key : IEquatable<Key>
+        {
+            public string Text; public FontFamily Family; public double Size; public FontWeight Weight; public Brush Brush; public double Dip;
+            public bool Equals(Key o) => Text == o.Text && ReferenceEquals(Family, o.Family) && Size == o.Size && Weight == o.Weight && ReferenceEquals(Brush, o.Brush) && Dip == o.Dip;
+            public override bool Equals(object o) => o is Key k && Equals(k);
+            public override int GetHashCode()
+            {
+                unchecked
+                {
+                    int h = Text.GetHashCode();
+                    h = h * 31 + (Family?.GetHashCode() ?? 0);
+                    h = h * 31 + Size.GetHashCode();
+                    h = h * 31 + Weight.GetHashCode();
+                    h = h * 31 + (Brush?.GetHashCode() ?? 0);
+                    return h * 31 + Dip.GetHashCode();
+                }
+            }
+        }
+        static readonly Dictionary<Key, Txt> _text = new Dictionary<Key, Txt>();
+
+        /// <summary>
+        /// 排好的一段字：字形绘图（GlyphRun）+ 尺寸。FormattedText 每次 Draw 都会重新排版（采样里占了三成时间），
+        /// 所以排一次就录成冻结的 Drawing，之后每次只是贴上去。
+        /// </summary>
+        sealed class Txt
+        {
+            public string Text; public double Width, Height; public Drawing D;
+            public Txt(FormattedText ft)
+            {
+                Text = ft.Text; Width = ft.Width; Height = ft.Height;
+                var g = new DrawingGroup();
+                using (var c = g.Open()) c.DrawText(ft, new Point(0, 0));
+                g.Freeze();
+                D = g;
+            }
+        }
+
+        /// <summary>平移变换按位置缓存（冻结）：每格每次画都要平移，新建 Freezable 也是开销。位置都是像素对齐的，种类不多。</summary>
+        static readonly Dictionary<(double, double), TranslateTransform> _shifts = new Dictionary<(double, double), TranslateTransform>();
+        static TranslateTransform Shift(double x, double y)
+        {
+            if (_shifts.TryGetValue((x, y), out var t)) return t;
+            if (_shifts.Count > 20000) _shifts.Clear();
+            t = new TranslateTransform(x, y);
+            t.Freeze();
+            return _shifts[(x, y)] = t;
+        }
+
+        static void Draw(DrawingContext dc, Txt t, double x, double y)
+        {
+            dc.PushTransform(Shift(x, y));
+            dc.DrawDrawing(t.D);
+            dc.Pop();
+        }
+        static readonly Dictionary<(FontFamily, FontWeight), Typeface> _faces = new Dictionary<(FontFamily, FontWeight), Typeface>();
+
+        double Dip => _dip > 0 ? _dip : (_dip = VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        double _dip;
+        protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi) { _dip = newDpi.PixelsPerDip; InvalidateVisual(); }
+
+        Txt Text(string s, FontFamily f, double size, FontWeight w, Brush b)
+        {
+            var k = new Key { Text = s, Family = f, Size = size, Weight = w, Brush = b, Dip = Dip };
+            if (_text.TryGetValue(k, out var hit)) return hit;
+            if (_text.Count > 40000) _text.Clear();
+            if (!_faces.TryGetValue((f, w), out var tf)) _faces[(f, w)] = tf = new Typeface(f, FontStyles.Normal, w, FontStretches.Normal);
+            var t = new Txt(new FormattedText(s, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, tf, size, b, null, TextFormattingMode.Display, k.Dip));
+            _text[k] = t;
+            return t;
+        }
+
+
+        // ---------------- 布局 ----------------
+        static double LineH(FontFamily f, double size) => f.LineSpacing * size;
+
+        /// <summary>这一格（_kind）要的高度，与原 XAML 模板一致（行内纵向居中靠它）。</summary>
+        double CellH()
+        {
+            switch (_kind)
+            {
+                case CellKind.Need: return LineH(Ui, 13) + 5;
+                case CellKind.Rank: return 20;
+                case CellKind.Status: return LineH(Ui, 13) + 3;
+                case CellKind.Action: return Math.Max(LineH(Ui, 13) + 2, LineH(FamilyOf(), (double)GetValue(FontSizeProperty)));
+                case CellKind.Stat: return LineH((FontFamily)GetValue(FontFamilyProperty), (double)GetValue(FontSizeProperty));
+                case CellKind.Mark: return 20;
+                case CellKind.Pick: return 22;
+                case CellKind.Role: case CellKind.Lineup: return 28;   // 22 高按钮 + 内边距 2 + 边框 1
+                default: return LineH(FamilyOf(), SizeOf());
+            }
+        }
+
+        /// <summary>宽 = 各列宽之和，高 = 最高那格（同 GridViewRowPresenter）。只取决于列和字体，换行数据不用重新测量。</summary>
+        protected override Size MeasureOverride(Size available)
+        {
+            var cols = Columns;
+            if (cols == null) return new Size(0, 0);
+            double w = 0, h = 0;
+            foreach (var c in cols) { w += ColW(c); Use(c); h = Math.Max(h, CellH()); }
+            return new Size(w, h);
+        }
+
+        /// <summary>对齐到设备像素（窗口开了 UseLayoutRounding，原来的 TextBlock 也落在整像素上）。</summary>
+        double Px(double v) { double d = Dip; return Math.Round(v * d) / d; }
+
+        FontFamily FamilyOf()
+        {
+            switch (_kind)
+            {
+                case CellKind.Muted: case CellKind.Cond: case CellKind.Squad: case CellKind.Status: case CellKind.Need: return Ui;
+                default: return (FontFamily)GetValue(FontFamilyProperty);
+            }
+        }
+        double SizeOf()
+        {
+            switch (_kind)
+            {
+                case CellKind.Muted: case CellKind.Cond: case CellKind.Squad: return 13.5;
+                case CellKind.Status: case CellKind.Need: return 13;
+                default: return (double)GetValue(FontSizeProperty);
+            }
+        }
+
+        // ---------------- 绘制 ----------------
+        protected override void OnRender(DrawingContext dc)
+        {
+            double H = RenderSize.Height;
+            dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, RenderSize.Width, H));   // 整行可命中（悬停提示、拖动按纵坐标找行）
+            var cols = Columns;
+            if (_row == null || cols == null) return;
+            if (_row.IsSection) { DrawSection(dc, _row.Section, H); return; }
+            double x = 0;
+            for (int i = 0; i < cols.Count; i++)
+            {
+                double cw = ColW(cols[i]);
+                double W = cw - 2 * CellPad;
+                if (W > 0)
+                {
+                    Use(cols[i]);
+                    _cellCol = i;
+                    dc.PushTransform(Shift(Px(x + CellPad), 0));
+                    DrawCell(dc, _row, W, H);
+                    dc.Pop();
+                }
+                x += cw;
+            }
+        }
+
+        int _cellCol;   // 正在画的那一格是第几列（按钮悬停高亮用）
+
+        /// <summary>分段标题行：左边距 14，「◆」（9 号、金色七成透明）+ 间隔 9 + 标题（13.5 号半粗金色），纵向居中。底色和底线由行模板给。</summary>
+        void DrawSection(DrawingContext dc, string title, double H)
+        {
+            var dia = Text("◆", (FontFamily)GetValue(FontFamilyProperty), 9, FontWeights.Normal, Gold);
+            var t = Text(title ?? "", Ui, 13.5, FontWeights.SemiBold, Gold);
+            dc.PushOpacity(0.7);
+            Draw(dc, dia, 14, Px((H - dia.Height) / 2));
+            dc.Pop();
+            Draw(dc, t, Px(14 + dia.Width + 9), Px((H - t.Height) / 2));
+        }
+
+        void DrawCell(DrawingContext dc, Row r, double W, double H)
+        {
+            if (IsButtons(_kind)) { DrawButtons(dc, r, W, H); return; }
+            if (r.T == null || _index >= r.T.Length) return;
+            string s = r.T[_index];
+            var fam = (FontFamily)GetValue(FontFamilyProperty);
+            double size = (double)GetValue(FontSizeProperty);
+            var fg = (Brush)GetValue(ForegroundProperty);
+            bool done = r.Style == "done" || r.Style == "dim-done";
+
+            switch (_kind)
+            {
+                case CellKind.Stat:
+                {
+                    if (string.IsNullOrEmpty(s)) return;
+                    bool bold = int.TryParse(s, out int n) && n >= 90;
+                    var v = Text(s, fam, size, bold ? FontWeights.Bold : FontWeights.Normal, Conv(StatBrush, s) ?? fg);
+                    string g = r.G != null && _index < r.G.Length ? r.G[_index] : null;
+                    double x0 = (W - 55) / 2;   // [值 28 右对齐][3][成长 24]
+                    Draw(dc, v, Px(x0 + 28 - v.Width), Px((H - v.Height) / 2));
+                    if (!string.IsNullOrEmpty(g))
+                    {
+                        var gt = Text(g, Ui, 11, FontWeights.Normal, Conv(GrowFg, g));
+                        Draw(dc, gt, Px(x0 + 31), Px(1 + (H - gt.Height) / 2));
+                    }
+                    return;
+                }
+                case CellKind.Need:
+                {
+                    if (string.IsNullOrEmpty(s)) return;
+                    var t = Text(s, Ui, 13, FontWeights.Normal, Conv(NeedFg, s));
+                    double bh = t.Height + 5, y = Px((H - bh) / 2), x0 = Px((W - 56) / 2);
+                    Draw(dc, t, Px(x0 + (56 - t.Width) / 2), y);
+                    var track = new Rect(x0 + 4, y + t.Height + 2, 48, 3);
+                    dc.DrawRoundedRectangle(BarTrack, null, track, 1.5, 1.5);
+                    double f = NeedConv.Frac(s);
+                    if (f > 0) dc.DrawRoundedRectangle(Conv(NeedBar, s), null, new Rect(track.X, track.Y, 48 * f, 3), 1.5, 1.5);
+                    return;
+                }
+                case CellKind.Trainee:
+                {
+                    var t = Text(s ?? "", fam, size, FontWeights.SemiBold, done ? Live : fg);
+                    t = Fit(t, W, fam, size, FontWeights.SemiBold, done ? Live : fg);
+                    Draw(dc, t, Px(AlignX(t.Width, W)), Px((H - t.Height) / 2));
+                    if (r.Prog >= 0)
+                    {
+                        var track = new Rect(0, H + 2, 44, 3);   // 原模板：细条贴格子底边往下 5 像素
+                        dc.DrawRoundedRectangle(ProgTrack, null, track, 1.5, 1.5);
+                        double f = Math.Max(0, Math.Min(1, r.Prog));
+                        if (f > 0) dc.DrawRoundedRectangle(Conv(ProgBar, r.Prog), null, new Rect(0, track.Y, 44 * f, 3), 1.5, 1.5);
+                    }
+                    return;
+                }
+                case CellKind.Rank:
+                {
+                    if (string.IsNullOrEmpty(s)) return;
+                    var box = new Rect(Px((W - 24) / 2), Px((H - 20) / 2), 24, 20);
+                    dc.DrawRoundedRectangle(Conv(RankBg, s), null, box, 4, 4);
+                    var t = Text(s, Ui, 12.5, FontWeights.SemiBold, Conv(RankFg, s));
+                    Draw(dc, t, Px(box.X + (24 - t.Width) / 2), Px(box.Y + (20 - t.Height) / 2));
+                    return;
+                }
+                case CellKind.Status:
+                {
+                    if (string.IsNullOrEmpty(s)) return;
+                    var t = Fit(Text(s, Ui, 13, FontWeights.Normal, Conv(StatusFg, s)), W - 16, Ui, 13, FontWeights.Normal, Conv(StatusFg, s));
+                    double bw = Math.Min(W, Math.Ceiling(t.Width) + 16), bh = t.Height + 3;
+                    var box = new Rect(Px((W - bw) / 2), Px((H - bh) / 2), bw, bh);
+                    dc.DrawRoundedRectangle(Conv(StatusBg, s), null, box, 5, 5);
+                    Draw(dc, t, box.X + 8, box.Y + 1);
+                    return;
+                }
+                case CellKind.Action:
+                {
+                    if (string.IsNullOrEmpty(s)) return;
+                    if (s == "—")
+                    {
+                        var d = Text("—", fam, size, FontWeights.Normal, Dim);
+                        Draw(dc, d, 8, 0);   // 原模板：左边距 8、顶对齐
+                        return;
+                    }
+                    var t = Fit(Text(s, Ui, 13, FontWeights.Normal, Conv(ActionFg, s)), W - 14, Ui, 13, FontWeights.Normal, Conv(ActionFg, s));
+                    double bw = Math.Min(W, Math.Ceiling(t.Width) + 14);
+                    var box = new Rect(0, 0, bw, H);   // 原模板：胶囊左对齐、纵向撑满格子，字在顶上留 1
+                    dc.DrawRoundedRectangle(Conv(ActionBg, s), null, box, 5, 5);
+                    Draw(dc, t, 7, 1);
+                    return;
+                }
+                default:
+                {
+                    if (string.IsNullOrEmpty(s)) return;
+                    FontFamily f2 = fam; double sz = size; FontWeight wt = FontWeights.Normal; Brush b = done ? Live : fg;
+                    switch (_kind)
+                    {
+                        case CellKind.Name: wt = FontWeights.SemiBold; break;
+                        case CellKind.Muted: f2 = Ui; sz = 13.5; b = Muted; break;
+                        case CellKind.Cond: f2 = Ui; sz = 13.5; b = CondFg; break;
+                        case CellKind.Squad: f2 = Ui; sz = 13.5; b = Conv(SquadFg, r.K != null && _index < r.K.Length ? r.K[_index] : null); break;
+                    }
+                    var t = Fit(Text(s, f2, sz, wt, b), W, f2, sz, wt, b);
+                    Draw(dc, t, Px(AlignX(t.Width, W)), Px((H - t.Height) / 2));
+                    return;
+                }
+            }
+        }
+
+        double AlignX(double tw, double W) => _align == TextAlignment.Left ? 0 : _align == TextAlignment.Right ? Math.Max(0, W - tw) : Math.Max(0, (W - tw) / 2);
+
+        static readonly Dictionary<(string, FontFamily, double, FontWeight, Brush, int), Txt> _fit = new Dictionary<(string, FontFamily, double, FontWeight, Brush, int), Txt>();
+
+        /// <summary>超宽就按宽度省略（…），同一宽度的结果也缓存。</summary>
+        Txt Fit(Txt ft, double max, FontFamily f, double size, FontWeight w, Brush b)
+        {
+            if (ft.Width <= max + 0.5 || max <= 4) return ft;
+            var k = (ft.Text, f, size, w, b, (int)max);
+            if (_fit.TryGetValue(k, out var t)) return t;
+            if (_fit.Count > 4000) _fit.Clear();
+            if (!_faces.TryGetValue((f, w), out var tf)) _faces[(f, w)] = tf = new Typeface(f, FontStyles.Normal, w, FontStretches.Normal);
+            t = new Txt(new FormattedText(ft.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, tf, size, b, null, TextFormattingMode.Display, Dip)
+            { MaxTextWidth = max, MaxLineCount = 1, Trimming = TextTrimming.CharacterEllipsis });
+            _fit[k] = t;
+            return t;
+        }
+        // ======================= 按钮类格子 =======================
+        static bool IsButtons(CellKind k) => k == CellKind.Mark || k == CellKind.Role || k == CellKind.Lineup || k == CellKind.Pick;
+
+        struct Seg { public Rect Box; public string Tag, Label, Tip; public bool On; public Brush OnBg, OnFg; }
+        readonly List<Seg> _segs = new List<Seg>(3);
+        int _hoverCol = -1, _hoverSeg = -1, _downCol = -1, _downSeg = -1;
+        int HoverSeg() => _hoverCol == _cellCol ? _hoverSeg : -1;
+
+        /// <summary>
+        /// 点 p（本行坐标）落在哪一列、该列的哪个按钮（没有按钮 = -1）；_segs 留着那一格的按钮布局。
+        /// Table 也用它判断按下是不是点在按钮上（不起拖动、双击不算打开）。
+        /// </summary>
+        int Hit(Point p, out int col)
+        {
+            col = ColAt(p.X, out double left);
+            _segs.Clear();
+            if (col < 0 || _row == null) return -1;
+            Use(Columns[col]);
+            if (!IsButtons(_kind)) return -1;
+            double W = ColW(Columns[col]) - 2 * CellPad;
+            Layout(_row, W, RenderSize.Height);
+            var q = new Point(p.X - Px(left + CellPad), p.Y);
+            for (int i = 0; i < _segs.Count; i++) if (_segs[i].Box.Contains(q)) return i;
+            return -1;
+        }
+        public int ButtonAt(Point p) => Hit(p, out _);
+
+        /// <summary>最近一次点击的按钮 Tag（mark / role:front / lu:current / pick …），Table.OnClick 读它。</summary>
+        public string ClickTag { get; private set; }
+
+        static Brush _gold, _fg, _headA, _bg3, _rearFg, _borderB, _head;
+        static Brush Gold => _gold ?? (_gold = R("Gold"));
+        static Brush Fg => _fg ?? (_fg = R("Fg"));
+        static Brush HeadA => _headA ?? (_headA = R("HeadA"));
+        static Brush Bg3 => _bg3 ?? (_bg3 = R("Bg3"));
+        static Brush RearFg => _rearFg ?? (_rearFg = R("RearFg"));
+        static Brush BorderB => _borderB ?? (_borderB = R("BorderB"));
+        static Brush Head => _head ?? (_head = R("Head"));
+        static readonly Brush SegGroupBg = Frozen(Color.FromRgb(0x18, 0x18, 0x1D)), MarkLine = Frozen(Color.FromRgb(0x55, 0x55, 0x5F)),
+            RearBg = Frozen(Color.FromRgb(0x2A, 0x3A, 0x47)), TgtBg = Frozen(Color.FromRgb(0x33, 0x30, 0x1F)), TgtFg = Frozen(Color.FromRgb(0xE3, 0xD4, 0xA2)),
+            BenchBg = Frozen(Color.FromRgb(0x1F, 0x2A, 0x33)), PickBg = Frozen(Color.FromRgb(0x20, 0x20, 0x27));
+        static readonly Pen MarkPen = MakePen(MarkLine, 1.5);
+        static Pen MakePen(Brush b, double w) { if (b == null) return null; var p = new Pen(b, w); p.Freeze(); return p; }
+        static Pen _goldPen15, _groupPen, _checkPen;
+        static Pen GoldPen15 => _goldPen15 ?? (_goldPen15 = MakePen(Gold, 1.5));
+        static Pen GroupBorder => _groupPen ?? (_groupPen = MakePen(BorderB, 1));
+        static Pen CheckPen
+        {
+            get
+            {
+                if (_checkPen != null) return _checkPen;
+                var p = new Pen(Head, 2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
+                p.Freeze();
+                return _checkPen = p;
+            }
+        }
+        static readonly Geometry Check = MakeCheck();
+        static Geometry MakeCheck() { var g = Geometry.Parse("M3.5,8.5 L6.8,11.5 12.5,4.8"); g.Freeze(); return g; }
+
+        const double SegH = 22, SegFont = 12.5;
+
+        /// <summary>按原 XAML 样式排按钮：按钮宽 = 字宽 + 左右内边距，三段式外框 内边距 2、边框 1、按钮间隔 2，整组在格内居中。</summary>
+        void Layout(Row r, double W, double H)
+        {
+            _segs.Clear();
+            switch (_kind)
+            {
+                case CellKind.Mark:
+                    if (!r.HasMark) return;
+                    _segs.Add(new Seg { Box = new Rect(Px((W - 20) / 2), Px((H - 20) / 2), 20, 20), Tag = "mark", Tip = "标记 / 取消标记（立即保存）", On = r.Marked });
+                    return;
+                case CellKind.Pick:
+                {
+                    string s = r.T != null && _index < r.T.Length ? r.T[_index] ?? "" : "";
+                    double bw = Math.Ceiling(SegText(s, Fg).Width) + 16;
+                    _segs.Add(new Seg { Box = new Rect(Px((W - bw) / 2), Px((H - SegH) / 2), bw, SegH), Tag = "pick", Label = s, Tip = r.ProgTip,
+                        On = r.Role == "pick-on", OnBg = HeadA, OnFg = Gold });
+                    return;
+                }
+                case CellKind.Role:
+                    Group(W, H, 9,
+                        new Seg { Tag = "role:front", Label = "前线", On = r.Role == "front", OnBg = HeadA, OnFg = Gold },
+                        new Seg { Tag = "role:none", Label = "未标", On = r.Role == null, OnBg = Bg3, OnFg = Fg },
+                        new Seg { Tag = "role:rear", Label = "后方", On = r.Role == "rear", OnBg = RearBg, OnFg = RearFg });
+                    return;
+                case CellKind.Lineup:
+                    Group(W, H, 5,
+                        new Seg { Tag = "lu:current", Label = "当前", Tip = "加入当前阵容（亮着时点 = 移出当前）", On = r.Role == "lu-c" || r.Role == "lu-ct", OnBg = HeadA, OnFg = Gold },
+                        new Seg { Tag = "lu:target", Label = "目标", Tip = "加入目标阵容（亮着时点 = 移出目标）", On = r.Role == "lu-t" || r.Role == "lu-ct", OnBg = TgtBg, OnFg = TgtFg },
+                        new Seg { Tag = "lu:bench", Label = "候补", Tip = "加入候补（亮着时点 = 移出候补）", On = r.Role == "lu-b", OnBg = BenchBg, OnFg = RearFg });
+                    return;
+            }
+        }
+
+        Rect _group;
+        void Group(double W, double H, double pad, params Seg[] segs)
+        {
+            double total = 0;
+            var ws = new double[segs.Length];
+            for (int i = 0; i < segs.Length; i++) { ws[i] = Math.Ceiling(SegText(segs[i].Label, Fg).Width) + pad * 2; total += ws[i]; }
+            double gw = total + 2 * (segs.Length - 1) + 4 + 2, gh = SegH + 4 + 2;
+            _group = new Rect(Px((W - gw) / 2), Px((H - gh) / 2), gw, gh);
+            double x = _group.X + 3;
+            for (int i = 0; i < segs.Length; i++)
+            {
+                segs[i].Box = new Rect(x, _group.Y + 3, ws[i], SegH);
+                _segs.Add(segs[i]);
+                x += ws[i] + 2;
+            }
+        }
+
+        Txt SegText(string s, Brush b) => Text(s ?? "", Ui, SegFont, FontWeights.Normal, b);
+
+        void DrawButtons(DrawingContext dc, Row r, double W, double H)
+        {
+            Layout(r, W, H);
+            if (_segs.Count == 0) return;
+            if (_kind == CellKind.Mark)
+            {
+                var g = _segs[0];
+                var box = new Rect(g.Box.X + 0.75, g.Box.Y + 0.75, 18.5, 18.5);   // 1.5 粗边框画在框内
+                if (g.On) dc.DrawRoundedRectangle(Gold, GoldPen15, box, 4.25, 4.25);
+                else dc.DrawRoundedRectangle(Brushes.Transparent, HoverSeg() == 0 ? GoldPen15 : MarkPen, box, 4.25, 4.25);
+                if (g.On)
+                {
+                    dc.PushTransform(Shift(g.Box.X + 2, g.Box.Y + 2));
+                    dc.DrawGeometry(null, CheckPen, Check);
+                    dc.Pop();
+                }
+                return;
+            }
+            if (_kind != CellKind.Pick)
+                dc.DrawRoundedRectangle(SegGroupBg, GroupBorder, new Rect(_group.X + 0.5, _group.Y + 0.5, _group.Width - 1, _group.Height - 1), 6.5, 6.5);
+            for (int i = 0; i < _segs.Count; i++)
+            {
+                var g = _segs[i];
+                Brush bg = g.On ? g.OnBg : _kind == CellKind.Pick ? PickBg : null;
+                Brush fg = g.On ? g.OnFg : HoverSeg() == i ? Fg : Dim;
+                if (bg != null) dc.DrawRoundedRectangle(bg, null, g.Box, 5, 5);
+                var t = SegText(g.Label, fg);
+                double pad = _kind == CellKind.Role ? 9 : _kind == CellKind.Lineup ? 5 : 8;
+                Draw(dc, t, g.Box.X + pad, Px(g.Box.Y + (SegH - t.Height) / 2));
+            }
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            _mouse = e.GetPosition(this);
+            SyncHover();
+        }
+
+        Point? _mouse;
+
+        /// <summary>按鼠标位置更新悬停的按钮、手形光标和提示（行内容换了也要重算：拖动换配队时鼠标不动、行换人）。</summary>
+        void SyncHover()
+        {
+            if (_mouse == null || !IsMouseOver) return;
+            int seg = Hit(_mouse.Value, out int col);
+            string tip = seg >= 0 ? _segs[seg].Tip : col >= 0 && _kind == CellKind.Trainee ? _row?.ProgTip : null;
+            if (!Equals(ToolTip, tip)) ToolTip = string.IsNullOrEmpty(tip) ? null : tip;
+            var cur = seg >= 0 ? Cursors.Hand : null;
+            if (Cursor != cur) Cursor = cur;
+            if (col == _hoverCol && seg == _hoverSeg) return;
+            bool repaint = _hoverSeg >= 0 || seg >= 0;
+            _hoverCol = col; _hoverSeg = seg;
+            if (repaint) InvalidateVisual();
+        }
+
+        protected override void OnMouseLeave(MouseEventArgs e)
+        {
+            base.OnMouseLeave(e);
+            _mouse = null;
+            bool repaint = _hoverSeg >= 0;
+            _hoverCol = _hoverSeg = -1;
+            Cursor = null;
+            if (repaint) InvalidateVisual();
+        }
+        protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+        {
+            base.OnMouseLeftButtonDown(e);
+            int seg = Hit(e.GetPosition(this), out int col);
+            if (seg < 0) return;
+            _downCol = col; _downSeg = seg;
+            CaptureMouse();
+            e.Handled = true;   // 同原按钮：点按钮不改行选中
+        }
+        protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+        {
+            base.OnMouseLeftButtonUp(e);
+            if (_downSeg < 0) return;
+            int seg = Hit(e.GetPosition(this), out int col);
+            bool same = seg == _downSeg && col == _downCol;
+            _downCol = _downSeg = -1;
+            ReleaseMouseCapture();
+            e.Handled = true;
+            if (!same || seg >= _segs.Count) return;
+            ClickTag = _segs[seg].Tag;
+            RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, this));
+        }
+        protected override void OnLostMouseCapture(MouseEventArgs e) { base.OnLostMouseCapture(e); _downCol = _downSeg = -1; }
+    }
+}

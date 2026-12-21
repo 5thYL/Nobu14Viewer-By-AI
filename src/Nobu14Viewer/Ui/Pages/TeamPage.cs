@@ -28,6 +28,10 @@ namespace Nobu14Viewer.Ui.Pages
         readonly TextBlock _squadCount = Kit.Txt("", 13, "Gold"), _poolCount = Kit.Txt("", 13, "Gold");
         readonly TextBlock _title = Kit.Txt("", 19, "Gold", true, true);
         readonly Border _where = Kit.Pill(""), _dirty = Kit.DirtyPill();
+        /// <summary>拖动换配队时右侧每帧刷新一次（按最新的配队），见 PageKit.FrameRefresh。</summary>
+        readonly PageKit.FrameRefresh _frame;
+        /// <summary>拖动换配队期间缓存的已标记武将行（键 = 武将序号），松手 / 任何别的刷新即作废。</summary>
+        Dictionary<int, Row> _poolRows;
         readonly Button _toCur, _toTgt, _toBench;
         readonly Grid _right;
         readonly WrapPanel _skillStrip = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -51,12 +55,15 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("castle", "部署于", 78, CellKind.Text, TextAlignment.Left) { Sortable = false, Filterable = false },
                 new Col("status", "状态", 76, CellKind.Status) { Sortable = false, Filterable = false },
             }) { DragSelect = true };
+            _frame = new PageKit.FrameRefresh(RefreshRight);
             SquadTable.SelectionChanged += r =>
             {
                 if (r == null || r.Id == St.ActiveSquadId) return;
                 St.ActiveSquadId = r.Id;
-                RefreshRight();
+                if (SquadTable.Dragging) _frame.Request();
+                else RefreshRight();
             };
+            SquadTable.DragEnded += () => _frame.Now();
             SquadTable.Activated += r => Rename(St.SquadById(r.Id));
             SquadTable.Status += Shell.Status;
             SquadTable.List.KeyDown += (s, e) => { if (e.Key == Key.F2) { Rename(St.ActiveSquad); e.Handled = true; } };
@@ -184,6 +191,7 @@ namespace Nobu14Viewer.Ui.Pages
         public void RefreshAll()
         {
             _ready = true;
+            _poolRows = null;   // 数据变了（读档 / 实时刷新 / 标记）：拖动中的行缓存作废
             _r = St.Reconcile();
             RefreshSquads();
             RefreshRight();
@@ -203,12 +211,21 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>标记变了（武将页点了标记 / 剔除）：只重画右边。</summary>
         public void RefreshMarks() => RefreshAll();   // 只在数据读完后才会有人点标记
 
-        public void RefreshRight()
+        /// <summary>右上角标题和「部署于」。</summary>
+        void RefreshHead()
         {
             var s = St.ActiveSquad;
             _title.Text = s.Name;
             var ci = St.SquadCastle(s);
             ((TextBlock)_where.Child).Text = ci.HasValue ? "部署于 " + (St.CastleByIdx(ci.Value)?.Name ?? "城#" + ci) : "未部署（在「部署」页挂到城上）";
+        }
+
+        public void RefreshRight()
+        {
+            _frame?.Cancel();
+            RefreshHead();
+            var s = St.ActiveSquad;
+            var ci = St.SquadCastle(s);
             SyncDirty();
 
             string Deploy(int i) => ci == null ? "未部署" : _r.Planned.TryGetValue(i, out var it) ? it.StatusText : "";
@@ -231,11 +248,21 @@ namespace Nobu14Viewer.Ui.Pages
             Lineups.SetRows(rows);
 
             var mine = new HashSet<int>(s.All());
-            var used = St.TeamStrike(_dest);
-            var pool = St.Marked.Where(i => !mine.Contains(i) && St.ByIdx.ContainsKey(i)).OrderBy(i => i)
-                .Select(i => St.ByIdx[i])
-                .Select(o => OfficerRow(o, "p" + o.Idx, St.PlanText(o), PoolStyle(used.Contains(o.Idx), St.GoalOf(o)?.Ok == true)))
-                .ToList();
+            // 已标记武将的行和选中哪个配队无关（不在本队的人，行内三段按钮都不亮），拖动换配队期间只建一次，之后每帧只是挑人
+            if (!SquadTable.Dragging) _poolRows = null;
+            else if (_poolRows == null) _poolRows = new Dictionary<int, Row>();
+            HashSet<int> used = null;
+            Row PoolRow(Officer o)
+            {
+                if (_poolRows != null && _poolRows.TryGetValue(o.Idx, out var hit)) return hit.Copy();   // 表格会借用行对象，缓存里留原件
+                used = used ?? St.TeamStrike(_dest);
+                var r = OfficerRow(o, "p" + o.Idx, St.PlanText(o), PoolStyle(used.Contains(o.Idx), St.GoalOf(o)?.Ok == true));
+                if (_poolRows != null) { _poolRows[o.Idx] = r; return r.Copy(); }
+                return r;
+            }
+            var pool = new List<Row>();
+            foreach (var i in St.Marked.OrderBy(i => i))
+                if (!mine.Contains(i) && St.ByIdx.TryGetValue(i, out var po)) pool.Add(PoolRow(po));
             Pool.EmptyText = St.Marked.Count == 0 ? "还没有标记武将\n在武将列表点「标记」" : "已标记的武将都在这个配队里了";
             Pool.SetRows(pool);
             _poolCount.Text = pool.Count + " 人";

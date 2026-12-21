@@ -15,6 +15,43 @@ namespace Nobu14Viewer.Ui.Pages
     {
         public static TextBlock Count() => Kit.Txt("", 15, "Gold");
 
+        /// <summary>
+        /// 每个渲染帧最多做一次的刷新：拖动换选时鼠标一帧内可能划过好几行（4K DPI），每行都请求刷新，
+        /// 但只在下一帧出图前（CompositionTarget.Rendering）做一次、按最新状态做，中间的跳过。
+        /// </summary>
+        public sealed class FrameRefresh
+        {
+            static readonly List<FrameRefresh> _pending = new List<FrameRefresh>();
+            readonly Action _work;
+            bool _hooked;
+            public FrameRefresh(Action work) { _work = work; }
+            public void Request()
+            {
+                if (_hooked) return;
+                _hooked = true;
+                _pending.Add(this);
+                System.Windows.Media.CompositionTarget.Rendering += OnFrame;
+            }
+            void OnFrame(object s, EventArgs e) => Now();
+            /// <summary>有待办就立刻做（松手、或别的途径要求马上刷新）。</summary>
+            public void Now()
+            {
+                if (!_hooked) return;
+                Cancel();
+                _work();
+            }
+            /// <summary>别的途径已经刷新过了，撤掉待办。</summary>
+            public void Cancel()
+            {
+                if (!_hooked) return;
+                _hooked = false;
+                _pending.Remove(this);
+                System.Windows.Media.CompositionTarget.Rendering -= OnFrame;
+            }
+            /// <summary>性能测试用：立刻做完所有待办。</summary>
+            public static void FlushAll() { foreach (var f in _pending.ToArray()) f.Now(); }
+        }
+
         /// <summary>副栏里紧跟面包屑的一串（计数、标签…），见 PageBase.HeadBar。列表页不再单占一行大标题。</summary>
         public static StackPanel Bar(params UIElement[] items)
         {

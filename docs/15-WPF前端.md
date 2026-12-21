@@ -21,7 +21,8 @@ Data/     Models.cs（Officer / Castle / GrowthType…；Officer 带成长经验
           StaticData.cs（嵌入的静态表、条件码 NeedOf/Progress）· UserData.cs（存档路径、读写、CRLF）
 Core/     Store.cs（一次刷新的全部数据 + 标记 / 城池角色 + 旧版 teams 迁移源）
           Plan.cs（配队 Squad、部署 CastlePlan、对账 Reconcile）· Training.cs（培养目标 Goal）
-Ui/       Table.cs（虚拟化表格：多列排序、表头筛选、分段、状态胶囊、等级徽标、成长小字）
+Ui/       Table.cs（虚拟化表格：多列排序、表头筛选、分段、拖动换选、行对象复用）
+          RowView.cs（整行自绘：所有格子种类，含状态胶囊、等级徽标、成长小字、进度条和行内按钮）
           SkillBoard.cs（专长表：武将详情 / 成长类型详情；四维「已有/需要」用 CellKind.Need 格子）
           Kit.cs（布局/控件小工具、InfoCard、Reserve、各表的标准列）· FilterPopup.cs · Dialogs.cs
           Pages/：PageBase · BrowsePages（武将/成长类型/专长列表与详情）· CastlePages
@@ -29,7 +30,7 @@ Ui/       Table.cs（虚拟化表格：多列排序、表头筛选、分段、�
                   · MarkedPanel（部署页的已标记武将）
 MainWindow.cs  页签、导航历史、刷新、顶栏（势力 / ★ / 属性 基准|当前 / 刷新）、关闭时保存提示
 App.cs         入口、命令行、截图模式
-Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导出对比数据）
+Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导出对比数据）· PerfTest.cs（帧预算压测）
 ```
 
 数据流：`RefreshAsync` 在后台线程 `Store.ReadAll(LiveGame | SnapshotGame)` → 主线程 `Store.Commit` → 当前页 `Render`。
@@ -65,6 +66,8 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 - 状态尽量用颜色 / 样式表达，不另加列：已标记列表里整行变暗 = 已在别的配队 / 计划里（dim，沉底），绿色 = 培养目标已练成，两者可叠加（dim-done）；
   配队名颜色（CellKind.Squad，看 Row.K）：金 = 当前，蓝 = 候补，灰 = 目标；配队页行内「当前 / 目标 / 候补」是 CellKind.Lineup（Row.Role = lu-c / lu-t / lu-ct / lu-b）。
 - 滚动条一律叠在内容上（不占行 / 列），悬停变宽也不挤压内容。
+- 配队页配队列表、部署页城池列表可以按住鼠标上下拖动换选（`Table.DragSelect`），出表上下沿自动滚；
+  右侧每个渲染帧按最新选中刷新一次（`PageKit.FrameRefresh`：挂 `CompositionTarget.Rendering`，一帧内划过几行也只刷最后那行）。
 - `Table.MaxRows = N` 是**固定** N 行高（不是「最多 N 行」）：增删成员、切换选中时表格高度不变，下面的内容不跟着跳。
 - 表头：没有可点的筛选按钮（容易误触）——左键只排序，右键才筛选；已筛选的列在标题后挂一个不可点的小漏斗。标题放不下时末尾省略，悬停提示完整标题和操作方式。列宽按「标题 + 排序徽标」留够（中文每字约 14 px）。
 - 专长表（SkillBoard）：有武将时列出统 / 武 / 智 / 政四格「已有/需要 + 进度条」和差的经验；没有武将时换成「本势力练成」列。
@@ -72,6 +75,23 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 - 主列表页（武将 / 全部成长类型 / 全部专长 / 城池 / 调度）不单占一行大标题：页名就是副栏的面包屑，
   计数和范围标签经 `PageBase.HeadBar`（`PageKit.Bar` 组装）放进副栏紧跟面包屑，表格直接从副栏下面开始。
   详情页、培养 / 配队 / 部署页顶上那行是所选对象的名字和操作（不是重复的页名），保留。
+
+## 表格性能（目标：160 Hz 下每帧 UI 线程工作 ≤ 3 ms）
+
+- **整行自绘**：行模板里只有一个 `RowView`（取代 `GridViewRowPresenter` + 每格一棵 XAML 小树），按 `GridView` 列宽和
+  表头上 `HeaderVm` 带的列定义（`Col.Kind`、`Index`）直接在 `OnRender` 里画每一格；格子左右各留 6（同原 presenter）。
+  外观与原模板一一对应，配色仍走原来的转换器类（`StatBrushConv`、`StatusConv` 等，在 `Table.cs` 末尾）。
+  分段标题行也由它画（行模板只按 `IsSection` 换底色和底线），所以标题行和数据行共用一个模板，回收行容器时不用重建。
+- **字形缓存**：`FormattedText` 每次 `Draw` 都会重新排版，所以每段字只排一次，录成冻结的 `Drawing` 按（内容、字体、字号、颜色、DPI）缓存，
+  画时只是平移贴上；超宽省略的结果按宽度另存一份。
+- **行内按钮**（标记、前线/未标/后方、当前/目标/候补、培养）也是画出来的：`RowView` 自己算按钮区域、悬停高亮、手形光标和提示；
+  按下吃掉事件（不改选中、不起拖动、双击不算打开），松开在同一按钮上发 `ButtonBase.ClickEvent`，`ClickTag` = 原按钮的 Tag，`Table.OnClick` 照旧分发。
+- **行对象当槽位复用**：`Table.SetRows` 把新内容按显示顺序放进同一位置原有的 `Row` 对象（内容一样不动，不一样 `Row.Become` 就地换内容并通知），
+  只有多出 / 少掉的行才增删集合，所以行容器从不重建，只重画内容真变了的行。代价：`Row` 对象不跟某个武将绑定，页面不要长期持有 `Row` 引用；
+  选中按 `Id` 恢复（选中的那个对象被借去显示别人时自动取消选中）。
+- **配队页拖动**：已标记武将的行与选中哪个配队无关，拖动期间按武将缓存（`TeamPage._poolRows`，松手 / `RefreshAll` 作废），每帧只是挑人。
+- 压测：`--perf <报告>`（见命令行），用 `--userdata` 副本。远程桌面里 WPF 走软件渲染，按帧计时不准，所以量的是每步 UI 线程实际工作
+  （操作 + 页面刷新 + 布局）。2026-12 实测（远程会话）：拖动换选中位约 1 ms，各表滚动每步 3 / 10 / 25 行中位约 0.2 / 0.4 / 0.9 ms。
 
 ## 存档（nobu14viewer_userdata.json）
 
@@ -128,9 +148,10 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 | `--selftest <report>` | 离线自测后退出，第一行「通过 N　失败 M」 |
 | `--livetest <report>` | 连运行中的游戏自测，并在同目录写 `live_dump.json` |
 | `--shot <dir>` | 逐页截图到目录后退出 |
+| `--perf <report>` | 帧预算压测后退出：拖动换选（右侧每步刷新）和各表滚动，每步 UI 线程工作的中位 / P95 / P99（目标 P99 ≤ 3 ms） |
 | `--no-window-state` | 不读写窗口位置 |
 
-带 `--selftest / --livetest / --shot` 时为无头模式：出错写 `启动错误.log` 并以非 0 退出，不弹框。
+带 `--selftest / --livetest / --shot / --perf` 时为无头模式：出错写 `启动错误.log` 并以非 0 退出，不弹框。
 
 ## 测试
 

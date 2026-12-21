@@ -21,6 +21,8 @@ namespace Nobu14Viewer.Ui.Pages
         readonly TextBlock _castleCount = Kit.Txt("", 13, "Gold"), _roleCount = Kit.Txt("", 12, "Muted"), _srcCount = Kit.Txt("", 13, "Gold");
         readonly TextBlock _title = Kit.Txt("", 19, "Gold", true, true), _summary = Kit.Txt("", 13, "Muted");
         readonly Border _role = Kit.Pill(""), _dirty = Kit.DirtyPill();
+        /// <summary>拖动换城时右侧每帧刷新一次（按最新的城），见 PageKit.FrameRefresh。</summary>
+        readonly PageKit.FrameRefresh _frame;
         public readonly MarkedPanel MarkPanel;
         Recon _r = new Recon();
         int? _active;
@@ -38,12 +40,15 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("issue", "偏差", 70, CellKind.Status),
             }) { DragSelect = true, EmptyText = "当前势力没有城池" };
             CastleTable.GroupKey = r => St.RoleOf(r.Tag as Castle) == "front" ? 0 : St.RoleOf(r.Tag as Castle) == "rear" ? 2 : 1;
+            _frame = new PageKit.FrameRefresh(RefreshRight);
             CastleTable.SelectionChanged += r =>
             {
                 if (!(r?.Tag is Castle c) || c.Idx == _active) return;
                 _active = c.Idx;
-                RefreshRight();
+                if (CastleTable.Dragging) _frame.Request();
+                else RefreshRight();
             };
+            CastleTable.DragEnded += () => _frame.Now();
             CastleTable.Activated += r => { if (r.Tag is Castle c) Shell.ShowCastle(c); };
             CastleTable.Status += Shell.Status;
             left.Children.Add(CastleTable.At(1));
@@ -144,6 +149,7 @@ namespace Nobu14Viewer.Ui.Pages
 
         public void RefreshRight()
         {
+            _frame?.Cancel();
             var c = Active;
             SyncDirty();
             _src.SetRows(St.Squads.Select(s =>

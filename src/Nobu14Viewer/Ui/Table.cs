@@ -70,13 +70,47 @@ namespace Nobu14Viewer.Ui
         void On(string p) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(p));
         public void NotifyCells() => On("T");
 
+        /// <summary>复制一份（内容数组共用；Become 只换引用，不改数组）。</summary>
+        public Row Copy() { var r = new Row(); r.Fill(this); return r; }
+        void Fill(Row o)
+        {
+            Id = o.Id; T = o.T; G = o.G; K = o.K; Prog = o.Prog; ProgTip = o.ProgTip; Tag = o.Tag; Section = o.Section; HasMark = o.HasMark;
+            _marked = o._marked; _role = o._role; _style = o._style;
+        }
+
+        /// <summary>
+        /// 就地换成另一行的内容（Table.SetRows 用）：表格把「这次用不上、但正显示在同一位置」的旧行对象借给新内容，
+        /// 行容器和格子都不换，只重画——拖动换配队时上面阵容表整批换人也不用重建行。
+        /// </summary>
+        public void Become(Row o)
+        {
+            Fill(o);
+            On(string.Empty);   // 空名 = 所有属性都变了（绑定、触发器、自绘格子全刷新）
+        }
+
         public static Row Sec(string id, string title) => new Row { Id = id, Section = title, T = new string[0] };
+
+        /// <summary>显示内容完全相同（同 Id、同一个 Tag 对象、各格文字与样式一致）：重填表格时可以沿用旧行，不重建它的格子。</summary>
+        public bool SameAs(Row o) =>
+            o != null && Id == o.Id && ReferenceEquals(Tag, o.Tag) && Section == o.Section && HasMark == o.HasMark && Marked == o.Marked
+            && Role == o.Role && Style == o.Style && Prog.Equals(o.Prog) && ProgTip == o.ProgTip
+            && Same(T, o.T) && Same(G, o.G) && Same(K, o.K);
+
+        static bool Same(string[] a, string[] b)
+        {
+            if (ReferenceEquals(a, b)) return true;
+            if (a == null || b == null || a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+            return true;
+        }
     }
 
     /// <summary>表头内容（标题 + 排序徽标 + 筛选状态）。</summary>
     public sealed class HeaderVm : INotifyPropertyChanged
     {
         public Col Col;
+        /// <summary>这一列在 Row.T 里的下标（RowView 画格子用）。</summary>
+        public int Index;
         public string Title => Col.Title;
         public TextAlignment Align => Col.Align;
         public HorizontalAlignment HAlign => Col.Align == TextAlignment.Left ? HorizontalAlignment.Left : Col.Align == TextAlignment.Right ? HorizontalAlignment.Right : HorizontalAlignment.Center;
@@ -115,6 +149,13 @@ namespace Nobu14Viewer.Ui
         public bool KeepScroll;
         /// <summary>按住左键拖过行即切换选中（配队列表 / 部署城池表）。</summary>
         public bool DragSelect;
+        /// <summary>正在按住左键拖动换选中（页面据此只做轻量更新，重活等停住 / 松手）。</summary>
+        public bool Dragging => _dragging;
+        /// <summary>拖动换选结束（松手或丢了鼠标捕获）。</summary>
+        public event Action DragEnded;
+        bool _pressed, _dragging;
+        double _dragY;
+        System.Windows.Threading.DispatcherTimer _edgeScroll;
 
         public event Action<Row> Activated;
 
@@ -196,11 +237,11 @@ namespace Nobu14Viewer.Ui
             _view.AllowsColumnReorder = false;
             foreach (var c in Cols)
             {
-                var vm = new HeaderVm { Col = c };
+                var vm = new HeaderVm { Col = c, Index = Cols.IndexOf(c) };
                 _heads[c.Key] = vm;
-                var gc = new GridViewColumn { Header = vm, Width = c.Width, CellTemplate = CellTemplate(c, Cols.IndexOf(c)) };
+                var gc = new GridViewColumn { Header = vm, Width = c.Width };   // 格子由 RowView 按列定义自绘，不用 CellTemplate
                 DependencyPropertyDescriptor.FromProperty(GridViewColumn.WidthProperty, typeof(GridViewColumn))
-                    .AddValueChanged(gc, (s, e) => { if (gc.Width < 50) gc.Width = 50; else if (!c.Fill) FitFill(); });
+                    .AddValueChanged(gc, (s, e) => { if (gc.Width < 50) gc.Width = 50; else { if (!c.Fill) FitFill(); InvalidateRowViews(); } });
                 _view.Columns.Add(gc);
             }
             List.View = _view;
@@ -230,6 +271,9 @@ namespace Nobu14Viewer.Ui
             List.MouseLeave += (s, e) => { _hoverRow = null; Hover?.Invoke(null); };
             List.PreviewMouseLeftButtonUp += OnLeftUp;
             List.PreviewMouseLeftButtonDown += OnSectionDown;
+            List.PreviewMouseLeftButtonDown += OnDragDown;
+            List.PreviewMouseLeftButtonUp += (s, e) => { if (_pressed) EndDrag(); };
+            List.LostMouseCapture += (s, e) => { if (_pressed && e.OriginalSource == List && Mouse.LeftButton != MouseButtonState.Pressed) EndDrag(); };
 
             _empty.Foreground = (Brush)Application.Current.FindResource("Muted");
             _empty.FontSize = 13;
@@ -282,116 +326,6 @@ namespace Nobu14Viewer.Ui
   </DataTemplate.Triggers>
 </DataTemplate>"));
 
-        static readonly Dictionary<string, DataTemplate> _cellCache = new Dictionary<string, DataTemplate>();
-
-        static DataTemplate CellTemplate(Col c, int i)
-        {
-            string align = c.Align == TextAlignment.Left ? "Left" : c.Align == TextAlignment.Right ? "Right" : "Center";
-            string key = c.Kind + "|" + i + "|" + align;
-            if (_cellCache.TryGetValue(key, out var t)) return t;
-            string p = "T[" + i + "]";
-            string body;
-            switch (c.Kind)
-            {
-                case CellKind.Stat:
-                    body = $@"<StackPanel Orientation='Horizontal' HorizontalAlignment='Center' Visibility='{{Binding {p}, Converter={{StaticResource NonEmptyVis}}}}'>
-  <TextBlock Text='{{Binding {p}}}' Width='28' TextAlignment='Right' VerticalAlignment='Center' Foreground='{{Binding {p}, Converter={{StaticResource StatBrush}}}}'
-             FontWeight='{{Binding {p}, Converter={{StaticResource StatWeight}}}}'/>
-  <TextBlock Text='{{Binding G[{i}]}}' Width='24' Margin='3,2,0,0' FontSize='11' FontFamily='{{StaticResource UiFont}}' VerticalAlignment='Center'
-             Foreground='{{Binding G[{i}], Converter={{StaticResource GrowFg}}}}'/>
-</StackPanel>";
-                    break;
-                case CellKind.Rank:
-                    body = $@"<Border Width='24' Height='20' CornerRadius='4' HorizontalAlignment='Center' VerticalAlignment='Center'
-          Visibility='{{Binding {p}, Converter={{StaticResource NonEmptyVis}}}}' Background='{{Binding {p}, Converter={{StaticResource RankBg}}}}'>
-    <TextBlock Text='{{Binding {p}}}' FontFamily='{{StaticResource UiFont}}' FontSize='12.5' FontWeight='SemiBold' HorizontalAlignment='Center' VerticalAlignment='Center'
-               Foreground='{{Binding {p}, Converter={{StaticResource RankFg}}}}'/>
-</Border>";
-                    break;
-                case CellKind.Need:
-                    body = $@"<StackPanel Width='56' HorizontalAlignment='Center' VerticalAlignment='Center' Visibility='{{Binding {p}, Converter={{StaticResource NonEmptyVis}}}}'>
-  <TextBlock Text='{{Binding {p}}}' FontFamily='{{StaticResource UiFont}}' FontSize='13' TextAlignment='Center'
-             Foreground='{{Binding {p}, Converter={{StaticResource NeedFg}}}}'/>
-  <Border Height='3' CornerRadius='1.5' Margin='4,2,4,0' Background='{{StaticResource BarTrack}}'>
-    <Border CornerRadius='1.5' HorizontalAlignment='Left' Width='{{Binding {p}, Converter={{StaticResource NeedW}}, ConverterParameter=48}}'
-            Background='{{Binding {p}, Converter={{StaticResource NeedBar}}}}'/>
-  </Border>
-</StackPanel>";
-                    break;
-                case CellKind.Mark:
-                    body = @"<Button Style='{StaticResource MarkBtn}' HorizontalAlignment='Center' Visibility='{Binding HasMark, Converter={StaticResource BoolVis}}'/>";
-                    break;
-                case CellKind.Role:
-                    body = @"<Border Background='#18181D' BorderBrush='{StaticResource BorderB}' BorderThickness='1' CornerRadius='7' Padding='2' HorizontalAlignment='Center'>
-  <StackPanel Orientation='Horizontal'>
-    <Button Style='{StaticResource Seg.Front}'/>
-    <Button Style='{StaticResource Seg.None}' Margin='2,0'/>
-    <Button Style='{StaticResource Seg.Rear}'/>
-  </StackPanel>
-</Border>";
-                    break;
-                case CellKind.Pick:
-                    body = $@"<Button Style='{{StaticResource PickBtn}}' Content='{{Binding {p}}}' ToolTip='{{Binding ProgTip}}' HorizontalAlignment='Center'/>";
-                    break;
-                case CellKind.Trainee:
-                    body = $@"<Grid ToolTip='{{Binding ProgTip}}' Background='Transparent'>
-  <TextBlock Style='{{StaticResource CellText}}' Text='{{Binding {p}}}' TextAlignment='{align}' FontWeight='SemiBold'/>
-  <Border HorizontalAlignment='Left' VerticalAlignment='Bottom' Margin='0,0,0,-5' Width='44' Height='3' CornerRadius='1.5' Background='#33FFFFFF'
-          Visibility='{{Binding Prog, Converter={{StaticResource ProgVis}}}}'>
-    <Border HorizontalAlignment='Left' CornerRadius='1.5' Width='{{Binding Prog, Converter={{StaticResource ProgW}}}}' Background='{{Binding Prog, Converter={{StaticResource ProgBar}}}}'/>
-  </Border>
-</Grid>";
-                    break;
-                case CellKind.Squad:
-                    body = $@"<TextBlock Style='{{StaticResource CellText}}' Text='{{Binding {p}}}' TextAlignment='{align}' FontFamily='{{StaticResource UiFont}}' FontSize='13.5'
-  Foreground='{{Binding K[{i}], Converter={{StaticResource SquadFg}}}}'/>";
-                    break;
-                case CellKind.Lineup:
-                    body = @"<Border Background='#18181D' BorderBrush='{StaticResource BorderB}' BorderThickness='1' CornerRadius='7' Padding='2' HorizontalAlignment='Center'>
-  <StackPanel Orientation='Horizontal'>
-    <Button Style='{StaticResource Lu.Cur}'/>
-    <Button Style='{StaticResource Lu.Tgt}' Margin='2,0'/>
-    <Button Style='{StaticResource Lu.Bench}'/>
-  </StackPanel>
-</Border>";
-                    break;
-                case CellKind.Action:
-                    body = $@"<Grid>
-  <Border Style='{{StaticResource ActionPill}}' Visibility='{{Binding {p}, Converter={{StaticResource ActionVis}}}}'
-          Background='{{Binding {p}, Converter={{StaticResource ActionBg}}}}' TextElement.Foreground='{{Binding {p}, Converter={{StaticResource ActionFg}}}}'>
-    <TextBlock Text='{{Binding {p}}}' FontFamily='{{StaticResource UiFont}}' FontSize='13' TextTrimming='CharacterEllipsis'/>
-  </Border>
-  <TextBlock Text='—' Foreground='{{StaticResource Dim}}' HorizontalAlignment='Left' Margin='8,0,0,0'
-             Visibility='{{Binding {p}, Converter={{StaticResource ActionVis}}, ConverterParameter=invert}}'/>
-</Grid>";
-                    break;
-                case CellKind.Status:
-                    body = $@"<Border CornerRadius='5' Padding='8,1,8,2' HorizontalAlignment='Center' VerticalAlignment='Center'
-          Visibility='{{Binding {p}, Converter={{StaticResource NonEmptyVis}}}}'
-          Background='{{Binding {p}, Converter={{StaticResource StatusBg}}}}'>
-    <TextBlock Text='{{Binding {p}}}' FontFamily='{{StaticResource UiFont}}' FontSize='13' Foreground='{{Binding {p}, Converter={{StaticResource StatusFg}}}}' TextTrimming='CharacterEllipsis'/>
-</Border>";
-                    break;
-                case CellKind.Cond:
-                    body = $@"<TextBlock Style='{{StaticResource CellText}}' Text='{{Binding {p}}}' TextAlignment='{align}' Foreground='{{StaticResource CondFg}}'
-  FontFamily='{{StaticResource UiFont}}' FontSize='13.5'/>";
-                    break;
-                case CellKind.Muted:
-                    body = $@"<TextBlock Style='{{StaticResource CellText}}' Text='{{Binding {p}}}' TextAlignment='{align}' Foreground='{{StaticResource Muted}}'
-  FontFamily='{{StaticResource UiFont}}' FontSize='13.5'/>";
-                    break;
-                case CellKind.Name:
-                    body = $@"<TextBlock Style='{{StaticResource CellText}}' Text='{{Binding {p}}}' TextAlignment='{align}' FontWeight='SemiBold'/>";
-                    break;
-                default:
-                    body = $@"<TextBlock Style='{{StaticResource CellText}}' Text='{{Binding {p}}}' TextAlignment='{align}'/>";
-                    break;
-            }
-            t = Xaml<DataTemplate>("<DataTemplate>" + body + "</DataTemplate>");
-            _cellCache[key] = t;
-            return t;
-        }
-
         static T Xaml<T>(string s)
         {
             // 直接从字符串读（XamlReader.Parse 带 ParserContext 时会按本地代码页转码，中文会坏）
@@ -405,22 +339,112 @@ namespace Nobu14Viewer.Ui
         public IReadOnlyList<Row> Shown => _shown;
         public Row Selected => List.SelectedItem as Row;
 
+        /// <summary>
+        /// 重填表格。显示中的行对象当作「槽位」复用：新内容按显示顺序逐个放进原来同位置的行对象
+        /// （内容一样就不动，不一样就 Row.Become 就地换内容），只有多出来 / 少掉的行才增删。
+        /// 这样行容器和格子从不重建，只有屏幕上内容真变了的几行重画——拖动换配队时右侧两张表每帧刷新也只要零点几毫秒。
+        /// 代价：行对象不再跟某个武将绑定（选中按 Id 恢复，见 Apply），页面不要长期持有 Row 引用。
+        /// </summary>
         public void SetRows(IEnumerable<Row> rows)
         {
-            _rows = rows.ToList();
-            Apply();
+            var fresh = rows.ToList();
+            var selId = Selected?.Id;   // 先记下：下面槽位换内容后，选中的那个对象可能已经是别人了
+            var hoverId = _hoverRow?.Id;
+            if (_shown.Count > 0 && fresh.Count > 0)
+            {
+                var at = new Dictionary<Row, int>(fresh.Count);
+                for (int i = 0; i < fresh.Count; i++) at[fresh[i]] = i;
+                var order = Order(fresh);
+                for (int i = 0; i < order.Count && i < _shown.Count; i++)
+                {
+                    var f = order[i]; var slot = _shown[i];
+                    if (!(slot.Id == f.Id && slot.SameAs(f))) slot.Become(f);
+                    fresh[at[f]] = slot;
+                }
+            }
+            _rows = fresh;
+            Apply(selId);
+            if (_hoverRow != null && _hoverRow.Id != hoverId) Hover?.Invoke(_hoverRow);   // 鼠标下那一行换了人
+        }
+
+        System.Collections.ObjectModel.ObservableCollection<Row> _items;
+
+        /// <summary>把显示集合就地改成 list：先删掉不要的，再按顺序插入 / 挪动；改动太多就整张换（排序变了之类）。</summary>
+        void ShowList(List<Row> list)
+        {
+            if (_items == null || !ReferenceEquals(List.ItemsSource, _items))
+            {
+                _items = new System.Collections.ObjectModel.ObservableCollection<Row>(list);
+                List.ItemsSource = _items;
+                return;
+            }
+            var want = new HashSet<Row>(list);
+            int kept = 0;
+            foreach (var x in _items) if (want.Contains(x)) kept++;
+            int removes = _items.Count - kept, budget = 48;
+            if (removes + (list.Count - kept) > budget && kept < list.Count / 2)
+            {
+                _items = new System.Collections.ObjectModel.ObservableCollection<Row>(list);
+                List.ItemsSource = _items;
+                return;
+            }
+            for (int i = _items.Count - 1; i >= 0; i--) if (!want.Contains(_items[i])) _items.RemoveAt(i);
+            int ops = 0;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (i < _items.Count && ReferenceEquals(_items[i], list[i])) continue;
+                int j = -1;
+                for (int k = i + 1; k < _items.Count; k++) if (ReferenceEquals(_items[k], list[i])) { j = k; break; }
+                if (j >= 0) _items.Move(j, i); else _items.Insert(i, list[i]);
+                if (++ops > budget)
+                {
+                    _items = new System.Collections.ObjectModel.ObservableCollection<Row>(list);
+                    List.ItemsSource = _items;
+                    return;
+                }
+            }
+            while (_items.Count > list.Count) _items.RemoveAt(_items.Count - 1);
         }
 
         int ColIndex(string key) => Cols.FindIndex(c => c.Key == key);
 
         /// <summary>先筛选、再排序（含分段时只在段内排）、最后做固定分组；渲染后按 Id 恢复选中。</summary>
-        public void Apply()
+        public void Apply() => Apply(Selected?.Id);
+
+        void Apply(string selId)
         {
-            var selId = Selected?.Id;
             ScrollViewer sv = KeepScroll ? FindScroll() : null;
             double top = sv?.VerticalOffset ?? 0;
 
-            IEnumerable<Row> rows = _rows;
+            var list = Order(_rows);
+            _shown = list;
+            ShowList(list);
+            bool filteredOut = list.Count == 0 && _rows.Count > 0 && Filters.Count > 0;
+            _empty.Text = filteredOut ? "没有符合筛选条件的行\n右键表头修改筛选" : _emptyText;
+            _empty.TextAlignment = TextAlignment.Center;
+            _empty.Visibility = list.Count == 0 && !string.IsNullOrEmpty(_empty.Text) ? Visibility.Visible : Visibility.Collapsed;
+            UpdateHeaders();
+
+            if (selId != null)
+            {
+                var keep = list.FirstOrDefault(r => r.Id == selId && !r.IsSection);
+                if (keep != null)
+                {
+                    List.SelectedItem = keep;
+                    if (!KeepScroll && !_fitAll) List.ScrollIntoView(keep);
+                }
+                else if (Selected != null && Selected.Id != selId) List.SelectedItem = null;   // 选中的那个行对象被借去显示别的内容了
+            }
+            if (KeepScroll && sv != null)
+            {
+                Dispatcher.BeginInvoke(new Action(() => sv.ScrollToVerticalOffset(top)), System.Windows.Threading.DispatcherPriority.Loaded);
+            }
+            Applied?.Invoke();
+        }
+
+        /// <summary>显示顺序：先筛选、再排序（含分段时只在段内排）、最后做固定分组。</summary>
+        List<Row> Order(IEnumerable<Row> rows)
+        {
             if (Filters.Count > 0)
             {
                 var conds = Filters.Select(kv => (ColIndex(kv.Key), kv.Value)).Where(x => x.Item1 >= 0).ToList();
@@ -445,29 +469,7 @@ namespace Nobu14Viewer.Ui
             }
             if (GroupKey != null && !list.Any(r => r.IsSection))
                 list = list.Select((r, i) => (r, i)).OrderBy(x => GroupKey(x.r)).ThenBy(x => x.i).Select(x => x.r).ToList();
-
-            _shown = list;
-            List.ItemsSource = list;
-            bool filteredOut = list.Count == 0 && _rows.Count > 0 && Filters.Count > 0;
-            _empty.Text = filteredOut ? "没有符合筛选条件的行\n右键表头修改筛选" : _emptyText;
-            _empty.TextAlignment = TextAlignment.Center;
-            _empty.Visibility = list.Count == 0 && !string.IsNullOrEmpty(_empty.Text) ? Visibility.Visible : Visibility.Collapsed;
-            UpdateHeaders();
-
-            if (selId != null)
-            {
-                var keep = list.FirstOrDefault(r => r.Id == selId && !r.IsSection);
-                if (keep != null)
-                {
-                    List.SelectedItem = keep;
-                    if (!KeepScroll && !_fitAll) List.ScrollIntoView(keep);
-                }
-            }
-            if (KeepScroll && sv != null)
-            {
-                Dispatcher.BeginInvoke(new Action(() => sv.ScrollToVerticalOffset(top)), System.Windows.Threading.DispatcherPriority.Loaded);
-            }
-            Applied?.Invoke();
+            return list;
         }
 
         // ========================= 两张表拼成一张（配队页） =========================
@@ -606,6 +608,33 @@ namespace Nobu14Viewer.Ui
         }
 
         // ========================= 事件 =========================
+        /// <summary>鼠标是不是按在自绘格子里的按钮上（按钮不起拖动、双击不算打开行）。</summary>
+        static bool OnCellButton(MouseEventArgs e) => e.OriginalSource is RowView rv && rv.ButtonAt(e.GetPosition(rv)) >= 0;
+
+        /// <summary>列宽变了：已经生成的行重新量、重画（RowView 按列宽画格子）。</summary>
+        void InvalidateRowViews()
+        {
+            var panel = FindPanel(List);
+            if (panel == null) return;
+            foreach (UIElement it in panel.Children)
+            {
+                var rv = FindDown<RowView>(it);
+                if (rv != null) { rv.InvalidateMeasure(); rv.InvalidateVisual(); }
+            }
+        }
+        static Panel FindPanel(DependencyObject d)
+        {
+            if (d is VirtualizingStackPanel vp) return vp;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) { var p = FindPanel(VisualTreeHelper.GetChild(d, i)); if (p != null) return p; }
+            return null;
+        }
+        static T FindDown<T>(DependencyObject d) where T : DependencyObject
+        {
+            if (d is T t) return t;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) { var x = FindDown<T>(VisualTreeHelper.GetChild(d, i)); if (x != null) return x; }
+            return null;
+        }
+
         static T Up<T>(DependencyObject d) where T : DependencyObject
         {
             while (d != null && !(d is T)) d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
@@ -621,9 +650,10 @@ namespace Nobu14Viewer.Ui
                 e.Handled = true;
                 return;
             }
-            if (e.OriginalSource is Button b && b.DataContext is Row r)
+            var btnTag = e.OriginalSource is RowView rv ? rv.ClickTag : (e.OriginalSource as Button)?.Tag as string;
+            if (btnTag != null && (e.OriginalSource as FrameworkElement)?.DataContext is Row r)
             {
-                var tag = b.Tag as string;
+                var tag = btnTag;
                 if (tag == "mark") MarkClicked?.Invoke(r);
                 else if (tag != null && tag.StartsWith("role:"))
                 {
@@ -650,7 +680,7 @@ namespace Nobu14Viewer.Ui
         {
             if (e.ChangedButton != MouseButton.Left) return;
             // 双击的是行内按钮（标记 / 定位）时不算「打开」
-            if (Up<ButtonBase>(e.OriginalSource as DependencyObject) != null) return;
+            if (Up<ButtonBase>(e.OriginalSource as DependencyObject) != null || OnCellButton(e)) return;
             if (sender is ListViewItem it && it.DataContext is Row r && !r.IsSection)
             {
                 e.Handled = true;
@@ -697,16 +727,94 @@ namespace Nobu14Viewer.Ui
         Row _hoverRow;
         void OnMouseMove(object sender, MouseEventArgs e)
         {
+            if (_pressed && DragSelect)
+            {
+                if (e.LeftButton != MouseButtonState.Pressed) { EndDrag(); return; }
+                // 按纵坐标找行（鼠标横向拖出表、快速甩出上下边界都照样跟；出界就停在首 / 末可见行并自动滚）
+                _dragY = e.GetPosition(List).Y;
+                DragAt(_dragY);
+                return;
+            }
             var item = Up<ListViewItem>(e.OriginalSource as DependencyObject);
             var r = item?.DataContext as Row;
             if (!ReferenceEquals(r, _hoverRow)) { _hoverRow = r; Hover?.Invoke(r); }
-            if (DragSelect && e.LeftButton == MouseButtonState.Pressed && r != null && !r.IsSection
-                && !(Mouse.Captured is Thumb) && !ReferenceEquals(List.SelectedItem, r))
+        }
+
+        void OnDragDown(object sender, MouseButtonEventArgs e)
+        {
+            if (!DragSelect || e.ClickCount > 1) return;
+            var src = e.OriginalSource as DependencyObject;
+            if (Up<ScrollBar>(src) != null || !(Up<ListViewItem>(src)?.DataContext is Row r) || r.IsSection || OnCellButton(e)) return;
+            _pressed = true;
+            // 原生 ListBox 点行时会抓 SubTree 捕获；没抓到就自己抓，保证鼠标出了表也收得到移动
+            Dispatcher.BeginInvoke(new Action(() => { if (_pressed && Mouse.Captured == null) List.CaptureMouse(); }), System.Windows.Threading.DispatcherPriority.Input);
+        }
+
+        /// <summary>拖到纵坐标 y（相对表格）处的行。</summary>
+        void DragAt(double y)
+        {
+            var sv = FindScroll();
+            RowsBand(out double top, out double bottom);
+            double edge = y < top ? y - top : y > bottom ? y - bottom : 0;
+            double probe = Math.Max(top + 2, Math.Min(bottom - 2, y));
+            var hit = VisualTreeHelper.HitTest(List, new Point(Math.Min(24, Math.Max(2, List.ActualWidth / 2)), probe))?.VisualHit;
+            var row = Up<ListViewItem>(hit)?.DataContext as Row;
+            if (row != null && !row.IsSection) DragTo(row);
+            // 出界：开自动滚（每帧按出界距离滚，越远越快），回到表内就停
+            if (edge != 0 && sv != null)
             {
-                List.SelectedItem = r;
-                item.Focus();
+                if (_edgeScroll == null)
+                {
+                    _edgeScroll = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(8) };
+                    _edgeScroll.Tick += (s2, e2) =>
+                    {
+                        var v = FindScroll();
+                        if (!_pressed || v == null) { _edgeScroll.Stop(); return; }
+                        RowsBand(out double t2, out double b2);
+                        double d = _dragY < t2 ? _dragY - t2 : _dragY > b2 ? _dragY - b2 : 0;
+                        if (d == 0) { _edgeScroll.Stop(); return; }
+                        v.ScrollToVerticalOffset(v.VerticalOffset + Math.Sign(d) * Math.Min(60, 4 + Math.Abs(d) * 0.6));
+                        v.UpdateLayout();
+                        DragAt(_dragY);
+                    };
+                }
+                if (!_edgeScroll.IsEnabled) _edgeScroll.Start();
             }
         }
+
+        /// <summary>行区域（表头下面那块可滚的内容区）在表格坐标里的上下边界。</summary>
+        void RowsBand(out double top, out double bottom)
+        {
+            top = 0; bottom = List.ActualHeight;
+            var sv = FindScroll();
+            if (sv?.Template?.FindName("PART_ScrollContentPresenter", sv) is FrameworkElement p && p.IsVisible)
+            {
+                top = p.TranslatePoint(new Point(0, 0), List).Y;
+                bottom = top + p.ActualHeight;
+            }
+        }
+
+        /// <summary>拖动时切到这一行（也给性能测试直接调用，走和真拖动同一条路）。</summary>
+        public void DragTo(Row r)
+        {
+            if (r == null || r.IsSection || ReferenceEquals(List.SelectedItem, r)) return;
+            _dragging = true;
+            List.SelectedItem = r;
+        }
+
+        void EndDrag()
+        {
+            _pressed = false;
+            _edgeScroll?.Stop();
+            if (List.IsMouseCaptured) List.ReleaseMouseCapture();
+            if (!_dragging) return;
+            _dragging = false;
+            if (List.SelectedItem is Row r && List.ItemContainerGenerator.ContainerFromItem(r) is ListViewItem it) it.Focus();
+            DragEnded?.Invoke();
+        }
+
+        /// <summary>性能测试用：结束一次模拟拖动（和松手一样触发 DragEnded）。</summary>
+        public void EndDragForTest() { _pressed = true; EndDrag(); }
 
         void OnKey(object sender, KeyEventArgs e)
         {
@@ -730,6 +838,9 @@ namespace Nobu14Viewer.Ui
             try { Clipboard.SetText(line); Status?.Invoke("已复制 1 行"); }
             catch { Status?.Invoke("复制失败：剪贴板被占用"); }
         }
+
+        /// <summary>表格自己的滚动区（性能测试用）。</summary>
+        public ScrollViewer Scroller => FindScroll();
 
         ScrollViewer FindScroll()
         {

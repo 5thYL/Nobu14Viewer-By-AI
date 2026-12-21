@@ -328,7 +328,7 @@ namespace Nobu14Viewer.Core
                 foreach (var sid in kv.Value.Squads)
                 {
                     var s = SquadById(sid);
-                    if (s != null && s.Deployed().Contains(idx)) l.Add((kv.Key, s));
+                    if (s != null && (s.Current.Contains(idx) || s.Bench.Contains(idx))) l.Add((kv.Key, s));   // = Deployed().Contains，但不用每次建去重集合
                 }
                 if (kv.Value.Loose.Contains(idx)) l.Add((kv.Key, null));
             }

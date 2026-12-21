@@ -24,7 +24,7 @@ namespace Nobu14Viewer
         {
             // 跨显示器拖动时按新 DPI 重新缩放（等同 App.config 里的 AppContextSwitchOverrides，省掉 .config 文件）
             AppContext.SetSwitch("Switch.System.Windows.DoNotScaleForDpiChanges", false);
-            string snapshot = Environment.GetEnvironmentVariable("NOBU14VIEWER_SNAPSHOT"), shot = null, selftest = null, livetest = null;
+            string snapshot = Environment.GetEnvironmentVariable("NOBU14VIEWER_SNAPSHOT"), shot = null, selftest = null, livetest = null, perf = null;
             for (int i = 0; i < args.Length; i++)
             {
                 var a = args[i];
@@ -34,10 +34,11 @@ namespace Nobu14Viewer
                 else if (a == "--shot") shot = Next();
                 else if (a == "--selftest") { selftest = Next(); }
                 else if (a == "--livetest") { livetest = Next(); }
+                else if (a == "--perf") { perf = Next(); }
                 else if (a == "--no-window-state") WindowPlacement.Disabled = true;
             }
             if (string.IsNullOrWhiteSpace(snapshot)) snapshot = null;
-            bool headless = shot != null || selftest != null || livetest != null;
+            bool headless = shot != null || selftest != null || livetest != null || perf != null;
 
             var app = new App { ShutdownMode = ShutdownMode.OnMainWindowClose };
             app.DispatcherUnhandledException += (s, e) =>
@@ -65,6 +66,11 @@ namespace Nobu14Viewer
                 }
                 else if (selftest != null) w.AfterFirstRefresh = () => SelfTest.Run(w, selftest);
                 else if (livetest != null) w.AfterFirstRefresh = () => LiveTest.Run(w, livetest);
+                else if (perf != null)
+                {
+                    w.Width = 1580; w.Height = 900;   // 默认窗口大小下量
+                    w.AfterFirstRefresh = () => PerfTest.Run(w, perf);
+                }
                 return app.Run(w);
             }
             catch (Exception ex)

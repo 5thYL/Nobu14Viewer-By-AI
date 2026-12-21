@@ -64,6 +64,7 @@ Nobu14Viewer-By-AI 2.3（WPF 原生版 · 成长经验 / 培养目标 / 配队 /
   F5 刷新　·　Alt+← / 鼠标侧键 返回　·　Ctrl+1~8 切页签　·　Ctrl+S 保存配队/部署
   表格：双击或 Enter 看详情 · 点表头排序（降→升→取消，可多列）· 右键表头筛选（已筛选的列标题后有小漏斗）· Ctrl+C 复制
   配队名称：双击或 F2 改名
+  配队页的配队列表、部署页的城池列表：按住鼠标上下拖动可连续换选，右边跟着实时刷新；拖出表格上下沿会自动滚
 
 数据接口（给采集侧）
   · 每个武将记录需要 lead / valor / intel / politics（原四维，不加成长）和 lead_exp / valor_exp / intel_exp / politics_exp
