@@ -63,7 +63,7 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
   命中测试后发 `SectionClicked` / `SectionActivated`。
 - 部署规则（Core/Plan.cs）：实际部署 = 已部署配队的当前 + 候补（`Squad.Deployed()`）+ 散将；目标阵容只是规划，不进对账。
   校验在 `Store.CheckJoin` / `CheckLoose`（UI 拦截）和 `Reconcile` 第 2 步（旧数据违规显示为冲突）。对账按目的地（`DestOf`，命令「去 X」）优先。
-- 状态尽量用颜色 / 样式表达，不另加列：已标记列表里整行变暗 = 已在别的配队 / 计划里（dim，沉底），绿色 = 培养目标已练成，两者可叠加（dim-done）；
+- 状态尽量用颜色 / 样式表达，不另加列：已标记列表里整行变暗 = 已占用（dim，沉底；配队页按「加入到」看 `Store.TeamStrike`，部署页看 `Store.InAnyPlan`），绿色 = 培养目标已练成，两者可叠加（dim-done）；
   配队名颜色（CellKind.Squad，看 Row.K）：金 = 当前，蓝 = 候补，灰 = 目标；配队页行内「当前 / 目标 / 候补」是 CellKind.Lineup（Row.Role = lu-c / lu-t / lu-ct / lu-b）。
 - 滚动条一律叠在内容上（不占行 / 列），悬停变宽也不挤压内容。
 - 配队页配队列表、部署页城池列表可以按住鼠标上下拖动换选（`Table.DragSelect`），出表上下沿自动滚；

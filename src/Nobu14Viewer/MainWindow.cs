@@ -658,6 +658,12 @@ namespace Nobu14Viewer
         {
             if (_cur?.Page == "team") ((TeamPage)_pages["team"]).Save();
             else if (_cur?.Page == "deploy") ((DeployPage)_pages["deploy"]).Save();
+            else if (_cur?.Page == "officer")   // 武将详情「所属配队 / 部署」移出的改动：配队、部署哪个改了存哪个
+            {
+                if (Store.TeamDirty) ((TeamPage)_pages["team"]).Save();
+                if (Store.DeployDirty) ((DeployPage)_pages["deploy"]).Save();
+                if (!Store.TeamDirty && !Store.DeployDirty) Status("配队和部署都已保存");
+            }
         }
 
         // ============================ 关闭 ============================

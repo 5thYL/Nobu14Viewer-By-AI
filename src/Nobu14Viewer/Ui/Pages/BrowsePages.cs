@@ -261,9 +261,13 @@ namespace Nobu14Viewer.Ui.Pages
     // ============================== 武将详情 ==============================
     public sealed class OfficerDetailPage : PageBase
     {
-        readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto);
+        readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto);
         readonly PageKit.PageScroll _scroll;
         readonly TextBlock _name = Kit.Txt("", 28, "Gold", true, true);
+        readonly TextBlock _planCount = PageKit.Count();
+        readonly FrameworkElement _planHead;
+        /// <summary>所属配队 / 部署：每个「配队 × 阵容」一行，散将一行；「移出」按钮直接拿掉（未保存，Ctrl+S 保存）。</summary>
+        public readonly Table Plans;
         readonly Button _gchip;
         readonly TextBlock _meta = Kit.Txt("", 13, "Muted");
         readonly ContentControl _tiles = new ContentControl();
@@ -311,15 +315,35 @@ namespace Nobu14Viewer.Ui.Pages
                 Shell.Status(msg);
             };
 
+            Plans = new Table(new List<Col>
+            {
+                Rows.C("squad", "配队", 150, CellKind.Squad, TextAlignment.Left),
+                Rows.C("lineup", "阵容", 90),
+                new Col("castle", "部署", 160, CellKind.Text, TextAlignment.Left) { Fill = true },
+                new Col("op", "操作", 96, CellKind.Pick) { Sortable = false, Filterable = false },   // 操作列放最后
+            }) { FitAll = true };
+            Plans.List.MinHeight = 0;   // 按行数撑开；没有行时整段隐藏，不用给空表留提示的位置
+            Plans.PickClicked += RemovePlan;
+            Plans.Activated += r =>
+            {
+                if (!(r.Tag is PlanRef p)) return;
+                if (p.Squad != null) { St.ActiveSquadId = p.Squad.Id; Shell.Navigate(new PageState("team", "team")); }
+                else Shell.Navigate(new PageState("deploy", "deploy"));
+            };
+            Plans.Status += Shell.Status;
+            _planHead = PageKit.SubHead("所属配队 / 部署", _planCount, "在这里移出后记得 Ctrl+S 保存 · 双击 → 配队 / 部署页");
+
             Table = new Table(Rows.ListCols(St)) { Universe = St.FilterUniverse, EmptyText = "当前势力没有同类型武将", FitAll = true };
             Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Table.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
             Table.Status += Shell.Status;
 
             _root.Children.Add(hero.At(0));
-            _root.Children.Add(Board.At(1));
-            _root.Children.Add(PageKit.SubHead("同类型武将", _sameCount, "当前势力里和他同一成长类型的人").At(2));
-            _root.Children.Add(Table.At(3));
+            _root.Children.Add(_planHead.At(1));
+            _root.Children.Add(Plans.Margin(0, 0, 0, 14).At(2));
+            _root.Children.Add(Board.At(3));
+            _root.Children.Add(PageKit.SubHead("同类型武将", _sameCount, "当前势力里和他同一成长类型的人").At(4));
+            _root.Children.Add(Table.At(5));
             _scroll = new PageKit.PageScroll(_root);
         }
 
@@ -334,8 +358,61 @@ namespace Nobu14Viewer.Ui.Pages
             if (g == null) return st.OfficerGoal.TryGetValue(o.Idx, out var v) && v == Store.NoGoal ? "不培养" : "没有目标";
             return st.S.SkillName(g.Skill) + (g.Own ? "" : "（类型默认）") + " · " + g.StateText;
         }
-        public override IEnumerable<Table> Tables { get { yield return Table; } }
+        public override IEnumerable<Table> Tables { get { yield return Plans; yield return Table; } }
         public override List<string> Crumbs(PageState s) => new List<string> { s.Officer?.Name ?? "" };
+
+        /// <summary>「所属配队 / 部署」一行指向的位置：配队的某个阵容，或某城的散将（Squad = null）。</summary>
+        public sealed class PlanRef { public Squad Squad; public string Which; public int Castle; }
+
+        /// <summary>武将在配队 / 部署里的所有位置（当前和目标都在 = 两行，可分别移出）。</summary>
+        public static List<Row> PlanRows(Store st, Officer o)
+        {
+            var rows = new List<Row>();
+            string CastleName(int ci) => st.CastleByIdx(ci)?.Name ?? "城#" + ci;
+            foreach (var s in st.Squads)
+            {
+                var ci = st.SquadCastle(s);
+                foreach (var which in new[] { "current", "target", "bench" })
+                {
+                    if (!s.Lineup(which).Contains(o.Idx)) continue;
+                    // 部署的是当前 + 候补；目标阵容不随配队部署
+                    string where = which == "target" ? "—" : ci.HasValue ? CastleName(ci.Value) : "未部署";
+                    rows.Add(new Row
+                    {
+                        Id = which[0] + ":" + s.Id, Tag = new PlanRef { Squad = s, Which = which },
+                        T = new[] { s.Name, which == "current" ? "当前" : which == "target" ? "目标" : "候补", where, "移出" },
+                        K = new[] { which, null, null, null },
+                    });
+                }
+            }
+            foreach (var (ci, sq) in st.PlacesOf(o.Idx))
+                if (sq == null)
+                    rows.Add(new Row { Id = "l:" + ci, Tag = new PlanRef { Castle = ci }, T = new[] { "—", "散将", CastleName(ci), "移出" } });
+            return rows;
+        }
+
+        public void RemovePlan(Row r)
+        {
+            if (_cur == null || !(r.Tag is PlanRef p)) return;
+            string what;
+            if (p.Squad != null)
+            {
+                if (!p.Squad.Lineup(p.Which).Remove(_cur.Idx)) return;
+                St.TeamDirty = true;
+                what = $"「{p.Squad.Name}」的{Squad.LineupText(p.Which)}";
+            }
+            else
+            {
+                if (!St.Plan.TryGetValue(p.Castle, out var cp) || !cp.Loose.Remove(_cur.Idx)) return;
+                St.DeployDirty = true;
+                what = (St.CastleByIdx(p.Castle)?.Name ?? "城#" + p.Castle) + " 的散将";
+            }
+            Shell.DirtyChanged();
+            Shell.PlanChanged();
+            Shell.MarksChanged();
+            Render(_state);
+            Shell.Status($"已把 {_cur.Name} 从{what}移出（未保存，Ctrl+S 保存）");
+        }
         public override void FocusMain() => Table.FocusSelectedOrList();
 
         public override void Render(PageState s)
@@ -358,11 +435,16 @@ namespace Nobu14Viewer.Ui.Pages
             if (b != 0) parts.Add($"{b} - {(d != 0 ? d.ToString() : "?")}");
             if (o.CastleText != "—") parts.Add("所属　" + o.CastleText);
             if (o.ActionText != "—") parts.Add("命令　" + o.ActionText);
-            var plan = St.PlanText(o);
-            if (plan.Length > 0) parts.Add("计划　" + plan);
             var goal = St.GoalText(o);
             if (goal.Length > 0) parts.Add("目标　" + goal);
             _meta.Text = string.Join("　·　", parts);
+
+            var plans = PlanRows(St, o);
+            _planCount.Text = plans.Count + " 处";
+            Plans.SetRows(plans);
+            var vis = plans.Count > 0 ? Visibility.Visible : Visibility.Collapsed;   // 不在任何计划里就整段不占高度
+            _planHead.Visibility = vis;
+            Plans.Visibility = vis;
 
             if (o.TacticName != "—") _tactic.ShowNormal(o.TacticName, St.S.TacticFullText(o.TacticName));
             else _tactic.ShowNormal("—", "没有取到这名武将的战法");

@@ -280,11 +280,44 @@ namespace Nobu14Viewer
                     st.CheckJoin(sq2, "current", c0) != null && st.CheckJoin(sq2, "target", c0) == null && st.CheckJoin(sq2, "bench", c0) == null);
                 Check("校验：在当前阵容里 → 不能作为散将", st.CheckLoose(c0, other.Idx) != null && st.CheckLoose(far.Idx, other.Idx) == null);
                 Check("校验：已是散将 → 不能进当前", st.CheckJoin(sq2, "current", stray.Idx) != null);
+                // 变暗规则：sq 已部署、sq2 没部署；far 只在目标，c1 只在没部署配队的当前，b0 = 没部署配队的候补，b1 = 已部署配队的候补
                 sq2.Target.Add(far.Idx);
-                Check("划线：只在目标里的人，加入当前时不划线、加入目标 / 候补时划线",
-                    !st.TeamStrike("current").Contains(far.Idx) && st.TeamStrike("target").Contains(far.Idx) && st.TeamStrike("bench").Contains(far.Idx));
-                Check("划线：在当前里的人，任何去向都划线", new[] { "current", "target", "bench" }.All(d => st.TeamStrike(d).Contains(c0)));
-                Check("划线：部署页不把只在目标里的人当已部署", !st.InAnyPlan().Contains(far.Idx) && st.InAnyPlan().Contains(c0));
+                var fresh = st.CorpsMembers().Select(x => x.Idx).Where(i => !st.InAnySquad().Contains(i) && st.LooseCastle(i) == null).Take(3).ToList();
+                int c1 = fresh[0], b0 = fresh[1], b1 = fresh[2];
+                sq2.Current.Add(c1); sq2.Bench.Add(b0); sq.Bench.Add(b1);
+                var sCur = st.TeamStrike("current"); var sTgt = st.TeamStrike("target"); var sPlan = st.InAnyPlan();
+                Check("变暗（加入当前）：任何配队的当前 / 候补 + 散将变暗，只在目标里的不变暗",
+                    sCur.Contains(c0) && sCur.Contains(c1) && sCur.Contains(b0) && sCur.Contains(b1) && sCur.Contains(stray.Idx) && !sCur.Contains(far.Idx));
+                Check("变暗（加入目标）：任何配队的目标 / 候补变暗，只在当前里的不变暗",
+                    sTgt.Contains(far.Idx) && sTgt.Contains(b0) && sTgt.Contains(b1) && !sTgt.Contains(c1));
+                Check("变暗（部署页）：所有配队的当前（含没部署的）+ 已部署配队的候补 + 散将；没部署配队的候补、只在目标的不算",
+                    sPlan.Contains(c0) && sPlan.Contains(c1) && sPlan.Contains(b1) && sPlan.Contains(stray.Idx) && !sPlan.Contains(b0) && !sPlan.Contains(far.Idx));
+
+                // 武将详情「所属配队 / 部署」：每个阵容一行，可移出
+                sq2.Target.Add(c1);
+                var c1o = st.ByIdx[c1];
+                var plr = OfficerDetailPage.PlanRows(st, c1o);
+                Check("武将详情：所属配队 / 部署 每个阵容一行（当前 + 目标 = 两行，没部署写「未部署」，目标写「—」）",
+                    plr.Count == 2 && plr[0].T[1] == "当前" && plr[0].T[2] == "未部署" && plr[1].T[1] == "目标" && plr[1].T[2] == "—" && plr.All(r => r.T[3] == "移出"),
+                    string.Join(" | ", plr.Select(r => string.Join(",", r.T))));
+                var spr = OfficerDetailPage.PlanRows(st, stray);
+                Check("武将详情：散将一行写部署的城", spr.Any(r => r.T[1] == "散将" && r.T[2] == home.Name));
+                bool td0 = st.TeamDirty, dd0 = st.DeployDirty;
+                st.TeamDirty = st.DeployDirty = false;
+                w.ShowOfficer(c1o); await Idle();
+                var odp2 = (OfficerDetailPage)w.Page("officer");
+                bool plShown = odp2.Plans.Rows.Count == 2 && odp2.Plans.Visibility == System.Windows.Visibility.Visible;
+                odp2.RemovePlan(odp2.Plans.Rows.First(r => r.T[1] == "目标")); await Idle();
+                Check("武将详情：点「移出」只拿掉那个阵容，标记未保存",
+                    plShown && !sq2.Target.Contains(c1) && sq2.Current.Contains(c1) && odp2.Plans.Rows.Count == 1 && st.TeamDirty && !st.DeployDirty);
+                w.ShowOfficer(stray); await Idle();
+                odp2.RemovePlan(odp2.Plans.Rows.First(r => r.T[1] == "散将")); await Idle();
+                Check("武将详情：移出散将 = 撤出部署", !st.PlanOf(home.Idx).Loose.Contains(stray.Idx) && st.DeployDirty && !odp2.Plans.Rows.Any(r => r.T[1] == "散将"),
+                    $"loose={st.PlanOf(home.Idx).Loose.Contains(stray.Idx)} dirty={st.DeployDirty} rows=[{string.Join(" | ", odp2.Plans.Rows.Select(r => string.Join(",", r.T)))}] cur={w.Current.Officer?.Name}/{stray.Name}");
+                st.PlanOf(home.Idx).Loose.Add(stray.Idx);
+                w.Navigate(new PageState("list", "list")); await Idle();   // 「武将」页签回到列表（页签会记住上次的详情页）
+                st.TeamDirty = td0; st.DeployDirty = dd0;
+                sq.Bench.Remove(b1);
                 st.Squads.Remove(sq2);
 
                 // 页面能画出来
@@ -338,7 +371,8 @@ namespace Nobu14Viewer
                     lt.Filters["lead"] = new HashSet<string> { "82" };
                     w.SetStatMode(true); await Idle();
                     mrow = lt.Rows.First(r => r.Tag == mats);
-                    Check("属性当前：格子显示 95、不再带 +13 小字，四维筛选被清掉", mrow.T[1] == "95" && string.IsNullOrEmpty(mrow.G[1]) && !lt.Filters.ContainsKey("lead"));
+                    Check("属性当前：格子显示 95、不再带 +13 小字，四维筛选被清掉", mrow.T[1] == "95" && string.IsNullOrEmpty(mrow.G[1]) && !lt.Filters.ContainsKey("lead"),
+                        $"{mrow.T[1]} [{mrow.G[1]}] filt={lt.Filters.ContainsKey("lead")} page={w.Current.Page}");
                     w.SetStatMode(false); await Idle();
                 }
                 else Check("成长：快照没有成长经验（旧快照），跳过", true);

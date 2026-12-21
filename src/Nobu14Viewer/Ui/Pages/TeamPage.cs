@@ -105,7 +105,7 @@ namespace Nobu14Viewer.Ui.Pages
             Lineups.Status += Shell.Status;
             _right.Children.Add(Lineups.At(1));
 
-            var poolHead = Kit.Row(8, Kit.H3("已标记武将"), _poolCount, Kit.Txt("不在本队的 · 已在别的配队或已部署的沉底变暗（随「加入到」变）· 绿色 = 培养目标已练成", 12, "Muted"));
+            var poolHead = Kit.Row(8, Kit.H3("已标记武将"), _poolCount, Kit.Txt("不在本队的 · 变暗沉底 = 已在当前 / 候补（加入目标时看目标 / 候补）· 绿色 = 培养目标已练成", 12, "Muted"));
             poolHead.Margin = new Thickness(2, 12, 0, 6);
             _right.Children.Add(poolHead.At(2));
             Pool = new Table(TeamCols(St)) { KeepScroll = true, EmptyText = "还没有标记武将\n在武将列表点「标记」" };
@@ -184,7 +184,7 @@ namespace Nobu14Viewer.Ui.Pages
             return r;
         }
 
-        /// <summary>已标记武将的行样式：dim = 已在别的配队 / 已部署（随「加入到」变），done = 培养目标已练成，可叠加。</summary>
+        /// <summary>已标记武将的行样式：dim = 已占用（随「加入到」变，见 Store.TeamStrike），done = 培养目标已练成，可叠加。</summary>
         public static string PoolStyle(bool used, bool trained) => used ? (trained ? "dim-done" : "dim") : (trained ? "done" : null);
 
         // ========================= 刷新 =========================
@@ -376,7 +376,7 @@ namespace Nobu14Viewer.Ui.Pages
             PlanKit.Look(_toCur, d == "current");
             PlanKit.Look(_toTgt, d == "target");
             PlanKit.Look(_toBench, d == "bench");
-            if (_ready) RefreshRight();   // 变暗随去向变：当前 / 候补影响全部，目标只影响目标 + 候补
+            if (_ready) RefreshRight();   // 变暗随去向变：加入当前看当前 / 候补，加入目标看目标 / 候补（Store.TeamStrike）
         }
 
         void Changed()

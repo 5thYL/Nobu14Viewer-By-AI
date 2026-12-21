@@ -292,8 +292,9 @@ namespace Nobu14Viewer.Core
         }
 
         /// <summary>
-        /// 部署页「已标记武将」划线的人（不能 / 不必再作为散将加入）：
-        /// 已部署配队的当前 + 候补、任何配队的当前（规则：在当前里就不能当散将）、已经是散将的人。只在目标里的人不算。
+        /// 部署页「已标记武将」变暗的人（不能 / 不必再作为散将加入）：
+        /// 任何配队的当前（包括没部署的配队；在当前里就不能当散将）、已部署配队的候补、已经是散将的人。
+        /// 只在目标里、或只是没部署配队的候补，不算。
         /// </summary>
         public HashSet<int> InAnyPlan()
         {
@@ -308,16 +309,17 @@ namespace Nobu14Viewer.Core
         }
 
         /// <summary>
-        /// 配队页「已标记武将」划线的人，随「加入到」变：当前 / 候补影响所有去向；目标只影响加入目标和候补；
-        /// 散将影响加入当前和候补（人已经被部署在别处）。只是提示，真正拦截的是 CheckJoin。
+        /// 配队页「已标记武将」变暗的人，随「加入到」变（只是提示，真正拦截的是 CheckJoin）：
+        /// 加入当前 = 任何配队的当前 / 候补 + 散将（散将不能进当前）；加入目标 = 任何配队的目标 / 候补；
+        /// 加入候补 = 任何配队的当前 / 目标 / 候补 + 散将。
         /// </summary>
         public HashSet<int> TeamStrike(string dest)
         {
             var set = new HashSet<int>();
             foreach (var q in Squads)
             {
-                set.UnionWith(q.Current);
                 set.UnionWith(q.Bench);
+                if (dest != "target") set.UnionWith(q.Current);
                 if (dest != "current") set.UnionWith(q.Target);
             }
             if (dest != "target") foreach (var p in Plan.Values) set.UnionWith(p.Loose);
