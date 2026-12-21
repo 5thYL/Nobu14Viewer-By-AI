@@ -11,7 +11,7 @@ namespace Nobu14Viewer.Data
 {
     /// <summary>
     /// 专长 / 成长类型 / 战法的显示用数据：由游戏来源读到的 GameTables 生成（实机读内存，离线读快照），程序里不存这三张表。
-    /// 程序里只留游戏里没有的东西：skill_wiki.json（atwiki 外部资料：系统、格付、发动率、逐项效果）、
+    /// 程序里只留游戏里没有的东西：skill_wiki.json（atwiki：专长「参数」位叫什么，如劳力 / 开发 / 经验）、
     /// 战法效果类型 → 文字的规则（TacticEffectText，docs/10 第二节考证）。说明文字和战法名用 Windows 自带换算转成简体。
     /// </summary>
     public sealed class StaticData
@@ -36,7 +36,7 @@ namespace Nobu14Viewer.Data
             }
         }
 
-        /// <summary>atwiki 特性表（外部资料，游戏里没有），按专长编号。</summary>
+        /// <summary>atwiki 特性表里「参数」位的名字（游戏里只有数值，没有它是什么），按专长编号。</summary>
         static Dictionary<int, JObj> Wiki
         {
             get
@@ -217,67 +217,60 @@ namespace Nobu14Viewer.Data
         public string TacticDesc(string name) => Hans.FromHant(TacticOf(name)?.Desc ?? "");
 
         // ---------------- 专长说明 ----------------
-        static readonly Dictionary<string, string> SkillTok = new Dictionary<string, string>
-        {
-            ["移動"] = "移动", ["常攻"] = "常时攻击", ["常守"] = "常时守备",
-            ["発攻"] = "发动时攻击", ["発守"] = "发动时守备", ["包囲"] = "包围",
-            ["形態"] = "形态", ["挟撃"] = "夹击", ["労力"] = "劳力", ["設営"] = "设营",
-            ["延長"] = "延长", ["開発"] = "开发", ["逃走率"] = "逃走率", ["影響"] = "影响",
-            ["腰兵"] = "腰兵", ["混乱"] = "混乱", ["行動不能"] = "行动不能",
-            ["経験"] = "经验", ["民忠"] = "民忠", ["整備"] = "整备", ["築城"] = "筑城",
-            ["信用"] = "信用", ["獲得"] = "获得", ["忠誠"] = "忠诚", ["捕縛率"] = "捕缚率",
-            ["各項目"] = "各项目", ["叛心"] = "叛心", ["特殊"] = "特殊",
-        };
-        static readonly Dictionary<int, string> SkillCat = new Dictionary<int, string>
-        { [0] = "统率", [1] = "武勇", [2] = "知略", [3] = "政治", [4] = "内政", [5] = "合战", [6] = "役职", [7] = "官位", [9] = "内部" };
+        /// <summary>系统 = 专长条目 +0xA9（游戏 / 编辑器叫「系統」）；和 atwiki 的系統列逐条一致。</summary>
+        static readonly Dictionary<int, string> SkillSys = new Dictionary<int, string>
+        { [0] = "统率", [1] = "武勇", [2] = "智略", [3] = "政治", [4] = "内政", [5] = "合战", [6] = "役职", [7] = "官位", [9] = "内部" };
         static readonly Dictionary<int, string> SkillStr = new Dictionary<int, string>
         { [0] = "无", [10] = "极弱", [20] = "弱", [30] = "略微", [40] = "普通", [50] = "大幅", [60] = "极大幅", [70] = "最高" };
-        static readonly Dictionary<string, string> SysName = new Dictionary<string, string>
-        { ["合戦"] = "合战", ["内政"] = "内政", ["役職"] = "役职", ["統率"] = "统率", ["武勇"] = "武勇", ["知略"] = "智略", ["政治"] = "政治", ["官位"] = "官位" };
 
-        static string PyStr(object v)
-        {
-            switch (v)
-            {
-                case double d: return d == Math.Floor(d) ? d.ToString("0.0", CultureInfo.InvariantCulture) : d.ToString("R", CultureInfo.InvariantCulture);
-                case null: return "None";
-                default: return Convert.ToString(v, CultureInfo.InvariantCulture);
-            }
-        }
+        /// <summary>
+        /// 效果数值 Vals[k]（条目 +0xB4 + 2k）各位置是哪种效果。和 atwiki 逐项效果对照得出（docs/02 第五节）。
+        /// 0 号位置是「参数」：含义随专长而定（劳力、开发、经验…；官位 = 礼物效果期间），名字取 skill_wiki.json 的 param。
+        /// 正数 = 上升，负数 = 下降；口粮（1 号）正数表示消耗减少。行动不能 / 混乱是开关（1 = 有）。
+        /// </summary>
+        static readonly string[] SkillValSlots = { "", "口粮消耗", "发动时攻击", "发动时守备", "常时攻击", "常时守备", "移动", "形态", "包围", "设营", "夹击", "行动不能", "混乱" };
 
-        /// <summary>专长属性拆开：系统 / 等级 / 发动率 / 效果（没有逐项效果时给「强度 …」）。分類、分級、强度、发动率读自游戏，系統名和逐项效果来自 atwiki。</summary>
-        /// <summary>发动率字节 → 文字：0xFF = 常时（显示 100%，和合战里一直生效一致）；0 = 没有发动率（内政类）。</summary>
         /// <summary>分級字节 0..5 → E D C B A S（游戏专长说明里的「分級」）。</summary>
         const string Grades = "EDCBAS";
 
+        /// <summary>发动率字节 → 文字：0xFF = 常时（显示 100%，和合战里一直生效一致）；0 = 没有发动率（内政类）。</summary>
         public static string RateText(int rate) => rate == 0xFF ? "100%" : rate > 0 ? rate + "%" : "";
 
+        /// <summary>效果数值 → 文字（「常时攻击↑20、移动↑5」）。官位先写官阶，参数位写礼物期间。</summary>
+        public static string SkillValuesText(RawSkill s)
+        {
+            var bits = new List<string>();
+            int V(int k) => k < s.Vals.Length ? s.Vals[k] : 0;
+            if (s.Cat == 7) bits.Add("官阶 " + s.Tier);
+            if (V(0) != 0)
+            {
+                if (s.Cat == 7) bits.Add("礼物期间↑" + V(0));
+                else if (Wiki.TryGetValue(s.Id, out var w) && w.Str("param") is string pk && pk.Length > 0)
+                    bits.Add(pk + (w.Str("dir") ?? "↑") + Math.Abs(V(0)));
+                else bits.Add("参数 " + V(0));
+            }
+            for (int k = 1; k < s.Vals.Length; k++)
+            {
+                int v = V(k);
+                if (v == 0) continue;
+                if (k >= SkillValSlots.Length) { bits.Add($"未知 +0x{0xB4 + 2 * k:X} = {v}"); continue; }
+                string lab = SkillValSlots[k];
+                if ((k == 11 || k == 12) && v == 1) { bits.Add(lab); continue; }
+                bool down = k == 1 ? v > 0 : v < 0;
+                bits.Add(lab + (down ? "↓" : "↑") + Math.Abs(v));
+            }
+            return string.Join("、", bits);
+        }
+
+        /// <summary>专长属性拆开：系统 / 等级 / 发动率 / 效果（没有效果数值时给「强度 …」）。全部读自游戏；atwiki 只给「参数」位的名字。</summary>
         static (string sys, string rank, string rate, string effect) SkillParts(RawSkill s)
         {
-            Wiki.TryGetValue(s.Id, out var r);
-            string sys = r?.Str("system_jp") ?? "";
-            if (sys.Length == 0) SkillCat.TryGetValue(s.Cat, out sys);
-            sys = sys ?? "";
-            if (SysName.TryGetValue(sys, out var mapped)) sys = mapped;
+            SkillSys.TryGetValue(s.Cat, out var sys);
             string rank = s.Grade >= 0 && s.Grade < Grades.Length ? Grades[s.Grade].ToString() : "";
-            string rate = RateText(s.Rate);
-            string effect = "";
-            var eff = r?.Arr("effect");
-            if (eff != null && eff.Count > 0)
-            {
-                var bits = new List<string>();
-                foreach (JObj e in eff)
-                {
-                    string k = e.Str("key");
-                    if (SkillTok.TryGetValue(k, out var kk)) k = kk;
-                    var v = e["val"];
-                    bits.Add(k + e.Str("dir") + (v != null ? PyStr(v) : ""));
-                }
-                effect = string.Join("、", bits);
-            }
-            else if (s.Amount != 0)
+            string effect = SkillValuesText(s);
+            if (effect.Length == 0 && s.Amount != 0)
                 effect = "强度 " + (SkillStr.TryGetValue(s.Amount, out var st) ? st : s.Amount.ToString()) + "（" + s.Amount + "）";
-            return (sys, rank, rate, effect);
+            return (sys ?? "", rank, RateText(s.Rate), effect);
         }
 
         static string SkillEffectText(Skill s)

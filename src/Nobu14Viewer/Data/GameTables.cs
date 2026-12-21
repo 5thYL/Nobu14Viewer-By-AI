@@ -27,7 +27,8 @@ namespace Nobu14Viewer.Data
             {
                 var j = new JObj();
                 j["id"] = L(s.Id); j["name"] = s.Name; j["desc"] = s.Desc;
-                j["cat"] = L(s.Cat); j["grade"] = L(s.Grade); j["amount"] = L(s.Amount); j["rate"] = L(s.Rate);
+                j["cat"] = L(s.Cat); j["grade"] = L(s.Grade); j["amount"] = L(s.Amount); j["rate"] = L(s.Rate); j["tier"] = L(s.Tier);
+                j["vals"] = s.Vals.Select(v => (object)(long)v).ToList();
                 return (object)j;
             }).ToList();
             root["growth_types"] = Growths.Select(g =>
@@ -57,7 +58,8 @@ namespace Nobu14Viewer.Data
                 t.Skills.Add(new RawSkill
                 {
                     Id = s.Int("id"), Name = s.Str("name"), Desc = s.Str("desc"),
-                    Cat = s.Int("cat"), Grade = s.Int("grade"), Amount = s.Int("amount"), Rate = s.Int("rate"),
+                    Cat = s.Int("cat"), Grade = s.Int("grade"), Amount = s.Int("amount"), Rate = s.Int("rate"), Tier = s.Int("tier"),
+                    Vals = (s.Arr("vals") ?? new List<object>()).Select(v => (int)I(v)).ToArray(),
                 });
             foreach (JObj g in root.Arr("growth_types") ?? new List<object>())
             {
@@ -84,11 +86,13 @@ namespace Nobu14Viewer.Data
 
     /// <summary>
     /// 专长（游戏叫「特性」）。Cat 分类、Grade 分級（0..5 = E D C B A S，游戏专长说明里的「分級」）、Amount 强度档位（docs/10 第四节）；
-    /// Rate 发动率（百分数；0xFF = 常时、不用发动；0 = 没有发动这回事，如内政类）。
+    /// Rate 发动率（百分数；0xFF = 常时、不用发动；0 = 没有发动这回事，如内政类）；Tier 官阶（官位才有，0..14）；
+    /// Vals 效果数值（条目 +0xB4 起 16 个 s16，每个位置一种效果，见 StaticData.SkillValSlots / docs/02 第五节）。
     /// </summary>
     public sealed class RawSkill
     {
-        public int Id, Cat, Grade, Amount, Rate;
+        public int Id, Cat, Grade, Amount, Rate, Tier;
+        public int[] Vals = new int[0];
         public string Name = "", Desc = "";
     }
 

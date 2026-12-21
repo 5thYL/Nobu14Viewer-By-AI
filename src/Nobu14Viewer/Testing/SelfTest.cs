@@ -522,12 +522,14 @@ namespace Nobu14Viewer
                         G(49) == "A" && G(84) == "S" && G(0) == "D" && G(26) == "A" && G(200).Length == 1
                         && StaticData.LoadResource("skill_wiki.json") is JObj wj2 && (wj2.Arr("skills") ?? new List<object>()).Cast<JObj>().All(x => x["rank"] == null),
                         $"鬼 {G(49)}　軍神 {G(84)}　疾行 {G(0)}　築城名手 {G(26)}　右馬頭 {G(200)}");
-                    // atwiki 资料按编号对应：以前按名字配错的 7 条（快奔 / 君臣分祿、跋涉長途 / 善用輜重、三个官位）
-                    var jp = (StaticData.LoadResource("skill_wiki.json") as JObj)?.Arr("skills")?.Cast<JObj>().ToDictionary(x => x.Int("id"), x => x.Str("name_jp")) ?? new Dictionary<int, string>();
-                    string Jp(int id) => jp.TryGetValue(id, out var n) ? n : "";
-                    Check("专长：atwiki 资料对到正确的编号（快奔 = 早駆、君臣分祿 = 君臣分禄、跋涉長途 = 遠路踏破、大藏卿 = 大蔵卿）",
-                        Jp(50) == "早駆" && Jp(106) == "君臣分禄" && Jp(79) == "遠路踏破" && Jp(80) == "兵站上手" && Jp(230) == "大蔵卿" && Jp(95) == "",
-                        $"{Jp(50)} {Jp(106)} {Jp(79)} {Jp(80)} {Jp(230)} [{Jp(95)}]");
+                    // 效果数值、系统、官阶都读自游戏（条目 +0xA9 / +0xB2 / +0xB4 起）；atwiki 只给「参数」位的名字
+                    string F(int id) => st.S.SkillById.TryGetValue(id, out var k) ? k.Effect : "?";
+                    string Sy(int id) => st.S.SkillById.TryGetValue(id, out var k) ? k.Sys : "?";
+                    Check("专长：效果数值读自游戏（跋涉長途 / 善用輜重、傾奇者、識破、右大臣、築城名手）",
+                        F(79) == "口粮消耗↓15" && F(80) == "口粮消耗↓10" && F(81) == "常时攻击↑20、常时守备↑20"
+                        && F(39) == "常时守备↓10、移动↑5、形态↑20" && F(95) == "官阶 12、礼物期间↑4" && F(26).StartsWith("筑城↑")
+                        && Sy(0) == "统率" && Sy(31) == "合战" && Sy(26) == "内政" && Sy(93) == "役职" && Sy(95) == "官位",
+                        $"{F(79)} | {F(80)} | {F(81)} | {F(39)} | {F(95)} | {F(26)} | {Sy(0)} {Sy(31)} {Sy(26)} {Sy(93)} {Sy(95)}");
                 }
                 Check("战法：采配只给可下令的战法（特性战法那个数是关联专长）",
                     st.S.TacticFullText("叫阵").Contains("采配 1000") && !st.S.TacticFullText("冲锋").Contains("采配") && !st.S.TacticFullText("虎").Contains("采配"));
