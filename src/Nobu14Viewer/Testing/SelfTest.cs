@@ -232,16 +232,22 @@ namespace Nobu14Viewer
                         var cp = (CastleDetailPage)w.Page("castle");
                         var cards = Descendants<System.Windows.Controls.Border>(cp.DistrictView).Where(b => b.Tag is District).ToList();
                         double pageW = cp.View.ActualWidth;
-                        Check("区块：详情页一行 10 张卡片，等宽、不超出页面", cards.Count == 10 && cards.Select(b => Math.Round(b.ActualWidth)).Distinct().Count() == 1
-                            && cards.All(b => b.ActualWidth >= 110 && b.TranslatePoint(new System.Windows.Point(b.ActualWidth, 0), cp.View).X <= pageW + 0.5)
-                            && cards.Select(b => Math.Round(b.TranslatePoint(new System.Windows.Point(0, 0), cp.View).Y)).Distinct().Count() == 1,
-                            cards.Count == 0 ? "" : $"卡宽 {cards[0].ActualWidth:0}");
+                        var map = Descendants<DistrictMap>(cp.DistrictView).FirstOrDefault();
+                        Check("区块：左边地图 + 右边 10 张卡片（5 列两排），等宽、不超出页面", map != null && map.ActualWidth >= 200 && cards.Count == 10
+                            && cards.Select(b => Math.Round(b.ActualWidth)).Distinct().Count() == 1
+                            && cards.All(b => b.ActualWidth >= 150 && b.TranslatePoint(new System.Windows.Point(b.ActualWidth, 0), cp.View).X <= pageW + 0.5
+                                && b.TranslatePoint(new System.Windows.Point(0, 0), cp.View).X >= map.TranslatePoint(new System.Windows.Point(map.ActualWidth, 0), cp.View).X)
+                            && cards.Select(b => Math.Round(b.TranslatePoint(new System.Windows.Point(0, 0), cp.View).Y)).Distinct().Count() == 2,
+                            cards.Count == 0 || map == null ? "" : $"地图 {map.ActualWidth:0}×{map.ActualHeight:0}，卡宽 {cards[0].ActualWidth:0}");
+                        var miss = ish.Districts.Where(x => map == null || map.HitSlot(map.LabelAt(x.Slot)) != x.Slot).Select(x => x.Slot + 1).ToList();
+                        Check("区块：地图上每格的标注点都落在这一格的形状里（连线从这里画）", map != null && miss.Count == 0, string.Join(",", miss));
                         var c9 = cards.First(b => ((District)b.Tag).Slot == 8);
                         c9.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0) { RoutedEvent = System.Windows.Input.Mouse.MouseEnterEvent });
                         var gold = cards.Where(b => b.BorderBrush == Kit.B("Gold")).Select(b => ((District)b.Tag).Slot).OrderBy(x => x).ToList();
+                        var hotOnMap = map?.Hot;
                         c9.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0) { RoutedEvent = System.Windows.Input.Mouse.MouseLeaveEvent });
-                        Check("区块：鼠标停在一格上 = 它和相连的格描金边，移开恢复", gold.SequenceEqual(new[] { 0, 1, 7, 8, 9 }) && cards.All(b => b.BorderBrush != Kit.B("Gold")),
-                            string.Join(",", gold));
+                        Check("区块：鼠标停在卡片上 = 它和相连的卡片描金边、地图同一格加亮，移开恢复", gold.SequenceEqual(new[] { 0, 1, 7, 8, 9 }) && cards.All(b => b.BorderBrush != Kit.B("Gold"))
+                            && hotOnMap == 8 && map.Hot == null, string.Join(",", gold) + $"　地图 {hotOnMap}");
                         w.GoBack(); await Idle();
                     }
                 }

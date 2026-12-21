@@ -274,6 +274,7 @@ namespace Nobu14Viewer.Data
         /// 城下区块（区画）：嵌在城池记录 +0x211C 起，10 格、步长 0x14C，每格首 dword = DistrictVtRva。2026-12-21 和游戏「建設」画面逐格对过。
         /// +0x04 → 本城池；+0x10 格号；+0x1A u8 已建设施、+0x1B u8 建设中设施（0xFF = 无）；
         /// +0x124 / +0x126 / +0x128 u16 = 这格给的石高 / 商业 / 兵舍上限（只有一项非 0，三项全 0 = 未开发；各格合计 = 城池 +0xB0 / +0xAE / +0xB2）；
+        /// +0x24 起 (u32 x, u32 y) × 边界点数 = 边界多边形（地图坐标，x 向东、y 向南）；
         /// +0x134 u16 = 相连格位图（bit j = 和第 j 格相连，左右对称）；+0x136 u16 = 边界点数（0 = 这格不存在）；+0x13A u16 特产（0xFFFF = 无）。
         /// 设施和特产都是「城郭」表（FacilityVtRva，步长 0x11C，75 条，名字在 +4）的序号：0–64 设施、65 整備中、66–74 特产。
         /// 区块的当前值（游戏悬停显示的「商業 B 595/1032」的 595）不在记录里，应是显示时算的，没读。
@@ -787,6 +788,8 @@ namespace Nobu14Viewer.Data
                     if (cap != 0) { x.Kind = t; x.Cap = cap; break; }
                 }
                 masks[k] = U16(d, o + 0x134);
+                int npt = Math.Min((int)U16(d, o + 0x136), (0x124 - 0x24) / 8);
+                for (int t = 0; t < npt; t++) x.Poly.Add(((int)U32(d, o + 0x24 + t * 8), (int)U32(d, o + 0x28 + t * 8)));
                 outp.Add(x);
             }
             foreach (var x in outp)

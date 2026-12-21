@@ -81,6 +81,8 @@ namespace Nobu14Viewer.Data
         public string Facility = "", Building = "", Resource = "";
         /// <summary>相连的区块格号（游戏里悬停区块时画的连线）。</summary>
         public List<int> Links = new List<int>();
+        /// <summary>边界多边形（游戏地图坐标：x 向东、y 向南，同一城的各格在同一坐标系里）。</summary>
+        public List<(int x, int y)> Poly = new List<(int, int)>();
 
         public string KindText => KindName(Kind);
         public static string KindName(int k) => k == Koku ? "石高" : k == Commerce ? "商业" : k == Barrack ? "兵舍" : "未开发";

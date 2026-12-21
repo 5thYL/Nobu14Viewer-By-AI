@@ -226,8 +226,8 @@ namespace Nobu14Viewer.Ui.Pages
         public static Border ResPill(string res) => Kit.Pill(res, "ResBg", "ResFg", "ResLine");
 
         /// <summary>
-        /// 标题行（各类型几格、特产）+ 每格一张卡片：格号、类型、上限 / 设施（建设中）/ 特产 / 相连。
-        /// 固定 10 列，卡片宽度不随格数变；鼠标停在一张上，它和相连的卡片描金边（对应游戏里悬停区块画的连线）。
+        /// 标题行（各类型几格、特产）+ 左边区块地图（DistrictMap，按游戏坐标画形状和连线）+ 右边每格一张卡片（5 列）：
+        /// 格号、类型、上限 / 设施（建设中）/ 特产 / 相连。鼠标停在地图或卡片上，两边同时高亮这一格和相连的格。
         /// </summary>
         static UIElement DistrictStrip(List<District> ds)
         {
@@ -246,8 +246,22 @@ namespace Nobu14Viewer.Ui.Pages
             }
             panel.Children.Add(head);
 
-            var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 10 };
+            var map = new DistrictMap(ds, MapHeight) { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 10, 0) };
+            var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 5, VerticalAlignment = VerticalAlignment.Top };
             var cards = new Dictionary<int, Border>();
+            var idle = new SolidColorBrush(Color.FromArgb(0x38, 0, 0, 0));
+            void Highlight(int? slot)
+            {
+                var hot = slot is int s0 ? ds.FirstOrDefault(x => x.Slot == s0) : null;
+                foreach (var kv in cards)
+                {
+                    bool on = hot != null && (kv.Key == hot.Slot || hot.Links.Contains(kv.Key));
+                    kv.Value.BorderBrush = Kit.B(on ? "Gold" : "Line");
+                    kv.Value.Background = hot != null && kv.Key == hot.Slot ? Kit.B("Head") : idle;
+                }
+                map.Hot = slot;
+            }
+            map.HotChanged += Highlight;
             foreach (var d in ds)
             {
                 var top = new DockPanel { LastChildFill = false };
@@ -274,26 +288,25 @@ namespace Nobu14Viewer.Ui.Pages
                 st.Children.Add(Kit.Txt(d.Links.Count == 0 ? "不连其它区块" : "相连 " + string.Join("·", d.Links.Select(j => j + 1)), 12, "Muted").Margin(0, 5, 0, 0));
                 var card = new Border
                 {
-                    Padding = new Thickness(10, 7, 10, 8), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 10, 0),
-                    Background = new SolidColorBrush(Color.FromArgb(0x38, 0, 0, 0)), BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1),
-                    Child = st, Tag = d,
-                    ToolTip = $"第 {d.Slot + 1} 格 · {d.KindText}" + (d.Cap > 0 ? $" 上限 {d.Cap:N0}" : "") + (d.Facility.Length > 0 ? $"\n设施：{d.Facility}" : "")
-                        + (d.Building.Length > 0 ? $"\n建设中：{d.Building}" : "") + (d.Resource.Length > 0 ? $"\n特产：{d.Resource}" : "")
-                        + "\n" + (d.Links.Count == 0 ? "不和其它区块相连" : "相连：第 " + string.Join("、", d.Links.Select(j => j + 1)) + " 格"),
+                    Padding = new Thickness(10, 7, 10, 8), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 10, 10),
+                    Background = idle, BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1),
+                    Child = st, Tag = d, ToolTip = DistrictMap.Describe(d),
                 };
                 System.Windows.Automation.AutomationProperties.SetName(card, $"区块 {d.Slot + 1}");
+                int slot = d.Slot;
+                card.MouseEnter += (s, e) => Highlight(slot);
+                card.MouseLeave += (s, e) => Highlight(null);
                 cards[d.Slot] = card;
                 grid.Children.Add(card);
             }
-            foreach (var d in ds)
-            {
-                var me = cards[d.Slot];
-                var lit = new[] { me }.Concat(d.Links.Where(cards.ContainsKey).Select(j => cards[j])).ToList();
-                me.MouseEnter += (s, e) => { foreach (var b in lit) b.BorderBrush = Kit.B("Gold"); me.Background = Kit.B("Head"); };
-                me.MouseLeave += (s, e) => { foreach (var b in lit) b.BorderBrush = Kit.B("Line"); me.Background = new SolidColorBrush(Color.FromArgb(0x38, 0, 0, 0)); };
-            }
-            panel.Children.Add(grid);
+            var body = Kit.Cols(Kit.Auto, Kit.Star);
+            body.Children.Add(map.At(0, 0));
+            body.Children.Add(grid.At(0, 1));
+            panel.Children.Add(body);
             return panel;
         }
+
+        /// <summary>区块地图高度：10 格的城每格约 70 px 宽，标注放得下；右边卡片两排比它矮。</summary>
+        const double MapHeight = 360;
     }
 }

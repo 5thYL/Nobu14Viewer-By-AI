@@ -98,6 +98,8 @@ namespace Nobu14Viewer.Data
                         Slot = q.Int("slot"), Kind = q.Int("kind"), Cap = q.Int("cap"),
                         Facility = q.Str("facility"), Building = q.Str("building"), Resource = q.Str("resource"),
                         Links = (q.Arr("links") ?? new List<object>()).Select(v => (int)Json.ToLong(v)).ToList(),
+                        Poly = q.Str("poly").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                            .Select(p => p.Split(',')).Where(p => p.Length == 2).Select(p => (int.Parse(p[0]), int.Parse(p[1]))).ToList(),
                     });
                 outp.Add(x);
             }
@@ -163,6 +165,7 @@ namespace Nobu14Viewer.Data
                     q["slot"] = L(x.Slot); q["kind"] = L(x.Kind); q["cap"] = L(x.Cap);
                     q["facility"] = x.Facility; q["building"] = x.Building; q["resource"] = x.Resource;
                     q["links"] = x.Links.Select(v => (object)L(v)).ToList();
+                    q["poly"] = string.Join(" ", x.Poly.Select(p => p.x + "," + p.y));   // 一行字符串，免得快照每个坐标占一行
                     return (object)q;
                 }).ToList();
                 return (object)j;

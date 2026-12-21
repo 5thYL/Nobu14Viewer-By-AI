@@ -126,6 +126,12 @@ namespace Nobu14Viewer
                 w.Navigate(new PageState("castles", "allcastles")); await Snap("07_castles");
                 var c = st.CastlesInScope().OrderByDescending(x => x.NOfficers).FirstOrDefault();
                 if (c != null) { w.ShowCastle(c); await Snap("08_castle"); }
+                // 区块地图：和游戏「建設」画面对照过的两座城（10 格的石山御坊、3 格的能島城）
+                foreach (var (nm, shot) in new[] { ("石山御坊", "08b_castle_districts"), ("能島城", "08c_castle_districts") })
+                {
+                    var dc = st.Castles.FirstOrDefault(x => x.Name == nm);
+                    if (dc != null) { w.ShowCastle(dc); await Snap(shot); }
+                }
                 var busy = st.Squads.OrderByDescending(q => q.TargetPending().Count * 10 + q.Current.Count + (st.SquadCastle(q) != null ? 5 : 0)).First();
                 // 迁移后的配队全在候补：截图时只在内存里挑人放进当前 / 目标（截图模式不写存档）
                 if (busy.Current.Count == 0 && busy.Bench.Count >= 3)
