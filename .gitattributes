@@ -6,7 +6,7 @@
 *.ps1 text eol=crlf
 *.md text
 *.py text
-# 存档/快照按原样字节保存（userdata 需与 Python json.dump 逐字节一致）
+# 存档/快照按原样字节保存（userdata 读进来再写回必须逐字节一致：缩进 1、CRLF）
 testdata/*.json -text
 *.exe binary
 *.zip binary
