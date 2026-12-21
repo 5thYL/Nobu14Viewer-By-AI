@@ -539,7 +539,7 @@
         </Setter>
     </Style>
 
-    <!-- 表格行（选中金字，悬停浅底；分段标题行整行横贯；前线/后方整行着色） -->
+    <!-- 表格行（选中金字，悬停浅底；分段标题行整行横贯；Style = front / rear 的行着色：城池页整行，部署页只有段标题） -->
     <Style x:Key="TableRow" TargetType="ListViewItem">
         <Setter Property="Foreground" Value="{StaticResource Fg}"/>
         <Setter Property="Background" Value="Transparent"/>
@@ -664,6 +664,8 @@
                                     </ScrollViewer>
                                     <ScrollContentPresenter Grid.Row="1" x:Name="PART_ScrollContentPresenter" KeyboardNavigation.DirectionalNavigation="Local"
                                                             CanContentScroll="{TemplateBinding CanContentScroll}" CanHorizontallyScroll="False" CanVerticallyScroll="False"/>
+                                    <!-- 吸顶段标题：滚动时当前所在段的标题贴在表头下面（Table.UpdateSticky 填内容）；放在滚动条下层，不挡滚动条 -->
+                                    <ContentControl Grid.Row="1" x:Name="sticky" VerticalAlignment="Top" Focusable="False" IsTabStop="False" Visibility="Collapsed" ClipToBounds="True"/>
                                     <ScrollBar Grid.Row="1" x:Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Margin="0,2,2,2"
                                                Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
                                                Value="{TemplateBinding VerticalOffset}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>

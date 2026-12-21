@@ -150,6 +150,17 @@ namespace Nobu14Viewer
                 var hot = st.Plan.Keys.OrderByDescending(k => rc.CastleIssues.TryGetValue(k, out var n) ? n : 0).Select(k => st.CastleByIdx(k)).FirstOrDefault(x => x != null);
                 if (hot != null) ((DeployPage)w.Page("deploy")).CastleTable.Select(hot.Id);
                 await Snap("10_deploy");
+                {
+                    // 城池表滚到后方段标题快到顶的位置：看吸顶段标题被下一段顶上去的样子
+                    var ct = ((DeployPage)w.Page("deploy")).CastleTable;
+                    int rearAt = ct.Shown.ToList().FindLastIndex(r => r.IsSection);
+                    if (rearAt > 0 && ct.Scroller != null)
+                    {
+                        double h = ct.RowHeight;
+                        ct.Scroller.ScrollToVerticalOffset(Math.Max(0, rearAt * h - 14)); await Snap("10b_deploy_sticky");
+                        ct.Scroller.ScrollToVerticalOffset(rearAt * h + 3 * h); await Snap("10c_deploy_sticky");
+                    }
+                }
                 w.Navigate(new PageState("dispatch", "dispatch")); await Snap("11_dispatch");
                 // 培养：只在内存里给最大的成长类型设一个默认目标（截图模式不写存档）
                 var big = st.CorpsMembers().Where(x => x.DebutText == "是" && st.Marked.Contains(x.Idx)).GroupBy(x => x.Growth).OrderByDescending(g => g.Count()).First().Key;

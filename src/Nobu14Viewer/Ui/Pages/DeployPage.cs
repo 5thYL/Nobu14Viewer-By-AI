@@ -190,7 +190,7 @@ namespace Nobu14Viewer.Ui.Pages
                 if (loose > 0) { if (LooseHasIssue(p)) bad += parts.Count; parts.Add(loose + "散"); }
                 return new Row
                 {
-                    Id = c.Id, Tag = c, Style = St.RoleOf(c),
+                    Id = c.Id, Tag = c,   // 不再按定位染底色：已经有前线 / 未标 / 后方分段标题
                     Stripe = parts.Count == 0 ? null : _r.CastleIssues.ContainsKey(c.Idx) ? "bad" : "ok",
                     T = new[] { c.Name, c.Population.ToString(), c.Troops.ToString(), string.Join(" ", parts) },
                     K = bad == "" ? null : new[] { null, null, null, bad },
@@ -206,7 +206,9 @@ namespace Nobu14Viewer.Ui.Pages
                 if (cs.Count == 0) continue;
                 int bad = cs.Count(c => _r.CastleIssues.ContainsKey(c.Idx));
                 bool shut = _collapsed.Contains(sec);
-                rows.Add(Row.Sec(sec, (shut ? "▸ " : "▾ ") + Store.RoleText(role) + "　" + cs.Count + (bad > 0 ? "　·　偏差 " + bad : "")));
+                var head = Row.Sec(sec, (shut ? "▸ " : "▾ ") + Store.RoleText(role) + "　" + cs.Count + (bad > 0 ? "　·　偏差 " + bad : ""));
+                head.Style = role;   // 段标题按定位配色：前线金、后方蓝（行本身不再染色）
+                rows.Add(head);
                 if (!shut) rows.AddRange(cs.Select(CastleRow));
             }
             CastleTable.EmptyText = list.Count == 0 ? "当前势力没有城池" : _filter == "issue" ? "没有偏差：计划里的人都已就位" : "还没有做过计划的城";

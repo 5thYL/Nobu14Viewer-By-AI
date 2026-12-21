@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
@@ -459,7 +460,80 @@ namespace Nobu14Viewer.Ui
                 Dispatcher.BeginInvoke(new Action(() => sv.ScrollToVerticalOffset(top)), System.Windows.Threading.DispatcherPriority.Loaded);
             }
             Applied?.Invoke();
+            UpdateSticky();
         }
+
+        // ========================= 吸顶段标题 =========================
+        /// <summary>
+        /// 实际行高（分段标题行同高）：按像素滚动时 内容总高 / 行数。不写死样式里的 32——排版后每行实际占 33（含底线），
+        /// 写死的话越往下差得越多。还没排版时按 33 估。
+        /// </summary>
+        public double RowHeight => _stickySv != null && _shown.Count > 0 && _stickySv.ExtentHeight > 0 ? _stickySv.ExtentHeight / _shown.Count
+                                 : FindScroll() is ScrollViewer s0 && _shown.Count > 0 && s0.ExtentHeight > 0 ? s0.ExtentHeight / _shown.Count : 33;
+        Border _sticky;
+        RowView _stickyView;
+        Row _stickyRow;
+        ScrollViewer _stickySv;
+
+        /// <summary>吸顶标题的容器（第一次用时建，挂进表格模板里的 sticky 位）；模板还没加载时返回 null。</summary>
+        Border Sticky()
+        {
+            if (_sticky != null) return _sticky;
+            var sv = FindScroll();
+            if (!(sv?.Template?.FindName("sticky", sv) is ContentControl slot)) return null;
+            _stickyView = new RowView { VerticalAlignment = VerticalAlignment.Center, Columns = _view.Columns };
+            _sticky = new Border
+            {
+                Height = 33, Child = _stickyView,   // 同行：32 + 底线 1 Cursor = Cursors.Hand, SnapsToDevicePixels = true,
+                Background = (Brush)Application.Current.FindResource("Head"),
+                BorderBrush = (Brush)Application.Current.FindResource("HeadLine"), BorderThickness = new Thickness(0, 0, 0, 1),
+                RenderTransform = new TranslateTransform(),
+            };
+            TextElement.SetForeground(_sticky, (Brush)Application.Current.FindResource("Fg"));
+            _sticky.MouseLeftButtonDown += (s, e) =>
+            {
+                e.Handled = true;   // 点吸顶标题 = 点那一段的标题（折叠），不穿透到下面的行
+                if (_stickyRow == null) return;
+                if (e.ClickCount == 2) SectionActivated?.Invoke(_stickyRow); else SectionClicked?.Invoke(_stickyRow);
+            };
+            slot.Content = _sticky;
+            _stickySv = sv;
+            sv.ScrollChanged += (s, e) => UpdateSticky();
+            return _sticky;
+        }
+
+        /// <summary>
+        /// 顶上那行属于哪一段，就把那段的标题贴在表头下面；下一段标题滚上来时把它顶走（往上推出去，不重叠）。
+        /// 滚到最顶上时不显示（真的标题行本来就在那）；整表展开（FitAll）的表不在表内滚动，用不到。
+        /// </summary>
+        void UpdateSticky()
+        {
+            if (_fitAll || !_shown.Any(r => r.IsSection)) { if (_sticky != null) ((FrameworkElement)_sticky.Parent).Visibility = Visibility.Collapsed; return; }
+            var box = Sticky();
+            if (box == null) { if (!_stickyHooked) { _stickyHooked = true; List.Loaded += (s, e) => UpdateSticky(); } return; }
+            var slot = (FrameworkElement)box.Parent;
+            double off = _stickySv.VerticalOffset, rowH = RowHeight;
+            int top = (int)Math.Floor(off / rowH);
+            Row sec = null; int at = Math.Min(top, _shown.Count - 1);
+            for (int i = at; i >= 0; i--) if (_shown[i].IsSection) { sec = _shown[i]; break; }
+            if (off < 0.5 || sec == null) { slot.Visibility = Visibility.Collapsed; return; }
+            int next = -1;
+            for (int i = top + 1; i < _shown.Count; i++) if (_shown[i].IsSection) { next = i; break; }
+            double push = next < 0 ? 0 : Math.Min(0, next * rowH - off - rowH);
+            var tt = (TranslateTransform)box.RenderTransform;
+            tt.Y = push; tt.X = -_stickySv.HorizontalOffset;
+            if (!ReferenceEquals(_stickyRow, sec))
+            {
+                _stickyRow = sec; _stickyView.DataContext = sec;
+                box.Background = (Brush)Application.Current.FindResource(sec.Style == "rear" ? "RearBg" : "Head");   // 同行模板：后方段蓝底，其余金底
+            }
+            _stickyView.InvalidateVisual();
+            slot.Visibility = Visibility.Visible;
+        }
+        bool _stickyHooked;
+
+        /// <summary>吸顶标题现在显示的是哪一段（没显示 = null，自测用）。</summary>
+        public Row StickyRow => _sticky != null && ((FrameworkElement)_sticky.Parent).Visibility == Visibility.Visible ? _stickyRow : null;
 
         /// <summary>显示顺序：先筛选、再排序（含分段时只在段内排）、最后做固定分组。</summary>
         List<Row> Order(IEnumerable<Row> rows)

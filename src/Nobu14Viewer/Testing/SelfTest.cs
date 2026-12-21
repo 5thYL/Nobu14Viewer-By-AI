@@ -315,6 +315,27 @@ namespace Nobu14Viewer
                     dpg.ToggleSection(homeSec); await Idle();
                     bool reopen = HomeRow() != null;
                     dpg.SetFilter("all"); await Idle();
+                    // 吸顶段标题：滚到中间，顶上那行所在段的标题贴在表头下面；滚回最顶上不显示（真的标题行就在那）
+                    var sv = dep.Scroller;
+                    var shownNow = dep.Shown.ToList();
+                    int lastSec = shownNow.FindLastIndex(r => r.IsSection);
+                    bool stickyOk = true; string stickyInfo = "";
+                    if (sv != null && shownNow.Count(r => r.IsSection) >= 2 && lastSec > 4)
+                    {
+                        double h = dep.RowHeight;
+                        sv.ScrollToVerticalOffset(3 * h + 5); await Idle();
+                        var first = dep.StickyRow;
+                        sv.ScrollToVerticalOffset((lastSec + 2) * h); await Idle();
+                        var second = dep.StickyRow;
+                        sv.ScrollToVerticalOffset(0); await Idle();
+                        var atTop = dep.StickyRow;
+                        stickyOk = first != null && first.Id == shownNow.First(r => r.IsSection).Id
+                                   && second != null && second.Id == shownNow[lastSec].Id && atTop == null
+                                   && shownNow.Where(r => r.IsSection).All(r => r.Style == (r.Id == DeployPage.SecFront ? "front" : r.Id == DeployPage.SecRear ? "rear" : null))
+                                   && dep.Rows.Where(r => !r.IsSection).All(r => r.Style == null);
+                        stickyInfo = $"行高 {h:0.##}：{first?.Id} → {second?.Id} → 顶 {atTop?.Id ?? "无"}";
+                    }
+                    Check("部署页：城池行不再按定位染色，段标题前线金 / 后方蓝；滚动时当前段标题吸顶", stickyOk, stickyInfo);
                     Check("部署页：城池表筛选 有偏差 / 有计划，点段标题折叠 / 展开", issueOk && planOk && shut && reopen,
                         $"偏差 {issueRows.Count} 座 · 有计划 {planOk} · 折叠 {shut} · 展开 {reopen}");
                 }
