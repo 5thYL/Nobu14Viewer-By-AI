@@ -421,9 +421,14 @@ namespace Nobu14Viewer
                             }
                             return worstCol;
                         }
+                        // 特产会多解锁设施（特產：商业多六齋市、交易所，石高多特產市、機織所），所以每种特产（含没有特产）各挑最挤的一格都开一遍
                         var worst = st.Castles.Where(k => k.Districts.Count > 0 && k.Districts.All(x => x.Cells > 0))
-                            .Select(k => (k, x: k.Districts.OrderByDescending(x => Load(k, x)).First()))
-                            .OrderByDescending(p => Load(p.k, p.x)).Take(3).ToList();
+                            .SelectMany(k => k.Districts.Select(x => (k, x)))
+                            .GroupBy(p => p.x.Resource)
+                            .Select(g => g.OrderByDescending(p => Load(p.k, p.x)).First())
+                            .OrderByDescending(p => Load(p.k, p.x)).ToList();
+                        var resAll = facs.Where(f => f.IsDistrictFacility && f.Resource >= 0).Select(f => facs[f.Resource].Name).Distinct().ToList();
+                        var resMissing = resAll.Where(r => !worst.Any(p => p.x.Resource == r)).ToList();
                         var fit = new List<string>();
                         bool allFit = worst.Count > 0;
                         foreach (var (k, x) in worst)
@@ -436,13 +441,14 @@ namespace Nobu14Viewer
                             var sv = pk.PickerCard == null ? null : Descendants<System.Windows.Controls.ScrollViewer>(pk.PickerCard).FirstOrDefault();
                             double over = sv == null ? -1 : sv.ScrollableHeight;
                             int maxCol = Enumerable.Range(0, 3).Max(t => pk.Tops(x, t).Count);
-                            fit.Add($"{k.Name} 第 {x.Slot + 1} 格（{pk.Tiles.Count} 种，一栏最多 {maxCol}）多出 {over:0} px");
+                            fit.Add($"{(x.Resource.Length > 0 ? x.Resource : "无特产")}：{k.Name} 第 {x.Slot + 1} 格 {pk.Tiles.Count} 种（一栏最多 {maxCol}）多出 {over:0} px，还空 {(pk.PickerCard.MaxHeight - pk.PickerCard.ActualHeight):0} px");
                             if (over != 0) allFit = false;
                             w.Modal.Close(); await Idle();
                             pk.Buttons["现状"].RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Idle();
                             w.GoBack(); await Idle();
                         }
-                        Check("区块规划：全部城里最挤的格，弹窗也不用滚动就看完全部设施（1580×900）", allFit, string.Join("；", fit));
+                        Check("区块规划：每种特产最挤的格，弹窗都不用滚动就看完全部设施（1580×900）", allFit && resMissing.Count == 0,
+                            string.Join("；", fit) + (resMissing.Count > 0 ? "；这一局没有：" + string.Join("、", resMissing) : ""));
                     }
                 }
 
