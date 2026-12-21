@@ -175,7 +175,7 @@ namespace Nobu14Viewer.Ui
         public static Col C(string key, string title, double w, CellKind kind = CellKind.Text, TextAlignment a = TextAlignment.Center, bool num = false)
             => new Col(key, title, w, kind, a) { Numeric = num };
 
-        static Col Debut(Store st) => new Col("service", "登场", 84) { SortKey = s => st.DebutSortKey(s) };
+        public static Col Debut(Store st, double w = 84) => new Col("service", "登场", w) { SortKey = s => st.DebutSortKey(s) };
 
         /// <summary>武将标准列（11 列，不含标记）。</summary>
         public static List<Col> OfficerCols(Store st, bool name = true) => new List<Col>

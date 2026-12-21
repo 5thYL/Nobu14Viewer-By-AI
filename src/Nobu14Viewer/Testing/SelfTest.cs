@@ -157,6 +157,11 @@ namespace Nobu14Viewer
                         shown > 20 && sdp.Members.List.ActualHeight >= 36 + 32 * shown && sdp.View is System.Windows.Controls.ScrollViewer
                         && sdp.Members.List.Template.FindName("sv", sdp.Members.List) is System.Windows.Controls.ScrollViewer isv && isv.ScrollableHeight == 0 && isv.VerticalScrollBarVisibility == System.Windows.Controls.ScrollBarVisibility.Disabled,
                         $"{shown} 行");
+                    var keys = sdp.Members.Cols.Select(c => c.Key).ToList();
+                    int iSv = keys.IndexOf("service"), iCo = keys.IndexOf("corps");
+                    var r0 = sdp.Members.Shown.FirstOrDefault();
+                    Check("专长详情：武将表有「登场」「势力」列（同其他武将列表，在所属城池前）",
+                        iSv > 0 && iCo == iSv + 1 && keys.IndexOf("castle") == iCo + 1 && r0?.Tag is Officer ro && r0.T[iSv] == ro.DebutText && r0.T[iCo] == ro.CorpsLabel);
                     w.GoBack(); await Idle();
                 }
                 w.ShowGrowthOfOfficer(o); await Idle();

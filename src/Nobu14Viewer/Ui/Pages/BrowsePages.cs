@@ -630,8 +630,10 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("n1", "武＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
                 new Col("n2", "智＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
                 new Col("n3", "政＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
-                new Col("castle", "所属城池", 112, CellKind.Text, TextAlignment.Left) { Fill = true },
-                Rows.C("action", "命令", 110, CellKind.Action, TextAlignment.Left),
+                // 登场 / 势力 / 所属城池 / 命令：和其他武将列表一样
+                Rows.Debut(St, 64), Rows.C("corps", "势力", 96, a: TextAlignment.Left),
+                new Col("castle", "所属城池", 104, CellKind.Text, TextAlignment.Left) { Fill = true },
+                Rows.C("action", "命令", 104, CellKind.Action, TextAlignment.Left),
                 Rows.C("mark", "标记", 66, CellKind.Mark),
             }) { Universe = St.FilterUniverse, EmptyText = "当前势力没有人能练成这个专长", FitAll = true };
             Members.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
@@ -703,7 +705,7 @@ namespace Nobu14Viewer.Ui.Pages
                 if (ok) got++;
                 bool m = St.Marked.Contains(o.Idx);
                 var t = new[] { o.Name, o.Shown(0).ToString(), o.Shown(1).ToString(), o.Shown(2).ToString(), o.Shown(3).ToString(),
-                    o.GrowthName, St.S.ConditionShort(val), ok ? "已解锁" : $"差 {pts} 点", Need(o, val, 0), Need(o, val, 1), Need(o, val, 2), Need(o, val, 3), o.CastleText, o.ActionText, m ? Marks.On : Marks.Off };
+                    o.GrowthName, St.S.ConditionShort(val), ok ? "已解锁" : $"差 {pts} 点", Need(o, val, 0), Need(o, val, 1), Need(o, val, 2), Need(o, val, 3), o.DebutText, o.CorpsLabel, o.CastleText, o.ActionText, m ? Marks.On : Marks.Off };
                 var frac = new double[t.Length];
                 var need = StaticData.NeedOf(val);
                 if (need != null)
