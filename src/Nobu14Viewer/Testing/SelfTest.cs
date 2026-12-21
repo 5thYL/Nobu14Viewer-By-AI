@@ -463,10 +463,23 @@ namespace Nobu14Viewer
                     TeamPage.PoolStyle(true, true) == "dim-done" && TeamPage.PoolStyle(false, true) == "done");
                 Check("配队页：变暗的沉底", team.Pool.Shown.SkipWhile(r => r.Style == null || !r.Style.StartsWith("dim")).All(r => r.Style != null && r.Style.StartsWith("dim")));
                 var asq = st.ActiveSquad;
-                Check("配队页：本队三段 = 当前 / 目标 / 候补（空段不显示标题），目标里已在当前的人不重复列",
-                    team.Lineups.Rows.Count(r => r.IsSection) == new[] { asq.Current, asq.Target, asq.Bench }.Count(l => l.Count > 0) &&
+                var tgtLeft = asq.Target.Where(i => !asq.Current.Contains(i)).ToList();
+                int tgtIn = asq.Target.Count - tgtLeft.Count;
+                Check("配队页：本队三段 = 当前 / 目标 / 候补（空段不显示标题），目标里已在当前的人并入当前段、不重复列",
+                    team.Lineups.Rows.Count(r => r.IsSection) == new[] { asq.Current, tgtLeft, asq.Bench }.Count(l => l.Count > 0) &&
                     team.Lineups.Rows.Count(r => !r.IsSection) == asq.Current.Concat(asq.Target.Where(i => !asq.Current.Contains(i))).Concat(asq.Bench).Count(st.ByIdx.ContainsKey) &&
                     !team.Lineups.Rows.Any(r => r.Id.StartsWith("t") && asq.Current.Contains(((Officer)r.Tag).Idx)));
+                {
+                    var curHead = team.Lineups.Rows.FirstOrDefault(r => r.IsSection && r.Id == "sc");
+                    Check("配队页：目标并入当前时，当前段标题写明合并了几个（目标全在当前时不出目标标题）",
+                        tgtIn == 0 || (curHead != null && curHead.Section.Contains($"已合并目标 {tgtIn} 人")
+                                       && (tgtLeft.Count > 0 || !team.Lineups.Rows.Any(r => r.IsSection && r.Id == "st"))),
+                        curHead?.Section);
+                    var sv = team.Lineups.Scroller;
+                    Check("配队页：上表放得下时不出滚动条（按实际内容补高）",
+                        sv != null && sv.ScrollableHeight <= 0.5 && sv.ComputedVerticalScrollBarVisibility != System.Windows.Visibility.Visible,
+                        $"行 {team.Lineups.Shown.Count}，表高 {team.Lineups.List.ActualHeight:0}，还能滚 {sv?.ScrollableHeight:0.#}");
+                }
                 {
                     // 人数不限：当前阵容能加到 4 人以上（只动内存，测完还原）
                     var extra = st.Marked.Where(i => !asq.All().Contains(i) && st.CheckJoin(asq, "current", i) == null).Take(Math.Max(0, 4 - asq.Current.Count)).ToList();

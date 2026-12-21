@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Nobu14Viewer.Core;
 using Nobu14Viewer.Data;
 
@@ -231,21 +232,22 @@ namespace Nobu14Viewer.Ui.Pages
             string Deploy(int i) => ci == null ? "未部署" : _r.Planned.TryGetValue(i, out var it) ? it.StatusText : "";
             string Trained(Officer o) => St.GoalOf(o)?.Ok == true ? "done" : null;
             var rows = new List<Row>();
-            void Sec(string id, string title, List<int> members, string prefix, Func<int, string> status, bool keepTitle = false)
+            void Sec(string id, string title, List<int> members, string prefix, Func<int, string> status)
             {
-                if (members.Count == 0 && !keepTitle) return;   // 空段连标题都不显示：放人用行内按钮或双击下面的已标记武将
+                if (members.Count == 0) return;   // 空段连标题都不显示：放人用行内按钮或双击下面的已标记武将
                 bool shut = _collapsed.Contains(id);
                 rows.Add(Row.Sec(id, (shut ? "▸ " : "▾ ") + title));
                 if (shut) return;
                 foreach (var i in members)
                     if (St.ByIdx.TryGetValue(i, out var o)) rows.Add(OfficerRow(o, prefix + i, status(i), Trained(o)));
             }
-            Sec(SecCur, $"当前阵容　{s.Current.Count}　·　现在实际出征" + (s.Current.Count == 0 ? "　·　空" : ""), s.Current, "c", Deploy);
-            // 目标里已经在当前的人不再重复列一行（上面当前段已经有他），标题里注明几人已就位
+            // 目标里已经在当前的人合并进当前段（不重复列一行），当前段标题注明合并了几个；目标全在当前时目标段连标题都不出
             var tgtLeft = s.Target.Where(i => !s.Current.Contains(i)).ToList();
             int tgtIn = s.Target.Count - tgtLeft.Count;
-            Sec(SecTgt, $"目标阵容　{s.Target.Count}" + (tgtIn > 0 ? (tgtLeft.Count == 0 ? "　·　全部已在当前" : $"　·　{tgtIn} 人已在当前，不重复列") : "")
-                + "　·　最优组合，只是规划（不进部署 / 调度）", tgtLeft, "t", i => PendingText(St, St.ByIdx[i]), keepTitle: s.Target.Count > 0);
+            Sec(SecCur, $"当前阵容　{s.Current.Count}　·　现在实际出征" + (s.Current.Count == 0 ? "　·　空" : "") + (tgtIn > 0 ? $"　·　已合并目标 {tgtIn} 人" : ""),
+                s.Current, "c", Deploy);
+            Sec(SecTgt, $"目标阵容　{s.Target.Count}" + (tgtIn > 0 ? $"　·　{tgtIn} 人已并入当前" : "")
+                + "　·　最优组合，只是规划（不进部署 / 调度）", tgtLeft, "t", i => PendingText(St, St.ByIdx[i]));
             Sec(SecBench, $"候补　{s.Bench.Count}" + (ci.HasValue ? "　·　随配队部署" : "") + (s.Bench.Count == 0 ? "　·　空" : ""), s.Bench, "b",
                 i => ci == null ? "" : Deploy(i));
             Lineups.SetRows(rows);
@@ -273,7 +275,6 @@ namespace Nobu14Viewer.Ui.Pages
             FitLineups();
         }
 
-        /// <summary>上面那张表按内容定高（最多占右边一半，多了表内滚），下面的已标记武将拿剩下的高度。</summary>
         /// <summary>名字下面的培养进度细条 + 悬停说明（配队 / 部署共用）。没有目标 = 不画。</summary>
         public static void Train(Store st, Row r, Officer o)
         {
@@ -288,12 +289,35 @@ namespace Nobu14Viewer.Ui.Pages
             r.ProgTip = st.GoalTip(o);
         }
 
+        /// <summary>
+        /// 上面那张表按内容定高（最多占右边约一半，多了才表内滚），下面的已标记武将拿剩下的高度。
+        /// 没撑到上限之前不出滚动条：先按 32 px 一行估，排版后如果还有没露全的行（表头 / 边框比估的高几像素），按差额补高。
+        /// </summary>
         void FitLineups()
         {
             if (Lineups == null) return;
-            double want = 36 + 32 * Math.Max(1, Lineups.Shown.Count) + 4;
-            double cap = _right.ActualHeight > 0 ? Math.Max(36 + 32 * 5, (_right.ActualHeight - 120) * 0.55) : want;
+            double want = 36 + 32 * Math.Max(1, Lineups.Shown.Count) + 4, cap = LineupCap(want);
             Lineups.List.Height = Math.Min(want, cap);
+            ShowLineupBar(want >= cap);
+            if (want < cap) Lineups.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => GrowLineups(0)));
+        }
+
+        double LineupCap(double want) => _right.ActualHeight > 0 ? Math.Max(36 + 32 * 5, (_right.ActualHeight - 120) * 0.55) : want;
+
+        void ShowLineupBar(bool on)
+        {
+            if (Lineups.Scroller is ScrollViewer sv) sv.VerticalScrollBarVisibility = on ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden;
+        }
+
+        /// <summary>按像素滚动：ScrollableHeight 就是还差的像素。补到能全露出为止；到了上限才让滚动条出来。</summary>
+        void GrowLineups(int pass)
+        {
+            if (!(Lineups.Scroller is ScrollViewer sv) || sv.ScrollableHeight <= 0.5) return;
+            double cap = LineupCap(double.MaxValue), h = Lineups.List.Height;
+            if (double.IsNaN(h) || h >= cap) { ShowLineupBar(true); return; }
+            Lineups.List.Height = Math.Min(cap, h + Math.Ceiling(sv.ScrollableHeight));
+            if (Lineups.List.Height >= cap) ShowLineupBar(true);
+            else if (pass < 3) Lineups.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => GrowLineups(pass + 1)));
         }
 
         void ToggleSection(string id)

@@ -66,6 +66,8 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 - 状态尽量用颜色 / 样式表达，不另加列：已标记列表里整行变暗 = 已占用（dim，沉底；配队页按「加入到」看 `Store.TeamStrike`，部署页看 `Store.InAnyPlan`），绿色 = 培养目标已练成，两者可叠加（dim-done）；
   配队名颜色（CellKind.Squad，看 Row.K）：金 = 当前，蓝 = 候补，灰 = 目标；配队页行内「当前 / 目标 / 候补」是 CellKind.Lineup（Row.Role = lu-c / lu-t / lu-ct / lu-b）。
 - 滚动条一律叠在内容上（不占行 / 列），悬停变宽也不挤压内容。
+- 配队页上表按内容定高（`TeamPage.FitLineups`，最多占右边约一半）：先按 32 px 一行估，排版后若还能滚（`ScrollableHeight`，按像素）就补高，
+  撑到上限之前不出竖向滚动条。目标里已在当前的人并进当前段，当前段标题写「已合并目标 N 人」，目标全在当前时不出目标段。
 - 配队页配队列表、部署页城池列表可以按住鼠标上下拖动换选（`Table.DragSelect`），出表上下沿自动滚；
   右侧每个渲染帧按最新选中刷新一次（`PageKit.FrameRefresh`：挂 `CompositionTarget.Rendering`，一帧内划过几行也只刷最后那行）。
 - `Table.MaxRows = N` 是**固定** N 行高（不是「最多 N 行」）：增删成员、切换选中时表格高度不变，下面的内容不跟着跳。
