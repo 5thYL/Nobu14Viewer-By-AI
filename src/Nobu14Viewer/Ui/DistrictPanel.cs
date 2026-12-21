@@ -23,9 +23,9 @@ namespace Nobu14Viewer.Ui
     /// </summary>
     public sealed class DistrictPanel : StackPanel
     {
-        // 这次运行里记住的：每座城的规划、要保留的效果；是否规划模式、自动规划的两个开关
+        // 这次运行里记住的：每座城的规划、锚定的格；是否规划模式、自动规划的两个开关
         static readonly Dictionary<int, Dictionary<int, DevPlan.Pick>> Saved = new Dictionary<int, Dictionary<int, DevPlan.Pick>>();
-        static readonly Dictionary<int, HashSet<string>> SavedKeep = new Dictionary<int, HashSet<string>>();
+        static readonly Dictionary<int, HashSet<int>> SavedAnchor = new Dictionary<int, HashSet<int>>();
         static bool _planMode, _lock = true, _cond;
 
         /// <summary>区块地图高度：10 格的城每格约 70 px 宽，标注放得下；右边卡片两排比它矮。</summary>
@@ -51,19 +51,20 @@ namespace Nobu14Viewer.Ui
         public IEnumerable<Border> Cards => _ds.Select(d => _cards[d.Slot].Box);
         public TextBlock CapOf(int slot) => _cards[slot].Cap;
         public readonly List<Border> Tiles = new List<Border>();
-        public HashSet<string> Keep => SavedKeep[_castle];
+        /// <summary>锚定的格（自己在弹窗里选的；自动规划不动它们）。</summary>
+        public HashSet<int> Anchors => SavedAnchor[_castle];
         public DevPlan.Outcome LastOutcome => _lastOutcome;
         /// <summary>计时：上次打开弹窗时搭卡片花的毫秒数（排版另算，见 ModalHost.LastLayoutMs）。</summary>
         public double LastBuildMs { get; private set; }
         /// <summary>弹窗卡片（开着时）。</summary>
         public Border PickerCard { get; private set; }
-        /// <summary>按钮（测试按名字找）：现状、规划、四个自动目标、两个开关、效果开关（「效果:键」）、恢复现状；弹窗里 设为不开发、恢复这格、上一格、下一格、关闭。</summary>
+        /// <summary>按钮（测试按名字找）：现状、规划、四个自动目标、两个开关、清空规划、恢复现状、全部解除；弹窗里 设为不开发、恢复这格、解除锚定、上一格、下一格、关闭。</summary>
         public readonly Dictionary<string, Button> Buttons = new Dictionary<string, Button>();
 
         sealed class Card
         {
             public Border Box;
-            public ContentControl Kind;
+            public ContentControl Kind, Pin;
             public TextBlock Cap, Delta, Fac, Was, Apt;
         }
 
@@ -73,9 +74,7 @@ namespace Nobu14Viewer.Ui
             _ds = c.Districts;
             Saved.TryGetValue(_castle, out var start);
             _plan = new DevPlan(_ds, tables?.Facilities, start);
-            // 默认保留「只有特产设施才有」的效果（马价、铁炮价、兵数恢复、建设加速、矿山收入……）
-            if (!SavedKeep.ContainsKey(_castle))
-                SavedKeep[_castle] = new HashSet<string>(_plan.Usable ? _plan.Effects(false, true).Where(e => e.Special).Select(e => e.Key) : Enumerable.Empty<string>());
+            if (!SavedAnchor.ContainsKey(_castle)) SavedAnchor[_castle] = new HashSet<int>();
             Build();
         }
 
@@ -231,45 +230,53 @@ namespace Nobu14Viewer.Ui
             t1.Children.Add(Kit.Txt("自动规划", 12, "Muted").Margin(0, 5, 10, 0));
             var goals = new[] { ("总和最大", DevGoal.Total, "三项上限（各自封顶 9999）加起来最大"), ("石高最多", DevGoal.Koku, "石高上限最大（封顶 9999），其次三项总和"),
                                 ("商业最多", DevGoal.Commerce, "商业上限最大（封顶 9999），其次三项总和"), ("兵舍最多", DevGoal.Barrack, "兵舍上限最大（封顶 9999），其次三项总和") };
-            t1.Children.Add(Segment(goals.Select(x => (x.Item1, x.Item3 + "\n每种至少留一格；下面勾着的效果要保留；同分时效果多、改得少、费用低", (Action)(() => Auto(x.Item2)))).ToArray()));
+            t1.Children.Add(Segment(goals.Select(x => (x.Item1, (string)null, (Action)(() => Auto(x.Item2)))).ToArray()));
             foreach (var (text, goal, _) in goals) SegLook(Buttons[text], _lastGoal == goal);
             auto.Children.Add(t1);
             var t2 = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             t2.Children.Add(Toggle("不改已开发类型", "不改已开发类型", () => _lock, () => _lock = !_lock, "自动规划时已开发的格保持现在的类型（换类型要先撤掉设施）"));
             t2.Children.Add(Toggle("含铁砲·教会", "含铁砲·教会", () => _cond, () => { _cond = !_cond; FillSummary(); }, "自动规划时也考虑铁砲锻造、教会、大圣堂（游戏里要满足特殊条件才能建；城里已经建着的不用勾）").Margin(6, 0, 0, 0));
-            var reset = SmallBtn("恢复现状", () => { _plan.Reset(); _lastGoal = null; _lastOutcome = null; Changed(); }, "整座城的规划改回游戏里现在的样子");
-            reset.Height = 24; reset.FontSize = 12; reset.Padding = new Thickness(10, 0, 10, 0); reset.Margin = new Thickness(8, 0, 0, 0);
-            reset.IsEnabled = n > 0;
+            var clear = SmallBtn("清空规划", () => { _plan.Clear(); Anchors.Clear(); _lock = false;   /* 从空白排：原来的类型也不留 */ _lastGoal = null; _lastOutcome = null; Changed(); }, null);
+            clear.Height = 24; clear.FontSize = 12; clear.Padding = new Thickness(10, 0, 10, 0); clear.Margin = new Thickness(8, 0, 0, 0);
+            clear.IsEnabled = _ds.Any(x => _plan.Picks[x.Slot].Kind >= 0) || Anchors.Count > 0;
+            Buttons["清空规划"] = clear;
+            t2.Children.Add(clear);
+            var reset = SmallBtn("恢复现状", () => { _plan.Reset(); Anchors.Clear(); _lastGoal = null; _lastOutcome = null; Changed(); }, null);
+            reset.Height = 24; reset.FontSize = 12; reset.Padding = new Thickness(10, 0, 10, 0); reset.Margin = new Thickness(6, 0, 0, 0);
+            reset.IsEnabled = n > 0 || Anchors.Count > 0;
             Buttons["恢复现状"] = reset;
             t2.Children.Add(reset);
             auto.Children.Add(t2);
             g.Children.Add(auto.At(0, 5));
 
-            // 第二行：要保留的效果（勾着的自动规划一定留；圆点 = 现在的规划有没有）
-            var cov = _plan.Covered();
-            var effs = _plan.Effects(false, true).Where(e => !e.Negative && (_cond || e.Providers.Any(p => _plan.AllFacilities.Any(f => f.Name == p && f.Cond == 0)) || cov.ContainsKey(e.Key))).ToList();
+            // 第二行：锚定的格（自己在弹窗里选的，自动规划不动它们）+ 上次自动规划的结果
             var row2 = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 12, 0, 0) };
-            row2.Children.Add(Kit.Txt("保留效果", 12, "Muted").Margin(0, 3, 12, 0));
+            row2.Children.Add(Kit.Txt("锚定", 12, "Muted").Margin(0, 3, 12, 0));
             var status = Kit.Txt(OutcomeText(), 11.5, "Dim").Margin(12, 4, 0, 0);
             DockPanel.SetDock(status, Dock.Right);
             row2.Children.Add(status);
             var wrap = new WrapPanel();
-            foreach (var e in effs)
+            var pinned = _ds.Where(x => Anchors.Contains(x.Slot)).ToList();
+            foreach (var x in pinned)
             {
-                var key = e.Key;
-                var keep = Keep;
-                bool has = cov.TryGetValue(key, out var lv) && lv >= e.Level;
-                var tb = Toggle("效果:" + key, e.Label + LevelMark(e.Level), () => keep.Contains(key), () => { if (!keep.Remove(key)) keep.Add(key); },
-                    $"{string.Join("、", e.Providers)}{(e.Special ? "（要特产，默认保留）" : "")}\n现在的规划：{(has ? "有" : cov.ContainsKey(key) ? "有，但程度不到最高" : "没有")}\n勾上 = 自动规划一定留下（城里能达到的最高程度）");
-                tb.Margin = new Thickness(0, 0, 6, 4);
-                var dot = new Ellipse { Width = 6, Height = 6, Fill = Kit.B(has ? "KokuFg" : "BorderB"), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-                var content = new StackPanel { Orientation = Orientation.Horizontal };
-                content.Children.Add(dot);
-                content.Children.Add(new TextBlock { Text = (string)tb.Content, VerticalAlignment = VerticalAlignment.Center });
-                tb.Content = content;
-                wrap.Children.Add(tb);
+                var p = _plan.Picks[x.Slot];
+                var pill = new StackPanel { Orientation = Orientation.Horizontal };
+                pill.Children.Add(Kit.Txt((x.Slot + 1).ToString(), 12, "Dim", true).Margin(0, 0, 6, 0));
+                pill.Children.Add(Kit.Txt(p.Kind < 0 ? "不开发" : _plan.Fac(p.Fac)?.Name ?? "无设施", 12.5, p.Kind >= 0 ? KindFg[p.Kind] : "Muted", true, true));
+                wrap.Children.Add(new Border
+                {
+                    Background = Kit.B("Bg3"), BorderBrush = Kit.B("HeadLine"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(99),
+                    Padding = new Thickness(9, 1, 10, 2), Margin = new Thickness(0, 0, 6, 4), Child = pill,
+                });
             }
-            if (effs.Count == 0) wrap.Children.Add(Kit.Txt("这座城没有特殊效果的设施可建", 12, "Dim").Margin(0, 3, 0, 0));
+            if (pinned.Count > 0)
+            {
+                var un = SmallBtn("全部解除", () => { Anchors.Clear(); _lastGoal = null; _lastOutcome = null; Changed(); }, null);
+                un.Height = 22; un.FontSize = 11.5; un.Padding = new Thickness(8, 0, 8, 0); un.Margin = new Thickness(2, 0, 0, 4);
+                Buttons["全部解除"] = un;
+                wrap.Children.Add(un);
+            }
+            else wrap.Children.Add(Kit.Txt("在弹窗里选过的格会锚定，自动规划只补全其余的格。要哪个特殊设施（铁砲锻造、牧场……）就自己先选上；想从头排，先「清空规划」。", 12, "Dim").Margin(0, 3, 0, 0));
             row2.Children.Add(wrap);
 
             var outer = new StackPanel();
@@ -284,8 +291,6 @@ namespace Nobu14Viewer.Ui
             _summary.Padding = new Thickness(18, 12, 16, 10);
             _summary.Child = outer;
         }
-
-        static string LevelMark(int lv) => lv >= 3 ? "（大幅）" : lv == 2 ? "（更）" : "";
 
         string OutcomeText()
         {
@@ -322,7 +327,7 @@ namespace Nobu14Viewer.Ui
 
         void Auto(DevGoal g)
         {
-            _lastOutcome = _plan.Optimize(g, _lock, _cond, Keep);
+            _lastOutcome = _plan.Optimize(g, _lock, _cond, Anchors);
             _lastGoal = g;
             Changed();
         }
@@ -334,6 +339,8 @@ namespace Nobu14Viewer.Ui
             var top = new DockPanel { LastChildFill = false };
             top.Children.Add(Kit.Txt((d.Slot + 1).ToString(), 12.5, "Dim", true).Margin(0, 1, 7, 0));
             top.Children.Add(c.Kind);
+            c.Pin = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 0, 0) };
+            top.Children.Add(c.Pin);
             c.Delta = Kit.Txt("", 11.5, "Muted", true).Margin(5, 3, 0, 0);
             DockPanel.SetDock(c.Delta, Dock.Right); top.Children.Add(c.Delta);
             c.Cap = Kit.Txt("", 16, "Fg", true, true);
@@ -551,16 +558,19 @@ namespace Nobu14Viewer.Ui
             var none = SmallBtn("设为不开发", () => Choose(DevPlan.Pick.None), null);
             var back = SmallBtn("恢复这格" + (d.Kind < 0 ? "（未开发）" : d.Facility.Length > 0 ? $"（{d.Facility}）" : ""), () => Choose(DevPlan.Current(d)), null);
             back.Margin = new Thickness(8, 0, 0, 0);
-            none.IsEnabled = cur.Kind >= 0;
-            back.IsEnabled = _plan.Changed(slot);
-            Buttons["设为不开发"] = none; Buttons["恢复这格"] = back;
-            fr.Children.Add(none); fr.Children.Add(back);
+            var free = SmallBtn("解除锚定", () => { Anchors.Remove(slot); _lastGoal = null; _lastOutcome = null; ClosePicker(); Changed(); }, null);
+            free.Margin = new Thickness(8, 0, 0, 0);
+            none.IsEnabled = cur.Kind >= 0 || !Anchors.Contains(slot);
+            back.IsEnabled = _plan.Changed(slot) || !Anchors.Contains(slot);
+            free.IsEnabled = Anchors.Contains(slot);
+            Buttons["设为不开发"] = none; Buttons["恢复这格"] = back; Buttons["解除锚定"] = free;
+            fr.Children.Add(none); fr.Children.Add(back); fr.Children.Add(free);
             DockPanel.SetDock(fr, Dock.Right);
             foot.Children.Add(fr);
             var legend = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
             void Leg(string mark, string markFg, string text) { legend.Children.Add(Kit.Txt(mark, 12, markFg, true).Margin(0, 0, 5, 0)); legend.Children.Add(Kit.Txt(text, 12, "Dim").Margin(0, 0, 18, 0)); }
             Leg("+369", "KokuFg", "换上后全城三项上限（各封顶 9999）合计的变化");
-            Leg("◆", "Gold", "保留中的效果");
+            Leg("选了 = 锚定", "Gold", "自动规划不动它，只补全其余的格");
             Leg("▼", "DirtyFg", "负面效果");
             Leg("›", "Muted", "升级线（只列能建到的最高一级）");
             foot.Children.Add(legend);
@@ -688,10 +698,10 @@ namespace Nobu14Viewer.Ui
             foreach (var e in f.Effects)
             {
                 var key = RawFacility.EffectKey(e);
-                bool neg = RawFacility.IsNegative(key), kept = Keep.Contains(key);
+                bool neg = RawFacility.IsNegative(key);
                 var one = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 12, 0) };
-                one.Children.Add(Kit.Txt(neg ? "▼" : kept ? "◆" : "•", 10.5, neg ? "DirtyFg" : kept ? "Gold" : "Muted", true).Margin(0, 1, 5, 0));
-                var et = Kit.Txt(e.TrimEnd('。'), 12, neg ? "DirtyFg" : kept ? "Fg" : "Muted");
+                one.Children.Add(Kit.Txt(neg ? "▼" : "•", 10.5, neg ? "DirtyFg" : "Muted", true).Margin(0, 1, 5, 0));
+                var et = Kit.Txt(e.TrimEnd('。'), 12, neg ? "DirtyFg" : "Fg");
                 et.TextTrimming = TextTrimming.None;
                 one.Children.Add(et);
                 effs.Children.Add(one);
@@ -764,12 +774,13 @@ namespace Nobu14Viewer.Ui
             Child = Kit.Txt($"{Short[k]} {v}", 12.5, KindFg[k]), VerticalAlignment = VerticalAlignment.Center,
         };
 
-        /// <summary>弹窗里点了一个设施 / 设为不开发 / 恢复这格：这一格换上它，关掉弹窗。</summary>
+        /// <summary>弹窗里点了一个设施 / 设为不开发 / 恢复这格：这一格换上它并锚定（自动规划不再动它），关掉弹窗。</summary>
         public void Choose(DevPlan.Pick p)
         {
-            if (_sel is int slot && !_plan.Picks[slot].Equals(p))
+            if (_sel is int slot && (!_plan.Picks[slot].Equals(p) || !Anchors.Contains(slot)))
             {
                 _plan.Picks[slot] = p;
+                Anchors.Add(slot);
                 _lastGoal = null;
                 _lastOutcome = null;
                 ClosePicker();
@@ -802,7 +813,9 @@ namespace Nobu14Viewer.Ui
                     c.Delta.Text = p.Kind < 0 ? (d.Kind >= 0 ? "撤" : "") : d.Kind < 0 ? "新" : p.Kind != d.Kind ? "改" : diff == 0 ? "" : diff.ToString("+#,0;−#,0");
                     c.Delta.Foreground = Kit.B(p.Kind == d.Kind && diff < 0 || p.Kind < 0 ? "DirtyFg" : "KokuFg");
                     var pf = _plan.Fac(p.Fac);
-                    c.Fac.Text = p.Kind < 0 ? "不开发" : pf?.Name ?? "无设施";
+                    bool pin = Anchors.Contains(d.Slot);
+                    c.Pin.Content = pin ? Kit.Pill("锚定", "Bg3", "Gold", "HeadLine") : null;
+                    c.Fac.Text = p.Kind < 0 ? (pin || d.Kind < 0 && !_plan.Changed(d.Slot) ? "不开发" : "未规划") : pf?.Name ?? "无设施";
                     c.Fac.Foreground = Kit.B(pf != null ? (_plan.Changed(d.Slot) ? "Gold" : "Fg") : "Dim");
                     c.Was.Text = _plan.Changed(d.Slot) ? "原 " + (d.Kind < 0 ? "未开发" : d.Facility.Length > 0 ? d.Facility : "无设施") : "";
                     c.Fac.FontWeight = FontWeights.SemiBold;
@@ -811,6 +824,7 @@ namespace Nobu14Viewer.Ui
                 else
                 {
                     c.Kind.Content = KindPill(d.Kind);
+                    c.Pin.Content = null;
                     c.Cap.Text = d.Cap > 0 ? d.Cap.ToString("N0") : "";
                     c.Fac.Text = d.Facility.Length > 0 ? d.Facility : d.Kind == District.Undeveloped ? BestFit(d) : "无设施";
                     c.Fac.Foreground = Kit.B(d.Facility.Length > 0 ? "Fg" : "Dim");

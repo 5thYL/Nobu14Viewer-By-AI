@@ -267,43 +267,125 @@ namespace Nobu14Viewer
                         var p = new DevPlan(k.Districts, fac);
                         var goal = goals[ki % 4];
                         bool lk = ki % 3 == 0, cond = ki % 5 == 0;
-                        var need = p.Effects(lk, cond).Where(e => e.Special).ToDictionary(e => e.Key, e => e.Level);
+                        var anchored = ki % 2 == 0 ? new HashSet<int> { k.Districts[0].Slot } : null;   // 一半的城锚定第一格（= 现状）
                         bool needKinds = k.Districts.Count >= 3;
-                        var opts = k.Districts.Select(x => p.CandidatesOf(x, lk, cond)).ToList();
+                        var opts = k.Districts.Select(x => p.CandidatesOf(x, lk, cond, anchored)).ToList();
                         long? best = null;
                         void Walk(int i)
                         {
-                            if (i == opts.Count) { var v = p.Evaluate(goal, need, needKinds); if (v != null && (best == null || v > best)) best = v; return; }
+                            if (i == opts.Count) { var v = p.Evaluate(goal, needKinds); if (v != null && (best == null || v > best)) best = v; return; }
                             foreach (var o in opts[i]) { p.Picks[k.Districts[i].Slot] = o; Walk(i + 1); }
                         }
                         Walk(0);
                         p.Reset();
-                        var r = p.Optimize(goal, lk, cond, need.Keys);
-                        if (best == null) continue;   // 要求凑不齐的城（会放弃要求）不在这里比
+                        var r = p.Optimize(goal, lk, cond, anchored);
+                        if (best == null) continue;   // 每种至少一格凑不齐的城（会放弃要求）不在这里比
                         brute++;
-                        if (!r.Proven || p.Evaluate(goal, need, needKinds) != best) worse++;
+                        if (!r.Proven || p.Evaluate(goal, needKinds) != best) worse++;
                     }
-                    Check("区块规划：自动规划在 ≤ 4 格的城上和穷举同分（封顶 9999、每种至少一格、保留特产效果、少改、省钱）", brute >= 20 && worse == 0, $"{brute} 座城，不一致 {worse}");
-                    // 全部城都跑一遍：搜得完、满足要求、快
+                    Check("区块规划：自动规划在 ≤ 4 格的城上和穷举同分（封顶 9999、每种至少一格、锚定不动、负面少、少改、省钱）", brute >= 20 && worse == 0, $"{brute} 座城，不一致 {worse}");
+                    // 全部城 × 四个目标 × 改不改类型 × 含不含铁砲·教会 都跑一遍：搜得完、满足要求、快
                     {
-                        int nAll = 0, proven = 0, okKinds = 0, okEff = 0; double maxMs = 0; long maxNodes = 0;
+                        int nAll = 0, proven = 0, okKinds = 0; double maxMs = 0, sumMs = 0; long maxNodes = 0; string slow = "";
+                        var big = new List<(Castle k, DevGoal gl, bool lk, bool cd)>();
+                        var unproven = new List<string>();
+                        foreach (var cfg in from qG in goals from qL in new[] { true, false } from qC in new[] { false, true } select (gl: qG, lk: qL, cd: qC))
                         foreach (var k in st.Castles.Where(k => k.Districts.Count > 0))
                         {
                             var p = new DevPlan(k.Districts, fac);
-                            var keep = p.Effects(true, false).Where(e => e.Special).ToList();
-                            var r = p.Optimize(DevGoal.Total, true, false, keep.Select(e => e.Key).ToList());
+                            var r = p.Optimize(cfg.gl, cfg.lk, cfg.cd);
+                            sumMs += r.Ms;
+                            if (k.Districts.Count >= 9 && big.Count < 400) big.Add((k, cfg.gl, cfg.lk, cfg.cd));
                             nAll++;
                             if (r.Proven) proven++;
+                            else
+                            {
+                                if (unproven.Count < 8) unproven.Add($"{k.Name}({k.Districts.Count}格)·{cfg.gl}{(cfg.lk ? "·锁类型" : "")}{(cfg.cd ? "·含铁砲" : "")}");
+                            }
+                            if (r.Ms > maxMs) slow = $"{k.Name}·{cfg.gl}{(cfg.lk ? "·锁类型" : "")}{(cfg.cd ? "·含铁砲" : "")}";
                             if (k.Districts.Count < 3 || r.Dropped.Contains("每种至少一格") || Enumerable.Range(0, 3).All(t => k.Districts.Any(x => p.Picks[x.Slot].Kind == t))) okKinds++;
-                            var cov = p.Covered();
-                            if (r.Dropped.Contains("保留效果") || keep.All(e => cov.TryGetValue(e.Key, out var lv) && lv >= e.Level)) okEff++;
                             maxMs = Math.Max(maxMs, r.Ms); maxNodes = Math.Max(maxNodes, r.Nodes);
                         }
-                        Check("区块规划：全部城自动规划都搜完（就是最优），每种至少一格、特产效果保留", proven == nAll && okKinds == nAll && okEff == nAll,
-                            $"{nAll} 座城，搜完 {proven}，类型齐 {okKinds}，效果齐 {okEff}，最慢 {maxMs:0} ms / {maxNodes:N0} 步");
+                        Check("区块规划：全部城 × 四个目标 × 改不改类型 × 含不含铁砲，自动规划都搜完（就是最优），每种至少一格",
+                            proven == nAll && okKinds == nAll,
+                            $"{nAll} 次，搜完 {proven}，类型齐 {okKinds}，平均 {sumMs / Math.Max(1, nAll):0.0} ms，最慢 {maxMs:0} ms（{slow}）/ 最多 {maxNodes:N0} 步"
+                            + (unproven.Count > 0 ? "；没搜完：\n" + string.Join("\n", unproven) : ""));
+                        // 大城（9、10 格）抽 30 次另外验：从结果出发改任意一格、或同时改任意相连的两格，用 Evaluate 逐格从头打分，都不能更好
+                        int better = 0, tried = 0; string betterAt = "";
+                        foreach (var (bk, bg, bl, bc) in big.Where((x, i) => i % 13 == 0).Take(30))
+                        {
+                            var p = new DevPlan(bk.Districts, fac);
+                            p.Optimize(bg, bl, bc);
+                            long s0 = p.Evaluate(bg, true) ?? long.MinValue;
+                            var cand = bk.Districts.ToDictionary(x => x.Slot, x => p.CandidatesOf(x, bl, bc));
+                            bool found = false;
+                            foreach (var x in bk.Districts)
+                            {
+                                var keepX = p.Picks[x.Slot];
+                                foreach (var oa in cand[x.Slot])
+                                {
+                                    p.Picks[x.Slot] = oa;
+                                    if ((p.Evaluate(bg, true) ?? long.MinValue) > s0) found = true;
+                                    foreach (int j in x.Links.Where(j => j > x.Slot && cand.ContainsKey(j)))
+                                    {
+                                        var keepJ = p.Picks[j];
+                                        foreach (var o2 in cand[j]) { p.Picks[j] = o2; if ((p.Evaluate(bg, true) ?? long.MinValue) > s0) found = true; }
+                                        p.Picks[j] = keepJ;
+                                    }
+                                }
+                                p.Picks[x.Slot] = keepX;
+                            }
+                            tried++;
+                            if (found) { better++; if (betterAt.Length == 0) betterAt = $"{bk.Name}·{bg}{(bl ? "·锁类型" : "")}"; }
+                        }
+                        Check("区块规划：大城的自动规划结果，改任意一格或任意相连两格都不会更好（逐格从头打分验证）", tried >= 20 && better == 0, $"{tried} 次，能更好 {better} {betterAt}");
                     }
                     var ish = st.Castles.FirstOrDefault(k => k.Name == "石山御坊");
                     var d8 = ish?.Districts.FirstOrDefault(x => x.Slot == 8);
+                    // 9、10 格的城另用一种完全不同的办法验「单项最多」：每格的类型一旦定了，对这一项的贡献各格互不影响
+                    // （本格自己的 + 给相连的同项格的），每格各挑最大的就行，所以枚举全部 3^n 种类型组合就是精确的最大值
+                    {
+                        int same = 0, diff = 0; string where = "", himeji = "";
+                        foreach (var (hk, hi) in st.Castles.Where(k => k.Districts.Count >= 9).Select((k, i) => (k, i)).Where(x => x.i % 6 == 0 || x.k.Name == "姬路城"))
+                            for (int t = 0; t < 3; t++)
+                            {
+                                var hp = new DevPlan(hk.Districts, fac);
+                                var hd = hk.Districts; int hn = hd.Count;
+                                var ho = hd.Select(x => Enumerable.Range(0, 3).Select(kd => hp.CandidatesOf(x, false, false).Where(q => q.Kind == kd).Select(q => hp.Fac(q.Fac)).ToList()).ToArray()).ToArray();
+                                var hl = hd.Select(x => x.Links.Select(j => hd.FindIndex(y => y.Slot == j)).Where(j => j >= 0).ToArray()).ToArray();
+                                long top = 0;
+                                var ks = new int[hn];
+                                int combosN = (int)Math.Pow(3, hn);
+                                // 先算好 [格][类型][相连的这项格的格数之和] 用到时再取最大：格数之和现算
+                                for (int code = 0; code < combosN; code++)
+                                {
+                                    int r0 = code, seen = 0;
+                                    for (int i = 0; i < hn; i++) { ks[i] = r0 % 3; r0 /= 3; seen |= 1 << ks[i]; }
+                                    if (seen != 7) continue;
+                                    long sum = 0;
+                                    for (int i = 0; i < hn; i++)
+                                    {
+                                        int nbCells = 0;
+                                        foreach (int j in hl[i]) if (ks[j] == t) nbCells += hd[j].Cells;
+                                        long bi = 0;
+                                        foreach (var f in ho[i][ks[i]])
+                                        {
+                                            long v = 3L * nbCells * (f?.Adj[t] ?? 0) + (ks[i] == t ? 3L * hd[i].Cells * (hd[i].Apt[t] + (f?.Self[t] ?? 0) + 1) : 0);
+                                            if (v > bi) bi = v;
+                                        }
+                                        sum += bi;
+                                    }
+                                    if (sum > top) top = sum;
+                                }
+                                hp.Optimize((DevGoal)(t + 1), false, false);
+                                var got = hp.Totals();
+                                if (Math.Min(got[t], DevPlan.HardCap) == Math.Min(top, DevPlan.HardCap)) same++;
+                                else { diff++; if (where.Length == 0) where = $"{hk.Name} {District.KindName(t)} {got[t]} / {top}"; }
+                                if (hk.Name == "姬路城" && t == 2)
+                                    himeji = $"；姬路城兵舍最多 {got[0]:N0} / {got[1]:N0} / {got[2]:N0}：" + string.Join(" ", hd.Select(x => $"{x.Slot + 1}{District.KindName(hp.Picks[x.Slot].Kind)}·{hp.Fac(hp.Picks[x.Slot].Fac)?.Name}"));
+                            }
+                        Check("区块规划：大城「单项最多」= 枚举全部类型组合得到的最大值（和自动规划完全不同的算法）", same > 0 && diff == 0 && himeji.Length > 0, $"一致 {same}，不一致 {diff} {where}{himeji}");
+                    }
                     Check("区块：石山御坊第 9 格 = 商业 1032 · 鍛造場 · 鐵 · 相连 1/2/8/10（游戏画面对过）",
                         ish != null && ish.Districts.Count == 10 && d8 != null && d8.Kind == District.Commerce && d8.Cap == 1032 && d8.Facility == "鍛造場" && d8.Resource == "鐵"
                         && d8.Links.SequenceEqual(new[] { 0, 1, 7, 9 }));
@@ -395,14 +477,21 @@ namespace Nobu14Viewer
                         var condMet = ish.Districts.Select(x => x.FacId >= 0 ? fac[x.FacId].Cond : 0).Where(v => v != 0).ToList();
                         bool legal = ish.Districts.All(x => { var pk = panel.Plan.Picks[x.Slot]; var f = panel.Plan.Fac(pk.Fac); return f == null || f.Fits(pk.Kind) && (f.Resource < 0 || f.Resource == x.ResId) && (f.Cond == 0 || condMet.Contains(f.Cond)); });
                         bool allKinds = Enumerable.Range(0, 3).All(t => ish.Districts.Any(x => panel.Plan.Picks[x.Slot].Kind == t));
-                        var cov = panel.Plan.Covered();
-                        var keepNow = panel.Plan.Effects(true, false).Where(e => panel.Keep.Contains(e.Key)).ToList();
-                        Check("区块规划：自动「总和最大」= 搜遍、比现状大、每种至少一格、勾着的特产效果都在、已开发的不改类型、设施都合规",
-                            panel.LastOutcome != null && panel.LastOutcome.Proven && tot.Sum() > ish.KokuMax + ish.CommercialMax + ish.BarrackMax && allKinds && keepKinds && legal
-                            && keepNow.All(e => cov.TryGetValue(e.Key, out var lv) && lv >= e.Level),
-                            $"{tot[0]:N0} / {tot[1]:N0} / {tot[2]:N0}，保留 {string.Join("、", keepNow.Select(e => e.Label))}，{panel.LastOutcome?.Ms:0} ms");
+                        bool pinKept = panel.Anchors.SetEquals(new[] { 8 }) && panel.Plan.Picks[8].Fac == kobo.Id;
+                        Check("区块规划：手选的工房锚定；自动「总和最大」= 搜遍、比现状大、每种至少一格、锚定的格不动、已开发的不改类型、设施都合规",
+                            panel.LastOutcome != null && panel.LastOutcome.Proven && tot.Sum() > ish.KokuMax + ish.CommercialMax + ish.BarrackMax && allKinds && keepKinds && legal && pinKept,
+                            $"{tot[0]:N0} / {tot[1]:N0} / {tot[2]:N0}，锚定 {string.Join(",", panel.Anchors.Select(x => x + 1))}，{panel.LastOutcome?.Ms:0} ms");
+                        Press("清空规划"); await Idle();
+                        bool cleared = panel.Anchors.Count == 0 && panel.Plan.Totals().All(v => v == 0) && ish.Districts.All(x => panel.Plan.Picks[x.Slot].Kind < 0)
+                            && panel.CapOf(0).Text == "" ;
+                        Press("兵舍最多"); await Idle();
+                        var totB = panel.Plan.Totals();
+                        Check("区块规划：清空规划 = 每格未规划、没有锚定、类型也不锁；再自动「兵舍最多」从空白补全（搜遍、兵舍到 9999）",
+                            cleared && panel.LastOutcome != null && panel.LastOutcome.Proven && totB[2] >= DevPlan.HardCap,
+                            $"{totB[0]:N0} / {totB[1]:N0} / {totB[2]:N0}，{panel.LastOutcome?.Ms:0} ms");
+                        Press("不改已开发类型"); await Idle();   // 清空时关掉了，开回来
                         Press("恢复现状"); await Idle();
-                        Check("区块规划：恢复现状 = 没有改动的格、合计回到游戏的上限", panel.Plan.ChangedCount == 0 && panel.Plan.Totals().SequenceEqual(new[] { ish.KokuMax, ish.CommercialMax, ish.BarrackMax }));
+                        Check("区块规划：恢复现状 = 没有改动的格、没有锚定、合计回到游戏的上限", panel.Plan.ChangedCount == 0 && panel.Anchors.Count == 0 && panel.Plan.Totals().SequenceEqual(new[] { ish.KokuMax, ish.CommercialMax, ish.BarrackMax }));
                         Press("现状"); await Idle();
                         Check("区块规划：切回现状 = 没有设施面板", !panel.PlanMode && panel.Tiles.Count == 0);
                         w.GoBack(); await Idle();

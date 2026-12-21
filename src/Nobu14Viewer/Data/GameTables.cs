@@ -169,14 +169,6 @@ namespace Nobu14Viewer.Data
         /// <summary>负面效果（降低創造性之类），规划不会要求保留。</summary>
         public static bool IsNegative(string key) => key.Contains("降低");
 
-        /// <summary>界面用的短说法：去掉开头的「可 / 會 / 讓」和「的」。</summary>
-        public static string EffectLabel(string key)
-        {
-            var s = key;
-            if (s.Length > 1 && (s[0] == '可' || s[0] == '會' || s[0] == '讓')) s = s.Substring(1);
-            return s.Replace("的", "");
-        }
-
         public IEnumerable<string> EffectKeys => Effects.Select(EffectKey).Distinct();
         /// <summary>能建在区块里的设施（有类型、要花钱；特产、城、港之类不算）。</summary>
         public bool IsDistrictFacility => (Mask & 0xE) != 0 && Cost > 0;
