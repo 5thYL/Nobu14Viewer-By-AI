@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -8,14 +9,29 @@ using System.Windows.Media.Animation;
 namespace Nobu14Viewer.Ui
 {
     /// <summary>
-    /// 窗口内的模态层：盖住整个主窗口的深色遮罩 + 居中一张卡片（淡入、轻微放大进场）。
+    /// 窗口内的模态层：盖住整个主窗口的深色遮罩 + 居中一张卡片。
+    /// 进场要利落：先把卡片同步排好版（排版的时间不吃掉动画的开头几帧），动画期间卡片按位图缓存（BitmapCache），
+    /// 每帧只是 GPU 缩放 / 淡入一张图，不重画里面几百个元素和阴影；遮罩 120 ms 淡入，卡片 160 ms 从 96% 放大、上移 12 px、淡入，
+    /// 用很陡的减速曲线（ExponentialEase EaseOut），前几帧就到位，尾巴轻轻落定。动画完了去掉缓存，字回到清晰渲染。
+    /// 退场 90 ms 淡出 + 缩到 98%（状态立即算关，点击穿过不到它）。
     /// 点遮罩 / Esc / 卡片里的关闭 = 关；开着时主窗口的快捷键不生效（MainWindow 的 PreviewKeyDown 拦掉），刷新 / 换页时自动关。
     /// </summary>
     public sealed class ModalHost : Grid
     {
         readonly Border _scrim;
         readonly ContentControl _slot;
+        readonly ScaleTransform _scale = new ScaleTransform(1, 1);
+        readonly TranslateTransform _move = new TranslateTransform(0, 0);
         Action _onClose;
+        bool _open;
+        int _gen;
+
+        static readonly TimeSpan ScrimIn = TimeSpan.FromMilliseconds(120), CardIn = TimeSpan.FromMilliseconds(160), Out = TimeSpan.FromMilliseconds(90);
+        static readonly IEasingFunction Snap = new ExponentialEase { EasingMode = EasingMode.EaseOut, Exponent = 5 };
+        static readonly IEasingFunction Fall = new QuadraticEase { EasingMode = EasingMode.EaseIn };
+
+        /// <summary>测试 / 计时用：上次打开时同步排版花的毫秒数。</summary>
+        public double LastLayoutMs { get; private set; }
 
         public ModalHost()
         {
@@ -26,44 +42,79 @@ namespace Nobu14Viewer.Ui
             Children.Add(_scrim);
             _slot = new ContentControl
             {
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(28, 22, 28, 22),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(28, 20, 28, 20),
                 RenderTransformOrigin = new Point(0.5, 0.5),
+                RenderTransform = new TransformGroup { Children = { _scale, _move } },
             };
             Children.Add(_slot);
         }
 
-        public bool IsOpen => Visibility == Visibility.Visible;
-        public FrameworkElement Card => _slot.Content as FrameworkElement;
+        public bool IsOpen => _open;
+        public FrameworkElement Card => _open ? _slot.Content as FrameworkElement : null;
 
         /// <summary>打开（已经开着就换内容，不再播进场动画）。onClose 在关的时候调一次。</summary>
         public void Show(FrameworkElement card, Action onClose = null)
         {
-            bool was = IsOpen;
+            bool was = _open;
+            _open = true;
+            _gen++;
             _onClose = onClose;
             _slot.Content = card;
+            IsHitTestVisible = true;
             Visibility = Visibility.Visible;
             Keyboard.Focus(this);
-            if (was) return;
-            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            _scrim.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(140)));
-            _slot.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(170)) { EasingFunction = ease });
-            var st = new ScaleTransform(0.97, 0.97);
-            var tt = new TranslateTransform(0, 10);
-            _slot.RenderTransform = new TransformGroup { Children = { st, tt } };
-            var d = TimeSpan.FromMilliseconds(200);
-            st.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.97, 1, d) { EasingFunction = ease });
-            st.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.97, 1, d) { EasingFunction = ease });
-            tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(10, 0, d) { EasingFunction = ease });
+            if (was) { Settle(); return; }
+
+            // 先把排版做完再开动画，计时从卡片能画出来的那一帧开始
+            var sw = Stopwatch.StartNew();
+            UpdateLayout();
+            LastLayoutMs = sw.Elapsed.TotalMilliseconds;
+
+            _slot.CacheMode = new BitmapCache { RenderAtScale = 1, SnapsToDevicePixels = true };
+            _scrim.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, ScrimIn));
+            _slot.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, CardIn) { EasingFunction = Snap });
+            _scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.96, 1, CardIn) { EasingFunction = Snap });
+            var sy = new DoubleAnimation(0.96, 1, CardIn) { EasingFunction = Snap };
+            int gen = _gen;
+            sy.Completed += (s, e) => { if (gen == _gen) _slot.CacheMode = null; };
+            _scale.BeginAnimation(ScaleTransform.ScaleYProperty, sy);
+            _move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(12, 0, CardIn) { EasingFunction = Snap });
+        }
+
+        /// <summary>停掉进行中的动画，直接到「开着」的样子（换内容、或退场途中又打开）。</summary>
+        void Settle()
+        {
+            _scrim.BeginAnimation(OpacityProperty, null); _scrim.Opacity = 1;
+            _slot.BeginAnimation(OpacityProperty, null); _slot.Opacity = 1;
+            _scale.BeginAnimation(ScaleTransform.ScaleXProperty, null); _scale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            _scale.ScaleX = _scale.ScaleY = 1;
+            _move.BeginAnimation(TranslateTransform.YProperty, null); _move.Y = 0;
+            _slot.CacheMode = null;
         }
 
         public void Close()
         {
-            if (!IsOpen) return;
-            Visibility = Visibility.Collapsed;
-            _slot.Content = null;
+            if (!_open) return;
+            _open = false;
+            int gen = ++_gen;
+            IsHitTestVisible = false;
             var c = _onClose;
             _onClose = null;
             c?.Invoke();
+
+            _slot.CacheMode = new BitmapCache { RenderAtScale = 1, SnapsToDevicePixels = true };
+            var fade = new DoubleAnimation(0, Out) { EasingFunction = Fall };
+            fade.Completed += (s, e) =>
+            {
+                if (gen != _gen) return;   // 退场途中又打开了
+                Visibility = Visibility.Collapsed;
+                _slot.Content = null;
+                Settle();
+            };
+            _scrim.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Out));
+            _slot.BeginAnimation(OpacityProperty, fade);
+            _scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.98, Out) { EasingFunction = Fall });
+            _scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.98, Out) { EasingFunction = Fall });
         }
 
         /// <summary>这个控件所在主窗口的模态层（不在主窗口里 = null）。</summary>

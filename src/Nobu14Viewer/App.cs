@@ -144,6 +144,7 @@ namespace Nobu14Viewer
                         dp.BringIntoView();
                         await Snap("08d_castle_plan");
                         dp.OpenPicker(8);
+                        await System.Threading.Tasks.Task.Delay(300);   // 等进场动画（160 ms）播完
                         await Snap("08e_castle_plan_picker");
                         w.Modal.Close();
                         Press("恢复现状"); Press("现状");

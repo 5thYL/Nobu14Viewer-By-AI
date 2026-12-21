@@ -53,6 +53,8 @@ namespace Nobu14Viewer.Ui
         public readonly List<Border> Tiles = new List<Border>();
         public HashSet<string> Keep => SavedKeep[_castle];
         public DevPlan.Outcome LastOutcome => _lastOutcome;
+        /// <summary>计时：上次打开弹窗时搭卡片花的毫秒数（排版另算，见 ModalHost.LastLayoutMs）。</summary>
+        public double LastBuildMs { get; private set; }
         /// <summary>弹窗卡片（开着时）。</summary>
         public Border PickerCard { get; private set; }
         /// <summary>按钮（测试按名字找）：现状、规划、四个自动目标、两个开关、效果开关（「效果:键」）、恢复现状；弹窗里 设为不开发、恢复这格、上一格、下一格、关闭。</summary>
@@ -387,8 +389,18 @@ namespace Nobu14Viewer.Ui
             _map.Selected = slot;
             Highlight();
             var win = Window.GetWindow(this);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             PickerCard = BuildPicker(slot, win.ActualWidth, win.ActualHeight);
-            host.Show(PickerCard, () =>
+            LastBuildMs = sw.Elapsed.TotalMilliseconds;
+            // 阴影单独一层垫在卡片后面：卡片里悬停变色不会让整张卡的模糊阴影跟着重画
+            var shell = new Grid();
+            shell.Children.Add(new Border
+            {
+                Background = Kit.B("PopBg"), CornerRadius = new CornerRadius(14), IsHitTestVisible = false,
+                Effect = new DropShadowEffect { BlurRadius = 40, ShadowDepth = 12, Opacity = 0.6, Color = Colors.Black, RenderingBias = RenderingBias.Performance },
+            });
+            shell.Children.Add(PickerCard);
+            host.Show(shell, () =>
             {
                 _sel = null;
                 PickerCard = null;
@@ -565,7 +577,6 @@ namespace Nobu14Viewer.Ui
                 Width = cardW, MaxHeight = Math.Max(500, winH - 40),
                 Background = Kit.B("PopBg"), BorderBrush = Kit.B("BorderB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14),
                 Child = grid, ClipToBounds = false,
-                Effect = new DropShadowEffect { BlurRadius = 40, ShadowDepth = 12, Opacity = 0.6, Color = Colors.Black },
             };
             AutomationProperties.SetName(card, $"第 {d.Slot + 1} 格设施");
             return card;

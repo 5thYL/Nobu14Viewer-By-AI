@@ -357,7 +357,7 @@ namespace Nobu14Viewer
                         Check("区块规划：点卡片 = 弹出这一格的设施选择（窗口里居中、放得下），卡片和地图同一格标金；现状是最高一级才有金边「已选」",
                             w.Modal.IsOpen && inWindow && panel.EditingSlot == 8 && panel.Map.Selected == 8 && card9.Background == Kit.B("HeadA")
                             && panel.Tiles.Count >= 6 && (curIsTop ? chosen0.Count == 1 && chosen0[0].Tag is DevPlan.Pick pk0 && pk0.Equals(cur8) : chosen0.Count == 0),
-                            pc == null ? "没弹出" : $"弹窗 {pc.ActualWidth:0}×{pc.ActualHeight:0}，{panel.Tiles.Count} 个设施，金边 {chosen0.Count}，现状 {curFac8?.Name}{(curIsTop ? "" : "（不是最高级）")}");
+                            pc == null ? "没弹出" : $"弹窗 {pc.ActualWidth:0}×{pc.ActualHeight:0}（搭 {panel.LastBuildMs:0} ms + 排版 {w.Modal.LastLayoutMs:0} ms），{panel.Tiles.Count} 个设施，金边 {chosen0.Count}，现状 {curFac8?.Name}{(curIsTop ? "" : "（不是最高级）")}");
                         // 只列每条升级线能建到的最高一级：块里没有「下一级能直接建」的设施；弹窗里没有悬停提示
                         var tilePicks = panel.Tiles.Select(t => (DevPlan.Pick)t.Tag).ToList();
                         var opts8 = Enumerable.Range(0, 3).SelectMany(k => panel.Plan.Options(d8, k, true).Select(f => (k, f))).ToList();
