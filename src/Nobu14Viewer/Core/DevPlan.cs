@@ -168,13 +168,12 @@ namespace Nobu14Viewer.Core
         }
 
         /// <summary>
-        /// 这一格自动规划时可选的：锚定的格只有它现在的规划；不改类型时只在原类型里挑；没开发的格可以不开发（就是现状）。
+        /// 这一格自动规划时可选的：锚定的格只有它现在的规划；其余的什么类型都可以，也可以就是现状。
         /// </summary>
-        List<Pick> Candidates(District d, bool lockKinds, bool allowCond, ICollection<int> anchored = null)
+        List<Pick> Candidates(District d, bool allowCond, ICollection<int> anchored = null)
         {
             if (anchored != null && anchored.Contains(d.Slot)) return new List<Pick> { Picks[d.Slot] };
-            var kinds = lockKinds && d.Kind >= 0 ? new[] { d.Kind } : new[] { 0, 1, 2 };
-            var list = kinds.SelectMany(k => Options(d, k, allowCond).Select(f => new Pick(k, f.Id))).ToList();
+            var list = new[] { 0, 1, 2 }.SelectMany(k => Options(d, k, allowCond).Select(f => new Pick(k, f.Id))).ToList();
             var cur = Current(d);
             if (!list.Contains(cur)) list.Add(cur);
             return list;
@@ -191,16 +190,19 @@ namespace Nobu14Viewer.Core
         ///
         /// 解法见 <see cref="DevSolver"/>：类型定了以后各格选设施互不影响，所以只搜类型组合，结果是精确最优。
         /// </summary>
-        public Outcome Optimize(DevAim aim, bool lockKinds, bool allowCond, ICollection<int> anchored = null)
+        public Outcome Optimize(DevAim aim, bool allowCond, ICollection<int> anchored = null)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var outc = new Outcome();
             bool needKinds = Districts.Count >= 3;
-            bool ok = Search(aim, lockKinds, allowCond, anchored, needKinds, outc);
-            if (!ok && needKinds) { outc.Dropped.Add("每种至少一格"); Search(aim, lockKinds, allowCond, anchored, false, outc); }
+            bool ok = Search(aim, allowCond, anchored, needKinds, outc);
+            if (!ok && needKinds) { outc.Dropped.Add("每种至少一格"); Search(aim, allowCond, anchored, false, outc); }
             outc.Ms = sw.Elapsed.TotalMilliseconds;
             return outc;
         }
+
+        /// <summary>游戏里已经建了设施的格（「恢复现状」把这些锚定，自动规划只填其余的）。</summary>
+        public IEnumerable<int> Built => Districts.Where(d => d.Kind >= 0 && d.FacId >= 0).Select(d => d.Slot);
 
         /// <summary>清空规划：每格都是「未规划」（不开发），自己锚定要的设施后再自动补全。</summary>
         public void Clear() { foreach (var d in Districts) Picks[d.Slot] = Pick.None; }
@@ -219,9 +221,9 @@ namespace Nobu14Viewer.Core
         }
 
         /// <summary>每格自动规划时的全部可选（测试穷举用）。</summary>
-        public List<Pick> CandidatesOf(District d, bool lockKinds, bool allowCond, ICollection<int> anchored = null) => Candidates(d, lockKinds, allowCond, anchored);
+        public List<Pick> CandidatesOf(District d, bool allowCond, ICollection<int> anchored = null) => Candidates(d, allowCond, anchored);
 
-        bool Search(DevAim aim, bool lockKinds, bool allowCond, ICollection<int> anchored, bool needKinds, Outcome outc)
+        bool Search(DevAim aim, bool allowCond, ICollection<int> anchored, bool needKinds, Outcome outc)
         {
             // 搜索顺序：反复拿掉相连最少的格，倒过来就是「中间的格先定、边角的后定」，表能早点定全
             var link = Districts.ToDictionary(d => d.Slot, d => d.Links.Where(j => j != d.Slot && _bySlot.ContainsKey(j)).Distinct().ToArray());
@@ -235,7 +237,7 @@ namespace Nobu14Viewer.Core
             }
             var pos = ord.Select((d, i) => (d.Slot, i)).ToDictionary(x => x.Slot, x => x.i);
 
-            var opts = ord.Select(d => OptionsOf(d, Candidates(d, lockKinds, allowCond, anchored))).ToArray();
+            var opts = ord.Select(d => OptionsOf(d, Candidates(d, allowCond, anchored))).ToArray();
             var solver = new DevSolver(ord.Select(d => 3 * d.Cells).ToArray(), ord.Select(d => link[d.Slot].Select(j => pos[j]).ToArray()).ToArray(),
                 opts, aim.Points(), needKinds, HardCap, NegPoint, aim.Link);
             bool ok = solver.Run();

@@ -27,7 +27,7 @@ namespace Nobu14Viewer.Ui
         static readonly Dictionary<int, Dictionary<int, DevPlan.Pick>> Saved = new Dictionary<int, Dictionary<int, DevPlan.Pick>>();
         static readonly Dictionary<int, HashSet<int>> SavedAnchor = new Dictionary<int, HashSet<int>>();
         static bool _planMode;
-        readonly Store _st;      // 三个选项（所有城共用、存档）在这里
+        readonly Store _st;      // 两个选项（所有城共用、存档）在这里
 
         /// <summary>区块地图高度：10 格的城每格约 70 px 宽，标注放得下；右边卡片两排比它矮。</summary>
         public const double MapHeight = 360;
@@ -83,7 +83,7 @@ namespace Nobu14Viewer.Ui
             {
                 // 求解器第一次跑要现编译（约 30 ms）：打开城池页时在后台先跑一次，点「自动规划」就不用等
                 _warm = true;
-                System.Threading.Tasks.Task.Run(() => new DevPlan(_ds, tables.Facilities).Optimize(new DevAim(2, 1), false, false));
+                System.Threading.Tasks.Task.Run(() => new DevPlan(_ds, tables.Facilities).Optimize(new DevAim(2, 1), false));
             }
         }
         static bool _warm;
@@ -102,6 +102,7 @@ namespace Nobu14Viewer.Ui
             if (PlanMode)
             {
                 _map.KindOf = d => _plan.Picks[d.Slot].Kind;
+                _map.FacOf = d => _plan.Picks[d.Slot].Kind < 0 ? "" : _plan.Fac(_plan.Picks[d.Slot].Fac)?.Name;
                 _map.Clicked += OpenPicker;
                 _map.Cursor = Cursors.Hand;
             }
@@ -218,7 +219,7 @@ namespace Nobu14Viewer.Ui
         // ================= 汇总卡 =================
         void FillSummary()
         {
-            foreach (var gone in new[] { "另一种取舍", "放开类型", "全部解除" }) Buttons.Remove(gone);   // 这几个不一定有，按这次画的算
+            foreach (var gone in new[] { "另一种取舍", "全部解除" }) Buttons.Remove(gone);   // 这几个不一定有，按这次画的算
             int[] now = DevPlan.CurrentTotals(_ds), plan = _plan.Totals();
             var g = Kit.Cols(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto);
             int[] usePlan = Useful(plan), useNow = Useful(now);
@@ -259,24 +260,23 @@ namespace Nobu14Viewer.Ui
             t1.Children.Add(run);
             auto.Children.Add(t1);
             var t2 = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            // 三个选项：所有城共用、立即存档；已经排过的话切换也立刻重排
+            // 两个选项：所有城共用、立即存档；已经排过的话切换也立刻重排
             Button Opt(string text, Func<bool> get, Action flip) => Toggle(text, text, get, () =>
             {
                 flip();
                 _st.PersistPlanOptions();
                 if (_lastOutcome != null) Auto(Aim); else FillSummary();
             }, null);
-            t2.Children.Add(Opt("可改已开发类型", () => _st.PlanRetype, () => _st.PlanRetype = !_st.PlanRetype));
-            t2.Children.Add(Opt("铁炮·教会已传入", () => _st.PlanGated, () => _st.PlanGated = !_st.PlanGated).Margin(6, 0, 0, 0));
+            t2.Children.Add(Opt("铁炮·教会已传入", () => _st.PlanGated, () => _st.PlanGated = !_st.PlanGated));
             t2.Children.Add(Opt("兵舍不超过石高", () => _st.PlanLink, () => _st.PlanLink = !_st.PlanLink).Margin(6, 0, 0, 0));
             var clear = SmallBtn("清空规划", () => { _plan.Clear(); Anchors.Clear(); _lastOutcome = null; Changed(); }, null);
             clear.Height = 24; clear.FontSize = 12; clear.Padding = new Thickness(10, 0, 10, 0); clear.Margin = new Thickness(8, 0, 0, 0);
             clear.IsEnabled = _ds.Any(x => _plan.Picks[x.Slot].Kind >= 0) || Anchors.Count > 0;
             Buttons["清空规划"] = clear;
             t2.Children.Add(clear);
-            var reset = SmallBtn("恢复现状", () => { _plan.Reset(); Anchors.Clear(); _lastOutcome = null; Changed(); }, null);
+            var reset = SmallBtn("恢复现状", () => { _plan.Reset(); Anchors.Clear(); Anchors.UnionWith(_plan.Built); _lastOutcome = null; Changed(); }, null);
             reset.Height = 24; reset.FontSize = 12; reset.Padding = new Thickness(10, 0, 10, 0); reset.Margin = new Thickness(6, 0, 0, 0);
-            reset.IsEnabled = n > 0 || Anchors.Count > 0;
+            reset.IsEnabled = n > 0 || !Anchors.SetEquals(_plan.Built);
             Buttons["恢复现状"] = reset;
             t2.Children.Add(reset);
             auto.Children.Add(t2);
@@ -295,7 +295,6 @@ namespace Nobu14Viewer.Ui
             {
                 void Offer(Button b) { b.Margin(10, 0, 0, 0); b.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(b, Dock.Right); row2.Children.Add(b); }
                 if (_other != null) Offer(SwapBtn("另一种取舍", Aim.Rate == 0 ? "也可以" : "换回", _other, () => Auto(Aim.WithRate(Aim.Rate == 0 ? LeastRate(Aim) : 0))));
-                if (_freed != null) Offer(SwapBtn("放开类型", "勾上「可改已开发类型」", _freed, () => { _st.PlanRetype = true; _st.PersistPlanOptions(); Auto(Aim); }));
             }
             var wrap = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
             var pinned = _ds.Where(x => Anchors.Contains(x.Slot)).ToList();
@@ -318,7 +317,7 @@ namespace Nobu14Viewer.Ui
                 Buttons["全部解除"] = un;
                 wrap.Children.Add(un);
             }
-            else wrap.Children.Add(Kit.Txt("在弹窗里选过的格会锚定，自动规划只补全其余的格。要哪个特殊设施（铁砲锻造、牧场……）就自己先选上；想从头排，先「清空规划」。", 12, "Dim"));
+            else wrap.Children.Add(Kit.Txt("自动规划会重排所有没锚定的格。想留着现在建好的：点「恢复现状」；想要某个设施：点那一格自己选上。选过的、留着的都会锚定。", 12, "Dim"));
             row2.Children.Add(wrap);
 
             var outer = new StackPanel();
@@ -337,6 +336,7 @@ namespace Nobu14Viewer.Ui
         string OutcomeText()
         {
             var o = _lastOutcome;
+            if (Anchors.Count == _ds.Count) return "每格都锚定了，没有可排的：先解除几格，或「清空规划」";
             if (o == null) return SavedAim.ContainsKey(_castle) || _role == null ? "" : $"{(_role == "front" ? "前线" : "后方")}默认 {DevAim.Name(Aim.First)} → {DevAim.Name(Aim.Second)}";
             var s = $"已是最优 · {o.Ms:0.#} ms";
             if (o.Dropped.Count > 0) s += " · 做不到：" + string.Join("、", o.Dropped);
@@ -397,29 +397,21 @@ namespace Nobu14Viewer.Ui
         {
             aim = aim.WithLink(_st.PlanLink);
             if (!aim.Equals(Aim)) SavedAim[_castle] = aim;
-            bool keepKinds = !_st.PlanRetype;
-            _lastOutcome = _plan.Optimize(aim, keepKinds, _st.PlanGated, Anchors);
+            _lastOutcome = _plan.Optimize(aim, _st.PlanGated, Anchors);
             var now = Useful(_plan.Totals());
-            _other = _freed = null;
-            int[] Try(DevAim goal, bool keep)
+            _other = null;
+            int[] Try(DevAim goal)
             {
                 var p = new DevPlan(_ds, _plan.AllFacilities.ToList(), _plan.Picks);
-                p.Optimize(goal, keep, _st.PlanGated, Anchors);
+                p.Optimize(goal, _st.PlanGated, Anchors);
                 return p.Totals();
             }
             if (aim.First != DevAim.Sum)
             {
                 // 另一种取舍：第一优先让一点，第二优先多得多。让太多（剩不到八成）就是另一种城了，不列
-                var t = Try(aim.WithRate(aim.Rate == 0 ? LeastRate(aim) : 0), keepKinds);
+                var t = Try(aim.WithRate(aim.Rate == 0 ? LeastRate(aim) : 0));
                 var u = Useful(t);
                 if (!u.SequenceEqual(now) && Math.Min(u[aim.First], now[aim.First]) * 10L >= Math.Max(u[aim.First], now[aim.First]) * 8L) _other = t;
-            }
-            if (keepKinds)
-            {
-                // 锁着类型时，放开能多多少：不说的话会以为这座城就只能到这么多
-                var t = Try(aim, false);
-                var u = Useful(t);
-                if (aim.First == DevAim.Sum ? u.Sum() > now.Sum() : u[aim.First] > now[aim.First]) _freed = t;
             }
             Changed();
         }
@@ -429,7 +421,6 @@ namespace Nobu14Viewer.Ui
         /// </summary>
         static int LeastRate(DevAim aim) => aim.Link && aim.First == District.Barrack ? 4 : 2;
         int[] _other;   // 另一种取舍的三项上限（和现在的一样 = null）
-        int[] _freed;   // 勾上「可改已开发类型」后的三项上限（第一优先不会更多 = null）
 
         /// <summary>「也可以　兵舍 −144　商业 +372　石高 +63」：写出三项各差多少，点一下换成那一种。</summary>
         Button SwapBtn(string name, string text, int[] to, Action click)
@@ -920,8 +911,8 @@ namespace Nobu14Viewer.Ui
         // ================= 刷新 =================
         void Changed()
         {
-            // 只记和现状不同的、锚定的格：没动过的格跟着游戏走，游戏里建了新设施、按 F5 后不会被当成「改动」
-            Saved[_castle] = _plan.Picks.Where(p => _plan.Changed(p.Key) || Anchors.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value);
+            // 只记和现状不同的格：其余的（锚定着现状的也算）跟着游戏走，游戏里建了新设施、按 F5 后不会被当成「改动」
+            Saved[_castle] = _plan.Picks.Where(p => _plan.Changed(p.Key)).ToDictionary(p => p.Key, p => p.Value);
             Refresh();
         }
 

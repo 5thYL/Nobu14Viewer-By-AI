@@ -11,7 +11,7 @@ namespace Nobu14Viewer.Ui
 {
     /// <summary>
     /// 城下区块地图：按游戏地图坐标（x 向东、y 向南）画各格边界，类型着色（石高绿、商业金、兵舍蓝、未开发灰虚线），
-    /// 相连的格之间画线（游戏只在悬停时画，这里一直画、悬停时加亮）。每格标格号 + 类型和特产（上限、设施看卡片 / 悬停提示）。
+    /// 相连的格之间画线（游戏只在悬停时画，这里一直画、悬停时加亮）。每格标格号 + 类型、设施、特产（上限看卡片）。
     /// 鼠标停在一格上 = 它描金边、它的连线和相连的格加亮（Hot / HotChanged，和右边卡片联动）。
     /// </summary>
     public sealed class DistrictMap : FrameworkElement
@@ -42,6 +42,9 @@ namespace Nobu14Viewer.Ui
 
         /// <summary>规划模式：按格号改显示的类型（null = 现状）；改完调 InvalidateVisual。</summary>
         public Func<District, int> KindOf;
+        /// <summary>规划模式：按格号改显示的设施名（null = 现状；空 = 不写）。</summary>
+        public Func<District, string> FacOf;
+        string F(District d) => FacOf != null ? FacOf(d) ?? "" : d.Facility.Length > 0 ? d.Facility : d.Building;
         /// <summary>悬停提示文字（null = Describe 现状）。</summary>
         public Func<District, string> TipOf;
         /// <summary>悬停是否弹提示（城池详情关掉：旁边的卡片已经把同样的内容摆出来，提示只会挡住地图）。</summary>
@@ -175,23 +178,108 @@ namespace Nobu14Viewer.Ui
                     dc.DrawEllipse(dot, null, b, 2.6, 2.6);
                 }
 
-            // 标注：格号 + 类型（+ 上限）、设施、特产，压一块半透明底，连线从底下穿过
-            double ppd = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-            FormattedText T(string s, double size, Brush b, bool bold = false, bool game = false) =>
-                new FormattedText(s, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                    new Typeface(game ? Kit.GameFont : Kit.UiFont, FontStyles.Normal, bold ? FontWeights.SemiBold : FontWeights.Normal, FontStretches.Normal), size, b, ppd);
+            // 标注：压一块半透明底，连线从底下穿过
+            var boxes = LabelBoxes();
             foreach (var d in _ds)
             {
-                // 图上只标格号 + 类型和特产（像游戏的图标）；上限、设施在右边卡片和悬停提示里，标多了地块小的城会挤成一团
-                var lines = new List<FormattedText> { T($"{d.Slot + 1} {District.KindName(K(d))}", 12, new SolidColorBrush(KindColor(K(d))), true) };
-                if (d.Resource.Length > 0) lines.Add(T("◆ " + d.Resource, 11.5, Kit.B("ResFg"), false, true));
-                double w = lines.Max(t => t.Width), h = lines.Sum(t => t.Height);
-                var c = LabelAt(d.Slot);
-                var box = new Rect(c.X - w / 2 - 4, c.Y - h / 2 - 2, w + 8, h + 4);
+                var lines = Label(d);
+                var box = boxes[d.Slot];
+                var c = new Point(box.X + box.Width / 2, box.Y + box.Height / 2);
                 dc.DrawRoundedRectangle(A(C("Bg"), hotD == d ? (byte)0xF0 : (byte)0xC8), hotD == d ? new Pen(Kit.B("Gold"), 1) : null, box, 4, 4);
                 double y = box.Top + 2;
                 foreach (var t in lines) { dc.DrawText(t, new Point(c.X - t.Width / 2, y)); y += t.Height; }
             }
+        }
+
+        /// <summary>
+        /// 一格的标注：格号 + 类型（类型色）、设施（游戏字体，最显眼）、特产。
+        /// 上限不标：在右边卡片里，再多一行地块小的城会挤成一团。
+        /// </summary>
+        List<FormattedText> Label(District d)
+        {
+            double ppd = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+            FormattedText T(string s, double size, Brush br, bool bold, bool game) =>
+                new FormattedText(s, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+                    new Typeface(game ? Kit.GameFont : Kit.UiFont, FontStyles.Normal, bold ? FontWeights.SemiBold : FontWeights.Normal, FontStretches.Normal), size, br, ppd);
+            var lines = new List<FormattedText> { T($"{d.Slot + 1} {District.KindName(K(d))}", 11.5, new SolidColorBrush(KindColor(K(d))), true, false) };
+            if (F(d).Length > 0) lines.Add(T(F(d), 13, Kit.B("Fg"), true, true));
+            if (d.Resource.Length > 0) lines.Add(T("◆ " + d.Resource, 11, Kit.B("ResFg"), false, true));
+            return lines;
+        }
+
+        Dictionary<int, Rect> _boxes;
+        string _boxesFor;
+
+        /// <summary>
+        /// 各格标注占的方块。先放在标注点上；挤的城会互相压住，就让每格在自己的地块里另找位置：
+        /// 压住别人的面积越小越好，其次离标注点越近越好，轮着调几遍。只在大小或文字变了时重算（悬停不重算）。
+        /// </summary>
+        public Dictionary<int, Rect> LabelBoxes()
+        {
+            var key = $"{ActualWidth:0}×{ActualHeight:0} " + string.Join("|", _ds.Select(d => K(d) + F(d)));
+            if (_boxesFor == key) return _boxes;
+            var r = new Dictionary<int, Rect>();
+            var spots = new Dictionary<int, List<Point>>();
+            foreach (var d in _ds)
+            {
+                var lines = Label(d);
+                double w = lines.Max(t => t.Width) + 8, h = lines.Sum(t => t.Height) + 4;
+                var c = LabelAt(d.Slot);
+                r[d.Slot] = Fit(new Rect(c.X - w / 2, c.Y - h / 2, w, h));
+            }
+            if (_ds.Any(d => Overlap(r, d.Slot, r[d.Slot]) > 0))
+            {
+                foreach (var d in _ds) spots[d.Slot] = Spots(d);
+                for (int round = 0; round < 6; round++)
+                {
+                    bool moved = false;
+                    foreach (var d in _ds.OrderByDescending(d => Overlap(r, d.Slot, r[d.Slot])))
+                    {
+                        var c = LabelAt(d.Slot);
+                        var now = r[d.Slot];
+                        double Cost(Rect b) => Overlap(r, d.Slot, b) * 1000 + (Mid(b) - c).Length;
+                        double best = Cost(now); var to = now;
+                        foreach (var p in spots[d.Slot])
+                        {
+                            var b = Fit(new Rect(p.X - now.Width / 2, p.Y - now.Height / 2, now.Width, now.Height));
+                            double v = Cost(b);
+                            if (v < best - 0.01) { best = v; to = b; }
+                        }
+                        if (to != now) { r[d.Slot] = to; moved = true; }
+                    }
+                    if (!moved) break;
+                }
+            }
+            _boxes = r; _boxesFor = key;
+            return r;
+        }
+
+        static Point Mid(Rect b) => new Point(b.X + b.Width / 2, b.Y + b.Height / 2);
+        /// <summary>不让标注伸出地图。</summary>
+        Rect Fit(Rect b) => new Rect(Math.Max(2, Math.Min(ActualWidth - b.Width - 2, b.X)), Math.Max(2, Math.Min(ActualHeight - b.Height - 2, b.Y)), b.Width, b.Height);
+        static double Overlap(Dictionary<int, Rect> all, int slot, Rect b)
+        {
+            double s = 0;
+            foreach (var kv in all)
+            {
+                if (kv.Key == slot) continue;
+                var x = Rect.Intersect(kv.Value, new Rect(b.X - 1, b.Y - 1, b.Width + 2, b.Height + 2));
+                if (!x.IsEmpty) s += x.Width * x.Height;
+            }
+            return s;
+        }
+        /// <summary>这一格形状里可以放标注中心的点（24 × 24 的网格）。</summary>
+        List<Point> Spots(District d)
+        {
+            double x0 = d.Poly.Min(p => p.x), x1 = d.Poly.Max(p => p.x), y0 = d.Poly.Min(p => p.y), y1 = d.Poly.Max(p => p.y);
+            var l = new List<Point>();
+            for (int i = 1; i < 24; i++)
+                for (int j = 1; j < 24; j++)
+                {
+                    double x = x0 + (x1 - x0) * i / 24, y = y0 + (y1 - y0) * j / 24;
+                    if (Inside(d.Poly, x, y)) l.Add(ToScreen(x, y));
+                }
+            return l;
         }
 
         /// <summary>

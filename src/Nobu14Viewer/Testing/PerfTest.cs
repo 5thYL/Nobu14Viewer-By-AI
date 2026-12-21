@@ -126,7 +126,8 @@ namespace Nobu14Viewer
                 foreach (var k in st.Castles.Where(k => k.Districts.Count > 0))
                     for (int m = 0; m < 16; m++)
                     {
-                        var r = new Core.DevPlan(k.Districts, st.Tables.Facilities).Optimize(new Core.DevAim((m & 3) == 0 ? 3 : (m & 3) - 1, m % 5 % 4), (m & 4) != 0, (m & 8) != 0);
+                        var pl = new Core.DevPlan(k.Districts, st.Tables.Facilities);
+                        var r = pl.Optimize(new Core.DevAim((m & 3) == 0 ? 3 : (m & 3) - 1, m % 5 % 4), (m & 8) != 0, (m & 4) != 0 ? pl.Built.ToList() : null);
                         if (all.Count == 0 || r.Ms > all.Max()) worst = $"{k.Name} {new Core.DevAim((m & 3) == 0 ? 3 : (m & 3) - 1, m % 5 % 4)}";
                         all.Add(r.Ms);
                     }
