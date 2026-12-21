@@ -279,11 +279,14 @@ namespace Nobu14Viewer
                     Check("区块：上限 = 3 × 格数 × (适性 + 加成 + 1)，按设施表重算的加成也全对", capOk == dev.Count && planOk == dev.Count, $"{capOk} / {planOk} / {dev.Count}");
                     // 自动规划：≤ 4 格的城穷举所有组合（逐格从头打分），求解器的结果必须同分；目标 / 开关轮着换
                     int brute = 0, worse = 0;
-                    var goals = new[] { DevGoal.Total, DevGoal.Koku, DevGoal.Commerce, DevGoal.Barrack };
+                    // 合计；三项各当第一优先 × 第二优先（另外两项 / 合计）；两种取舍比例
+                    var goals = new List<DevAim> { DevAim.Total };
+                    for (int a = 0; a < 3; a++) for (int s2 = 0; s2 < 4; s2++) if (s2 != a) goals.Add(new DevAim(a, s2));
+                    goals.Add(new DevAim(2, 1, 2)); goals.Add(new DevAim(1, 0, 1));
                     foreach (var (k, ki) in st.Castles.Where(k => k.Districts.Count >= 2 && k.Districts.Count <= 4).Select((k, i) => (k, i)).Take(40))
                     {
                         var p = new DevPlan(k.Districts, fac);
-                        var goal = goals[ki % 4];
+                        var goal = goals[ki % goals.Count];
                         bool lk = ki % 3 == 0, cond = ki % 5 == 0;
                         var anchored = ki % 2 == 0 ? new HashSet<int> { k.Districts[0].Slot } : null;   // 一半的城锚定第一格（= 现状）
                         bool needKinds = k.Districts.Count >= 3;
@@ -305,7 +308,7 @@ namespace Nobu14Viewer
                     // 全部城 × 四个目标 × 改不改类型 × 含不含铁砲·教会 都跑一遍：满足要求、快
                     {
                         int nAll = 0, okKinds = 0; double maxMs = 0, sumMs = 0; long maxNodes = 0; string slow = "";
-                        var big = new List<(Castle k, DevGoal gl, bool lk, bool cd)>();
+                        var big = new List<(Castle k, DevAim gl, bool lk, bool cd)>();
                         foreach (var cfg in from qG in goals from qL in new[] { true, false } from qC in new[] { false, true } select (gl: qG, lk: qL, cd: qC))
                         foreach (var k in st.Castles.Where(k => k.Districts.Count > 0))
                         {
@@ -388,7 +391,7 @@ namespace Nobu14Viewer
                                     }
                                     if (sum > top) top = sum;
                                 }
-                                hp.Optimize((DevGoal)(t + 1), false, false);
+                                hp.Optimize(new DevAim(t), false, false);
                                 var got = hp.Totals();
                                 if (Math.Min(got[t], DevPlan.HardCap) == Math.Min(top, DevPlan.HardCap)) same++;
                                 else { diff++; if (where.Length == 0) where = $"{hk.Name} {District.KindName(t)} {got[t]} / {top}"; }
@@ -482,22 +485,55 @@ namespace Nobu14Viewer
                         w.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, System.Windows.PresentationSource.FromVisual(w), 0, System.Windows.Input.Key.Escape) { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent });
                         await Idle();
                         Check("区块规划：再打开 = 换上的工房是金边「已选」；Esc 关弹窗", koboChosen && !w.Modal.IsOpen && panel.Map.Selected == null);
-                        Press("总和最大"); await Idle();
+                        Check("区块规划：没选过优先顺序时按定位给默认（前线 = 兵舍 → 商业，后方 = 商业 → 石高，没标 = 合计）",
+                            new DistrictPanel(ish, st.Tables, "front").Aim.Equals(new DevAim(2, 1)) && new DistrictPanel(ish, st.Tables, "rear").Aim.Equals(new DevAim(1, 0))
+                            && new DistrictPanel(ish, st.Tables).Aim.Equals(DevAim.Total));
+                        Press("一:合计"); await Idle();
                         var tot = panel.Plan.Totals();
                         bool keepKinds = ish.Districts.Where(x => x.Kind >= 0).All(x => panel.Plan.Picks[x.Slot].Kind == x.Kind);
                         var condMet = ish.Districts.Select(x => x.FacId >= 0 ? fac[x.FacId].Cond : 0).Where(v => v != 0).ToList();
                         bool legal = ish.Districts.All(x => { var pk = panel.Plan.Picks[x.Slot]; var f = panel.Plan.Fac(pk.Fac); return f == null || f.Fits(pk.Kind) && (f.Resource < 0 || f.Resource == x.ResId) && (f.Cond == 0 || condMet.Contains(f.Cond)); });
                         bool allKinds = Enumerable.Range(0, 3).All(t => ish.Districts.Any(x => panel.Plan.Picks[x.Slot].Kind == t));
                         bool pinKept = panel.Anchors.SetEquals(new[] { 8 }) && panel.Plan.Picks[8].Fac == kobo.Id;
-                        Check("区块规划：手选的工房锚定；自动「总和最大」= 搜遍、比现状大、每种至少一格、锚定的格不动、已开发的不改类型、设施都合规",
+                        Check("区块规划：手选的工房锚定；自动「合计」= 搜遍、比现状大、每种至少一格、锚定的格不动、已开发的不改类型、设施都合规",
                             panel.LastOutcome != null && tot.Sum() > ish.KokuMax + ish.CommercialMax + ish.BarrackMax && allKinds && keepKinds && legal && pinKept,
                             $"{tot[0]:N0} / {tot[1]:N0} / {tot[2]:N0}，锚定 {string.Join(",", panel.Anchors.Select(x => x + 1))}，{panel.LastOutcome?.Ms:0} ms");
+                        Press("一:兵舍"); await Idle();
+                        int locked = panel.Plan.Totals()[2];
+                        bool hinted = panel.Buttons.ContainsKey("放开类型");
+                        if (hinted) { Press("放开类型"); await Idle(); }
+                        Check("区块规划：锁着类型时提示放开能多多少，点了就放开重排", hinted && panel.Plan.Totals()[2] > locked && !panel.Buttons.ContainsKey("放开类型"), $"兵舍 {locked:N0} → {panel.Plan.Totals()[2]:N0}");
+                        // 弹窗的排序跟着优先顺序：兵舍优先时，石高栏里给邻格兵舍加成的馬借排在果樹園前面（第 4 格连着三格兵舍）
+                        Press("恢复现状"); await Idle();
+                        panel.OpenPicker(3); await Idle();
+                        var koku4 = panel.Tiles.Select(x => (DevPlan.Pick)x.Tag).Where(q => q.Kind == 0).Select(q => fac[q.Fac].Name).ToList();
+                        w.Modal.Close(); await Idle();
+                        Check("区块规划：弹窗按优先顺序排（兵舍优先时馬借在果樹園前面）", panel.Aim.First == 2 && koku4.IndexOf("馬借") >= 0 && koku4.IndexOf("馬借") < koku4.IndexOf("果樹園"), string.Join(" ", koku4));
                         Press("清空规划"); await Idle();
                         bool cleared = panel.Anchors.Count == 0 && panel.Plan.Totals().All(v => v == 0) && ish.Districts.All(x => panel.Plan.Picks[x.Slot].Kind < 0)
                             && panel.CapOf(0).Text == "" ;
-                        Press("兵舍最多"); await Idle();
+                        Press("一:兵舍"); await Idle();
                         var totB = panel.Plan.Totals();
-                        Check("区块规划：清空规划 = 每格未规划、没有锚定、类型也不锁；再自动「兵舍最多」从空白补全（搜遍、兵舍到 9999）",
+                        bool aimB = panel.Aim.Equals(new DevAim(2, 1));
+                        // 换成商业 → 石高：商业满、多的格都给石高；第二优先再换成兵舍，商业还是满的、兵舍变多
+                        Press("一:商业"); await Idle();
+                        var totC = panel.Plan.Totals();
+                        bool aimC = panel.Aim.Equals(new DevAim(1, 0));
+                        Press("二:兵舍"); await Idle();
+                        var totC2 = panel.Plan.Totals();
+                        Check("区块规划：第一 / 第二优先点了就重排：兵舍 → 商业、商业 → 石高、商业 → 兵舍，第一优先都到 9999、只溢出一点，多的格给第二优先",
+                            aimB && aimC && new[] { totB[2], totC[1], totC2[1] }.All(v => v >= DevPlan.HardCap && v < DevPlan.HardCap + 600) && totC[0] > totC2[0] && totC2[2] > totC[2],
+                            $"兵→商 {string.Join("/", totB)}；商→石 {string.Join("/", totC)}；商→兵 {string.Join("/", totC2)}");
+                        Press("一:商业"); await Idle();   // 第一优先没变：第二优先保持
+                        if (panel.Buttons.ContainsKey("另一种取舍"))
+                        {
+                            var t0 = panel.Plan.Totals(); Press("另一种取舍"); await Idle();
+                            var t1 = panel.Plan.Totals(); Press("另一种取舍"); await Idle();
+                            int C(int v) => Math.Min(v, DevPlan.HardCap);
+                            Check("区块规划：「也可以」= 第一优先让一点、第二优先至少多两倍；再点换回来", C(t1[1]) < C(t0[1]) && C(t1[2]) - C(t0[2]) >= 2 * (C(t0[1]) - C(t1[1])) && panel.Plan.Totals().SequenceEqual(t0),
+                                $"{string.Join("/", t0)} → {string.Join("/", t1)}");
+                        }
+                        Check("区块规划：清空规划 = 每格未规划、没有锚定、类型也不锁；再自动「兵舍优先」从空白补全（搜遍、兵舍到 9999）",
                             cleared && panel.LastOutcome != null && totB[2] >= DevPlan.HardCap,
                             $"{totB[0]:N0} / {totB[1]:N0} / {totB[2]:N0}，{panel.LastOutcome?.Ms:0} ms");
                         Press("不改已开发类型"); await Idle();   // 清空时关掉了，开回来

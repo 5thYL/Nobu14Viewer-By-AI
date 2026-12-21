@@ -5,8 +5,40 @@ using Nobu14Viewer.Data;
 
 namespace Nobu14Viewer.Core
 {
-    /// <summary>自动规划的目标：总和最大，或某一项最多（其次总和）。</summary>
-    public enum DevGoal { Total, Koku, Commerce, Barrack }
+    /// <summary>
+    /// 自动规划的目标：先保第一优先，再在不影响它的前提下让第二优先最多，最后是剩下的。每项到 9999 就算满。
+    /// 所以第一优先能溢出时，会选「刚好够溢出、把多余的格让给第二优先」的方案，不会一直往上堆。
+    /// </summary>
+    public struct DevAim : IEquatable<DevAim>
+    {
+        /// <summary>First / Second = Sum：不分先后，按合计。</summary>
+        public const int Sum = 3;
+        /// <summary>0 石高 / 1 商业 / 2 兵舍 / 3 合计。Second = 3 时另外两项按合计比。</summary>
+        public readonly int First, Second;
+        /// <summary>0 = 第一优先绝对优先（一点都不让）；n = 可以让，但第一优先每少 1，第二优先至少要多 n。</summary>
+        public readonly int Rate;
+        public DevAim(int first, int second = Sum, int rate = 0) { First = first; Second = first == Sum || second == first ? Sum : second; Rate = first == Sum ? 0 : rate; }
+        public static readonly DevAim Total = new DevAim(Sum);
+        public DevAim WithRate(int rate) => new DevAim(First, Second, rate);
+
+        /// <summary>
+        /// 三项每 1 点的分。各档差 10,000 倍，低一档加起来（最多 9999）也抵不过高一档的 1 点，等于按顺序比。
+        /// </summary>
+        public long[] Points()
+        {
+            const long low = 1_000_000L, mid = low * 10_000, high = mid * 10_000;
+            var p = Second == Sum ? new[] { mid, mid, mid } : new[] { low, low, low };
+            if (Second != Sum) p[Second] = mid;
+            if (First != Sum) p[First] = Rate == 0 ? high : Rate * mid;
+            return p;
+        }
+
+        public bool Equals(DevAim o) => First == o.First && Second == o.Second && Rate == o.Rate;
+        public override bool Equals(object o) => o is DevAim a && Equals(a);
+        public override int GetHashCode() => First * 100 + Second * 10 + Rate;
+        public static string Name(int k) => k == Sum ? "合计" : District.KindName(k);
+        public override string ToString() => First == Sum ? "合计最大" : $"{Name(First)}优先，其次{Name(Second)}" + (Rate > 0 ? $"（1 换 {Rate}）" : "");
+    }
 
     /// <summary>
     /// 城下区块开发规划：每格选一个设施（设施决定类型）或不开发，算出各格和全城的开发值上限。
@@ -137,23 +169,24 @@ namespace Nobu14Viewer.Core
             return list;
         }
 
-        const long W1 = 100_000_000_000_000L, W2 = 2_000_000_000L, W3 = 10_000_000L, W4 = 100_000L;
+        // 三项开发值之后再比的：负面效果 > 改动格数 > 费用；全加起来也不到最低一档开发值的 1 点（1,000,000）
+        const long NegPoint = 250_000, ChangePoint = 20_000;
 
         /// <summary>
         /// 自动规划：没锚定的格自动补全，锚定的格（自己在弹窗里选的）不动。目标按顺序比：
-        /// ① 选了单项时这项（封顶 9999）；② 三项各自封顶 9999 后的合计（溢出的不算）；③ 负面效果少（降低創造性之类）；④ 改动的格少；⑤ 费用低。
+        /// ① 第一优先（封顶 9999，溢出的不算）；② 第二优先；③ 剩下的（见 <see cref="DevAim"/>）；④ 负面效果少（降低創造性之类）；⑤ 改动的格少；⑥ 费用低。
         /// 设施的正面效果（马价、米价……游戏里全局有上限）不算分：要哪个特殊设施，自己在那一格选上（锚定），其余的交给算法。
         /// 必须满足：石高 / 商业 / 兵舍每种至少一格（锚定的也算）；做不到就放弃并写进结果。
         ///
         /// 解法见 <see cref="DevSolver"/>：类型定了以后各格选设施互不影响，所以只搜类型组合，结果是精确最优。
         /// </summary>
-        public Outcome Optimize(DevGoal goal, bool lockKinds, bool allowCond, ICollection<int> anchored = null)
+        public Outcome Optimize(DevAim aim, bool lockKinds, bool allowCond, ICollection<int> anchored = null)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var outc = new Outcome();
             bool needKinds = Districts.Count >= 3;
-            bool ok = Search(goal, lockKinds, allowCond, anchored, needKinds, outc);
-            if (!ok && needKinds) { outc.Dropped.Add("每种至少一格"); Search(goal, lockKinds, allowCond, anchored, false, outc); }
+            bool ok = Search(aim, lockKinds, allowCond, anchored, needKinds, outc);
+            if (!ok && needKinds) { outc.Dropped.Add("每种至少一格"); Search(aim, lockKinds, allowCond, anchored, false, outc); }
             outc.Ms = sw.Elapsed.TotalMilliseconds;
             return outc;
         }
@@ -164,21 +197,20 @@ namespace Nobu14Viewer.Core
         /// <summary>
         /// 按自动规划的标准给现在的整个规划打分（逐格从头算，测试拿它对照）；不满足「每种至少一格」= null。
         /// </summary>
-        public long? Evaluate(DevGoal goal, bool needKinds)
+        public long? Evaluate(DevAim aim, bool needKinds)
         {
             var t = Totals();
             if (needKinds && Enumerable.Range(0, 3).Any(k => Districts.All(d => Picks[d.Slot].Kind != k))) return null;
             long neg = Covered().Where(kv => RawFacility.IsNegative(kv.Key)).Sum(kv => (long)kv.Value);
-            long capped = t.Sum(v => Math.Min(v, HardCap));
-            long g = goal == DevGoal.Total ? 0 : Math.Min(t[(int)goal - 1], HardCap);
+            var pt = aim.Points();
             long cost = Districts.Where(d => Changed(d.Slot)).Sum(d => (long)(Fac(Picks[d.Slot].Fac)?.Cost ?? 0));
-            return g * W1 + capped * W2 - neg * W3 - ChangedCount * W4 - cost;
+            return Enumerable.Range(0, 3).Sum(k => pt[k] * Math.Min(t[k], HardCap)) - neg * NegPoint - ChangedCount * ChangePoint - cost;
         }
 
         /// <summary>每格自动规划时的全部可选（测试穷举用）。</summary>
         public List<Pick> CandidatesOf(District d, bool lockKinds, bool allowCond, ICollection<int> anchored = null) => Candidates(d, lockKinds, allowCond, anchored);
 
-        bool Search(DevGoal goal, bool lockKinds, bool allowCond, ICollection<int> anchored, bool needKinds, Outcome outc)
+        bool Search(DevAim aim, bool lockKinds, bool allowCond, ICollection<int> anchored, bool needKinds, Outcome outc)
         {
             // 搜索顺序：反复拿掉相连最少的格，倒过来就是「中间的格先定、边角的后定」，表能早点定全
             var link = Districts.ToDictionary(d => d.Slot, d => d.Links.Where(j => j != d.Slot && _bySlot.ContainsKey(j)).Distinct().ToArray());
@@ -194,7 +226,7 @@ namespace Nobu14Viewer.Core
 
             var opts = ord.Select(d => OptionsOf(d, Candidates(d, lockKinds, allowCond, anchored))).ToArray();
             var solver = new DevSolver(ord.Select(d => 3 * d.Cells).ToArray(), ord.Select(d => link[d.Slot].Select(j => pos[j]).ToArray()).ToArray(),
-                opts, goal == DevGoal.Total ? -1 : (int)goal - 1, needKinds, HardCap, W1, W2, W3);
+                opts, aim.Points(), needKinds, HardCap, NegPoint);
             bool ok = solver.Run();
             outc.Nodes += solver.Nodes;
             if (ok) for (int i = 0; i < ord.Count; i++) Picks[ord[i].Slot] = solver.BestSel[i].P;
@@ -219,7 +251,7 @@ namespace Nobu14Viewer.Core
                 {
                     P = p, Kind = p.Kind, Own = p.Kind < 0 ? 0 : 3 * d.Cells * (d.Apt[p.Kind] + (f?.Self[p.Kind] ?? 0) + 1),
                     A0 = f?.Adj[0] ?? 0, A1 = f?.Adj[1] ?? 0, A2 = f?.Adj[2] ?? 0,
-                    Pen = p.Equals(cur) ? 0 : W4 + (f?.Cost ?? 0),
+                    Pen = p.Equals(cur) ? 0 : ChangePoint + (f?.Cost ?? 0),
                     Neg = NegKeys.Select(k => eff.Where(x => x.key == k).Select(x => x.level).DefaultIfEmpty(0).Max()).ToArray(),
                 };
             }).ToList();

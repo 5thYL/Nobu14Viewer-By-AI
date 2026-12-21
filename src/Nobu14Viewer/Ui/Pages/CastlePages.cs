@@ -183,6 +183,7 @@ namespace Nobu14Viewer.Ui.Pages
             Look(_bNone, role == null, "Bg4", "Fg");
             Look(_bRear, role == "rear", "RearBgA", "RearFg");
             _sub.Text = SubText(_cur);
+            (DistrictView.Content as DistrictPanel)?.SetRole(role);   // 自动规划的默认优先跟着定位走
         }
 
         string SubText(Castle c)
@@ -208,7 +209,7 @@ namespace Nobu14Viewer.Ui.Pages
                 ("最大领民兵", c.MaxLevy.ToString("N0"), "Fg"),
                 ("最大常备兵", c.MaxStanding.ToString("N0"), "Fg"),
                 ("民忠", c.Loyalty.ToString(), "Fg"));
-            DistrictView.Content = c.Districts.Count == 0 ? null : new DistrictPanel(c, St.Tables);
+            DistrictView.Content = c.Districts.Count == 0 ? null : new DistrictPanel(c, St.Tables, St.RoleOf(c));
             SyncRole();
             var offs = c.Officers.Where(i => St.ByIdx.ContainsKey(i)).Select(i => St.ByIdx[i]).ToList();
             _offCount.Text = offs.Count + " 人";

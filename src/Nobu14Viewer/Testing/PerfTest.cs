@@ -115,7 +115,7 @@ namespace Nobu14Viewer
                 void Press(string n) => P().Buttons[n].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                 await Op("区块 · 切到规划", () => Press("规划"), () => Press("现状"));
                 Press("规划"); Press("清空规划");
-                foreach (var g in new[] { "总和最大", "石高最多", "商业最多", "兵舍最多" }) await Op("自动规划 · " + g, () => Press(g));
+                foreach (var g in new[] { "一:合计", "一:石高", "一:商业", "一:兵舍" }) await Op("自动规划 · " + g, () => Press(g));
                 await Op("区块 · 打开设施弹窗", () => P().OpenPicker(8), () => w.Modal.Close());
                 Press("不改已开发类型"); Press("恢复现状"); Press("现状");
                 w.OnTab("list"); await Idle();
@@ -125,8 +125,8 @@ namespace Nobu14Viewer
                 foreach (var k in st.Castles.Where(k => k.Districts.Count > 0))
                     for (int m = 0; m < 16; m++)
                     {
-                        var r = new Core.DevPlan(k.Districts, st.Tables.Facilities).Optimize((Core.DevGoal)(m & 3), (m & 4) != 0, (m & 8) != 0);
-                        if (all.Count == 0 || r.Ms > all.Max()) worst = $"{k.Name} {(Core.DevGoal)(m & 3)}";
+                        var r = new Core.DevPlan(k.Districts, st.Tables.Facilities).Optimize(new Core.DevAim((m & 3) == 0 ? 3 : (m & 3) - 1, m % 5 % 4), (m & 4) != 0, (m & 8) != 0);
+                        if (all.Count == 0 || r.Ms > all.Max()) worst = $"{k.Name} {new Core.DevAim((m & 3) == 0 ? 3 : (m & 3) - 1, m % 5 % 4)}";
                         all.Add(r.Ms);
                     }
                 sb.AppendLine($"  自动规划算法（{all.Count} 次）：平均 {all.Average():0.00}　最慢 {all.Max():0.0} ms（{worst}）　合计 {all.Sum() / 1000:0.0} s");

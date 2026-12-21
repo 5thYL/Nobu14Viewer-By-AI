@@ -33,12 +33,14 @@ namespace Nobu14Viewer.Core
             public DevPlan.Pick P;
         }
 
-        readonly int _n, _goal, _cap;
+        readonly int _n, _cap;
         readonly bool _needKinds;
         readonly int[] _cells3;
         readonly int[][] _nbr;
         readonly Opt[][] _opts;
-        readonly long _w1, _w2, _w3;
+        /// <summary>三项每 1 点的分（斜率）、负面效果每级的扣分。</summary>
+        readonly long[] _slope;
+        readonly long _neg;
         readonly int _nk;
 
         /// <summary>每格可选的类型（-1 = 不开发）和这一类的选项。</summary>
@@ -67,17 +69,17 @@ namespace Nobu14Viewer.Core
         public long Nodes { get; private set; }
 
         /// <param name="nbr">各格相连的格（下标，按搜索顺序编号）。</param>
-        /// <param name="goal">先比哪一项（-1 = 只比合计）。</param>
-        public DevSolver(int[] cells3, int[][] nbr, Opt[][] opts, int goal, bool needKinds, int cap, long w1, long w2, long w3)
+        /// <param name="slope">石高 / 商业 / 兵舍每 1 点多少分。</param>
+        public DevSolver(int[] cells3, int[][] nbr, Opt[][] opts, long[] slope, bool needKinds, int cap, long neg)
         {
-            _n = opts.Length; _cells3 = cells3; _nbr = nbr; _opts = opts; _goal = goal; _needKinds = needKinds; _cap = cap;
-            _w1 = w1; _w2 = w2; _w3 = w3;
+            _n = opts.Length; _cells3 = cells3; _nbr = nbr; _opts = opts; _slope = slope; _needKinds = needKinds; _cap = cap;
+            _neg = neg;
             _nk = opts.SelectMany(o => o).Select(o => o.Neg.Length).DefaultIfEmpty(0).Max();
             _dom = opts.Select(oi => oi.Select(o => o.Kind).Distinct().ToArray()).ToArray();
             _byKind = opts.Select((oi, i) => _dom[i].Select(k => oi.Where(o => o.Kind == k).ToArray()).ToArray()).ToArray();
         }
 
-        long Slope(int t) => _w2 + (t == _goal ? _w1 : 0);
+        long Slope(int t) => _slope[t];
 
         public bool Run()
         {
@@ -98,8 +100,8 @@ namespace Nobu14Viewer.Core
             for (int t = 0; t < 3; t++)
             {
                 if (!reach[t]) continue;
-                Add((t, 0)); Add((t, _w2 / 2));
-                if (t == _goal) { Add((t, _w2)); Add((t, 2 * _w2)); }
+                // 这项满了以后，多给它 1 点不值钱，值不值得让出去要和别的项比：所以按别的项的分数档来取
+                foreach (long w in full.SelectMany(s => new[] { s / 2, s, 2 * s }).Concat(new[] { 0L }).Where(w => w < full[t]).Distinct()) Add((t, w));
                 for (int u = t + 1; u < 3; u++) if (reach[u]) Add((t, 0), (u, 0));
             }
             SetWeights(sets);
@@ -160,7 +162,7 @@ namespace Nobu14Viewer.Core
                             if (!pen) { if (v > best) best = v; continue; }
                             v -= o.Pen;
                             // 负面效果全城每种只算最重的一处：每格按 1/n 扣，加起来不超过真正要扣的，仍是上界
-                            for (int e = 0; e < o.Neg.Length; e++) v -= _w3 / _n * o.Neg[e];
+                            for (int e = 0; e < o.Neg.Length; e++) v -= _neg / _n * o.Neg[e];
                             if (v > best) { best = v; arg = o; }
                         }
                         t.M[L][c][ix] = best; t.Arg[c][ix] = arg;
@@ -357,7 +359,7 @@ namespace Nobu14Viewer.Core
         long Value(Cand a, long[] w)
         {
             long v = w[0] * a.V0 + w[1] * a.V1 + w[2] * a.V2 - a.O.Pen;
-            for (int e = 0; e < a.O.Neg.Length; e++) v -= _w3 / _n * a.O.Neg[e];
+            for (int e = 0; e < a.O.Neg.Length; e++) v -= _neg / _n * a.O.Neg[e];
             return v;
         }
 
@@ -393,7 +395,7 @@ namespace Nobu14Viewer.Core
                 pen += o.Pen;
                 for (int e = 0; e < o.Neg.Length; e++) if (o.Neg[e] > neg[e]) neg[e] = o.Neg[e];
             }
-            long s = -pen - _w3 * neg.Sum();
+            long s = -pen - _neg * neg.Sum();
             for (int t = 0; t < 3; t++) s += Slope(t) * Math.Min(x[t], _cap);
             return s;
         }
