@@ -165,11 +165,13 @@ namespace Nobu14Viewer.Data
 
         /// <summary>
         /// 找「从命中点开始每隔 stride 字节都还是同一个 pattern，连续 ≥ minRun 次」的签名，
-        /// 只看 ≥ 0x1000 的区域（同 process.find_pattern）。
+        /// 只看 ≥ 0x1000 的区域。给了 near 就先找包含 near 的那块区域（同一批静态表挨在一起，省掉大半扫描）。
         /// </summary>
-        public long FindRun(byte[] pattern, int minRun, int stride)
+        public long FindRun(byte[] pattern, int minRun, int stride, long near = 0)
         {
-            foreach (var (b, s) in Regions())
+            var regions = Regions().ToList();
+            if (near != 0) regions = regions.OrderBy(r => near >= r.Item1 && near < r.Item1 + r.Item2 ? 0 : 1).ToList();
+            foreach (var (b, s) in regions)
             {
                 if (s < 0x1000) continue;
                 if (s > int.MaxValue) continue;
@@ -237,6 +239,17 @@ namespace Nobu14Viewer.Data
             OffState = 0xAC, OffService = 0x102, OffExtra = 0x104, OffAppear = 0x136, OffDaimyo = 0x134,
             OffGrowth = 0x13A, OffGrowthExp = 0xF4, OffLocation = 0xA8, OffTacticLink = 0x84, OffTask = 0xB0;
         const int TacticStep = 0x94, TacticCount = 103;
+        /// <summary>
+        /// 战法条目：+0x04 名字、+0x26 说明（"dummy" = 没有）、+0x46 u16 常时型分类标志、+0x48 u8 系统、
+        /// +0x4C u16 参数（系统 3 = 关联专长，其余 = 采配消耗）、+0x50 效果槽 ×8（u16 类型 / 持续 / 对象 / 数值，类型 0xFFFF 结束）。
+        /// </summary>
+        const int TacOffName = 0x04, TacOffDesc = 0x26, TacOffKind = 0x46, TacOffSys = 0x48, TacOffParam = 0x4C, TacOffSlots = 0x50, TacSlots = 8;
+        // ---- 专长 / 成长类型（2026-12-21 实测：都有自己的 vtable，和战法表在同一块堆内存里，按签名定位，不依赖地址）----
+        const long SkillVtRva = 0xB16F00, GrowthVtRva = 0xB16F64;
+        /// <summary>专长条目：+0x04 名字、+0x26 说明、+0xA8 分类内序号、+0xA9 分类、+0xAA 强度、+0xAB 等级。共 247 条（200 起是官位）。</summary>
+        const int SkillStep = 0xF4, SkOffName = 0x04, SkOffDesc = 0x26, SkOffCatIdx = 0xA8;
+        /// <summary>成长类型条目：+0x04 名字、+0x13 起每个专长一字节条件码（下标 = 专长编号，0xFF = 学不到）。名字为空 = 表尾。</summary>
+        const int GrowthStep = 0x10C, GrOffName = 0x04, GrOffConds = 0x13;
         /// <summary>战法条目类的 vtable RVA（base=0x40000 时的 0x00B86E20）。必须按基址换算，写死绝对值会在基址变化后全部读空。</summary>
         const long TacticVtRva = 0xB46E20;
         uint TacticSig => (uint)(_base + TacticVtRva);
@@ -261,7 +274,8 @@ namespace Nobu14Viewer.Data
         const long CommandLabelRva = 0xC95DE8;
 
         readonly ProcessMemory _pm;
-        long _base, _start = -1, _forceTable = -1, _tacticTable = -1, _castleTable = -1, _kokujinTable = -1;
+        long _base, _start = -1, _forceTable = -1, _tacticTable = -1, _castleTable = -1, _kokujinTable = -1, _skillTable = -1, _growthTable = -1;
+        GameTables _tables;
         readonly Dictionary<long, string> _castleName = new Dictionary<long, string>();
         /// <summary>首次定位各表花的时间（毫秒），供在线自测报告；沿用已定位的表时不再增加。</summary>
         public readonly Dictionary<string, long> LocateMs = new Dictionary<string, long>();
@@ -371,6 +385,74 @@ namespace Nobu14Viewer.Data
         {
             if (_castleTable >= 0) return _castleTable;
             return _castleTable = Timed("城池", () => _pm.FindRun(BitConverter.GetBytes((uint)(_base + CastleVtRva)), 50, CastleStep));
+        }
+
+        // ================= 专长 / 成长类型 / 战法（静态表，读一次就缓存） =================
+        static string Text(byte[] rec, int off, int len)
+        {
+            var t = TextCodec.Decode(rec, off, len).Trim();
+            return t == "dummy" ? "" : t;
+        }
+
+        int RunLength(long start, long vt, int step, int max)
+        {
+            int n = 0;
+            while (n < max && _pm.U32(start + (long)n * step) == (uint)vt) n++;
+            return n;
+        }
+
+        public GameTables Tables()
+        {
+            if (_tables != null) return _tables;
+            var t = new GameTables();
+            long tt = TacticTable();
+            if (_skillTable < 0) _skillTable = Timed("专长", () => _pm.FindRun(BitConverter.GetBytes((uint)(_base + SkillVtRva)), 50, SkillStep, tt));
+            if (_growthTable < 0) _growthTable = Timed("成长类型", () => _pm.FindRun(BitConverter.GetBytes((uint)(_base + GrowthVtRva)), 50, GrowthStep, tt));
+            if (_skillTable == 0 || _growthTable == 0 || tt == 0) throw new InvalidOperationException("找不到专长 / 成长类型 / 战法表");
+
+            int ns = RunLength(_skillTable, _base + SkillVtRva, SkillStep, 1000);
+            for (int i = 0; i < ns; i++)
+            {
+                var r = _pm.Read(_skillTable + (long)i * SkillStep, SkillStep);
+                if (r == null || r.Length < SkillStep) break;
+                t.Skills.Add(new RawSkill
+                {
+                    Id = i, Name = Text(r, SkOffName, 0x0D), Desc = Text(r, SkOffDesc, 0x51),
+                    CatIdx = r[SkOffCatIdx], Cat = r[SkOffCatIdx + 1], Amount = r[SkOffCatIdx + 2], Level = r[SkOffCatIdx + 3],
+                });
+            }
+            int condCount = Math.Min(ns, GrowthStep - GrOffConds);
+            int ng = RunLength(_growthTable, _base + GrowthVtRva, GrowthStep, 1000);
+            for (int i = 0; i < ng; i++)
+            {
+                var r = _pm.Read(_growthTable + (long)i * GrowthStep, GrowthStep);
+                if (r == null || r.Length < GrowthStep) break;
+                var g = new RawGrowth { Id = i, Name = Text(r, GrOffName, 0x0F) };
+                if (g.Name.Length == 0) break;
+                for (int k = 0; k < condCount; k++)
+                    if (r[GrOffConds + k] != 0xFF) g.Conds.Add((k, r[GrOffConds + k]));
+                t.Growths.Add(g);
+            }
+            int nt = RunLength(tt, TacticSig, TacticStep, 1000);
+            for (int i = 0; i < nt; i++)
+            {
+                var r = _pm.Read(tt + (long)i * TacticStep, TacticStep);
+                if (r == null || r.Length < TacticStep) break;
+                var x = new RawTactic
+                {
+                    Id = i, Name = Text(r, TacOffName, TacOffDesc - TacOffName), Desc = Text(r, TacOffDesc, TacOffSys - TacOffDesc),
+                    Kind = U16(r, TacOffKind), System = r[TacOffSys], Param = U16(r, TacOffParam),
+                };
+                if (x.Name.Length == 0) continue;
+                for (int k = 0; k < TacSlots; k++)
+                {
+                    int o = TacOffSlots + 8 * k, type = U16(r, o);
+                    if (type == 0xFFFF) break;
+                    x.Slots.Add(new TacticSlot { Type = type, Duration = U16(r, o + 2), Target = U16(r, o + 4), Value = U16(r, o + 6) });
+                }
+                t.Tactics.Add(x);
+            }
+            return _tables = t;
         }
 
         int ForceIdxOf(long ptr)

@@ -24,6 +24,7 @@ namespace Nobu14Viewer.Core
         public Dictionary<int, string> ForceNames;
         public PlayerForce GamePlayer;
         public int CurrentYear;
+        public GameTables Tables;
     }
 
     /// <summary>
@@ -31,7 +32,10 @@ namespace Nobu14Viewer.Core
     /// </summary>
     public sealed partial class Store
     {
-        public readonly StaticData S = new StaticData();
+        /// <summary>专长 / 成长类型 / 战法（由数据源的 GameTables 生成；没连上游戏也没开快照时是空的）。</summary>
+        public StaticData S { get; private set; } = new StaticData(GameTables.Empty);
+        /// <summary>数据源读到的原始三张表（导出快照用）。</summary>
+        public GameTables Tables { get; private set; } = GameTables.Empty;
 
         public IGameSource Source;
         public List<Officer> Offs = new List<Officer>();
@@ -85,7 +89,8 @@ namespace Nobu14Viewer.Core
             try { castles = src.Castles(); } catch { castles = new List<Castle>(); }
             PlayerForce pf = null;
             try { pf = src.FindPlayerForce(); } catch { }
-            return new Snapshot { Source = src, Offs = offs, Castles = castles, ForceNames = names, GamePlayer = pf, CurrentYear = src.CurrentYear };
+            var tables = src.Tables();
+            return new Snapshot { Source = src, Offs = offs, Castles = castles, ForceNames = names, GamePlayer = pf, CurrentYear = src.CurrentYear, Tables = tables };
         }
 
         /// <summary>UI 线程：提交刷新结果并重算派生值。</summary>
@@ -93,6 +98,11 @@ namespace Nobu14Viewer.Core
         {
             if (Source != null && !ReferenceEquals(Source, snap.Source)) { try { Source.Dispose(); } catch { } }
             Source = snap.Source;
+            if (!ReferenceEquals(Tables, snap.Tables))   // 三张表是静态的：数据源没换就沿用，F5 不重建
+            {
+                Tables = snap.Tables ?? GameTables.Empty;
+                S = new StaticData(Tables);
+            }
             Offs = snap.Offs;
             ForceNames = snap.ForceNames;
             _gamePlayer = snap.GamePlayer;

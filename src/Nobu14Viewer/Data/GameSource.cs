@@ -18,6 +18,8 @@ namespace Nobu14Viewer.Data
         Dictionary<int, string> KokujinHeads();
         string ForceName(int idx);
         PlayerForce FindPlayerForce();
+        /// <summary>专长 / 成长类型 / 战法三张静态表（游戏原文，不做换算）。</summary>
+        GameTables Tables();
     }
 
     /// <summary>离线快照（JSON）：读用构造函数，写用 Export（--export、--livetest 用）；两边字段一一对应。</summary>
@@ -104,6 +106,9 @@ namespace Nobu14Viewer.Data
             return new PlayerForce { Idx = p.Int("idx"), Name = p.Str("name") };
         }
 
+        GameTables _tables;
+        public GameTables Tables() => _tables ?? (_tables = GameTables.FromJson(_snap.Obj("tables")));
+
         public void Dispose() { }
 
         /// <summary>把当前读到的全部游戏数据写成快照（字段与上面的读取一一对应）。</summary>
@@ -156,6 +161,7 @@ namespace Nobu14Viewer.Data
             var pf = st.Source?.FindPlayerForce();
             if (pf != null) { var p = new JObj(); p["idx"] = L(pf.Idx); p["name"] = pf.Name; root["player_force"] = p; }
             else root["player_force"] = null;
+            root["tables"] = st.Tables.ToJson();
             File.WriteAllText(path, Json.Write(root, 1), new UTF8Encoding(false));
         }
     }

@@ -9,17 +9,21 @@ using Nobu14Viewer.Infra;
 
 namespace Nobu14Viewer.Data
 {
-    /// <summary>内置静态表：构建时把 Resources/*.json 作为嵌入资源编进 exe。</summary>
+    /// <summary>
+    /// 专长 / 成长类型 / 战法的显示用数据：由游戏来源读到的 GameTables 生成（实机读内存，离线读快照），程序里不存这三张表。
+    /// 程序里只留游戏里没有的东西：skill_wiki.json（atwiki 外部资料：系统、格付、发动率、逐项效果）、
+    /// 战法效果类型 → 文字的规则（TacticEffectText，docs/10 第二节考证）。说明文字和战法名用 Windows 自带换算转成简体。
+    /// </summary>
     public sealed class StaticData
     {
         public readonly List<Skill> Skills = new List<Skill>();
         public readonly List<GrowthType> GrowthTypes = new List<GrowthType>();
         public readonly Dictionary<int, Skill> SkillById = new Dictionary<int, Skill>();
         public readonly Dictionary<int, GrowthType> GrowthById = new Dictionary<int, GrowthType>();
+        /// <summary>战法编号 → 名字（简体）。</summary>
         public readonly Dictionary<int, string> TacticById = new Dictionary<int, string>();
-        readonly Dictionary<string, string> _tacticDesc = new Dictionary<string, string>();
-        readonly Dictionary<string, JObj> _tacticEff = new Dictionary<string, JObj>();
-        readonly Dictionary<string, JObj> _skillEff = new Dictionary<string, JObj>();
+        readonly Dictionary<string, RawTactic> _tacticByName = new Dictionary<string, RawTactic>();
+        static Dictionary<int, JObj> _wiki;
 
         public static object LoadResource(string name)
         {
@@ -32,48 +36,45 @@ namespace Nobu14Viewer.Data
             }
         }
 
-        public StaticData()
+        /// <summary>atwiki 特性表（外部资料，游戏里没有），按专长编号。</summary>
+        static Dictionary<int, JObj> Wiki
         {
-            var gd = (JObj)LoadResource("game_data.json");
-            foreach (JObj s in gd.Arr("skills"))
+            get
             {
-                var sk = new Skill { Id = s.Int("id"), Name = s.Str("name"), Desc = s.Str("desc") };
+                if (_wiki != null) return _wiki;
+                var w = new Dictionary<int, JObj>();
+                if (LoadResource("skill_wiki.json") is JObj root && root.Arr("skills") is List<object> list)
+                    foreach (JObj r in list) w[r.Int("id")] = r;
+                return _wiki = w;
+            }
+        }
+
+        public StaticData(GameTables t)
+        {
+            foreach (var r in t.Skills)
+            {
+                var sk = new Skill { Id = r.Id, Name = r.Name, Desc = Hans.FromHant(r.Desc) };
+                (sk.Sys, sk.Rank, sk.Rate, sk.Effect) = SkillParts(r);
                 Skills.Add(sk);
                 SkillById[sk.Id] = sk;
             }
-            foreach (JObj g in gd.Arr("growth_types"))
+            foreach (var g in t.Growths)
             {
-                var gt = new GrowthType { Id = g.Int("id"), Name = g.Str("name") };
-                foreach (JObj e in g.Arr("skills"))
-                    gt.Skills.Add((e.Int("skill"), e.Int("val")));
+                var gt = new GrowthType { Id = g.Id, Name = g.Name };
+                gt.Skills.AddRange(g.Conds);
                 GrowthTypes.Add(gt);
                 GrowthById[gt.Id] = gt;
             }
-
-            if (LoadResource("tactic_by_id.json") is JObj tb)
-                foreach (var k in tb.Keys)
-                    if (int.TryParse(k, out int n)) TacticById[n] = Convert.ToString(tb[k]);
-
-            if (LoadResource("tactics.json") is JObj tj && tj.Obj("tactics") is JObj tt)
-                foreach (var k in tt.Keys)
-                    if (tt[k] is JObj v) _tacticDesc[k] = v.Str("desc");
-
-            var tacById = new Dictionary<long, JObj>();
-            if (LoadResource("tactic_effects.json") is List<object> te)
-                foreach (JObj r in te) { _tacticEff[r.Str("name")] = r; tacById[r.Long("id", -1)] = r; }
-
-            if (LoadResource("skill_effects.json") is List<object> se)
-                foreach (JObj r in se) _skillEff[r.Str("name")] = r;
-
-            foreach (var s in Skills)
+            foreach (var r in t.Tactics)
             {
-                (s.Sys, s.Rank, s.Rate, s.Effect) = SkillParts(s.Name);
-                // 合战触发效果：skill_effects.json 的 tactic 字段指向同名特性战法（对应关系由旧版脚本 link_skill_tactics.py 生成，见 git 标签 v2.3-python-last）
-                if (_skillEff.TryGetValue(s.Name, out var se2) && se2.Has("tactic") && tacById.TryGetValue(se2.Long("tactic", -1), out var tr)
-                    && tr.Arr("effects") is List<object> fx && fx.Count > 0)
-                    s.Trigger = string.Join("、", fx.Select(x => Convert.ToString(x)));
-                s.FullText = BuildSkillFullText(s);
+                string nm = Hans.FromHant(r.Name);
+                TacticById[r.Id] = nm;
+                if (!_tacticByName.ContainsKey(nm)) _tacticByName[nm] = r;
+                // 特性战法（System 3）的 Param 是关联专长：专长发动时一起放出的效果（合战触发）
+                if (r.System == 3 && SkillById.TryGetValue(r.Param, out var sk))
+                    sk.Trigger = TacticEffectText(r);
             }
+            foreach (var s in Skills) s.FullText = BuildSkillFullText(s);
         }
 
         // ---------------- 条件值 ----------------
@@ -167,10 +168,53 @@ namespace Nobu14Viewer.Data
         public string SkillName(int sid) => SkillById.TryGetValue(sid, out var s) ? s.Name : "#" + sid;
 
         // ---------------- 战法 ----------------
-        public string TacticDesc(string name) =>
-            !string.IsNullOrEmpty(name) && _tacticDesc.TryGetValue(name, out var d) && !string.IsNullOrEmpty(d) ? d : "";
+        static readonly Dictionary<int, string> TacticSys = new Dictionary<int, string>
+        { [0] = "强化", [1] = "回复", [2] = "妨害", [4] = "突击", [5] = "齐射" };
 
-        public JObj TacticMeta(string name) => name != null && _tacticEff.TryGetValue(name, out var r) ? r : null;
+        /// <summary>
+        /// 效果类型 → 界面名。0–7、11 有游戏内说明佐证，其余按日文 atwiki「戦法」页逐条对照槽位解出（docs/10 第二节）。
+        /// </summary>
+        static readonly Dictionary<int, string> EffType = new Dictionary<int, string>
+        {
+            [0] = "速度", [1] = "速度", [2] = "混战攻击", [3] = "混战攻击", [4] = "射击攻击", [5] = "射击攻击", [6] = "防御力", [7] = "防御力",
+            [8] = "命令不可", [9] = "强制前进", [10] = "强制后退", [11] = "无敌", [12] = "目标重置", [13] = "引向自己",
+            [14] = "突击状态", [15] = "齐射状态", [16] = "攻击无效", [19] = "反突击混乱", [20] = "反齐射混乱",
+            [21] = "混战致混乱", [22] = "射击致混乱", [23] = "清除妨害效果", [24] = "清除强化效果", [25] = "射程",
+            [26] = "混乱恢复", [27] = "攻击友军", [28] = "无视雨天", [29] = "破坏栅栏", [30] = "越队射击",
+        };
+        static readonly HashSet<int> EffDown = new HashSet<int> { 1, 3, 5, 7 };
+        static readonly HashSet<int> EffPct = new HashSet<int> { 0, 1, 2, 3, 4, 5, 6, 7, 25 };   // 数值是增减百分比
+        static readonly HashSet<int> EffRate = new HashSet<int> { 21, 22 };                     // 数值是致混乱概率
+        static readonly string[] EffWho = { "", "友军", "敌军" };
+
+        static string SlotText(TacticSlot s)
+        {
+            string who = s.Target >= 0 && s.Target < EffWho.Length ? EffWho[s.Target] : "";
+            if (!EffType.TryGetValue(s.Type, out var name)) return "特殊效果(" + s.Type + ")" + (s.Value != 0 ? " 值" + s.Value : "");
+            if (s.Value != 0 && EffPct.Contains(s.Type)) return who + name + " " + (EffDown.Contains(s.Type) ? "-" : "+") + s.Value + "%";
+            if (s.Value != 0 && EffRate.Contains(s.Type)) return who + name + " " + s.Value + "%";
+            if (s.Value != 0) return who + name + " 值" + s.Value;
+            return who + name;
+        }
+
+        /// <summary>
+        /// 整条战法的效果文字。持续值照原数写「持续 1000」（单位不明，不换算）。没有持续值的一次性效果放前面；
+        /// 其余按持续值分组，同组共用一个「（持续 N）」，组间「；」分隔，组内保持槽位顺序。没有效果槽 = 常时型。
+        /// </summary>
+        public static string TacticEffectText(RawTactic t)
+        {
+            if (t.Slots.Count == 0) return "常时型（无持续时间）";
+            var parts = new List<string>();
+            var instant = t.Slots.Where(x => x.Duration == 0).Select(SlotText).ToList();
+            if (instant.Count > 0) parts.Add(string.Join("、", instant));
+            foreach (var grp in t.Slots.Where(x => x.Duration != 0).GroupBy(x => x.Duration))
+                parts.Add(string.Join("、", grp.Select(SlotText)) + "（持续 " + grp.Key + "）");
+            return string.Join("；", parts);
+        }
+
+        RawTactic TacticOf(string name) => name != null && _tacticByName.TryGetValue(name, out var r) ? r : null;
+
+        public string TacticDesc(string name) => Hans.FromHant(TacticOf(name)?.Desc ?? "");
 
         // ---------------- 专长说明 ----------------
         static readonly Dictionary<string, string> SkillTok = new Dictionary<string, string>
@@ -184,9 +228,9 @@ namespace Nobu14Viewer.Data
             ["信用"] = "信用", ["獲得"] = "获得", ["忠誠"] = "忠诚", ["捕縛率"] = "捕缚率",
             ["各項目"] = "各项目", ["叛心"] = "叛心", ["特殊"] = "特殊",
         };
-        static readonly Dictionary<long, string> SkillCat = new Dictionary<long, string>
+        static readonly Dictionary<int, string> SkillCat = new Dictionary<int, string>
         { [0] = "统率", [1] = "武勇", [2] = "知略", [3] = "政治", [4] = "内政", [5] = "合战", [6] = "役职", [7] = "官位", [9] = "内部" };
-        static readonly Dictionary<long, string> SkillStr = new Dictionary<long, string>
+        static readonly Dictionary<int, string> SkillStr = new Dictionary<int, string>
         { [0] = "无", [10] = "极弱", [20] = "弱", [30] = "略微", [40] = "普通", [50] = "大幅", [60] = "极大幅", [70] = "最高" };
         static readonly Dictionary<string, string> SysName = new Dictionary<string, string>
         { ["合戦"] = "合战", ["内政"] = "内政", ["役職"] = "役职", ["統率"] = "统率", ["武勇"] = "武勇", ["知略"] = "智略", ["政治"] = "政治", ["官位"] = "官位" };
@@ -205,18 +249,18 @@ namespace Nobu14Viewer.Data
             }
         }
 
-        /// <summary>专长属性拆开：系统 / 等级 / 发动率 / 效果（没有逐项效果时给「强度 …」）。</summary>
-        (string sys, string rank, string rate, string effect) SkillParts(string name)
+        /// <summary>专长属性拆开：系统 / 等级 / 发动率 / 效果（没有逐项效果时给「强度 …」）。分类、强度读自游戏，其余来自 atwiki。</summary>
+        static (string sys, string rank, string rate, string effect) SkillParts(RawSkill s)
         {
-            if (name == null || !_skillEff.TryGetValue(name, out var r)) return ("", "", "", "");
-            string sys = r.Str("system_jp");
-            if (string.IsNullOrEmpty(sys) && r.Has("cat")) SkillCat.TryGetValue(r.Long("cat", -1), out sys);
+            Wiki.TryGetValue(s.Id, out var r);
+            string sys = r?.Str("system_jp") ?? "";
+            if (sys.Length == 0) SkillCat.TryGetValue(s.Cat, out sys);
             sys = sys ?? "";
             if (SysName.TryGetValue(sys, out var mapped)) sys = mapped;
-            string rank = Truthy(r["rank"]) ? PyStr(r["rank"]) : "";
-            string rate = Truthy(r["rate"]) ? PyStr(r["rate"]) + "%" : "";
+            string rank = r != null && Truthy(r["rank"]) ? PyStr(r["rank"]) : "";
+            string rate = r != null && Truthy(r["rate"]) ? PyStr(r["rate"]) + "%" : "";
             string effect = "";
-            var eff = r.Arr("effect");
+            var eff = r?.Arr("effect");
             if (eff != null && eff.Count > 0)
             {
                 var bits = new List<string>();
@@ -229,17 +273,14 @@ namespace Nobu14Viewer.Data
                 }
                 effect = string.Join("、", bits);
             }
-            else if (Truthy(r["amount"]))
-            {
-                long a = r.Long("amount");
-                effect = "强度 " + (SkillStr.TryGetValue(a, out var st) ? st : a.ToString()) + "（" + a + "）";
-            }
+            else if (s.Amount != 0)
+                effect = "强度 " + (SkillStr.TryGetValue(s.Amount, out var st) ? st : s.Amount.ToString()) + "（" + s.Amount + "）";
             return (sys, rank, rate, effect);
         }
 
-        public string SkillEffectText(string name)
+        static string SkillEffectText(Skill s)
         {
-            var (sys, rank, rate, effect) = SkillParts(name);
+            var (sys, rank, rate, effect) = (s.Sys, s.Rank, s.Rate, s.Effect);
             var parts = new List<string>();
             if (sys.Length > 0) parts.Add("【系统】" + sys);
             if (rank.Length > 0) parts.Add("【等级】" + rank);
@@ -252,16 +293,13 @@ namespace Nobu14Viewer.Data
         public static string TriggerLine(Skill sk) =>
             sk == null || sk.Trigger.Length == 0 ? "" : "合战触发" + (sk.Rate.Length > 0 ? "（发动率 " + sk.Rate + "）" : "") + "：" + sk.Trigger;
 
-        string BuildSkillFullText(Skill s)
+        static string BuildSkillFullText(Skill s)
         {
             var bits = new List<string>();
             if (!string.IsNullOrEmpty(s.Desc)) bits.Add(s.Desc);
-            if (!string.IsNullOrEmpty(s.Name))
-            {
-                var e = SkillEffectText(s.Name);
-                if (e.Length > 0) bits.Add(e);
-                if (s.Trigger.Length > 0) bits.Add("【合战触发】" + s.Trigger);
-            }
+            var e = SkillEffectText(s);
+            if (e.Length > 0) bits.Add(e);
+            if (s.Trigger.Length > 0) bits.Add("【合战触发】" + s.Trigger);
             return string.Join("　", bits);
         }
 
@@ -270,17 +308,17 @@ namespace Nobu14Viewer.Data
         /// <summary>战法条的说明：描述 + 系统/采配 + 效果。</summary>
         public string TacticFullText(string tac)
         {
-            var meta = TacticMeta(tac);
+            var t = TacticOf(tac);
             string sub = TacticDesc(tac);
             if (sub.Length == 0) sub = "（暂无描述）";
-            if (meta != null)
+            if (t != null)
             {
                 var tags = new List<string>();
-                if (meta.Str("system").Length > 0) tags.Add("系统 " + meta.Str("system"));
-                if (meta.Long("cost") != 0) tags.Add("采配 " + meta.Long("cost"));
-                var eff = meta.Arr("effects");
-                if (eff != null && eff.Count > 0) tags.Add(string.Join("、", eff.Select(x => Convert.ToString(x))));
-                if (tags.Count > 0) sub += "\n" + string.Join("　·　", tags);
+                if (TacticSys.TryGetValue(t.System, out var sys)) tags.Add("系统 " + sys);
+                // 采配消耗只有可下令的战法才有；特性战法（System 3）的 Param 是关联专长，不是消耗
+                if (t.System != 3 && t.Param != 0) tags.Add("采配 " + t.Param);
+                tags.Add(TacticEffectText(t));
+                sub += "\n" + string.Join("　·　", tags);
             }
             return sub;
         }

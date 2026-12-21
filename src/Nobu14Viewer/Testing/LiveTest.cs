@@ -45,6 +45,10 @@ namespace Nobu14Viewer
                     Check("战法：已登场武将 ≥ 95% 读到战法", withTac >= debuted.Count * 0.95, $"{withTac}/{debuted.Count}");
                     int withExp = offs.Count(o => o.Exp.Any(e => e > 0));
                     Check("成长经验：读到了（有成长的武将 > 0）", withExp > 0, withExp + " 人有成长");
+                    Check("静态表：专长 ≥ 200、成长类型 ≥ 100、战法 ≥ 100，名字都读得出",
+                        st.Tables.Skills.Count >= 200 && st.Tables.Growths.Count >= 100 && st.Tables.Tactics.Count >= 100
+                        && st.Tables.Growths.All(g => g.Name.Length > 0 && g.Conds.Count > 0) && st.Tables.Tactics.All(t => t.Name.Length > 0),
+                        $"专长 {st.Tables.Skills.Count}　成长类型 {st.Tables.Growths.Count}　战法 {st.Tables.Tactics.Count}");
                     Check("城池：≥ 200 座，且都有名字", st.Castles.Count >= 200 && st.Castles.All(c => c.Name.Length > 0), st.Castles.Count + " 座");
                     Check("势力：识别出玩家势力", st.PlayerCid != null, st.PlayerCid?.ToString() ?? "");
                     var mine = st.CorpsMembers().Where(o => o.DebutText == "是").ToList();
@@ -88,6 +92,7 @@ namespace Nobu14Viewer
                         var bo = back.Officers(); var bc = back.Castles();
                         Check("快照：导出后读回，武将逐字段一致", bo.Count == st.Offs.Count && bo.Zip(st.Offs, (x, y) => Of(x) == Of(y)).All(b => b), $"{bo.Count} 条 → {snap}");
                         Check("快照：导出后读回，城池逐字段一致", bc.Count == st.Castles.Count && bc.Zip(st.Castles, (x, y) => Cf(x) == Cf(y)).All(b => b), $"{bc.Count} 座");
+                        Check("快照：专长 / 成长类型 / 战法三张表读回一致", Json.Write(back.Tables().ToJson()) == Json.Write(st.Tables.ToJson()));
                         Check("快照：势力名 / 国人众 / 玩家势力 / 年份一致", back.CurrentYear == st.CurrentYear
                             && st.ForceNames.All(kv => back.ForceName(kv.Key) == kv.Value)
                             && Json.Write(back.KokujinHeads().OrderBy(k => k.Key).Select(k => (object)(k.Key + "=" + k.Value)).ToList()) == Json.Write(st.Source.KokujinHeads().OrderBy(k => k.Key).Select(k => (object)(k.Key + "=" + k.Value)).ToList())

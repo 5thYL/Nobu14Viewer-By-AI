@@ -1,0 +1,116 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Nobu14Viewer.Infra;
+
+namespace Nobu14Viewer.Data
+{
+    /// <summary>
+    /// 游戏里的三张静态表（专长 / 成长类型 / 战法），原样保存读到的内容：文字是游戏原文（繁体），不做任何换算。
+    /// 来源只有两个：LiveGame 从内存读，SnapshotGame 从快照读（快照里的 "tables" 由 ToJson 写出，FromJson 读回，两边一一对应）。
+    /// 怎么显示（简体、效果文字、外部资料）由 StaticData 负责。内存布局见 docs/02「静态表」。
+    /// </summary>
+    public sealed class GameTables
+    {
+        public readonly List<RawSkill> Skills = new List<RawSkill>();
+        public readonly List<RawGrowth> Growths = new List<RawGrowth>();
+        public readonly List<RawTactic> Tactics = new List<RawTactic>();
+
+        public static readonly GameTables Empty = new GameTables();
+        public bool IsEmpty => Skills.Count == 0 && Growths.Count == 0 && Tactics.Count == 0;
+
+        public JObj ToJson()
+        {
+            long L(int v) => v;
+            var root = new JObj();
+            root["skills"] = Skills.Select(s =>
+            {
+                var j = new JObj();
+                j["id"] = L(s.Id); j["name"] = s.Name; j["desc"] = s.Desc;
+                j["cat"] = L(s.Cat); j["catidx"] = L(s.CatIdx); j["amount"] = L(s.Amount); j["level"] = L(s.Level);
+                return (object)j;
+            }).ToList();
+            root["growth_types"] = Growths.Select(g =>
+            {
+                var j = new JObj();
+                j["id"] = L(g.Id); j["name"] = g.Name;
+                j["skills"] = g.Conds.Select(c => (object)new List<object> { L(c.skill), L(c.val) }).ToList();
+                return (object)j;
+            }).ToList();
+            root["tactics"] = Tactics.Select(t =>
+            {
+                var j = new JObj();
+                j["id"] = L(t.Id); j["name"] = t.Name; j["desc"] = t.Desc;
+                j["system"] = L(t.System); j["param"] = L(t.Param); j["kind"] = L(t.Kind);
+                j["slots"] = t.Slots.Select(s => (object)new List<object> { L(s.Type), L(s.Duration), L(s.Target), L(s.Value) }).ToList();
+                return (object)j;
+            }).ToList();
+            return root;
+        }
+
+        public static GameTables FromJson(JObj root)
+        {
+            var t = new GameTables();
+            if (root == null) return t;
+            int I(object v) => (int)Json.ToLong(v);
+            foreach (JObj s in root.Arr("skills") ?? new List<object>())
+                t.Skills.Add(new RawSkill
+                {
+                    Id = s.Int("id"), Name = s.Str("name"), Desc = s.Str("desc"),
+                    Cat = s.Int("cat"), CatIdx = s.Int("catidx"), Amount = s.Int("amount"), Level = s.Int("level"),
+                });
+            foreach (JObj g in root.Arr("growth_types") ?? new List<object>())
+            {
+                var x = new RawGrowth { Id = g.Int("id"), Name = g.Str("name") };
+                foreach (var e in g.Arr("skills") ?? new List<object>())
+                    if (e is List<object> p && p.Count >= 2) x.Conds.Add((I(p[0]), I(p[1])));
+                t.Growths.Add(x);
+            }
+            foreach (JObj r in root.Arr("tactics") ?? new List<object>())
+            {
+                var x = new RawTactic
+                {
+                    Id = r.Int("id"), Name = r.Str("name"), Desc = r.Str("desc"),
+                    System = r.Int("system"), Param = r.Int("param"), Kind = r.Int("kind"),
+                };
+                foreach (var e in r.Arr("slots") ?? new List<object>())
+                    if (e is List<object> p && p.Count >= 4)
+                        x.Slots.Add(new TacticSlot { Type = I(p[0]), Duration = I(p[1]), Target = I(p[2]), Value = I(p[3]) });
+                t.Tactics.Add(x);
+            }
+            return t;
+        }
+    }
+
+    /// <summary>专长（游戏叫「特性」）。Cat 分类、CatIdx 分类内序号、Amount 强度档位、Level 等级（docs/10 第四节）。</summary>
+    public sealed class RawSkill
+    {
+        public int Id, Cat, CatIdx, Amount, Level;
+        public string Name = "", Desc = "";
+    }
+
+    /// <summary>成长类型：能学的专长 → 条件码（StaticData.NeedOf 解释）。</summary>
+    public sealed class RawGrowth
+    {
+        public int Id;
+        public string Name = "";
+        public readonly List<(int skill, int val)> Conds = new List<(int, int)>();
+    }
+
+    /// <summary>
+    /// 战法。System：0 强化、1 回复、2 妨害、3 特性（随专长发动）、4 突击、5 齐射。
+    /// Param：System = 3 时是关联专长编号（500 = 没有），其余是采配消耗。Kind：常时型的分类标志（0x400…）。
+    /// </summary>
+    public sealed class RawTactic
+    {
+        public int Id, System, Param, Kind;
+        public string Name = "", Desc = "";
+        public readonly List<TacticSlot> Slots = new List<TacticSlot>();
+    }
+
+    /// <summary>战法效果槽：类型、持续值（单位不明，照原数显示）、作用对象（0 自部队 / 1 友军 / 2 敌军）、数值。</summary>
+    public struct TacticSlot
+    {
+        public int Type, Duration, Target, Value;
+    }
+}

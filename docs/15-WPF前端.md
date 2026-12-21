@@ -18,7 +18,7 @@ Infra/    Json.cs（保序 JObj；写出缩进 1、非 ASCII 原样，解析后�
           Native.cs（OpenProcess / ReadProcessMemory / VirtualQueryEx，只读）
 Data/     Models.cs（Officer / Castle / GrowthType…；Officer 带成长经验与 Base/Grow/Now/Shown）
           IGameSource：LiveGame.cs（读运行中的 NOBU14PK.exe）/ GameSource.cs（快照 JSON 的读取与导出）
-          StaticData.cs（嵌入的静态表、条件码 NeedOf/Progress）· UserData.cs（存档路径、读写、CRLF）
+          GameTables.cs（专长 / 成长类型 / 战法原始表）· StaticData.cs（由原始表生成显示文字、条件码 NeedOf/Progress）· UserData.cs（存档路径、读写、CRLF）
 Core/     Store.cs（一次刷新的全部数据 + 标记 / 城池角色）
           Plan.cs（配队 Squad、部署 CastlePlan、对账 Reconcile）· Training.cs（培养目标 Goal）
 Ui/       Table.cs（虚拟化表格：多列排序、表头筛选、分段、拖动换选、行对象复用）

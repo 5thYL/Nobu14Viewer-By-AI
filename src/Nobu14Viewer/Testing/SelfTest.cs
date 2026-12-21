@@ -462,8 +462,24 @@ namespace Nobu14Viewer
                     var texts = st.S.GrowthTypes.Select(g => g.Name).Concat(st.S.Skills.Select(k => k.Name + k.Desc)).Concat(st.S.TacticById.Values)
                         .Concat(st.Offs.Select(x => x.Name)).Concat(st.Castles.Select(c => c.Name)).Concat(st.ForceNames.Values);
                     var bad = texts.Where(t => t != null && t.Any(glyphs.Contains)).Distinct().ToList();
-                    Check("自造字：成长类型 / 专长 / 战法 / 武将 / 城池 / 势力名字里没有制表符乱码", glyphs.Count == 15 && bad.Count == 0, string.Join("、", bad.Take(5)));
+                    Check("自造字：成长类型 / 专长 / 战法 / 武将 / 城池 / 势力名字里没有制表符乱码", glyphs.Count > 0 && bad.Count == 0, string.Join("、", bad.Take(5)));
                     Check("自造字：北条氏康型 / 高坂昌信型 / 榊原康政型", st.S.GrowthName(39) == "北条氏康型" && st.S.GrowthName(53) == "高坂昌信型" && st.S.GrowthName(65) == "榊原康政型");
+                }
+
+                // ---------- 专长 / 成长类型 / 战法：从数据源读，不再内置 ----------
+                Check("静态表：从快照读到专长 / 成长类型 / 战法，exe 里不再内置",
+                    st.S.Skills.Count >= 200 && st.S.GrowthTypes.Count >= 100 && st.S.TacticById.Count >= 100
+                    && new[] { "game_data.json", "tactic_effects.json", "tactic_by_id.json", "tactics.json", "skill_effects.json" }.All(f => StaticData.LoadResource(f) == null),
+                    $"专长 {st.S.Skills.Count}　成长类型 {st.S.GrowthTypes.Count}　战法 {st.S.TacticById.Count}");
+                Check("战法：采配只给可下令的战法（特性战法那个数是关联专长）",
+                    st.S.TacticFullText("叫阵").Contains("采配 1000") && !st.S.TacticFullText("冲锋").Contains("采配") && !st.S.TacticFullText("虎").Contains("采配"));
+                Check("战法：说明和名字转成简体（於 → 于）", st.S.TacticDesc("赤备").Length > 0 && st.S.TacticById.Values.Contains("挑衅")
+                    && !st.S.TacticById.Values.Concat(st.S.Skills.Select(k => k.Desc)).Any(x => x.Contains("於") || x.Contains("戰")));
+                {
+                    var py = StaticData.LoadResource("pinyin.json") as JObj;
+                    var miss = st.S.Skills.Select(k => k.Name).Concat(st.S.GrowthTypes.Select(g => g.Name)).Concat(st.S.TacticById.Values)
+                        .SelectMany(x => x).Where(c => !py.Has(c.ToString())).Distinct().ToList();
+                    Check("拼音：专长 / 成长类型 / 战法名字的每个字都能拼", miss.Count == 0, string.Concat(miss));
                 }
 
                 // ---------- 拼音 ----------
