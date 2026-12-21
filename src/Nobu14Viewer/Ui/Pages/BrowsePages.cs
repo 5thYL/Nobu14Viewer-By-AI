@@ -54,7 +54,10 @@ namespace Nobu14Viewer.Ui.Pages
             var v = Kit.Txt(value.ToString(), 24, value >= 90 ? "Tier3" : value >= 80 ? "Tier2" : value < 60 ? "Muted" : "Fg", true, true);
             v.FontWeight = FontWeights.Bold;
             var line = Kit.Row(6, v);
-            if (grow > 0)
+            // 「当前」模式数值已含成长：不再挂「+x」，拆分放到数值的悬停提示里
+            if (grow > 0 && Officer.ShowCurrent)
+                v.ToolTip = $"基准 {o.Base(k)} + 成长 {grow} = 当前 {o.Now(k)}（经验 {o.Exp[k]} / 2000）";
+            if (grow > 0 && !Officer.ShowCurrent)
             {
                 var gt = Kit.Txt("+" + grow, 14, "Gold", true);
                 gt.Foreground = new SolidColorBrush(grow >= Officer.MaxGrow ? Color.FromRgb(0x7F, 0xC0, 0x7A) : Color.FromRgb(0xC8, 0xA8, 0x60));

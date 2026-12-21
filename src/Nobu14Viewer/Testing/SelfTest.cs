@@ -368,7 +368,7 @@ namespace Nobu14Viewer
                     lt.Filters["lead"] = new HashSet<string> { "82" };
                     w.SetStatMode(true); await Idle();
                     mrow = lt.Rows.First(r => r.Tag == mats);
-                    Check("属性当前：格子显示 95，四维筛选被清掉", mrow.T[1] == "95" && !lt.Filters.ContainsKey("lead"));
+                    Check("属性当前：格子显示 95、不再带 +13 小字，四维筛选被清掉", mrow.T[1] == "95" && string.IsNullOrEmpty(mrow.G[1]) && !lt.Filters.ContainsKey("lead"));
                     w.SetStatMode(false); await Idle();
                 }
                 else Check("成长：快照没有成长经验（旧快照），跳过", true);

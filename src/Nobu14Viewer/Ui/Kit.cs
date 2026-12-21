@@ -197,9 +197,11 @@ namespace Nobu14Viewer.Ui
         }
 
         /// <summary>和 T 对齐的成长小字（「+13」），只填四维那四格。</summary>
+        /// <summary>四维格子后的「+成长」小字。切到「当前」时数值已含成长，不再显示（返回全空）。</summary>
         public static string[] Grows(Officer o, int n, int first)
         {
             var g = new string[n];
+            if (Data.Officer.ShowCurrent) return g;
             for (int k = 0; k < 4; k++) g[first + k] = Data.Officer.GrowText(o.Grow(k));
             return g;
         }
