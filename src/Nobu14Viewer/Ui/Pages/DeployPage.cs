@@ -35,8 +35,8 @@ namespace Nobu14Viewer.Ui.Pages
             CastleTable = new Table(new List<Col>
             {
                 new Col("name", "城池", 94, CellKind.Name, TextAlignment.Left) { Fill = true },
+                new Col("pop", "人口", 58, CellKind.Text) { Numeric = true },
                 new Col("troops", "兵力", 58, CellKind.Text) { Numeric = true },
-                new Col("plan", "计划", 64),   // 「1队1散」
                 new Col("issue", "偏差", 70, CellKind.Status),
             }) { DragSelect = true, EmptyText = "当前势力没有城池" };
             CastleTable.GroupKey = r => St.RoleOf(r.Tag as Castle) == "front" ? 0 : St.RoleOf(r.Tag as Castle) == "rear" ? 2 : 1;
@@ -129,14 +129,10 @@ namespace Nobu14Viewer.Ui.Pages
             // 做过计划、但已不在当前范围（失守 / 换了势力视角）的城也列出来
             foreach (var kv in St.Plan)
                 if (!kv.Value.IsEmpty && !list.Any(c => c.Idx == kv.Key) && St.CastleByIdx(kv.Key) is Castle extra) list.Add(extra);
-            CastleTable.SetRows(list.Select(c =>
+            CastleTable.SetRows(list.Select(c => new Row
             {
-                string plan = CastleListPage.PlanText(St, c);
-                return new Row
-                {
-                    Id = c.Id, Tag = c, Style = St.RoleOf(c),
-                    T = new[] { c.Name, c.Troops.ToString(), plan, _r.CastleIssues.TryGetValue(c.Idx, out var n) ? "偏差 " + n : "" },
-                };
+                Id = c.Id, Tag = c, Style = St.RoleOf(c),
+                T = new[] { c.Name, c.Population.ToString(), c.Troops.ToString(), _r.CastleIssues.TryGetValue(c.Idx, out var n) ? "偏差 " + n : "" },
             }));
             var shown = CastleTable.Shown;
             if (!shown.Any(r => ((Castle)r.Tag).Idx == _active)) _active = shown.Count > 0 ? ((Castle)shown[0].Tag).Idx : (int?)null;
