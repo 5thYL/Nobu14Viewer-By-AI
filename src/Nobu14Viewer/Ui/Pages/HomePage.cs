@@ -50,10 +50,9 @@ namespace Nobu14Viewer.Ui.Pages
                 ("build", "可升级", "有几块区块能升级", null), ("force", "势力", "按势力分颜色", null), ("site", "筑城", "哪里能筑、最多几块区块", null));
             MoveChip = new Parts.Chip("调动线", on => { World(); Legend(); }); MoveChip.Height = 32; MoveChip.ToolTip = "以箭头显示计划中武将的调动路线；红 = 需调动，蓝 = 调动中";
             _hidden = Tool("", NextFind); _hidden.Foreground = Kit.B("Hidden");
-            // 顶上只有一行：看什么（图层）｜ 看哪里（未探明、本势力、全国）｜ 画不画调动线 ｜ 只看哪些（三个筛选）。选项都收在悬停展开的菜单里；会多出来的「N 城 ✕」放最后，别的不跟着挪
+            // 顶上只有一行：看什么（图层）｜ 看哪里（未探明、本势力、全国）｜ 画不画调动线 ｜ 只看哪些（三个筛选）。选项都收在悬停展开的菜单里
             foreach (var (title, group) in Sieves) Sieve[title] = new HoverMenu(null, title, _ => Sift(), new[] { ((string)null, "全部", (string)null, (string)null) }.Concat(group.Select(x => (x.key, x.text, (string)null, x.tip))).ToArray());
-            _clear = Flat("", () => { ClearSieve(); Sift(); }); _clear.ToolTip = "取消全部筛选"; _clear.MinWidth = 76;
-            _sieveBox = Joined(Sieve.Values.Select(x => x.Face).Append(_clear).ToArray());
+            _sieveBox = Joined(Sieve.Values.Select(x => x.Face).ToArray());
             _over = Kit.Row(0, Joined(Layer.Face), _hidden, Joined(Flat("本势力", () => Map.FitOwn()), Flat("全国", () => Map.FitAll())), MoveChip, _sieveBox);
             _over.HorizontalAlignment = HorizontalAlignment.Left; _over.VerticalAlignment = VerticalAlignment.Top; _over.Margin = new Thickness(12);
             // 点别处、按 Esc 也收；点到的东西照常起作用
@@ -128,7 +127,7 @@ namespace Nobu14Viewer.Ui.Pages
         };
         /// <summary>三个筛选菜单，按标题取：种类、定位、部署。</summary>
         public readonly Dictionary<string, HoverMenu> Sieve = new Dictionary<string, HoverMenu>();
-        readonly StackPanel _over; readonly Button _clear; readonly Border _sieveBox; internal FrameworkElement SieveBox => _sieveBox;
+        readonly StackPanel _over; readonly Border _sieveBox; internal FrameworkElement SieveBox => _sieveBox;
         /// <summary>点某一项（测试、截图用）。</summary>
         internal void Tick(string key) => Sieve[Sieves.First(g => g.group.Any(x => x.key == key)).title].Pick(key);
         /// <summary>几个按钮连成一块。</summary>
@@ -138,7 +137,6 @@ namespace Nobu14Viewer.Ui.Pages
         void FitRow()
         {
             double room = ((FrameworkElement)_over.Parent)?.ActualWidth - 24 ?? 0; if (room <= 0) return;
-            if (_clear.Visibility != Visibility.Visible) room -= _clear.MinWidth + 2;   // 「N 城 ✕」还没出来也先留着位子，免得一筛选整行忽然收紧
             foreach (bool tight in new[] { false, true })
             {
                 var pad = new Thickness(tight ? 6 : 11, 0, tight ? 6 : 11, 0);
@@ -171,8 +169,7 @@ namespace Nobu14Viewer.Ui.Pages
         {
             _sieveBox.Visibility = St.PlayerCid == null || Map.Layer == "site" ? Visibility.Collapsed : Visibility.Visible; if (_sieveBox.Visibility != Visibility.Visible) return;
             foreach (var (title, g) in Sieves) { var l = St.Castles.Where(c => Passes(c, title)).ToList(); Sieve[title].Count(null, l.Count); foreach (var x in g) Sieve[title].Count(x.key, l.Count(c => Fits(c, x.key))); }
-            bool any = Sifting; _clear.Visibility = any ? Visibility.Visible : Visibility.Collapsed; if (any) _clear.Content = St.Castles.Count(Passes) + " 城　✕";
-            _sieveBox.BorderBrush = Kit.B(any ? "HeadLine" : "Line"); FitRow();
+            _sieveBox.BorderBrush = Kit.B(Sifting ? "HeadLine" : "Line"); FitRow();
         }
 
         /// <summary>右边看城池、待办还是筑城。点「筑城」时地图也换到筑城图层。</summary>

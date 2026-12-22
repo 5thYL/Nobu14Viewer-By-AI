@@ -24,14 +24,17 @@ namespace Nobu14Viewer.Ui
         public readonly Button Face; public readonly Border Drop;
         /// <summary>卡片本身，不含上面那一小条看不见的、连着按钮的边。</summary>
         public readonly Border Card;
-        readonly List<Item> _items = new List<Item>(); readonly TextBlock _now; readonly string _idle; readonly Action<string> _pick;
+        readonly List<Item> _items = new List<Item>(); readonly TextBlock _now, _tail; readonly Border _off; readonly string _idle; readonly Action<string> _pick;
         readonly DispatcherTimer _open = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Wait) }, _shut = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Linger) };
         static HoverMenu _live;
         /// <summary>展开或收起了。</summary>
         public event Action Toggled;
         public string Selected { get; private set; }
         public bool IsOpen => Drop.Visibility == Visibility.Visible;
-        internal string FaceText => _now.Text;
+        internal string FaceText => _now.Text; internal Border Off => _off;
+        /// <summary>可以不选的菜单里选了一项。</summary>
+        bool Chosen => _idle != null && Selected != null;
+        void Tail() { _tail.Text = Chosen ? "✕" : "▾"; _tail.Foreground = Kit.B(Chosen ? "Muted" : "Dim"); _off.Background = Brushes.Transparent; _off.ToolTip = Chosen ? "取消" : null; }
 
         /// <summary>
         /// lead = 按钮上前面的小字（「图层」），可以没有；idle = 什么都没选时写的字，这时第一项应是「全部」（键 = null），再点一次选中的那项也回到它；idle = null 就是必选一项。
@@ -43,7 +46,12 @@ namespace Nobu14Viewer.Ui
             _now = Kit.Txt("", 13, "Fg"); _now.TextAlignment = TextAlignment.Center; _now.MinWidth = items.Select(x => x.key == null ? idle : x.text).Max(s => s.Sum(ch => ch >= 0x2E80 ? 13.0 : ch == ' ' ? 4 : 7)) + 2;
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             if (lead != null) row.Children.Add(Kit.Txt(lead, 12, "Dim").Margin(0, 1, 7, 0));
-            row.Children.Add(_now); row.Children.Add(Kit.Txt("▾", 10, "Dim").Margin(5, 1, 0, 0));
+            // 选了以后箭头换成 ✕：就在自己身上取消，不另占地方；格子一样宽，按钮不变
+            _tail = Kit.Txt("▾", 10, "Dim"); _tail.HorizontalAlignment = HorizontalAlignment.Center; _tail.VerticalAlignment = VerticalAlignment.Center;
+            _off = new Border { Child = _tail, Width = 18, Height = 20, Margin = new Thickness(3, 0, -4, 0), CornerRadius = new CornerRadius(4), Background = Brushes.Transparent };
+            _off.MouseEnter += (s, e) => { if (Chosen) { _off.Background = Kit.B("Bg4"); _tail.Foreground = Kit.B("Fg"); } }; _off.MouseLeave += (s, e) => Tail();
+            _off.PreviewMouseLeftButtonDown += (s, e) => { if (!Chosen) return; e.Handled = true; Pick(null); };   // 吃掉这一下，不算点按钮
+            row.Children.Add(_now); row.Children.Add(_off);
             Face = Kit.Btn("", () => Open(true), "Btn.Small"); Face.Content = row; Face.Height = 26; Face.BorderThickness = new Thickness(0); Face.Background = Brushes.Transparent;
             AutomationProperties.SetName(Face, lead ?? idle);
 
@@ -96,8 +104,8 @@ namespace Nobu14Viewer.Ui
         /// <summary>只改样子，不回调。</summary>
         public void Select(string key)
         {
-            Selected = key; bool on = key != null && _idle != null; _now.Text = key == null ? _idle : _items.First(x => x.Key == key).Text;
-            _now.Foreground = Kit.B(key == null ? "Muted" : "Fg"); _now.FontWeight = key == null ? FontWeights.Normal : FontWeights.SemiBold; Face.Background = on ? Kit.B("HeadA") : Brushes.Transparent;
+            Selected = key; Tail(); _now.Text = key == null ? _idle : _items.First(x => x.Key == key).Text;
+            _now.Foreground = Kit.B(key == null ? "Muted" : "Fg"); _now.FontWeight = key == null ? FontWeights.Normal : FontWeights.SemiBold; Face.Background = Chosen ? Kit.B("HeadA") : Brushes.Transparent;
             foreach (var x in _items) Look(x, x.Row.IsMouseOver);
         }
         void Look(Item x, bool hover)
