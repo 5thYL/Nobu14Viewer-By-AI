@@ -38,7 +38,7 @@ namespace Nobu14Viewer.Data
 
         /// <summary>登场了、能用：在势力里任职，或是浪人。</summary>
         public bool InPlay => Status == OfficerStatus.Serving || Status == OfficerStatus.Ronin;
-        /// <summary>人还在，只是暂时调不动：被俘，或在别家当人质。名单里照常显示，免得以为人没了。</summary>
+        /// <summary>人还在，只是暂时调不动：被俘，或在其他势力为人质。名单里照常显示，免得以为人没了。</summary>
         public bool Held => Status == OfficerStatus.Captive || Status == OfficerStatus.Hostage;
         /// <summary>手上没有命令，也没出阵。</summary>
         public bool Free => InPlay && Action.Length == 0 && UnitLead < 0;
@@ -59,7 +59,7 @@ namespace Nobu14Viewer.Data
         public const int MaxGrow = 20;
         public int Base(int k) => k == 0 ? Lead : k == 1 ? Valor : k == 2 ? Intel : Politics;
         public int Grow(int k) => System.Math.Min(MaxGrow, Exp[k] / 100);
-        /// <summary>离下一点还差的经验（已满 20 返回 0）。</summary>
+        /// <summary>离下一点尚缺的经验（已满 20 返回 0）。</summary>
         public int ToNext(int k) => Grow(k) >= MaxGrow ? 0 : 100 - Exp[k] % 100;
         public int Now(int k) => Base(k) + Grow(k);
         public int Shown(int k) => ShowCurrent ? Now(k) : Base(k);

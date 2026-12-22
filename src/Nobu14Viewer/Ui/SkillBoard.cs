@@ -103,7 +103,7 @@ namespace Nobu14Viewer.Ui
             cols.Add(new Col("eff", "效果", 290, CellKind.Cond, TextAlignment.Left));
             cols.Add(new Col("desc", "说明", 240, CellKind.Muted, TextAlignment.Left) { Fill = true });
             cols.Add(new Col("pick", "培养", 92, CellKind.Pick) { Sortable = false, Filterable = false });   // 操作类按钮列统一放最后
-            var t = new Table(cols) { FitAll = true, EmptyText = "这个成长类型没有专长" };
+            var t = new Table(cols) { FitAll = true, EmptyText = "此成长类型没有专长" };
             // 悬停看哪行就说明哪行；鼠标离开表格回到选中的那行（没选中才回到提示）。
             // 换选中（点击或键盘）时先显示选中的那行，鼠标再一动又回到悬停行（不看真实鼠标在哪，避免时好时坏）
             t.Hover += r => Hover?.Invoke((r ?? t.List.SelectedItem as Row)?.Tag as SkillTile);
@@ -161,7 +161,7 @@ namespace Nobu14Viewer.Ui
             t.Points = pts; t.Exp = ok ? 0 : exp;
             t.State = need == null ? "" : ok ? "已练成" : $"差 {pts} 点";
             t.Frac = frac; t.Tone = ok ? 0 : 1; t.Goal = goal;
-            string detail = need == null ? null : ok ? "已练成" : $"还差 {pts} 点（{exp:N0} 经验）：" + string.Join("、",
+            string detail = need == null ? null : ok ? "已练成" : $"尚缺 {pts} 点（{exp:N0} 经验）：" + string.Join("、",
                 Enumerable.Range(0, 4).Where(k => need[k] > o.Grow(k)).Select(k => $"{StatNames[k]} {o.Grow(k)}/{need[k]}"));
             t.Tip = Tip(sk, detail);
             return t;

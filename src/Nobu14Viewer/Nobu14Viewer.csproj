@@ -23,6 +23,9 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
   <ItemGroup>
+    <Reference Include="System.Numerics" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- 内置静态数据（专长 / 成长类型 / 战法 / 自造字 / 拼音），编进 exe -->
     <EmbeddedResource Include="Resources\*.json" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="Themes\Theme.xaml" LogicalName="Theme.xaml" />

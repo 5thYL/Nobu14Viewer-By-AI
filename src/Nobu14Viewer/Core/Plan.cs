@@ -9,8 +9,8 @@ namespace Nobu14Viewer.Core
     /// <summary>
     /// 配队（存档 squads[]）：固定 id，供部署引用。
     /// 当前阵容（现在实际出征）· 目标阵容（最优组合）· 候补；人数都不限（游戏里一队通常 3 人，但不强制，方便自由规划）。
-    /// 实际部署只认「当前 + 候补」（随配队整队部署）；目标只是规划，人可能还在别处练级，不进部署 / 调度。
-    /// 规则：一个人只能在一个配队的当前里；在当前里就不能再作为散将（见 Store.CheckJoin / CheckLoose）。
+    /// 实际部署只认「当前 + 候补」（随配队整队部署）；目标只是规划，人可能还在别处练级，不进部署 / 待办。
+    /// 规则：一个人只能在一个配队的当前里；在当前里就不能作为散将（见 Store.CheckJoin / CheckLoose）。
     /// </summary>
     public sealed class Squad
     {
@@ -63,7 +63,7 @@ namespace Nobu14Viewer.Core
 
     public enum ReconKind { Ok, Moving, Off, Missing, Extra, Conflict }
 
-    /// <summary>对账结果的一条：计划 vs 游戏实际。</summary>
+    /// <summary>核对结果的一条：计划 vs 游戏实际。</summary>
     public sealed class ReconItem
     {
         public ReconKind Kind;
@@ -74,14 +74,14 @@ namespace Nobu14Viewer.Core
         public Squad Squad;          // null = 散将 / 计划外
         public string Note = "";
 
-        public string OwnerText => Squad != null ? Squad.Name : Kind == ReconKind.Extra ? "（不在计划）" : "散将";
+        public string OwnerText => Squad != null ? Squad.Name : Kind == ReconKind.Extra ? "（不在计划内）" : "散将";
         public string Name => O?.Name ?? ("#" + Idx);
 
         public static string KindText(ReconKind k)
         {
             switch (k)
             {
-                case ReconKind.Ok: return "已就位";
+                case ReconKind.Ok: return "已到位";
                 case ReconKind.Moving: return "调动中";
                 case ReconKind.Off: return "需调动";
                 case ReconKind.Missing: return "无法调动";
@@ -99,7 +99,7 @@ namespace Nobu14Viewer.Core
         public readonly List<ReconItem> Items = new List<ReconItem>();
         /// <summary>有计划位置的武将 → 其状态（冲突者也在这里）。</summary>
         public readonly Dictionary<int, ReconItem> Planned = new Dictionary<int, ReconItem>();
-        /// <summary>城序号 → 该城需要处理的条数。</summary>
+        /// <summary>城序号 → 该城需待办的条数。</summary>
         public readonly Dictionary<int, int> CastleIssues = new Dictionary<int, int>();
         public int Count(ReconKind k) => Items.Count(i => i.Kind == k);
         public int Issues => Items.Count(i => i.IsIssue);
@@ -283,28 +283,35 @@ namespace Nobu14Viewer.Core
             switch (o.Status)
             {
                 case OfficerStatus.Captive: case OfficerStatus.Hostage: return HeldNote(o);
-                case OfficerStatus.Unborn: case OfficerStatus.Child: return $"还没元服（{o.DebutText} 年）";
+                case OfficerStatus.Unborn: case OfficerStatus.Child: return $"未元服（{o.DebutText} 年）";
                 case OfficerStatus.Princess: return "公主，不能部署";
-                case OfficerStatus.Unfound: return "还没被发现";
-                default: return o.Bonus ? "特典武将，这一局没启用" : o.DebutText == "已故" ? $"已故（{o.Death} 年）" : "不在这一局";
+                case OfficerStatus.Unfound: return "尚未发现";
+                default: return o.Bonus ? "特典武将，本局未启用" : o.DebutText == "已故" ? $"已故（{o.Death} 年）" : "不在本局";
             }
         }
-        /// <summary>他所在的部队在干什么：去打别家的城、已经在打、在回来的路上。</summary>
+        /// <summary>他所在的部队在干什么：去打其他势力的城、已经在打、在回来的路上。</summary>
         string UnitText(Officer o)
         {
             var to = CastleByIdx(o.UnitTo); if (to == null) return "出阵";
             if (!o.UnitHalt) return to.Idx == o.CastleIdx ? "出阵返回" : "出阵→" + to.Name;
             return (ByIdx.TryGetValue(o.UnitLead, out var who) && who.Force != to.Force ? "攻打" : "出阵在") + to.Name;
         }
-        /// <summary>谁抓着他：跟着部队走的写大将，关在城里的写那座城的势力。</summary>
-        string HeldBy(Officer o) => ByIdx.TryGetValue(o.UnitLead, out var who) ? who.Name : CastleOfOfficer(o) is Castle c && c.Force >= 0 ? ForceLabel(c.Force) : "别家";
+        /// <summary>谁抓着他：跟着部队走的写大将，囚于城里的写那座城的势力。</summary>
+        string HeldBy(Officer o) => ByIdx.TryGetValue(o.UnitLead, out var who) ? who.Name : CastleOfOfficer(o) is Castle c && c.Force >= 0 ? ForceLabel(c.Force) : "其他势力";
         /// <summary>俘虏、人质的完整说明：「被北条家的北条氏綱俘虏，部队属小田原城，出阵在富士吉田城」；不是 = 空。</summary>
         public string HeldNote(Officer o)
         {
             if (!o.Held) return "";
             var c = CastleOfOfficer(o); bool unit = ByIdx.TryGetValue(o.UnitLead, out var who);
             string by = unit ? ForceLabel(who.Force) + "的" + who.Name : HeldBy(o);
-            return (o.Status == OfficerStatus.Hostage ? $"在{by}当人质" : $"被{by}俘虏") + (c == null ? "" : unit ? $"，部队属{c.Name}，{o.UnitText}" : "，关在" + c.Name);
+            return (o.Status == OfficerStatus.Hostage ? $"在{by}为人质" : $"被{by}俘虏") + (c == null ? "" : unit ? $"，部队属{c.Name}，{o.UnitText}" : "，囚于" + c.Name);
+        }
+        /// <summary>地图上写在城名下面的：部署到这里的第一支配队，后面还有就加「+1」。bad = 这些配队里有人未到位；没有配队 = 空。</summary>
+        public (string text, bool bad) SquadTag(Castle c, Recon r)
+        {
+            if (!Plan.TryGetValue(c.Idx, out var p)) return ("", false);
+            var l = p.Squads.Select(SquadById).Where(s => s != null).ToList(); if (l.Count == 0) return ("", false);
+            return (l[0].Name + (l.Count > 1 ? $" +{l.Count - 1}" : ""), l.Any(s => s.Deployed().Any(i => r.Planned.TryGetValue(i, out var it) && it.IsIssue)));
         }
         /// <summary>待在这座城的浪人（没有势力，自己的城里的可以登用）。</summary>
         public List<Officer> RoninAt(Castle c) => c.Officers.Select(i => ByIdx[i]).Where(o => o.Status == OfficerStatus.Ronin).ToList();
@@ -381,11 +388,11 @@ namespace Nobu14Viewer.Core
             if (dest == "current")
             {
                 var other = Squads.FirstOrDefault(q => q != s && q.Current.Contains(idx));
-                if (other != null) return $"已在「{other.Name}」的当前阵容（一个人只能在一个当前里）";
+                if (other != null) return $"已在「{other.Name}」的当前阵容（每人只能编入一个当前阵容）";
             }
             var lc = LooseCastle(idx);
             if (lc.HasValue && (dest == "current" || SquadCastle(s).HasValue))
-                return $"已作为散将部署在 {CastleNameOf(lc.Value)}（先在「部署」页把他移出）";
+                return $"已作为散将部署在 {CastleNameOf(lc.Value)}（请先在「部署」页移出）";
             return null;
         }
 
@@ -393,7 +400,7 @@ namespace Nobu14Viewer.Core
         public string CheckLoose(int idx, int castleIdx)
         {
             var cur = Squads.FirstOrDefault(q => q.Current.Contains(idx));
-            if (cur != null) return $"在「{cur.Name}」的当前阵容里，不能再作为散将";
+            if (cur != null) return $"在「{cur.Name}」的当前阵容里，不能作为散将";
             foreach (var kv in Plan)
                 foreach (var sid in kv.Value.Squads)
                     if (SquadById(sid) is Squad q && q.Bench.Contains(idx))
@@ -401,7 +408,7 @@ namespace Nobu14Viewer.Core
             return null;
         }
 
-        /// <summary>正在搬去的城；出阵、被俘跟着部队走的不算（移动中所属城池不变，到了才变，调度要按目的地判断）。</summary>
+        /// <summary>正在搬去的城；出阵、被俘跟着部队走的不算（移动中所属城池不变，到了才变，待办要按目的地判断）。</summary>
         public Castle DestOf(Officer o)
         {
             return o == null ? null : CastleByIdx(o.DestIdx);
@@ -411,8 +418,8 @@ namespace Nobu14Viewer.Core
         bool Mine(Officer o) => PlayerCid == null || o.Force == PlayerCid;
 
         /// <summary>
-        /// 计划（部署）对照游戏实际：谁在该在的城、谁在路上、谁跑偏了、谁是计划外的。
-        /// 只管实际部署的人（已部署配队的当前 + 候补、散将），目标阵容不进调度。
+        /// 计划（部署）对照游戏实际：谁在该在的城、谁调动中、谁跑偏了、谁是计划外的。
+        /// 只管实际部署的人（已部署配队的当前 + 候补、散将），目标阵容不进待办。
         /// 判断按「目的地优先」：命令是「去 X」时按 X 算（所属城池要到了才变）。
         /// </summary>
         public Recon Reconcile()
@@ -453,7 +460,7 @@ namespace Nobu14Viewer.Core
                 else if (o == null) { it.Kind = ReconKind.Missing; it.Note = "找不到这名武将"; }
                 else if (!Mine(o)) { it.Kind = ReconKind.Missing; it.Note = o.Force < 0 ? "已不属于任何势力" : "现属 " + o.CorpsLabel; }
                 else if (!o.InPlay) { it.Kind = ReconKind.Missing; it.Note = AbsentNote(o); }
-                else if (it.Dest != null && it.Plan != null && it.Dest.Idx == it.Plan.Idx) { it.Kind = ReconKind.Moving; it.Note = "正在前往，到了就算就位"; }
+                else if (it.Dest != null && it.Plan != null && it.Dest.Idx == it.Plan.Idx) { it.Kind = ReconKind.Moving; it.Note = "正在前往，抵达后即到位"; }
                 else if (it.Dest != null)
                 {
                     it.Kind = ReconKind.Off;
@@ -463,7 +470,7 @@ namespace Nobu14Viewer.Core
                 else
                 {
                     it.Kind = ReconKind.Off;
-                    it.Note = it.Actual != null ? $"从 {it.Actual.Name} 调到 {CName(first.castle)}" : $"调到 {CName(first.castle)}";
+                    it.Note = it.Actual != null ? $"从 {it.Actual.Name} 调往 {CName(first.castle)}" : $"调往 {CName(first.castle)}";
                     if (!o.Free) it.Note += "（当前命令：" + o.ActionText + "）";
                 }
                 r.Items.Add(it);
@@ -477,7 +484,7 @@ namespace Nobu14Viewer.Core
                 var curs = Squads.Where(q => q.Current.Contains(idx)).ToList();
                 var lc = LooseCastle(idx);
                 if (curs.Count < 2 && !lc.HasValue) continue;
-                var why = (curs.Count >= 2 ? "同时在多个当前阵容：" + string.Join("、", curs.Select(q => q.Name)) : "在「" + curs[0].Name + "」的当前阵容里，又是 " + CName(lc.Value) + " 的散将");
+                var why = (curs.Count >= 2 ? "同时编入多个当前阵容：" + string.Join("、", curs.Select(q => q.Name)) : "在「" + curs[0].Name + "」的当前阵容里，又是 " + CName(lc.Value) + " 的散将");
                 if (r.Planned.TryGetValue(idx, out var ex))
                 {
                     if (ex.Kind != ReconKind.Conflict) { ex.Kind = ReconKind.Conflict; ex.Note = why; foreach (var ci in planned[idx].Select(p => p.castle).Distinct()) Bump(ci); }
@@ -501,9 +508,9 @@ namespace Nobu14Viewer.Core
                     if (!ByIdx.TryGetValue(idx, out var o) || !o.InPlay || !Mine(o)) continue;
                     if (planned.TryGetValue(idx, out var pl) && pl.Any(p => p.castle == kv.Key)) continue;
                     var it = new ReconItem { Kind = ReconKind.Extra, Idx = idx, O = o, Plan = c, Actual = CastleOfOfficer(o), Dest = DestOf(o) };
-                    string onWay = it.Dest != null ? "正在前往这里，" : "";
+                    string onWay = it.Dest != null ? "正调动至此，" : "";
                     if (pl != null) { it.Squad = pl[0].squad; it.Note = onWay + "计划在 " + CName(pl[0].castle); }
-                    else it.Note = onWay + (o.Free || it.Dest != null ? "不在计划里" : "不在计划里（当前命令：" + o.ActionText + "）");
+                    else it.Note = onWay + (o.Free || it.Dest != null ? "不在计划内" : "不在计划内（当前命令：" + o.ActionText + "）");
                     r.Items.Add(it);
                 }
             }

@@ -24,7 +24,7 @@ namespace Nobu14Viewer
         {
             // 跨显示器拖动时按新 DPI 重新缩放（等同 App.config 里的 AppContextSwitchOverrides，省掉 .config 文件）
             AppContext.SetSwitch("Switch.System.Windows.DoNotScaleForDpiChanges", false);
-            string snapshot = Environment.GetEnvironmentVariable("NOBU14VIEWER_SNAPSHOT"), shot = null, selftest = null, livetest = null, perf = null;
+            string snapshot = Environment.GetEnvironmentVariable("NOBU14VIEWER_SNAPSHOT"), shot = null, selftest = null, livetest = null, perf = null, only = null; bool full = false;
             for (int i = 0; i < args.Length; i++)
             {
                 var a = args[i];
@@ -35,6 +35,8 @@ namespace Nobu14Viewer
                 else if (a == "--selftest") { selftest = Next(); }
                 else if (a == "--livetest") { livetest = Next(); }
                 else if (a == "--perf") { perf = Next(); }
+                else if (a == "--only") { only = Next(); }   // 截图只拍名字以这些开头的（逗号隔开）；压测只跑「清晰」这一段
+                else if (a == "--full") full = true;
                 else if (a == "--no-window-state") WindowPlacement.Disabled = true;
             }
             if (string.IsNullOrWhiteSpace(snapshot)) snapshot = null;
@@ -57,17 +59,21 @@ namespace Nobu14Viewer
                 var store = new Store();
                 if (headless) WindowPlacement.Disabled = true;
                 var w = new MainWindow(store) { SnapshotPath = snapshot };
+                if (headless)
+                {
+                    w.Width = 1580; w.Height = 900;   // 只看默认窗口大小：平时就用这个，排版以此为准
+                    // 自检不打扰人：窗口放到屏幕外，不抢焦点、不进任务栏；计算占着界面线程时也不会弹「未响应」
+                    w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = SystemParameters.VirtualScreenLeft - 4000; w.Top = 0; w.ShowInTaskbar = false; w.ShowActivated = false;
+                }
                 if (shot != null)
                 {
-                    w.Width = 1580; w.Height = 900;   // 与默认窗口大小一致（用户平时就用这个大小，排版以此为准，不看全屏）
-                    w.AfterFirstRefresh = () => Shots(w, shot);
+                    w.AfterFirstRefresh = () => Shots(w, shot, only);
                 }
-                else if (selftest != null) w.AfterFirstRefresh = () => SelfTest.Run(w, selftest);
+                else if (selftest != null) w.AfterFirstRefresh = () => SelfTest.Run(w, selftest, full);
                 else if (livetest != null) w.AfterFirstRefresh = () => LiveTest.Run(w, livetest);
                 else if (perf != null)
                 {
-                    w.Width = 1580; w.Height = 900;   // 默认窗口大小下量
-                    w.AfterFirstRefresh = () => PerfTest.Run(w, perf);
+                    w.AfterFirstRefresh = () => PerfTest.Run(w, perf, only);
                 }
                 return app.Run(w);
             }
@@ -86,14 +92,16 @@ namespace Nobu14Viewer
         }
 
         // ===================== --shot：逐页截图自检（只用于开发） =====================
-        static async Task Shots(MainWindow w, string dir)
+        static async Task Shots(MainWindow w, string dir, string only)
         {
+            var want = only?.Split(',');
             Directory.CreateDirectory(dir); MapView.Sync = true;
             var st = w.Store;
             async Task Snap(string name, Window win = null)
             {
+                if (want != null && !want.Any(name.StartsWith)) return;
                 await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-                await Task.Delay(120);
+                await Task.Delay(30);
                 await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
                 var root = (FrameworkElement)(win ?? w).Content;
                 var dpi = VisualTreeHelper.GetDpi(root);
@@ -110,15 +118,13 @@ namespace Nobu14Viewer
                 { var mp0 = (HomePage)w.Page("map"); foreach (var (ly, nm0) in new[] { ("troops", "00f_map_troops"), ("build", "00g_map_build"), ("force", "00h_map_force") }) { mp0.SetLayer(ly); await Snap(nm0); } mp0.SetLayer("role");
                   mp0.SiteChip.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); mp0.Map.Focus(st.Castles.First(x => x.Name == "本山城"), 5); mp0.Map.Pick(st.Castles.First(x => x.Name == "白地城")); await Snap("00i_map_sites");
                 foreach (var (cn, fn) in new[] { ("臼杵城", "00j_map_usuki"), ("三刀屋城", "00k_map_clue") }) if (st.Castles.FirstOrDefault(x => x.Name == cn) is Data.Castle fc) { mp0.Map.Focus(fc, 7); mp0.Map.Pick(fc); await Snap(fn); } }
-                w.OnTab("home"); await Snap("00_home");
+                w.OnTab("map"); { var mp1 = (HomePage)w.Page("map"); mp1.ShowSide("todo"); mp1.MoveChip.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); mp1.Map.FitOwn(); } await Snap("00_home");
                 w.Pick("搜武将、城、专长、战法、配队、成长类型…", Find.All(w)); await Task.Delay(300);
                 ((Palette)w.Modal.Card).Box.Text = "ss"; await Snap("00b_search"); w.Modal.Close();
-                { var mp = ((HomePage)w.Page("home")).Map; mp.FitAll(); await Snap("00c_home_all"); var zc = st.Castles.First(x => x.Name == "石山御坊"); mp.Focus(zc, 9); mp.Pick(zc); await Snap("00d_home_zoom"); mp.FitOwn(); }
+                { var mp = ((HomePage)w.Page("map")).Map; mp.FitAll(); await Snap("00c_home_all"); var zc = st.Castles.First(x => x.Name == "石山御坊"); mp.Focus(zc, 9); mp.Pick(zc); await Snap("00d_home_zoom"); mp.FitOwn(); }
                 w.OnTab("list"); await Snap("01_list");
-                {   // 列最多、窗口最窄的几种样子
-                    var lp0 = (OfficerListPage)w.Page("list"); double w0 = w.Width; var c0 = w.Store.CurCorps;
-                    lp0.Absent.Set(true); w.Reload(); await Snap("01b_list_absent"); w.Width = 1430; await Snap("01c_list_1430"); w.Store.CurCorps = null; w.Reload(); await Snap("01d_list_all_1430"); w.Width = 1240; await Snap("01e_list_all_1240");
-                    lp0.Absent.Set(false); w.Store.CurCorps = c0; w.Width = w0; w.Reload(); await Snap("01_list");
+                {   // 列最多的样子
+                    var lp0 = (OfficerListPage)w.Page("list"); lp0.Absent.Set(true); w.Reload(); await Snap("01b_list_absent"); lp0.Absent.Set(false); w.Reload();
                 }
                 var o = st.CorpsMembers().OrderByDescending(x => x.Lead + x.Valor + x.Intel + x.Politics).FirstOrDefault();
                 if (o != null)
@@ -175,7 +181,7 @@ namespace Nobu14Viewer
                     }
                 }
                 var busy = st.Squads.OrderByDescending(q => q.TargetPending().Count * 10 + q.Current.Count + (st.SquadCastle(q) != null ? 5 : 0)).First();
-                // 迁移后的配队全在候补：截图时只在内存里挑人放进当前 / 目标（截图模式不写存档）
+                // 迁移后的配队全在候补：截图时只在内存里挑人编入当前 / 目标（截图模式不写存档）
                 if (busy.Current.Count == 0 && busy.Bench.Count >= 3)
                 {
                     var bench = busy.Bench.Where(st.ByIdx.ContainsKey).ToList();
@@ -224,7 +230,7 @@ namespace Nobu14Viewer
                 var big = st.CorpsMembers().Where(x => x.InPlay && st.Marked.Contains(x.Idx)).GroupBy(x => x.Growth).OrderByDescending(g => g.Count()).First().Key;
                 if (st.S.GrowthById.TryGetValue(big, out var bg) && bg.Skills.Count > 0)
                 {
-                    // 选「已有人练成、但还没全练成」的专长，截图里「还在练 / 已练成」两段和标记列表的绿色名字都看得到；
+                    // 选「已有人练成、但还没全练成」的专长，截图里「培养中 / 已练成」两段和标记列表的绿色名字都看得到；
                     // 同等情况下优先要求多项属性的，名字下的细条能看到分段
                     var mk = st.CorpsMembers().Where(x => x.InPlay && st.Marked.Contains(x.Idx) && x.Growth == big).ToList();
                     st.GrowthGoal[big] = bg.Skills.OrderByDescending(x => { int ok = mk.Count(o => StaticData.Progress(o, x.val).ok); return ok > 0 && ok < mk.Count ? 1 : 0; })
@@ -237,7 +243,7 @@ namespace Nobu14Viewer
                 await Snap("12_train");
                 w.Navigate(new PageState("team", "team"));
                 var mpt = ((TeamPage)w.Page("team")).Pool;
-                // 优先露出一个还在练、细条分段的人（看得到哪段没满），没有就露出练成的
+                // 优先露出一个培养中、细条分段的人（看得到哪段没满），没有就露出练成的
                 var trained = mpt.Rows.FirstOrDefault(r => r.ProgParts?.Length > 1 && r.Prog < 1) ?? mpt.Rows.FirstOrDefault(r => r.Style == "done" || r.Style == "dim-done");
                 await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 if (trained != null) mpt.Reveal(trained.Id, focus: false);
@@ -250,10 +256,7 @@ namespace Nobu14Viewer
                 lt.Apply(); await Snap("14_list_filtered");
                 lt.Filters.Clear(); lt.Apply();
                 w.SetStatMode(false);
-                w.OnTab("home"); await Snap("20_home_side"); ((HomePage)w.Page("home")).Side.ScrollToEnd(); await Snap("20_home_side");
-                // 小窗口：主要页面不能挤坏
-                w.Width = 1280; w.Height = 760;
-                await Snap("21_small_home"); w.OnTab("list"); await Snap("22_small_list"); w.OnTab("team"); await Snap("23_small_team"); w.OnTab("deploy"); await Snap("24_small_deploy"); w.OnTab("castles"); await Snap("25_small_castles");
+                w.OnTab("map"); ((HomePage)w.Page("map")).ShowSide("todo"); w.UpdateLayout(); ((HomePage)w.Page("map")).Side.ScrollToEnd(); await Snap("20_home_side");
                 File.WriteAllText(Path.Combine(dir, "status.txt"), "OK\r\n" + w.StatusText, new UTF8Encoding(true));
             }
             catch (Exception ex)

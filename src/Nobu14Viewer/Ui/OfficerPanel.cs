@@ -68,7 +68,7 @@ namespace Nobu14Viewer.Ui
                 _scroll.Content = new StackPanel
                 {
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(30, 120, 30, 0),
-                    Children = { Kit.Txt("点一名武将", 16, "Muted").Center(), Kit.Txt("四维、战法、专长进度和编制都在这里看", 12.5, "Dim").Center().Margin(0, 8, 0, 0) },
+                    Children = { Kit.Txt("点一名武将", 16, "Muted").Center(), Kit.Txt("此处显示四维、战法、专长进度和编制", 12.5, "Dim").Center().Margin(0, 8, 0, 0) },
                 };
                 return;
             }
@@ -105,7 +105,7 @@ namespace Nobu14Viewer.Ui
             void Fact(string k, string v, string fg = "Fg") { if (string.IsNullOrEmpty(v) || v == "—") return; line.Children.Add(Kit.Row(6, Kit.Txt(k, 12.5, "Dim"), Kit.Txt(v, 13.5, fg, false, true)).Margin(0, 0, 18, 2)); }
             if (o.Force != St.PlayerCid) Fact("势力", o.CorpsLabel);
             Fact("在", o.CastleText);
-            if (St.DeployOf(o) is var dp && dp.castle != null) Fact("部署到", dp.castle.Name + (dp.there ? "" : "（还没到）"), dp.there ? "Live" : "Alert");
+            if (St.DeployOf(o) is var dp && dp.castle != null) Fact("部署到", dp.castle.Name + (dp.there ? "" : "（未到位）"), dp.there ? "Live" : "Alert");
             if (!o.Held) Fact("命令", o.ActionText, "RearFg");
             if (!o.InPlay && !o.Held) Fact("登场", o.DebutText, "DirtyFg");
             int b = St.MetaYear(o, true), d = St.MetaYear(o, false);
@@ -163,7 +163,7 @@ namespace Nobu14Viewer.Ui
             head.Children.Add(Kit.Row(6, Btn("加入配队", "加入配队…", () => Acts.PickSquadFor(_sh, o, "bench")), Btn("部署到城", "部署到城…", () => Acts.PickCastleFor(_sh, o))).At(0, 1));
             st.Children.Add(head);
             var rows = OfficerDetailPage.PlanRows(St, o);
-            if (rows.Count == 0) st.Children.Add(Kit.Txt("没编队，也没部署", 13, "Muted").Margin(0, 6, 0, 0));
+            if (rows.Count == 0) st.Children.Add(Kit.Txt("未编队，未部署", 13, "Muted").Margin(0, 6, 0, 0));
             foreach (var r in rows)
             {
                 var p = (OfficerDetailPage.PlanRef)r.Tag;
@@ -191,9 +191,9 @@ namespace Nobu14Viewer.Ui
             st.Children.Add(Rule());
             var head = Kit.Cols(Kit.Star, Kit.Auto);
             head.Children.Add(Label($"专长　已练成 {tiles.Count(t => t.Tone == 0)} / {tiles.Count}").At(0, 0));
-            if (goal != null && !goal.Ok && goal.Reachable) head.Children.Add(Kit.Txt($"目标还差 {goal.Points} 点 · {goal.Exp:N0} 经验", 12, "Gold").At(0, 1));
+            if (goal != null && !goal.Ok && goal.Reachable) head.Children.Add(Kit.Txt($"目标差 {goal.Points} 点 · {goal.Exp:N0} 经验", 12, "Gold").At(0, 1));
             st.Children.Add(head);
-            // 目标排最前，然后是还差得少的，已练成的在后
+            // 目标排最前，然后是尚缺得少的，已练成的在后
             foreach (var t in tiles.OrderBy(t => t.PickLit ? 0 : t.Tone == 0 ? 2 : 1).ThenBy(t => t.Tone == 0 ? 0 : t.Exp))
             {
                 bool ok = t.Tone == 0;

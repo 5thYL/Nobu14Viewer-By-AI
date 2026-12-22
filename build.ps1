@@ -3,13 +3,14 @@
   构建 Nobu14Viewer，跑离线自测；可选截图 / 压测 / 在线自测 / 发布。
 
 .EXAMPLE
-  .\build.ps1             # 构建 + 离线自测（测试快照 + 存档副本，原件不动）
+  .\build.ps1             # 构建 + 离线自测（测试快照 + 存档副本，原件不动），十秒左右
+  .\build.ps1 -Full       # 自动规划的穷举验证跑全部城（改了规划算法时用）
   .\build.ps1 -Release    # 再发布到 release\：先正常关掉正在运行的 release 版，复制，再启动新版
-  .\build.ps1 -Shots      # 再把各页面截图到 out\shots\
-  .\build.ps1 -Perf       # 再跑帧预算压测，报告 out\perf.txt
+  .\build.ps1 -Shots      # 再把各页面截图到 out\shots\；-Only 08,11 只拍名字以这些开头的
+  .\build.ps1 -Perf       # 再跑帧预算压测，报告 out\perf.txt；-Only 地图 只量画地图
   .\build.ps1 -Live       # 再连正在运行的游戏只读自测，导出 out\live_snapshot.json 并读回核对
 #>
-param([switch]$Release, [switch]$Shots, [switch]$Perf, [switch]$Live, [switch]$SkipTest)
+param([switch]$Release, [switch]$Shots, [switch]$Perf, [switch]$Live, [switch]$SkipTest, [switch]$Full, [string]$Only)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $exe = Join-Path $root 'src\Nobu14Viewer\bin\Release\Nobu14Viewer.exe'
@@ -26,6 +27,8 @@ Write-Host '== 构建' -ForegroundColor Cyan
 & $dotnet build (Join-Path $root 'src\Nobu14Viewer\Nobu14Viewer.csproj') -c Release -nologo -v q
 if ($LASTEXITCODE -ne 0) { throw '构建失败' }
 
+$pick = if ($Only) { @('--only', $Only) } else { @() }; $deep = if ($Full) { @('--full') } else { @() }
+# 自检窗口在屏幕外，不抢焦点。
 # 无头跑一次程序：用存档夹具的副本（原件不动），等它自己退出。$report = 这次要写的报告：先删掉旧的，
 # 免得程序中途崩了、没写新报告时还读到上一次的结果
 function Invoke-App([string]$name, [string[]]$appArgs, [string]$report, [int]$timeoutSec = 180) {
@@ -45,17 +48,17 @@ function Assert-Report([string]$report) {
 
 if (-not $SkipTest) {
     Write-Host '== 离线自测' -ForegroundColor Cyan
-    Invoke-App 'selftest' @('--snapshot', $snapshot, '--selftest', (Join-Path $out 'selftest.txt')) (Join-Path $out 'selftest.txt')
+    Invoke-App 'selftest' (@('--snapshot', $snapshot, '--selftest', (Join-Path $out 'selftest.txt')) + $deep) (Join-Path $out 'selftest.txt')
     Assert-Report (Join-Path $out 'selftest.txt')
 }
 if ($Shots) {
     Write-Host '== 截图' -ForegroundColor Cyan
-    Invoke-App 'shots' @('--snapshot', $snapshot, '--shot', (Join-Path $out 'shots')) (Join-Path $out 'shots')
+    Invoke-App 'shots' (@('--snapshot', $snapshot, '--shot', (Join-Path $out 'shots')) + $pick) (Join-Path $out 'shots')
     Get-Content (Join-Path $out 'shots\status.txt') -Encoding UTF8 -TotalCount 1
 }
 if ($Perf) {
     Write-Host '== 压测' -ForegroundColor Cyan
-    Invoke-App 'perf' @('--snapshot', $snapshot, '--perf', (Join-Path $out 'perf.txt')) (Join-Path $out 'perf.txt') 300
+    Invoke-App 'perf' (@('--snapshot', $snapshot, '--perf', (Join-Path $out 'perf.txt')) + $pick) (Join-Path $out 'perf.txt') 300
     Get-Content (Join-Path $out 'perf.txt') -Encoding UTF8 | ForEach-Object { Write-Host $_ }
 }
 if ($Live) {

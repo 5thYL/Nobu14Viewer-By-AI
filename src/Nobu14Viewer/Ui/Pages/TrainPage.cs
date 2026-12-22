@@ -83,7 +83,7 @@ namespace Nobu14Viewer.Ui.Pages
             {
                 new Col("name", "武将", 96, CellKind.Name, TextAlignment.Left),
                 new Col("tactic", "战法", 88),
-                // 四维换成目标专长的「已有成长点 / 需要」（同专长详情）：金 = 还差，绿 = 够了，目标不要求的那维留空。
+                // 四维换成目标专长的「已有成长点 / 需要」（同专长详情）：金 = 尚缺，绿 = 够了，目标不要求的那维留空。
                 // 培养页关心的是差在哪一维；原四维在武将列表 / 详情里看。
                 new Col("n0", "统＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
                 new Col("n1", "武＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
@@ -91,13 +91,13 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("n3", "政＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
                 new Col("goal", "目标专长", 96, CellKind.Text, TextAlignment.Left),
                 new Col("src", "来源", 68, CellKind.Muted),
-                // 「进度」列去掉：差几点看四维列、练成没有看分段；练不了的（类型里没有这个专长）写在还差经验里
-                new Col("exp", "还差经验", 96) { Numeric = true },
+                // 「进度」列去掉：差几点看四维列、练成没有看分段；练不了的（类型里没有这个专长）写在尚缺经验里
+                new Col("exp", "尚缺经验", 96) { Numeric = true },
                 new Col("castle", "所在城", 92, CellKind.Text, TextAlignment.Left),
                 new Col("plan", "配队 / 部署", 132, CellKind.Muted, TextAlignment.Left) { Fill = true },
                 new Col("action", "当前命令", 120, CellKind.Action, TextAlignment.Left),
                 new Col("op", "操作", 96, CellKind.Pick) { Sortable = false, Filterable = false },   // 不培养 / 恢复默认
-            }) { EmptyText = "左边选一个成长类型，再在上方双击专长设默认目标\n（只有已标记的武将参与培养）" };
+            }) { EmptyText = "在左侧选择成长类型，再在上方双击专长设定默认目标\n（只有已标记的武将参与培养）" };
             Members.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Members.EnterPressed += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Members.Status += Shell.Status;
@@ -167,12 +167,12 @@ namespace Nobu14Viewer.Ui.Pages
                     Role = St.GrowthGoal.ContainsKey(gt.Id) && def == x.skill ? "pick-on" : null,
                 }));
                 _title.Text = gt.Name;
-                _summary.Text = St.GrowthGoal.ContainsKey(gt.Id) ? $"默认目标：{St.S.SkillName(def)}（{St.S.ConditionOf(St.CondIn(gt.Id, def))}）" : "还没有默认目标：在下方专长表双击一个";
+                _summary.Text = St.GrowthGoal.ContainsKey(gt.Id) ? $"默认目标：{St.S.SkillName(def)}（{St.S.ConditionOf(St.CondIn(gt.Id, def))}）" : "尚无默认目标：在下方专长表双击设定";
             }
             else
             {
                 _title.Text = "全部有目标的武将";
-                _summary.Text = "按还差的经验从少到多排；已练成的可以调去当副将 / 换进目标阵容";
+                _summary.Text = "按所缺经验由少到多排列；已练成的可调任副将，或编入目标阵容";
             }
 
             var withGoal = members.Select(o => (o, g: St.GoalOf(o))).ToList();
@@ -186,8 +186,8 @@ namespace Nobu14Viewer.Ui.Pages
                 rows.Add(Row.Sec(id, $"{title}（{list.Count}）"));
                 rows.AddRange(list.Select(x => MemberRow(x.o, x.g)));
             }
-            Sec("ht", "还在练", training);
-            Sec("hd", "已练成　·　可以调动 / 换上", done);
+            Sec("ht", "培养中", training);
+            Sec("hd", "已练成　·　可调动 / 编入当前", done);
             Sec("hn", "没有目标", none);
             Members.SetRows(rows);
             int n = withGoal.Count(x => x.g != null);
@@ -210,7 +210,7 @@ namespace Nobu14Viewer.Ui.Pages
             if (need != null)
                 for (int k = 0; k < 4; k++) frac[2 + k] = StaticData.Fraction(o, need[k], k);
             return new Row { Id = "o" + o.Idx, Tag = o, T = t, Frac = frac,
-                ProgTip = St.OfficerGoal.ContainsKey(o.Idx) ? "去掉单独设置，恢复用成长类型默认目标" : "这名武将不培养（类型默认不再算他）" };
+                ProgTip = St.OfficerGoal.ContainsKey(o.Idx) ? "清除单独设置，恢复成长类型默认目标" : "不培养该武将（不再套用类型默认）" };
         }
 
         /// <summary>目标专长在第 k 维的「已有成长点/需要」；没目标 / 不要求这一维 = 空。</summary>
@@ -233,9 +233,9 @@ namespace Nobu14Viewer.Ui.Pages
 
         void SetOwn()
         {
-            if (!(Members.Selected?.Tag is Officer o)) { Shell.Status("先在下方选中一名武将"); return; }
-            if (!(Skills.Selected?.Tag is Skill sk) || ActiveType == null) { Shell.Status("先在左边选成长类型，再在上方专长表选中一个专长"); return; }
-            if (St.CondIn(o.Growth, sk.Id) < 0) { Shell.Status($"{o.Name} 的成长类型没有「{sk.Name}」"); return; }
+            if (!(Members.Selected?.Tag is Officer o)) { Shell.Status("请先在下方选中一名武将"); return; }
+            if (!(Skills.Selected?.Tag is Skill sk) || ActiveType == null) { Shell.Status("请先在左侧选择成长类型，再在上方专长表选中一个专长"); return; }
+            if (St.CondIn(o.Growth, sk.Id) < 0) { Shell.Status($"{o.Name} 的成长类型不含「{sk.Name}」"); return; }
             St.SetOfficerGoal(o.Idx, sk.Id);
             Done(o, $"{o.Name} 的目标 → {sk.Name}（单独设置，已保存）");
         }

@@ -41,7 +41,7 @@ namespace Nobu14Viewer.Data
         {
             Path = System.IO.Path.GetFullPath(path);
             _snap = (JObj)Json.Parse(File.ReadAllText(Path, Encoding.UTF8));
-            if (_snap.Obj("_meta")?.Str("schema") != Schema) throw new InvalidOperationException("这份快照是旧版导出的，格式不一样，请重新导出");
+            if (_snap.Obj("_meta")?.Str("schema") != Schema) throw new InvalidOperationException("这份快照是旧版导出的，格式不兼容，请重新导出");
             if (_snap.Obj("kokujin_heads") is JObj k)
                 foreach (var key in k.Keys) if (int.TryParse(key, out int i)) _kokujin[i] = Convert.ToString(k[key]);
             if (_snap.Obj("force_names") is JObj f)

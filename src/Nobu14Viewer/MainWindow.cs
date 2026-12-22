@@ -30,16 +30,15 @@ namespace Nobu14Viewer
         // 一个导航项可以管几个页签（tab），各页签记住自己上次停在哪。
         static readonly (string key, string label, string[] tabs)[] Nav =
         {
-            // 按做事的顺序排：摸清全貌 → 定培养目标 → 配队、部署 → 照单调度
-            ("map", "地图", new[] { "map" }), ("list", "武将", new[] { "list" }), ("castles", "城池", new[] { "castles" }), ("allskill", "专长", new[] { "allskill" }),
+            // 按做事的顺序排：地图（局面、待办、调动）→ 资料 → 定培养目标 → 配队、部署
+            ("map", "地图", new[] { "map", "dispatch" }), ("list", "武将", new[] { "list" }), ("castles", "城池", new[] { "castles" }), ("allskill", "专长", new[] { "allskill" }),
             ("allgrowth", "成长", new[] { "allgrowth" }), ("alltactic", "战法", new[] { "alltactic" }),
             ("train", "培养", new[] { "train" }),
             ("team", "配队", new[] { "team" }), ("deploy", "部署", new[] { "deploy" }),
-            ("home", "调度", new[] { "home", "dispatch" }),
         };
         static readonly (string key, string label, string root)[] Tabs =
         {
-            ("map", "地图", "map"), ("home", "调度", "home"), ("dispatch", "完整对账", "dispatch"), ("list", "武将", "list"), ("castles", "城池", "allcastles"),
+            ("map", "地图", "map"), ("dispatch", "调动明细", "dispatch"), ("list", "武将", "list"), ("castles", "城池", "allcastles"),
             ("team", "配队", "team"), ("deploy", "部署", "deploy"), ("train", "培养", "train"),
             ("allskill", "专长", "allskill"), ("allgrowth", "成长类型", "allgrowth"), ("alltactic", "战法", "alltactic"),
         };
@@ -116,7 +115,7 @@ namespace Nobu14Viewer
         {
             Store = store;
             // 排在当前操作自己的状态提示后面显示，免得「已标记…」盖住它
-            Store.SaveFailed += () => Dispatcher.BeginInvoke(new Action(() => Status("没保存上：读写不了 " + UserData.DataPath + "（改动还在程序里，关掉就没了）")));
+            Store.SaveFailed += () => Dispatcher.BeginInvoke(new Action(() => Status("保存失败：无法读写 " + UserData.DataPath + "（改动尚未写入，关闭程序会丢失）")));
             Title = AppTitle;
             Background = Kit.B("Bg");
             Foreground = Kit.B("Fg");
@@ -146,7 +145,7 @@ namespace Nobu14Viewer
                 AutomationProperties.SetName(rb, label);
                 rb.Click += (s, e) => OnNav(k);
                 _tabBtns[key] = rb;
-                if (key == "train" || key == "team" || key == "home")   // 每个阶段之间隔一道
+                if (key == "train" || key == "team")   // 每个阶段之间隔一道
                     tabs.Children.Add(new Border { Width = 1, Height = 16, Background = Kit.B("BorderB"), Margin = new Thickness(7, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center });
                 tabs.Children.Add(rb);
                 n++;
@@ -165,7 +164,7 @@ namespace Nobu14Viewer
             top.Children.Add(_corps.At(0, 4));
             _star.Style = (Style)FindResource("StarToggle");
             _star.Margin = new Thickness(8, 0, 0, 0);
-            _star.ToolTip = "把当前势力设为「我的势力」，下次启动沿用（再点一次取消）";
+            _star.ToolTip = "把当前势力设为「我的势力」，下次启动沿用（再次点击取消）";
             AutomationProperties.SetName(_star, "设为我的势力");
             _star.Click += (s, e) => { Status(Store.TogglePlayerCorps()); SyncCorps(); Reload(); };
             _statBase = SegBtn("原值", "四维显示原值，旁边小字是成长（排序按原值）");
@@ -258,8 +257,7 @@ namespace Nobu14Viewer
             PreviewKeyDown += (s, e) => { if (Modal.IsOpen && !(e.Key == Key.System && e.SystemKey == Key.F4)) { if (e.Key == Key.Escape) { Modal.Close(); e.Handled = true; } else if (!Modal.Typing) e.Handled = true; } };
 
             // ================= 页面 =================
-            _pages["map"] = new HomePage(this, false);
-            _pages["home"] = new HomePage(this, true);
+            _pages["map"] = new HomePage(this);
             _pages["alltactic"] = new TacticListPage(this);
             _pages["list"] = new OfficerListPage(this);
             _pages["officer"] = new OfficerDetailPage(this);
@@ -344,7 +342,7 @@ namespace Nobu14Viewer
                     if (_pending != null && !ReferenceEquals(_pending, snap.Source)) _pending.Dispose();
                     _pending = snap.Source as LiveGame;
                     Note("等待载入存档…（游戏在标题 / 读档画面）");
-                    ShowEmpty("等待载入存档", "游戏已经开了，还在标题或读档画面。\n\n载入存档后会自动显示，不用手动操作。");
+                    ShowEmpty("等待载入存档", "游戏已启动，正处于标题或读档画面。\n\n载入存档后会自动显示，无需手动操作。");
                     WaitAgain(3);
                     return;
                 }
@@ -374,12 +372,12 @@ namespace Nobu14Viewer
                 string hint;
                 if (unloaded)
                 {
-                    hint = "　|　没识别出玩家势力：游戏可能还在标题 / 读档画面，载入存档后会自动刷新";
+                    hint = "　|　未识别玩家势力：游戏可能仍在标题 / 读档画面，载入存档后会自动刷新";
                     WaitAgain(5);
                 }
                 else hint = Store.PlayerSrc == "saved" ? "　|　已记住「我的势力」"
                     : Store.PlayerSrc != "game" ? "　|　未识别玩家势力：请在下拉选好势力后点 ★ 指定" : "";
-                if (UserData.SetAsidePath != null) hint += "　|　用户数据文件损坏，坏的那份另存为 " + UserData.SetAsidePath;
+                if (UserData.SetAsidePath != null) hint += "　|　用户数据文件损坏，已将损坏的文件另存为 " + UserData.SetAsidePath;
                 Note($"读取完成：武将 {Store.Offs.Count} 人 · 城池 {Store.Castles.Count} 座（{(DateTime.Now - t0).TotalMilliseconds:0} ms）{hint}");
             }
             catch (Exception ex)
@@ -393,17 +391,17 @@ namespace Nobu14Viewer
                     if (path != null)
                     {
                         Note("读取失败：" + msg);
-                        ShowEmpty("打不开快照", msg + "\n\n可以重新选择快照文件，或者启动游戏后点「重新连接」（F5）。");
+                        ShowEmpty("无法打开快照", msg + "\n\n可以重新选择快照文件，或者启动游戏后点「重新连接」（F5）。");
                     }
                     else if (noGame)
                     {
                         Note("等待游戏启动…");
-                        ShowEmpty("等待游戏启动", "还没找到 NOBU14PK.exe。\n\n启动游戏并载入存档后，这里会自动连上，不用手动操作。\n没有游戏时，可以打开导出的快照文件离线查看。");
+                        ShowEmpty("等待游戏启动", "未找到 NOBU14PK.exe。\n\n启动游戏并载入存档后会自动连接，无需手动操作。\n没有运行游戏时，可打开导出的快照文件离线查看。");
                     }
                     else
                     {
                         Note("等待载入存档…（" + msg + "）");
-                        ShowEmpty("等待载入存档", "游戏已经开了，但还没读到武将数据（可能还在标题画面或正在读取）。\n\n载入存档后会自动连上。");
+                        ShowEmpty("等待载入存档", "游戏已启动，但尚未读取到武将数据（可能仍在标题画面或正在载入）。\n\n载入存档后会自动连接。");
                     }
                     // 只有实时模式才自动等：没进程时 2 秒看一次（很便宜）；有进程但读不到表时 5 秒试一次
                     if (path == null) WaitAgain(noGame ? 2 : 5);
@@ -432,7 +430,7 @@ namespace Nobu14Viewer
         {
             if (snapshotPath != null) return new SnapshotGame(snapshotPath);
             var pid = LiveGame.FindPid();
-            if (pid == null) throw new InvalidOperationException("找不到游戏进程 NOBU14PK.exe。");
+            if (pid == null) throw new InvalidOperationException("未找到游戏进程 NOBU14PK.exe。");
             // 同一个游戏进程：沿用打开的句柄和固定不变的表
             var old = LiveSource?.Pid == pid.Value ? LiveSource : _pending?.Pid == pid.Value ? _pending : null;
             if (old == null) return new LiveGame(pid.Value);
@@ -497,7 +495,7 @@ namespace Nobu14Viewer
         void OnNav(string nav)
         {
             var tabs = Nav.First(x => x.key == nav).tabs;
-            if (_cur != null && tabs.Contains(_cur.Tab) && _cur.Tab != nav && nav == "home") { OnTab("home"); return; }
+            if (_cur != null && tabs.Contains(_cur.Tab) && _cur.Tab != nav && nav == "map") { OnTab("map"); return; }
             OnTab(_cur != null && tabs.Contains(_cur.Tab) ? _cur.Tab : _navTab.TryGetValue(nav, out var last) ? last : nav);
         }
         readonly Dictionary<string, string> _navTab = new Dictionary<string, string>();
@@ -519,7 +517,7 @@ namespace Nobu14Viewer
         void Undo()
         {
             if (Store.Source == null) return;
-            if (!Store.Undo()) { Status("没有可以撤销的了"); return; }
+            if (!Store.Undo()) { Status("没有可撤销的操作"); return; }
             _toastStamp = Store.UndoStamp;
             MarksChanged(); RolesChanged(); Reload();
             Status("已撤销");
@@ -569,7 +567,7 @@ namespace Nobu14Viewer
                 Render(_cur);
                 return;
             }
-            if (_cur != null && _cur.Page == "dispatch") { OnTab("home"); return; }
+            if (_cur != null && _cur.Page == "dispatch") { OnTab("map"); return; }
             if (_cur != null && _cur.Page != TabRoot(_cur.Tab))
             {
                 _cur = new PageState(_cur.Tab, TabRoot(_cur.Tab));
@@ -630,7 +628,7 @@ namespace Nobu14Viewer
         {
             var tab = _cur?.Tab ?? "list";
             var nav = NavOf(tab);
-            if (nav != "home") _navTab[nav] = tab;
+            if (nav != "map") _navTab[nav] = tab;
             foreach (var kv in _tabBtns) kv.Value.IsChecked = kv.Key == nav;
             bool canBack = (_cur != null && _cur.Page != TabRoot(_cur.Tab)) || tab == "dispatch";
             _back.Visibility = canBack && Store.Source != null ? Visibility.Visible : Visibility.Collapsed;
@@ -710,7 +708,7 @@ namespace Nobu14Viewer
         {
             if (Store.Source == null) return;
             int n = Store.Reconcile().Issues;
-            _tabBtns["home"].Content = n > 0 ? $"调度 {n}" : "调度";
+            _tabBtns["map"].Content = n > 0 ? $"地图 {n}" : "地图"; _tabBtns["map"].ToolTip = n > 0 ? $"{n} 项待办（Ctrl+1）" : "地图（Ctrl+1）";
         }
 
         public void RolesChanged()
@@ -724,7 +722,7 @@ namespace Nobu14Viewer
         void OnClosing(object sender, CancelEventArgs e)
         {
             // 平时每次改动都已经存好；还有没存上的（文件写不进去）再试一次，不行就让用户决定
-            if (!Store.PersistPlan() && MessageBox.Show(this, "配队 / 部署的改动没存上：无法写入\n" + UserData.DataPath + "\n\n程序只在自己的文件夹里存数据，请把整个程序文件夹放到可写的位置（不要放在 Program Files 里）。\n\n仍要关闭吗？没存上的改动会丢失。",
+            if (!Store.PersistPlan() && MessageBox.Show(this, "配队 / 部署的改动保存失败：无法写入\n" + UserData.DataPath + "\n\n程序只在自身文件夹内保存数据，请将整个程序文件夹移到可写的位置（不要放在 Program Files 内）。\n\n仍要关闭吗？未保存的改动会丢失。",
                 "Nobu14Viewer-By-AI", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) { e.Cancel = true; return; }
             WindowPlacement.Save(this);
             try { Store.Source?.Dispose(); } catch { }

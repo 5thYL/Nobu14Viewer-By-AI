@@ -28,16 +28,16 @@ namespace Nobu14Viewer.Data
         public int X, Y;
         /// <summary>海路（3 近海 / 4 外海）。</summary>
         public bool Sea => Terrain >= 3;
-        // 标志是从游戏自己的判断里读出来的（2026-12-21）：1 = 捷径；2 = 还没探明；0x10 = 开局时没抽中，这一局里没有这条路
+        // 标志是从游戏自己的判断里读出来的（2026-12-21）：1 = 捷径；2 = 还未探明；0x10 = 开局时没抽中，这一局里没有这条路
         /// <summary>捷径（已探明的也算）。</summary>
         public bool Shortcut => (Flag & 1) != 0;
         /// <summary>这一局里根本没有的捷径：怎么找都找不到，地图上不画。</summary>
         public bool Absent => (Flag & 0x10) != 0;
-        /// <summary>有，但还没探明：巡察离它最近的城能找到，在旁边筑城也会找到。</summary>
+        /// <summary>有，但还未探明：巡察离它最近的城能找到，在旁边筑城也会找到。</summary>
         public bool Hidden => !Absent && (Flag & 2) != 0;
     }
 
-    /// <summary>金山 / 银山。这一局没有的不列。</summary>
+    /// <summary>金山 / 银山。本局没有的不列。</summary>
     public sealed class Mine
     {
         public int X, Y; public bool Silver, Found;

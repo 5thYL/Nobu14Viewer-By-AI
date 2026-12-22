@@ -56,7 +56,7 @@ namespace Nobu14Viewer.Ui
         public string[] T { get; set; }
         /// <summary>四维格的成长小字（与 T 对齐，可为 null）。</summary>
         public string[] G { get; set; }
-        /// <summary>每格的配色类别（与 T 对齐，可为 null）：CellKind.Squad 用它区分 当前 / 候补 / 目标；CellKind.Text 填 bad = 这格画成红色胶囊（平时是普通文字，只有要处理时才醒目）；
+        /// <summary>每格的配色类别（与 T 对齐，可为 null）：CellKind.Squad 用它区分 当前 / 候补 / 目标；CellKind.Text 填 bad = 这格画成红色胶囊（平时是普通文字，只有待办时才醒目）；
         /// CellKind.Plan 填要标红的段号（「1队 2散」按空格分段，每段一个胶囊：平常灰、标了的红；"0" / "1" / "01"）。</summary>
         public string[] K { get; set; }
         /// <summary>CellKind.Need 每格的进度 0..1（与 T 对齐，可为 null；有值时优先于从整数文字算出的比例）。</summary>
@@ -69,7 +69,7 @@ namespace Nobu14Viewer.Ui
         public object Tag;
         public string Section { get; set; }
         public bool IsSection => Section != null;
-        /// <summary>行首 3px 状态色条：bad = 红（有要处理的），ok = 绿（全部到位），null = 不画（部署页城池表）。</summary>
+        /// <summary>行首 3px 状态色条：bad = 红（有待办的），ok = 绿（全部到位），null = 不画（部署页城池表）。</summary>
         public string Stripe { get; set; }
         public bool HasMark { get; set; }
         public string AutomationName => IsSection ? Section : (T != null && T.Length > 0 ? T[0] : "");
@@ -1112,7 +1112,7 @@ namespace Nobu14Viewer.Ui
         public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
     }
 
-    /// <summary>对账状态胶囊的配色：绿=就位，蓝=在路上，红=要处理，橙=计划外，金=待替换 / 练成可换（配队页），灰=其它。</summary>
+    /// <summary>对账状态胶囊的配色：绿=到位，蓝=调动中，红=待办，橙=计划外，金=待替换 / 练成可换（配队页），灰=其它。</summary>
     sealed class StatusConv : IValueConverter
     {
         static Brush F(byte r, byte g, byte b) => ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(r, g, b)));
@@ -1120,7 +1120,7 @@ namespace Nobu14Viewer.Ui
         static readonly Brush[] Fg = { F(0x80, 0xBA, 0x90), F(0x85, 0xAB, 0xC8), F(0xD7, 0x78, 0x6D), F(0xCF, 0xA1, 0x66), F(0xC1, 0xAF, 0x7E), F(0x84, 0x8A, 0x98) };
         readonly bool _bg;
         public StatusConv(bool bg) { _bg = bg; }
-        /// <summary>「要处理」那档（红）的胶囊配色，给不是状态文字、但要标红的格子用（Row.K = bad）。</summary>
+        /// <summary>「待办」那档（红）的胶囊配色，给不是状态文字、但要标红的格子用（Row.K = bad）。</summary>
         public static Brush BadBg => Bg[2];
         public static Brush BadFg => Fg[2];
         /// <summary>灰档（平常、不用处理）的胶囊配色。</summary>
@@ -1131,7 +1131,7 @@ namespace Nobu14Viewer.Ui
         public static int Tone(string s)
         {
             s = s ?? "";
-            if (s.StartsWith("已就位") || s == "就位" || s.StartsWith("已练成") || s.StartsWith("练成") || s.StartsWith("已解锁")) return 0;
+            if (s.StartsWith("已到位") || s == "到位" || s.StartsWith("已练成") || s.StartsWith("练成") || s.StartsWith("已解锁")) return 0;
             if (s.StartsWith("无此专长")) return 2;
             if (s == "默认目标") return 4;
             if (s.StartsWith("调动中")) return 1;

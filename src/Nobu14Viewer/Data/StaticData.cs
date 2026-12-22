@@ -120,7 +120,7 @@ namespace Nobu14Viewer.Data
             return n.Length == 4 ? (int[])n.Clone() : null;
         }
 
-        /// <summary>某武将离满足条件还差多少：(已满足, 还差点数, 还差经验)。</summary>
+        /// <summary>某武将离满足条件尚缺多少：(已满足, 尚缺点数, 尚缺经验)。</summary>
         public static (bool ok, int points, int exp) Progress(Officer o, int value)
         {
             var need = NeedOf(value);

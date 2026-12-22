@@ -16,7 +16,7 @@ namespace Nobu14Viewer.Ui.Pages
         readonly StackPanel _bar;
         public readonly Table Table;
         public readonly OfficerPanel Panel;
-        /// <summary>筛选：已标记 / 没编队 / 没命令 / 也看没登场的。</summary>
+        /// <summary>筛选：已标记 / 未编队 / 待命 / 含未登场。</summary>
         public readonly Parts.Chip Marked, Free, Idle, Absent;
         public readonly TextBox Search;
         readonly int _squad;
@@ -51,9 +51,9 @@ namespace Nobu14Viewer.Ui.Pages
             Table.MarkClicked += r => { if (r.Tag is Officer o) { Shell.ToggleMark(o); Panel.Refresh(); } };
             Table.Status += Shell.Status;
             Marked = new Parts.Chip("已标记", _ => Render(null));
-            Free = new Parts.Chip("没编队", _ => Render(null));
-            Idle = new Parts.Chip("没命令", _ => Render(null));
-            Absent = new Parts.Chip("也看没登场的", _ => Render(null));
+            Free = new Parts.Chip("未编队", _ => Render(null));
+            Idle = new Parts.Chip("待命", _ => Render(null));
+            Absent = new Parts.Chip("含未登场", _ => Render(null));
             Search = Parts.Search("名字 / 战法 / 成长 / 城 / 专长", 220, _ => { if (St.Source != null) Render(null); });
             _bar = Kit.Row(8, Marked, Free, Idle, Absent, Search);
             _root.Children.Add(Table.At(0, 0));
@@ -118,11 +118,11 @@ namespace Nobu14Viewer.Ui.Pages
                 Rows.C("lead", "统率", 58, CellKind.Stat, num: true), Rows.C("valor", "武勇", 58, CellKind.Stat, num: true),
                 Rows.C("intel", "智略", 58, CellKind.Stat, num: true), Rows.C("politics", "政治", 58, CellKind.Stat, num: true),
                 new Col("plan", "编制", 100, CellKind.Muted, TextAlignment.Left) { Fill = true }, Rows.C("mark", "标记", 54, CellKind.Mark),
-            }) { EmptyText = "本势力没有人会这个战法" };
+            }) { EmptyText = "本势力无人掌握此战法" };
             Members.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Members.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
             _bar = PageKit.RefBar(shell, "alltactic", q => { _q = q; Render(null); });
-            _trait = new Parts.Chip("也看特性战法", _ => Render(null));   // 特性 = 专长在合战里自动触发的，不是谁「会」的战法
+            _trait = new Parts.Chip("含特性战法", _ => Render(null));   // 特性 = 专长在合战里自动触发的，不是谁「会」的战法
             _trait.Margin = new Thickness(0, 0, 10, 0);
             _bar.Children.Insert(0, _trait);
             var right = Kit.Rows(Kit.Auto, Kit.Star);

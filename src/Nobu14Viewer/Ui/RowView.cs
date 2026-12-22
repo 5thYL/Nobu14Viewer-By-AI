@@ -272,7 +272,7 @@ namespace Nobu14Viewer.Ui
         bool _numeric;
         int _cellCol;   // 正在画的那一格是第几列（按钮悬停高亮用）
 
-        /// <summary>段标题文字色：rear = 蓝（后方），front = 金（前线），alert = 朱红（要处理），其余暖白。底色和底线在行模板 / 吸顶标题里按同一个 Style 配。</summary>
+        /// <summary>段标题文字色：rear = 蓝（后方），front = 金（前线），alert = 朱红（待办），其余暖白。底色和底线在行模板 / 吸顶标题里按同一个 Style 配。</summary>
         internal static Brush SectionFg(string style) => style == "rear" ? RearFg : style == "front" ? Gold : style == "alert" ? Alert : Fg;
 
         /// <summary>分段标题行：左边距 14，「◆」（9 号、七成透明）+ 间隔 9 + 标题（13.5 号半粗），纵向居中；颜色见 SectionFg。底色和底线由行模板给。</summary>
@@ -390,7 +390,7 @@ namespace Nobu14Viewer.Ui
                 }
                 case CellKind.Plan:
                 {
-                    // 「1队 2散」按空格分段，每段一个小胶囊：平常灰，K 里列出的段号红（哪组有人没就位），整体居中
+                    // 「1队 2散」按空格分段，每段一个小胶囊：平常灰，K 里列出的段号红（哪组有人未到位），整体居中
                     if (string.IsNullOrEmpty(s)) return;
                     string bad = r.K != null && _index < r.K.Length ? r.K[_index] ?? "" : "";
                     var parts = s.Split(' ');
@@ -433,10 +433,10 @@ namespace Nobu14Viewer.Ui
                 {
                     if (string.IsNullOrEmpty(s)) return;
                     FontFamily f2 = fam; double sz = size; FontWeight wt = FontWeights.Normal; Brush b = done ? Live : fg;
-                    if (_kind == CellKind.Text && r.K != null && _index < r.K.Length && r.K[_index] == "good") { Pill(dc, s, Conv(StatusFg, "就位"), Conv(StatusBg, "就位"), W, H); return; }
+                    if (_kind == CellKind.Text && r.K != null && _index < r.K.Length && r.K[_index] == "good") { Pill(dc, s, Conv(StatusFg, "到位"), Conv(StatusBg, "到位"), W, H); return; }
                     if (_kind == CellKind.Text && r.K != null && _index < r.K.Length && r.K[_index] == "bad")
                     {
-                        Pill(dc, s, StatusConv.BadFg, StatusConv.BadBg, W, H);   // 平时是普通文字，要处理时才画红胶囊
+                        Pill(dc, s, StatusConv.BadFg, StatusConv.BadBg, W, H);   // 平时是普通文字，待办时才画红胶囊
                         return;
                     }
                     // 大数字加千位分隔（只是显示，筛选 / 复制 / 排序仍用原数字）

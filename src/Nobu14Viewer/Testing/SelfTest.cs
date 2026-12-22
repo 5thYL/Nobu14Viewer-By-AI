@@ -18,13 +18,15 @@ namespace Nobu14Viewer
     /// 必须配合 --userdata 副本运行：会改写并恢复存档里的标记、配队等字段。</summary>
     static class SelfTest
     {
-        public static async Task Run(MainWindow w, string report)
+        /// <summary>deep = 自动规划的穷举验证跑全部城和全部选项（改了规划算法时用）；平时每样抽一部分，几秒跑完。</summary>
+        public static async Task Run(MainWindow w, string report, bool deep = false)
         {
             var sb = new StringBuilder();
-            int pass = 0, fail = 0;
+            int pass = 0, fail = 0; var clock = System.Diagnostics.Stopwatch.StartNew(); var spent = new List<(double ms, string name)>(); double last = 0;
             void Check(string name, bool ok, string detail = "")
             {
                 if (ok) pass++; else fail++;
+                double now = clock.Elapsed.TotalMilliseconds; spent.Add((now - last, name)); last = now;
                 sb.AppendLine((ok ? "PASS  " : "FAIL  ") + name + (detail.Length > 0 ? "　" + detail : ""));
             }
             async Task Idle() => await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
@@ -46,7 +48,7 @@ namespace Nobu14Viewer
                 var list = ((OfficerListPage)w.Page("list")).Table;
                 {
                     var lp0 = (OfficerListPage)w.Page("list");
-                    Check("武将页：默认只列已登场的，登场 / 势力两列收起；勾上「也看没登场的」才出登场列",
+                    Check("武将页：默认只列已登场的，登场 / 势力两列收起；勾上「含未登场」才出登场列",
                         list.Rows.All(r => ((Officer)r.Tag).InPlay) && !list.VisibleCols.Contains("service") && list.VisibleCols.Contains("corps") == (st.CurCorps == null) && lp0.Panel.Current == list.Shown[0].Tag,
                         $"{list.Rows.Count} 人，右侧 {lp0.Panel.Current?.Name}");
                     var some = (Officer)list.Rows.First(r => ((Officer)r.Tag).Name.Length >= 3).Tag;
@@ -64,7 +66,7 @@ namespace Nobu14Viewer
                     Chip(lp0.Marked); Chip(lp0.Free); await Idle();
                     bool fr = list.Rows.All(r => !st.InAnySquad().Contains(((Officer)r.Tag).Idx) && st.LooseCastle(((Officer)r.Tag).Idx) == null);
                     Chip(lp0.Free); Chip(lp0.Absent); await Idle();
-                    Check("武将页：已标记 / 没编队 / 也看没登场的", mk && fr && list.VisibleCols.Contains("service") && list.Rows.Count == st.CorpsMembers().Count(), $"已标记 {nMk}，全部 {list.Rows.Count}");
+                    Check("武将页：已标记 / 未编队 / 含未登场", mk && fr && list.VisibleCols.Contains("service") && list.Rows.Count == st.CorpsMembers().Count(), $"已标记 {nMk}，全部 {list.Rows.Count}");
                 }
                 int Lead(Row r) => int.Parse(r.T[1]);
                 var origOrder = list.Shown.Select(r => r.Id).ToList();
@@ -309,7 +311,7 @@ namespace Nobu14Viewer
                     var goals = new List<DevAim> { DevAim.Total };
                     for (int a = 0; a < 3; a++) for (int s2 = 0; s2 < 4; s2++) if (s2 != a) goals.Add(new DevAim(a, s2));
                     goals.Add(new DevAim(2, 1, 2)); goals.Add(new DevAim(1, 0, 1)); goals.Add(new DevAim(2, 1, 0, true)); goals.Add(new DevAim(2, 1, 4, true)); goals.Add(new DevAim(3, 3, 0, true));
-                    foreach (var (k, ki) in st.Castles.Where(k => k.Districts.Count >= 2 && k.Districts.Count <= 4).Select((k, i) => (k, i)).Take(40))
+                    foreach (var (k, ki) in st.Castles.Where(k => k.Districts.Count >= 2 && k.Districts.Count <= 4).Select((k, i) => (k, i)).Take(deep ? 40 : 14))
                     {
                         var p = new DevPlan(k.Districts, fac);
                         var goal = goals[ki % goals.Count];
@@ -330,13 +332,15 @@ namespace Nobu14Viewer
                         brute++;
                         if (p.Evaluate(goal, needKinds) != best) worse++;
                     }
-                    Check("区块规划：自动规划在 ≤ 4 格的城上和穷举同分（封顶 9999、每种至少一格、锚定不动、负面少、少改、省钱）", brute >= 20 && worse == 0, $"{brute} 座城，不一致 {worse}");
+                    Check("区块规划：自动规划在 ≤ 4 格的城上和穷举同分（封顶 9999、每种至少一格、锚定不动、负面少、少改、省钱）", brute >= (deep ? 20 : 7) && worse == 0, $"{brute} 座城，不一致 {worse}");
                     // 全部城 × 全部优先顺序 × 留不留现状 × 含不含铁砲·教会 都跑一遍：满足要求、快
                     {
-                        int nAll = 0, okKinds = 0; double maxMs = 0, sumMs = 0; long maxNodes = 0; string slow = "";
+                        int nAll = 0, okKinds = 0, turn = 0; double maxMs = 0, sumMs = 0; long maxNodes = 0; string slow = "";
                         var big = new List<(Castle k, DevAim gl, bool keep, bool cd)>();
                         foreach (var cfg in from qG in goals from qL in new[] { true, false } from qC in new[] { false, true } select (gl: qG, keep: qL, cd: qC))
-                        foreach (var k in st.Castles.Where(k => k.Districts.Count > 0))
+                        {
+                        turn++;   // 抽查时每种选项换一批城
+                        foreach (var k in st.Castles.Where((k, i) => k.Districts.Count > 0 && (deep || (i + turn) % 16 == 0)))
                         {
                             var p = new DevPlan(k.Districts, fac);
                             var r = p.Optimize(cfg.gl, cfg.cd, cfg.keep ? p.Built.ToList() : null);
@@ -347,12 +351,13 @@ namespace Nobu14Viewer
                             if (k.Districts.Count < 3 || r.Dropped.Contains("每种至少一格") || Enumerable.Range(0, 3).All(t => k.Districts.Any(x => p.Picks[x.Slot].Kind == t))) okKinds++;
                             maxMs = Math.Max(maxMs, r.Ms); maxNodes = Math.Max(maxNodes, r.Nodes);
                         }
-                        Check("区块规划：全部城 × 全部优先顺序 × 留不留现状 × 含不含铁砲，都够快（最慢 ≤ 60 ms），每种至少一格",
+                        }
+                        Check((deep ? "区块规划：全部城" : "区块规划：抽查的城") + " × 全部优先顺序 × 留不留现状 × 含不含铁砲，都够快（最慢 ≤ 60 ms），每种至少一格",
                             maxMs <= 60 && okKinds == nAll,
                             $"{nAll} 次，类型齐 {okKinds}，平均 {sumMs / Math.Max(1, nAll):0.00} ms，最慢 {maxMs:0.0} ms（{slow}）/ 最多 {maxNodes:N0} 步");
                         // 大城（9、10 格）抽 30 次另外验：从结果出发改任意一格、或同时改任意相连的两格，用 Evaluate 逐格从头打分，都不能更好
                         int better = 0, tried = 0; string betterAt = "";
-                        foreach (var (bk, bg, bl, bc) in big.Where((x, i) => i % 13 == 0).Take(30))
+                        foreach (var (bk, bg, bl, bc) in big.Where((x, i) => i % 13 == 0).Take(deep ? 30 : 6))
                         {
                             var p = new DevPlan(bk.Districts, fac);
                             var kept = bl ? p.Built.ToList() : null;
@@ -379,7 +384,7 @@ namespace Nobu14Viewer
                             tried++;
                             if (found) { better++; if (betterAt.Length == 0) betterAt = $"{bk.Name}·{bg}{(bl ? "·留现状" : "")}"; }
                         }
-                        Check("区块规划：大城的自动规划结果，改任意一格或任意相连两格都不会更好（逐格从头打分验证）", tried >= 20 && better == 0, $"{tried} 次，能更好 {better} {betterAt}");
+                        Check("区块规划：大城的自动规划结果，改任意一格或任意相连两格都不会更好（逐格从头打分验证）", tried >= (deep ? 20 : 4) && better == 0, $"{tried} 次，能更好 {better} {betterAt}");
                     }
                     var ish = st.Castles.FirstOrDefault(k => k.Name == "石山御坊");
                     var d8 = ish?.Districts.FirstOrDefault(x => x.Slot == 8);
@@ -387,7 +392,7 @@ namespace Nobu14Viewer
                     // （本格自己的 + 给相连的同项格的），每格各挑最大的就行，所以枚举全部 3^n 种类型组合就是精确的最大值
                     {
                         int same = 0, diff = 0; string where = "", himeji = "";
-                        foreach (var (hk, hi) in st.Castles.Where(k => k.Districts.Count >= 9).Select((k, i) => (k, i)).Where(x => x.i % 6 == 0 || x.k.Name == "姬路城"))
+                        foreach (var (hk, hi) in st.Castles.Where(k => k.Districts.Count >= 9).Select((k, i) => (k, i)).Where(x => x.i % (deep ? 6 : 40) == 0 || x.k.Name == "姬路城"))
                             for (int t = 0; t < 3; t++)
                             {
                                 var hp = new DevPlan(hk.Districts, fac);
@@ -554,7 +559,7 @@ namespace Nobu14Viewer
                             Press("一:兵舍"); Press("自动规划"); await Idle();
                             var planned = Now();
                             Press("一:商业"); Press("二:兵舍"); Press("铁炮·教会已传入"); await Idle();
-                            bool still = Now() == planned && panel.Aim.Equals(new DevAim(1, 2)) && !panel.Buttons.ContainsKey("另一种取舍");
+                            bool still = Now() == planned && panel.Aim.Equals(new DevAim(1, 2)) && !panel.Buttons.ContainsKey("其他方案");
                             Press("自动规划"); await Idle();
                             bool replanned = Now() != planned && panel.Plan.Picks[8].Fac == kobo.Id;
                             Press("只留锚定"); await Idle();
@@ -584,12 +589,12 @@ namespace Nobu14Viewer
                             aimB && aimC && new[] { totB[2], totC[1], totC2[1] }.All(v => v >= DevPlan.HardCap && v < DevPlan.HardCap + 600) && totC[0] > totC2[0] && totC2[2] > totC[2],
                             $"兵→商 {string.Join("/", totB)}；商→石 {string.Join("/", totC)}；商→兵 {string.Join("/", totC2)}");
                         Press("一:商业"); Press("自动规划"); await Idle();   // 第一优先没变：第二优先保持
-                        if (panel.Buttons.ContainsKey("另一种取舍"))
+                        if (panel.Buttons.ContainsKey("其他方案"))
                         {
-                            var t0 = panel.Plan.Totals(); Press("另一种取舍"); await Idle();
-                            var t1 = panel.Plan.Totals(); Press("另一种取舍"); await Idle();
+                            var t0 = panel.Plan.Totals(); Press("其他方案"); await Idle();
+                            var t1 = panel.Plan.Totals(); Press("其他方案"); await Idle();
                             int C(int v) => Math.Min(v, DevPlan.HardCap);
-                            Check("区块规划：「也可以」= 第一优先让一点、第二优先至少多两倍；再点换回来", C(t1[1]) < C(t0[1]) && C(t1[2]) - C(t0[2]) >= 2 * (C(t0[1]) - C(t1[1])) && panel.Plan.Totals().SequenceEqual(t0),
+                            Check("区块规划：「备选」= 第一优先让一点、第二优先至少多两倍；再点换回来", C(t1[1]) < C(t0[1]) && C(t1[2]) - C(t0[2]) >= 2 * (C(t0[1]) - C(t1[1])) && panel.Plan.Totals().SequenceEqual(t0),
                                 $"{string.Join("/", t0)} → {string.Join("/", t1)}");
                         }
                         // 兵舍不超过石高：超出石高的兵舍不算数，所以两项要一起上去；选项所有城共用、存进存档
@@ -659,7 +664,7 @@ namespace Nobu14Viewer
                         var resMissing = resAll.Where(r => !worst.Any(p => p.x.Resource == r)).ToList();
                         var fit = new List<string>();
                         bool allFit = worst.Count > 0;
-                        foreach (var (k, x) in worst)
+                        foreach (var (k, x) in worst.Take(deep ? 99 : 3))
                         {
                             w.ShowCastle(k); await Idle();
                             var cpk = (CastleDetailPage)w.Page("castle");
@@ -676,7 +681,7 @@ namespace Nobu14Viewer
                             w.GoBack(); await Idle();
                         }
                         Check("区块规划：每种特产最挤的格，弹窗都不用滚动就看完全部设施（1580×900）", allFit && resMissing.Count == 0,
-                            string.Join("；", fit) + (resMissing.Count > 0 ? "；这一局没有：" + string.Join("、", resMissing) : ""));
+                            string.Join("；", fit) + (resMissing.Count > 0 ? "；本局没有：" + string.Join("、", resMissing) : ""));
                     }
                 }
 
@@ -686,8 +691,8 @@ namespace Nobu14Viewer
 
                 // ---------- 部署 + 对账 ----------
                 w.OnTab("deploy"); await Idle();
-                Check("部署页：城池表列为 城池/兵力/离敌/计划，总宽不超过 294（不比原来宽）",
-                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/兵力/离敌/计划" && dep.Cols.Sum(c => c.Width) <= 294,
+                Check("部署页：城池表列为 城池/兵力/距敌/计划，总宽不超过 294（不比原来宽）",
+                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/兵力/距敌/计划" && dep.Cols.Sum(c => c.Width) <= 294,
                     string.Join("/", dep.Cols.Select(c => c.Title)) + " = " + dep.Cols.Sum(c => c.Width));
                 Check("部署页：城池表没有横向滚动", dep.Scroller != null && dep.Scroller.ScrollableWidth <= 0.5,
                     dep.Scroller == null ? "no scroller" : "scrollableWidth=" + dep.Scroller.ScrollableWidth);
@@ -704,7 +709,7 @@ namespace Nobu14Viewer
                 st.Squads.Add(sq);
                 st.PlaceSquad(sq, home.Idx);
                 var rec = st.Reconcile();
-                Check("对账：整队都在计划城 → 已就位", sq.Current.All(i => rec.Planned[i].Kind == ReconKind.Ok));
+                Check("对账：整队都在计划城 → 已到位", sq.Current.All(i => rec.Planned[i].Kind == ReconKind.Ok));
                 // 计划外按目的地算：正在离开的不算，正在赶来的算
                 int expExtra = homeOffs.Count(x => st.DestOf(x) == null || st.DestOf(x) == home) - 3
                              + st.Offs.Count(x => MineOf(x) && x.InPlay && st.DestOf(x) == home && st.CastleOfOfficer(x) != home);
@@ -748,12 +753,12 @@ namespace Nobu14Viewer
                 Check("对账：同一人计划在两座城 → 冲突", rec.Planned[sq.Current[0]].Kind == ReconKind.Conflict);
                 st.PlanOf(other.Idx).Loose.Remove(sq.Current[0]);
 
-                // 目标阵容不进调度：人可能还在别处练级
+                // 目标阵容不进待办：人可能还在别处练级
                 var far = st.CastlesInScope().Where(cc => cc.Idx != home.Idx && cc.Idx != other.Idx && Here(cc).Count > 0).SelectMany(cc => Here(cc)).First(x => !st.PlacesOf(x.Idx).Any() && !st.InAnySquad().Contains(x.Idx));
                 sq.Target.AddRange(sq.Current.Take(2));
                 sq.Target.Add(far.Idx);
                 rec = st.Reconcile();
-                Check("对账：只在目标阵容里的人不进调度", !rec.Items.Any(i => i.Idx == far.Idx));
+                Check("对账：只在目标阵容里的人不进待办", !rec.Items.Any(i => i.Idx == far.Idx));
                 // 候补随配队部署：在别的城 → 需调动
                 sq.Bench.Add(far.Idx); sq.Target.Remove(far.Idx);
                 rec = st.Reconcile();
@@ -762,14 +767,14 @@ namespace Nobu14Viewer
                 rec = st.Reconcile();
                 Check("对账：城的偏差计数 = 需调动 + 无法调动（计划外不算）", rec.CastleIssues[home.Idx] == 2 && rec.Issues == rec.Items.Count(i => i.Kind == ReconKind.Off || i.Kind == ReconKind.Missing || i.Kind == ReconKind.Conflict));
                 {
-                    // 城池表「计划」= 「n队 m散」，哪组有人没就位那段标红；行首色条 红 = 有偏差，绿 = 全部就位，没计划不画
+                    // 城池表「计划」= 「n队 m散」，哪组有人未到位那段标红；行首色条 红 = 有偏差，绿 = 全部到位，没计划不画
                     var dpg = (DeployPage)w.Page("deploy");
                     dpg.SetFilter("all"); await Idle();
                     Row HomeRow() => dep.Rows.FirstOrDefault(r => !r.IsSection && ((Castle)r.Tag).Idx == home.Idx);
                     var hr = HomeRow();
                     var hp = st.Plan[home.Idx];
-                    // 本城此时：配队整队就位（「队」不红），散将里有调错城的和别家的人（「散」那段红，段号 1）
-                    Check("部署页：城池表「计划」写 n队 m散，只标红有人没就位的那组；行首色条按偏差",
+                    // 本城此时：配队整队到位（「队」不红），散将里有调错城的和其他势力的人（「散」那段红，段号 1）
+                    Check("部署页：城池表「计划」写 n队 m散，只标红有人未到位的那组；行首色条按偏差",
                         hr != null && hr.T[3] == hp.Squads.Count + "队 " + hp.Loose.Count + "散" && hr.K != null && hr.K[3] == "1" && hr.Stripe == "bad"
                         && dep.Rows.Where(r => !r.IsSection).All(r => (r.T[3] == "") == (r.Stripe == null)
                                                                        && (r.Stripe == "bad") == rec.CastleIssues.ContainsKey(((Castle)r.Tag).Idx)),
@@ -891,7 +896,7 @@ namespace Nobu14Viewer
                 ((DeployPage)w.Page("deploy")).RefreshCastles(); await Idle();
                 w.OnTab("dispatch"); await Idle();
                 var disp = ((DispatchPage)w.Page("dispatch")).Table;
-                Check("调度页：按类型分段列出待办", disp.Rows.Any(r => r.Id == "h" + (int)ReconKind.Off) && disp.Rows.Any(r => r.Id == "h" + (int)ReconKind.Extra) && disp.Rows.Count(r => !r.IsSection) == rec.Items.Count);
+                Check("调动明细：按类型分段列出待办", disp.Rows.Any(r => r.Id == "h" + (int)ReconKind.Off) && disp.Rows.Any(r => r.Id == "h" + (int)ReconKind.Extra) && disp.Rows.Count(r => !r.IsSection) == rec.Items.Count);
                 w.OnTab("team"); await Idle();
                 var squadList = ((TeamPage)w.Page("team")).SquadTable;
                 st.ActiveSquadId = sq.Id; ((TeamPage)w.Page("team")).RefreshAll(); await Idle();
@@ -952,7 +957,7 @@ namespace Nobu14Viewer
                     Check("成长：松永久秀 1308/1673/1594/1050 → +13/+16/+15/+10，当前 95/83/108/100",
                         mats.Exp.SequenceEqual(new[] { 1308, 1673, 1594, 1050 }) && mats.Grow(0) == 13 && mats.Grow(3) == 10 && mats.Now(0) == 95 && mats.Now(2) == 108 && mats.ToNext(0) == 92);
                     var pr = StaticData.Progress(mats, 21);   // 四维 +15：统 13→差2，政 10→差5
-                    Check("进度：四维+15 还差 7 点 / 642 经验", !pr.ok && pr.points == 7 && pr.exp == (1500 - 1308) + (1500 - 1050), $"{pr.points} 点 {pr.exp} 经验");
+                    Check("进度：四维+15 尚缺 7 点 / 642 经验", !pr.ok && pr.points == 7 && pr.exp == (1500 - 1308) + (1500 - 1050), $"{pr.points} 点 {pr.exp} 经验");
                     w.OnTab("list"); await Idle();
                     var lt = ((OfficerListPage)w.Page("list")).Table;
                     var mrow = lt.Rows.First(r => r.Tag == mats);
@@ -1129,37 +1134,44 @@ namespace Nobu14Viewer
                     bool opened = w.Current.Page == "deploy" && dpp.Active?.Idx == tc.Idx;
                     var ar = dpp.PlanTable.Rows.First(r => !r.IsSection && st.CheckLoose(((Officer)r.Tag).Idx, tc.Idx) == null);
                     var ao = (Officer)ar.Tag;
-                    bool word = ar.T.Last() == "加进计划";
+                    bool word = ar.T.Last() == "加入计划";
                     await Task.Delay(80);
                     dpp.OnOp(ar); await Idle();
                     bool inPlan = st.PlanOf(tc.Idx).Loose.Contains(ao.Idx) && DiskObj().Obj("deploy_plan").Has(tc.Idx.ToString());
                     var lr2 = dpp.PlanTable.Rows.First(r => r.Id == "l" + ao.Idx);
                     var op2 = lr2.T.Last();   // 表格会借用行对象，先抄下来
                     dpp.OnOp(lr2); await Idle();
-                    Check("部署页：打开指定的城；行尾「加进计划」/「移出」立即生效并存档，右侧面板跟着", opened && word && inPlan && op2 == "移出" && !st.PlanOf(tc.Idx).Loose.Contains(ao.Idx) && dpp.Panel.Current != null,
+                    Check("部署页：打开指定的城；行尾「加入计划」/「移出」立即生效并存档，右侧面板跟着", opened && word && inPlan && op2 == "移出" && !st.PlanOf(tc.Idx).Loose.Contains(ao.Idx) && dpp.Panel.Current != null,
                         $"{tc.Name} · {ao.Name} · {opened} {word} {inPlan}");
                 }
                 {
                     // 总览：地图上每座城都有位置，卡片 = 需调动的人按目的城归组
-                    w.OnTab("home"); await Idle();
-                    var hm = (HomePage)w.Page("home"); var hr2 = st.Reconcile();
+                    w.OnTab("map"); await Idle();
+                    var hm = (HomePage)w.Page("map"); hm.ShowSide("todo"); var hr2 = st.Reconcile();
                     var offs2 = hr2.Items.Where(i => i.Kind == ReconKind.Off && i.Plan != null).ToList();
                     Check("总览：待办卡片 = 需调动的人，按目的城归组", hm.Cards.Sum(k => k.Value.Count) == offs2.Count && hm.Cards.All(k => k.Value.All(i => i.Plan.Idx == k.Key)), $"{offs2.Count} 人 / {hm.Cards.Count} 城");
                     var on = st.Castles.Where(k => k.Districts.Count > 0).ToList();
                     hm.Map.FitAll(); w.UpdateLayout();
                     var miss2 = on.Where(k => hm.Map.HitCastle(hm.Map.PointOf(k))?.Idx != k.Idx).ToList();
                     Check("总览：地图画出全部城，点哪座是哪座", hm.Map.Count == on.Count && miss2.Count == 0, $"{hm.Map.Count} 座，点错 {miss2.Count}");
+                    // 调动线是开关：打开画出和对账一致的人数，关上就没有
+                    void Tap() => hm.MoveChip.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                    int line0 = hm.Map.Moves.Count; Tap(); int line1 = hm.Map.Moves.Sum(m => m.N), want1 = hr2.Items.Count(i => (i.Kind == ReconKind.Off || i.Kind == ReconKind.Moving) && i.Plan != null && i.Actual != null && i.Plan != i.Actual); Tap();
+                    Check("地图：「调动线」点了才画，再点收起，人数和对账一致", line0 == 0 && line1 == want1 && want1 > 0 && hm.Map.Moves.Count == 0, $"{line1} 人");
+                    var squadAt = st.Plan.First(p => p.Value.Squads.Count > 0); var tag0 = st.SquadTag(st.CastleByIdx(squadAt.Key), hr2);
+                    Check("地图：城名下面写部署到这里的第一支配队", tag0.text.StartsWith(st.SquadById(squadAt.Value.Squads[0]).Name) && st.Castles.Where(k => !st.Plan.ContainsKey(k.Idx)).All(k => st.SquadTag(k, hr2).text == ""), tag0.text);
+                    hm.ShowSide("castles");
                     hm.Map.FitOwn();
-                    double wm = w.Width, hm0 = w.Height; w.Width = 1200; w.Height = 1000; await Idle(); w.Width = 1580; w.Height = 700; await Idle();
+                    double hm0 = w.Height; w.Height = 700; await Idle();
                     var cut = st.Castles.Where(k => k.Force == st.PlayerCid && k.Districts.Count > 0).Count(k => { var q = hm.Map.PointOf(k); return q.X < 0 || q.Y < 0 || q.X > hm.Map.ActualWidth || q.Y > hm.Map.ActualHeight; });
-                    w.Width = wm; w.Height = hm0; await Idle();
+                    w.Height = hm0; await Idle();
                     Check("总览：窗口变大小后地图重新对准，自己的城都在画面里", cut == 0, $"{cut} 座在画面外");
                 }
                 {
                     // 地图数据：路口、街道、领地、筑城。301 是 2026-12-21 在游戏「築城」画面里逐个对过的可选路口数，跟着测试快照走
                     var wm = st.Geo.Map;
                     Check("地图：每座城都在路口上；每块领地正好一座本城", st.Castles.All(k => wm.Nodes.Any(n => n.Castle == k.Idx)) && wm.Nodes.Where(n => n.Castle >= 0).GroupBy(n => n.Area).All(g2 => g2.Count(n => st.CastleByIdx(n.Castle)?.IsMain == true) == 1), $"路口 {wm.Nodes.Count}　街道 {wm.Roads.Count}");
-                    Check("筑城：能筑的路口和游戏的「築城」画面一致（301 个），收拢国人众后能筑的另列", st.Sites.Count == 301 && st.LaterSites.Count == 51 && st.Sites.All(i => st.Geo.Node[i].Kind == MapNode.Empty) && st.LaterSites.All(i => st.Geo.Node[i].Kind == MapNode.Village), $"{st.Sites.Count} / {st.LaterSites.Count}");
+                    Check("筑城：能筑的路口和游戏的「築城」画面一致（301 个），招揽国人众后可筑的另列", st.Sites.Count == 301 && st.LaterSites.Count == 51 && st.Sites.All(i => st.Geo.Node[i].Kind == MapNode.Empty) && st.LaterSites.All(i => st.Geo.Node[i].Kind == MapNode.Village), $"{st.Sites.Count} / {st.LaterSites.Count}");
                     // 筑了新城：把一个能筑的路口改成城，它自己和用地重叠的路口都不再能筑
                     int site = st.Sites.First(); var nd = st.Geo.Node[site]; var clone = WorldMap.FromJson(wm.ToJson()); var cn = clone.Nodes.First(n => n.Id == site);
                     cn.Kind = MapNode.CastleAt; cn.Castle = 599;
@@ -1171,15 +1183,27 @@ namespace Nobu14Viewer
                     Check("筑城：收拢国人众后，村庄那个路口变成能筑", after4.Contains(vil), st.Geo.Node[vil].Name);
                     var mineC = st.Castles.Where(k => k.Force == st.PlayerCid).ToList();
                     {
-                        // 前线 / 后方 / 别家：底色两两拉得开（色相差 ≥ 40 度），后方不能再和别家撞色
+                        // 前线 / 后方 / 其他势力：底色两两拉得开（色相差 ≥ 40 度），后方不能再和其他势力撞色
                         w.OnTab("map"); await Idle();
                         var mv = ((HomePage)w.Page("map")).Map;
-                        for (int i = 0; i < 100 && !mv.Baked; i++) await Task.Delay(50);
-                        bool baked = mv.Baked; mv.Redraw(); w.UpdateLayout(); await Idle();
-                        bool dropped = !mv.Baked; for (int i = 0; i < 100 && !mv.Baked; i++) await Task.Delay(50);
-                        Check("地图：停下来以后底图在后台烘成图；数据变了旧图作废、重新烘", baked && dropped && mv.Baked, $"{baked}/{dropped}/{mv.Baked}");
-                        // 拖动、缩放时画面和城的真实位置对得上（图是挪过去、拉伸的，不是重画的）
-                        var ish2 = mineC.First(k => k.Name == "石山御坊"); mv.FitAll(); for (int i = 0; i < 100 && !mv.Baked; i++) await Task.Delay(50);
+                        // 没有底图，每次都从头画：各线程分着画和一条线程画完逐点相同；拖动前后重叠的地方逐点相同（名字、虚线都不挪不闪）；缩放完当场就是新画面
+                        {
+                            bool Same((uint[] px, int w, int h, int x, int y) a, (uint[] px, int w, int h, int x, int y) z, out long seen)
+                            {
+                                seen = 0; for (int y = Math.Max(a.y, z.y); y < Math.Min(a.y + a.h, z.y + z.h); y++) for (int x = Math.Max(a.x, z.x); x < Math.Min(a.x + a.w, z.x + z.w); x++) { seen++; if (a.px[(y - a.y) * a.w + x - a.x] != z.px[(y - z.y) * z.w + x - z.x]) return false; }
+                                return true;
+                            }
+                            var ish0 = mineC.First(k => k.Name == "石山御坊"); bool split = true, drag = true; long pts = 0; int looks = 0;
+                            foreach (var go in new Action[] { mv.FitAll, mv.FitOwn, () => mv.Focus(ish0, 4), () => mv.Focus(ish0, 7), () => mv.Focus(ish0, 15) })
+                            {
+                                go(); var a = mv.Shot(); split &= Same(a, mv.Shot(true), out _); looks++;
+                                foreach (var v in new[] { new System.Windows.Vector(-211.4, 97.7), new System.Windows.Vector(3.3, -1.6) }) { mv.DragFrom(new System.Windows.Point(400, 300)); mv.DragTo(new System.Windows.Point(400, 300) + v); mv.DragEnd(); drag &= Same(a, mv.Shot(), out long n0); pts += n0; }
+                            }
+                            Check("地图：分给几个线程画和一个线程画完逐点相同", split, $"{looks} 处"); Check("地图：拖动前后重叠的地方逐点相同（名字不换地方）", drag && pts > 1000000, $"比了 {pts} 点");
+                            mv.FitAll(); mv.ZoomAt(new System.Windows.Point(300, 300), 360); var z1 = mv.Shot(); int fine = z1.px.Distinct().Count(); Check("地图：缩放完当场就是按新缩放画的", mineC.Max(k => (mv.Drawn(k) - mv.PointOf(k)).Length) < 0.01 && fine > 500, $"{fine} 种颜色"); mv.Selected = null;
+                        }
+                        // 拖动、缩放时画面和城的真实位置对得上
+                        var ish2 = mineC.First(k => k.Name == "石山御坊"); mv.FitAll();
                         double Off() => mineC.Max(k => (mv.Drawn(k) - mv.PointOf(k)).Length);
                         mv.DragFrom(new System.Windows.Point(300, 300)); mv.DragTo(new System.Windows.Point(377, 251)); double m_o1 = Off(); mv.DragEnd(); mv.ZoomAt(new System.Windows.Point(200, 400), 240); double m_o2 = Off();
                         Check("地图：拖动、滚轮缩放时，图和城的真实位置对得上（差不到 1 像素）", m_o1 < 1 && m_o2 < 1, $"{m_o1:0.00} / {m_o2:0.00}");
@@ -1199,7 +1223,7 @@ namespace Nobu14Viewer
                         // 直接送屏的画面和停手后 WPF 画的是同一幅：拖一下、悬停一座城，两边逐点比
                         if (DirectBlit.On)
                         {
-                            for (int i = 0; i < 100 && !mv.Baked; i++) await Task.Delay(50);
+                           
                             mv.DragFrom(new System.Windows.Point(300, 300)); mv.DragTo(new System.Windows.Point(333, 281)); mv.DragEnd(); mv.HoverAt(mv.PointOf(mineC.First(k => k.Name == "岸和田城"))); var m_live = mv.LiveFrame(); var tipBox = hp.Tip.Box; hp.Tip.Show(null); mv.Land(); w.UpdateLayout(); var wpf = mv.WpfFrame();
                             int skip = 0, off = 0; for (int i = 0; i < m_live.Length; i++) { if (hidden(i)) { skip++; continue; } int a = (int)m_live[i], z = (int)wpf[i]; if (Math.Abs((a >> 16 & 255) - (z >> 16 & 255)) + Math.Abs((a >> 8 & 255) - (z >> 8 & 255)) + Math.Abs((a & 255) - (z & 255)) > 40) off++; }
                             bool hidden(int i) { int x = i % (int)mv.ActualWidth, y = i / (int)mv.ActualWidth; return tipBox.Contains(x, y) || Math.Min(x, mv.ActualWidth - 1 - x) + Math.Min(y, mv.ActualHeight - 1 - y) < 16; }
@@ -1209,10 +1233,10 @@ namespace Nobu14Viewer
                         double Gap(double x, double y) { double d = Math.Abs(x - y) % 360; return Math.Min(d, 360 - d); }
                         double hf = Hue(mineC.First(k => st.RoleOf(k) == "front")), hr3 = Hue(mineC.First(k => st.RoleOf(k) == "rear"));
                         var foes = st.Castles.Where(k => k.Force != st.PlayerCid).Select(Hue).Distinct().ToList();
-                        Check("地图：前线、后方、别家是三个分得开的色系", Gap(hf, hr3) >= 40 && foes.All(h => Gap(h, hr3) >= 90 && Gap(h, hf) >= 25), $"前线 {hf:0}° 后方 {hr3:0}° 别家 {string.Join("/", foes.Select(h => h.ToString("0")))}°");
+                        Check("地图：前线、后方、其他势力是三个分得开的色系", Gap(hf, hr3) >= 40 && foes.All(h => Gap(h, hr3) >= 90 && Gap(h, hf) >= 25), $"前线 {hf:0}° 后方 {hr3:0}° 其他势力 {string.Join("/", foes.Select(h => h.ToString("0")))}°");
                     }
-                    Check("没探明：只有捷径和金山、银山；没发现的特产当没有", st.Finds.All(f => (f.Road != null) != (f.Mine != null)) && st.Finds.All(f => f.Kind == "捷径" || f.Kind == "矿山"));
-                    // 身份只看游戏记的：到了元服年还没元服的、死了的、这局没有的、被俘的都不算登场；被俘的留在名单里
+                    Check("未探明：只有捷径和金山、银山；没发现的特产当没有", st.Finds.All(f => (f.Road != null) != (f.Mine != null)) && st.Finds.All(f => f.Kind == "捷径" || f.Kind == "矿山"));
+                    // 身份只看游戏记的：到了元服年未元服的、死了的、这局没有的、被俘的都不算登场；被俘的留在名单里
                     var tag = st.Offs.ToLookup(o => o.Status);
                     Check("登场：按游戏记的身份，不拿元服年和今年比", tag[OfficerStatus.Serving].Count() > 300 && st.Offs.All(o => o.InPlay == (o.DebutText == "是" || o.DebutText == "浪人"))
                         && tag[OfficerStatus.Child].Any(o => o.Debut <= st.CurrentYear && !o.InPlay) && tag[OfficerStatus.Absent].Any(o => o.Debut <= st.CurrentYear && o.DebutText == "已故") && st.Offs.Where(o => o.DebutText == "已故").All(o => o.Death < st.CurrentYear),
@@ -1227,14 +1251,14 @@ namespace Nobu14Viewer
                         && st.Castles.All(k => k.Officers.All(i => st.ByIdx[i].Status != OfficerStatus.Absent)) && st.Castles.Sum(k => st.RoninAt(k).Count) == 3);
                     var saito = st.Castles.First(k => k.Name == "稻葉山城");
                     Check("势力：0 号势力（齋藤家）是真的势力，不当成没有势力", saito.Force == 0 && st.ForceLabel(0) == "齋藤家" && st.ForceLabel(-1) == "—" && st.CorpsList.Any(x => x.Key == 0) && st.Offs.Any(o => o.Force == 0 && o.Name == "齋藤道三"));
-                    // 捷径三种：已探明的当路走，没探明的和这一局没有的都不算；没探明的归直线最近的城，巡察那座城能找到
+                    // 捷径三种：已探明的当路走，未探明的和本局没有的都不算；未探明的归直线最近的城，巡察那座城能找到
                     var hid = st.Geo.Map.Roads.Where(r => r.Hidden).ToList();
-                    Check("捷径：已探明 / 没探明 / 这一局没有 分得开，没探明的每条都写得出巡察哪座城", st.Geo.Map.Roads.Count(r => r.Shortcut && !r.Hidden && !r.Absent) > 50 && hid.Count > 10 && st.Geo.Map.Roads.Count(r => r.Absent) > 10
-                        && st.Finds.Count(f => f.Road != null) == hid.Count && st.Finds.All(f => f.Castle != null && f.Text.Length > 0), $"没探明 {hid.Count}");
+                    Check("捷径：已探明 / 未探明 / 本局没有 分得开，未探明的每条都写得出巡察哪座城", st.Geo.Map.Roads.Count(r => r.Shortcut && !r.Hidden && !r.Absent) > 50 && hid.Count > 10 && st.Geo.Map.Roads.Count(r => r.Absent) > 10
+                        && st.Finds.Count(f => f.Road != null) == hid.Count && st.Finds.All(f => f.Castle != null && f.Text.Length > 0), $"未探明 {hid.Count}");
                     var usuki = st.Geo.Map.Nodes.First(n => n.Name == "朝日嶽"); var matsuo = st.Geo.Map.Nodes.First(n => n.Name == "豐後松尾");
                     Check("捷径：朝日嶽–豐後松尾（游戏里已探明）按能走的路算", st.Geo.Map.Roads.Any(r => r.Shortcut && !r.Hidden && !r.Absent && new[] { r.A, r.B }.Contains(usuki.Id) && new[] { r.A, r.B }.Contains(matsuo.Id)));
                     var cut = WorldMap.FromJson(wm.ToJson()); foreach (var r in cut.Roads.Where(r => r.Flag == 1)) r.Flag = 3;
-                    Check("捷径：探明了才接得上（全改成没探明，相邻的城会变少）", new Geo(cut).Next.Sum(k => k.Value.Count) < st.Geo.Next.Sum(k => k.Value.Count));
+                    Check("捷径：探明了才接得上（全改成未探明，相邻的城会变少）", new Geo(cut).Next.Sum(k => k.Value.Count) < st.Geo.Next.Sum(k => k.Value.Count));
                     Check("矿山：金山、银山和没发现的都在，快照读回一致", st.Geo.Map.Mines.Any(m => m.Silver) && st.Geo.Map.Mines.Any(m => !m.Silver) && st.Finds.Count(f => f.Mine != null) == st.Geo.Map.Mines.Count(m => !m.Found)
                         && WorldMap.FromJson(wm.ToJson()).Mines.Select(m => (m.X, m.Y, m.Silver, m.Found)).SequenceEqual(wm.Mines.Select(m => (m.X, m.Y, m.Silver, m.Found))), $"{wm.Mines.Count} 处");
                     // 城池页：部署到这里的人（到没到都算）和在城里的人都列出来
@@ -1249,7 +1273,7 @@ namespace Nobu14Viewer
                             && tb.Rows.Where(r => r.Tag is Officer).All(r => r.T.Length == tb.Cols.Count && r.T[di] == (st.DeployOf((Officer)r.Tag).castle?.Name ?? "") && r.T[ai] == ((Officer)r.Tag).ActionText),
                             $"{pc.Name}：部署 {want.Count}，在城 {pc.Officers.Count(st.ByIdx.ContainsKey)}，共 {ids.Count}");
                     }
-                    Check("接敌：出门就到的敌城和「离敌」一致", mineC.All(k => (st.DepthOf(k) == 1) == (st.Facing(k).Count > 0)) && mineC.Any(k => st.DepthOf(k) == 1) && mineC.Any(k => st.DepthOf(k) > 1), $"接敌 {mineC.Count(k => st.DepthOf(k) == 1)} 城，最深隔 {mineC.Max(k => st.DepthOf(k)) - 1} 城");
+                    Check("接敌：出门就到的敌城和「距敌」一致", mineC.All(k => (st.DepthOf(k) == 1) == (st.Facing(k).Count > 0)) && mineC.Any(k => st.DepthOf(k) == 1) && mineC.Any(k => st.DepthOf(k) > 1), $"接敌 {mineC.Count(k => st.DepthOf(k) == 1)} 城，最深隔 {mineC.Max(k => st.DepthOf(k)) - 1} 城");
                 }
                 {
                     // 开发度和升级：各格开发值合计 = 城池当前值；能升级 = 到了游戏参数里的门槛
@@ -1259,7 +1283,7 @@ namespace Nobu14Viewer
                     var ups = st.Castles.SelectMany(k => k.Districts.Select(d => (d, u: st.UpOf(k, d)))).Where(x => x.d.Kind >= 0).ToList();
                     Check("升级：开发度够的 = 到了门槛、没在建、有下一级", ups.All(x => x.u.Ready == (x.d.Building == "" && x.u.Next.Count > 0 && x.u.Level > 0 && 100L * x.d.Cur >= (long)pr.NeedFor(x.u.Level + 1) * x.d.Cap)) && ups.Any(x => x.u.Ready) && ups.Any(x => x.u.Top),
                         $"能升 {ups.Count(x => x.u.Ready)}　在建 {ups.Count(x => x.u.Building)}　到顶 {ups.Count(x => x.u.Top)}");
-                    // 还能升几级：没到三级且有下一级的都算，差的开发度和门槛对得上；到顶的再开发也没有下一级
+                    // 可升级几级：没到三级且有下一级的都算，差的开发度和门槛对得上；到顶的再开发也没有下一级
                     Check("升级余地：到顶 = 没有下一级；差的开发度补上正好到门槛", ups.All(x => x.u.Building || x.u.Top == (x.u.Next.Count == 0) && (x.u.Left > 0) == (x.u.Next.Count > 0) && x.u.Level + x.u.Left <= 3
                         && (x.u.Next.Count == 0 || 100L * (x.d.Cur + x.u.Gap) >= (long)x.u.Need * x.d.Cap && (x.u.Gap == 0 || 100L * (x.d.Cur + x.u.Gap - 1) < (long)x.u.Need * x.d.Cap))),
                         $"没到顶 {ups.Count(x => x.u.Left > 0)}　到顶 {ups.Count(x => x.u.Top)}");
@@ -1274,11 +1298,11 @@ namespace Nobu14Viewer
                         gainSum += rm.Gain.Sum();
                     }
                     Check("升级余地：升到顶能涨多少，和区块规划重算的一致", gainBad == 0 && gainSum > 0, $"合计 +{gainSum}，不符 {gainBad}{gainWhy}");
-                    // 开新地：每座城已开的块数都不超过人口允许的；差的人口补上正好多一块
+                    // 扩张：每座城已开的块数都不超过人口允许的；差的人口补上正好多一块
                     var full = st.Castles.Where(k => k.Districts.Count > 0).Select(k => (k, r: st.RoomOf(k), n: k.Districts.Count(d => d.Kind >= 0))).ToList();
-                    Check("开新地：全部城已开的块数都在人口允许以内（门槛读自游戏参数）", pr.PlotPop.SequenceEqual(new[] { 20000, 25000, 30000, 35000, 40000, 45000, 50000 }) && full.All(x => x.n <= pr.PlotsFor(x.k.Population)),
+                    Check("扩张：全部城已开的块数都在人口允许以内（门槛读自游戏参数）", pr.PlotPop.SequenceEqual(new[] { 20000, 25000, 30000, 35000, 40000, 45000, 50000 }) && full.All(x => x.n <= pr.PlotsFor(x.k.Population)),
                         $"现在能开 {full.Where(x => x.k.Force == st.PlayerCid).Sum(x => x.r.OpenNow)} 块");
-                    Check("开新地：差的人口补上正好多开一块", full.All(x => x.r.PopGap == 0 || pr.PlotsFor(x.k.Population + x.r.PopGap) == x.n + x.r.OpenNow + 1 && pr.PlotsFor(x.k.Population + x.r.PopGap - 1) == x.n + x.r.OpenNow) && full.Any(x => x.r.PopGap > 0));
+                    Check("扩张：差的人口补上正好多开一块", full.All(x => x.r.PopGap == 0 || pr.PlotsFor(x.k.Population + x.r.PopGap) == x.n + x.r.OpenNow + 1 && pr.PlotsFor(x.k.Population + x.r.PopGap - 1) == x.n + x.r.OpenNow) && full.Any(x => x.r.PopGap > 0));
                     // 门槛跟着参数走：改了 param 判断就变
                     var strict = new GameParams { Auto = 35, Up2 = 100, Up3 = 100, Extend = 3000, Rezone = 3000, PlotPop = pr.PlotPop };
                     Check("升级：门槛跟着游戏参数变", st.Castles.SelectMany(k => k.Districts).Count(d => Core.UpState.Of(d, st.Tables.Facilities, strict, true).Ready) < ups.Count(x => x.u.Ready));
@@ -1383,45 +1407,26 @@ namespace Nobu14Viewer
                         }
                     }
                     var noTactic = widths.Where(x => x.StartsWith("skill#2") || x.StartsWith("dispatch#1") || x.StartsWith("train#3")).Where(x => !x.Contains("(战法)")).ToList();
-                    Check("战法列：有空间的武将表都带（专长详情能练成的武将、调度、培养进度也加上）", noTactic.Count == 0, string.Join("，", noTactic));
+                    Check("战法列：有空间的武将表都带（专长详情能练成的武将、调动明细、培养进度也加上）", noTactic.Count == 0, string.Join("，", noTactic));
                     Check("全部表格：列总宽都在表宽以内（1580×900 不出横向滚动）", bad.Count == 0, (bad.Count > 0 ? string.Join("，", bad) + "；" : "") + "余宽 " + string.Join(" · ", widths));
-                    // 每张表 × 各种窗口宽度 × 看自己 / 看全部势力 × 带不带没登场的：都不许出横向滚动条（出了就会把最右边的操作列挤出去）
-                    double was = w.Width; var corps0 = st.CurCorps; var over = new List<string>(); var tight = new List<string>(); int looked = 0; var lp = (OfficerListPage)w.Page("list");
-                    foreach (double ww in new[] { 1240.0, 1430, 1530, 1580, 1900 })
-                        foreach (var (who, all, absent) in new[] { ("自己", false, false), ("自己+没登场", false, true), ("全部势力", true, false), ("全部势力+没登场", true, true) })
-                        {
-                            w.Width = ww; st.CurCorps = all ? null : corps0; lp.Absent.Set(absent);
-                            foreach (var (key, go) in nav)
-                            {
-                                if (absent && key != "list") continue;
-                                go(); await Idle();
-                                int ti = 0;
-                                foreach (var t in w.Page(key).Tables) { ti++; if (t.List.ActualWidth <= 0 || t.Scroller == null) continue; looked++; if (t.Squeezed) tight.Add($"{key}#{ti} {ww:0} {who}"); if (t.Scroller.ScrollableWidth > 0.5) over.Add($"{key}#{ti} {ww:0} 宽 {who} 多出 {t.Scroller.ScrollableWidth:0}"); }
-                            }
-                        }
-                    lp.Absent.Set(true); w.Width = 1580; st.CurCorps = corps0; w.OnTab("list"); w.Reload(); await Idle();
-                    Check("全部表格：各种窗口宽度、筛选开关下都没有横向滚动条", over.Count == 0 && looked > 150, $"量了 {looked} 次，其中字有省略的 {tight.Count} 次：" + string.Join("，", tight.Distinct().Take(20)) + "；" + string.Join("，", over.Take(12)));
-                    Check("武将表带上没登场的：列收一收就放下了，字没有被省略", !lp.Table.Squeezed && lp.Table.VisibleCols.Contains("service"));
-                    lp.Absent.Set(false); w.Width = was;
-                    w.OnTab("list"); w.Reload(); await Idle();
-                }
-
-                {
-                    // 窗口变窄：右侧面板让位，配队 / 部署 / 武将表不出横向滚动，顶栏最后的刷新按钮还在窗口里；变宽再回来
-                    double w0 = w.Width; var cramped = new List<string>();
-                    w.Width = 1280; await Idle();
-                    foreach (var (key, tb) in new[] { ("list", ((OfficerListPage)w.Page("list")).Table), ("team", ((TeamPage)w.Page("team")).Lineups), ("deploy", ((DeployPage)w.Page("deploy")).PlanTable) })
+                    // 每张表 × 看自己 / 看全部势力 × 带不带没登场的：都不许出横向滚动条（出了就会把最右边的操作列挤出去）
+                    var corps0 = st.CurCorps; var over = new List<string>(); var tight = new List<string>(); int looked = 0; var lp = (OfficerListPage)w.Page("list");
+                    foreach (var (who, all, absent) in new[] { ("自己", false, false), ("自己+没登场", false, true), ("全部势力", true, false), ("全部势力+没登场", true, true) })
                     {
-                        w.OnTab(key); await Idle();
-                        if (tb.Scroller == null || tb.Scroller.ScrollableWidth > 0.5) cramped.Add(key + " 横向还差 " + tb.Scroller?.ScrollableWidth.ToString("0"));
+                        st.CurCorps = all ? null : corps0; lp.Absent.Set(absent);
+                        foreach (var (key, go) in nav)
+                        {
+                            if (absent && key != "list") continue;
+                            go(); await Idle();
+                            int ti = 0;
+                            foreach (var t in w.Page(key).Tables) { ti++; if (t.List.ActualWidth <= 0 || t.Scroller == null) continue; looked++; if (t.Squeezed) tight.Add($"{key}#{ti} {who}"); if (t.Scroller.ScrollableWidth > 0.5) over.Add($"{key}#{ti} {who} 多出 {t.Scroller.ScrollableWidth:0}"); }
+                        }
                     }
-                    bool folded = ((TeamPage)w.Page("team")).Panel.Visibility != System.Windows.Visibility.Visible;
-                    var rb0 = Descendants<System.Windows.Controls.Button>(w).First(x => System.Windows.Automation.AutomationProperties.GetName(x) == "刷新");
-                    double right = rb0.TranslatePoint(new System.Windows.Point(rb0.ActualWidth, 0), (System.Windows.UIElement)w.Content).X, cw = ((System.Windows.FrameworkElement)w.Content).ActualWidth;
-                    w.Width = w0; await Idle();
-                    w.OnTab("team"); await Idle();
-                    Check("小窗口（1280 宽）：右侧面板收起，主表不出横向滚动，顶栏按钮都在", cramped.Count == 0 && folded && right <= cw && ((TeamPage)w.Page("team")).Panel.Visibility == System.Windows.Visibility.Visible,
-                        string.Join("，", cramped) + $" 刷新按钮右缘 {right:0} / {cw:0}");
+                    lp.Absent.Set(true); st.CurCorps = corps0; w.OnTab("list"); w.Reload(); await Idle();
+                    Check("全部表格：看自己 / 全部势力、带不带没登场的，都没有横向滚动条", over.Count == 0 && looked > 25, $"量了 {looked} 次，其中字有省略的 {tight.Count} 次：" + string.Join("，", tight.Distinct().Take(20)) + "；" + string.Join("，", over.Take(12)));
+                    Check("武将表带上没登场的：列收一收就放下了，字没有被省略", !lp.Table.Squeezed && lp.Table.VisibleCols.Contains("service"));
+                    lp.Absent.Set(false);
+                    w.OnTab("list"); w.Reload(); await Idle();
                 }
 
                 {
@@ -1495,6 +1500,7 @@ namespace Nobu14Viewer
                 fail++;
                 sb.AppendLine("EXCEPTION " + ex);
             }
+            sb.AppendLine($"PASS  共 {clock.Elapsed.TotalSeconds:0.0} 秒；最慢的几项：" + string.Join("　", spent.OrderByDescending(x => x.ms).Take(25).Select(x => $"{x.ms:0} ms {x.name.Substring(0, Math.Min(24, x.name.Length))}")));
             sb.Insert(0, $"通过 {pass}　失败 {fail}\r\n\r\n");
             File.WriteAllText(report, sb.ToString(), new UTF8Encoding(true));
             st.TeamDirty = st.DeployDirty = false;

@@ -19,7 +19,7 @@ namespace Nobu14Viewer.Ui.Pages
         readonly Grid _root = Kit.Cols(Kit.Px(296), Kit.Px(14), Kit.Star, Kit.Px(14), Kit.Px(364));
         public readonly Table CastleTable, PlanTable;
         public readonly OfficerPanel Panel;
-        /// <summary>城池表筛选：all 全部 / plan 有计划 / issue 没到位。</summary>
+        /// <summary>城池表筛选：all 全部 / plan 有计划 / issue 未到位。</summary>
         string _filter = "all", _q = "";
         readonly Parts.Seg _seg, _role;
         /// <summary>折叠了的分段（front / none / rear）。</summary>
@@ -36,15 +36,15 @@ namespace Nobu14Viewer.Ui.Pages
         {
             // ---- 左：城池 ----
             var left = Kit.Rows(Kit.Auto, Kit.Star);
-            _seg = new Parts.Seg(SetFilter, ("all", "全部"), ("plan", "有计划"), ("issue", "没到位")) { HorizontalAlignment = HorizontalAlignment.Left };
+            _seg = new Parts.Seg(SetFilter, ("all", "全部"), ("plan", "有计划"), ("issue", "未到位")) { HorizontalAlignment = HorizontalAlignment.Left };
             foreach (var k in new[] { "all", "plan", "issue" }) _seg[k].Padding = new Thickness(8, 0, 8, 0);
             left.Children.Add(_seg.Margin(0, 0, 0, 10).At(0));
             CastleTable = new Table(new List<Col>
             {
-                new Col("name", "城池", 102, CellKind.Name, TextAlignment.Left) { Fill = true, Indent = 6, Tip = "行首色条：红 = 有人没到位，绿 = 全部到位，没有 = 没做计划" },
+                new Col("name", "城池", 102, CellKind.Name, TextAlignment.Left) { Fill = true, Indent = 6, Tip = "行首色条：红 = 有人未到位，绿 = 全部到位，无色条 = 无计划" },
                 new Col("troops", "兵力", 52, CellKind.Text) { Numeric = true, Tip = "最大兵力" },
-                new Col("depth", "离敌", 60, CellKind.Text) { SortKey = CastleListPage.DepthKey, Tip = "走陆路隔几座城到敌城；接敌 = 出门就是敌城" },
-                new Col("plan", "计划", 80, CellKind.Plan) { Tip = "部署到这座城的配队数 / 散将数（哪组有人没到位，那组标红）", SortKey = PlanSortKey },
+                new Col("depth", "距敌", 60, CellKind.Text) { SortKey = CastleListPage.DepthKey, Tip = "经陆路到最近敌城所隔的城数；接敌 = 与敌城直接相邻" },
+                new Col("plan", "计划", 80, CellKind.Plan) { Tip = "部署到这座城的配队数 / 散将数（有人未到位的组，该组标红）", SortKey = PlanSortKey },
             }) { DragSelect = true };
             CastleTable.SectionClicked += r => ToggleSection(r.Id);
             _frame = new PageKit.FrameRefresh(RefreshRight);
@@ -79,14 +79,14 @@ namespace Nobu14Viewer.Ui.Pages
                 {
                     case "name": x.Width = 96; break;
                     case "tactic": x.Width = 82; break;
-                    case "castle": x.Width = 86; x.Title = "现在在"; x.Fill = false; break;   // 城名最长 5 字；目的地看命令列
+                    case "castle": x.Width = 86; x.Title = "所在城"; x.Fill = false; break;   // 城名最长 5 字；目的地看命令列
                     case "action": x.Width = 90; break;
                     default: x.Width = 60; break;
                 }
             cols.Add(new Col("status", "状态", 74, CellKind.Status));
             cols.Add(new Col("note", "说明", 70, CellKind.Muted, TextAlignment.Left) { Fill = true });
             cols.Add(new Col("op", "操作", 88, CellKind.Pick) { Sortable = false, Filterable = false });
-            PlanTable = new Table(cols) { EmptyText = "这座城还没有计划\n用右上的「＋ 配队」「＋ 散将」加人" };
+            PlanTable = new Table(cols) { EmptyText = "此城尚无计划\n用右上的「＋ 配队」「＋ 散将」加人" };
             PlanTable.PickClicked += OnOp;
             PlanTable.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             PlanTable.SelectionChanged += r => { if (r?.Tag is Officer o) { _selIdx = o.Idx; Panel.Show(o); } };
@@ -94,7 +94,7 @@ namespace Nobu14Viewer.Ui.Pages
             mid.Children.Add(PlanTable.At(2));
 
             Panel = new OfficerPanel(shell);
-            _find = Parts.Search("找城", 180, q => { _q = q; if (St.Source != null) RefreshCastles(); });
+            _find = Parts.Search("搜索城池", 180, q => { _q = q; if (St.Source != null) RefreshCastles(); });
             _root.Children.Add(left.At(0, 0));
             _root.Children.Add(mid.At(0, 2));
             _root.Children.Add(Panel.At(0, 4));
@@ -160,9 +160,9 @@ namespace Nobu14Viewer.Ui.Pages
             bool Bad(IEnumerable<int> ids) => ids.Any(i => _r.Planned.TryGetValue(i, out var it) && it.IsIssue);
             int nPlan = list.Count(c => St.Plan.TryGetValue(c.Idx, out var p0) && !p0.IsEmpty);
             int nIssue = list.Count(c => _r.CastleIssues.ContainsKey(c.Idx));
-            _seg["all"].Content = "全部 " + list.Count; _seg["plan"].Content = "有计划 " + nPlan; _seg["issue"].Content = "没到位 " + nIssue;
+            _seg["all"].Content = "全部 " + list.Count; _seg["plan"].Content = "有计划 " + nPlan; _seg["issue"].Content = "未到位 " + nIssue;
             _seg.Select(_filter);
-            _count.Text = nIssue > 0 ? $"{nIssue} 座城有人没到位" : nPlan > 0 ? "计划的人都到位了" : "";
+            _count.Text = nIssue > 0 ? $"{nIssue} 座城有人未到位" : nPlan > 0 ? "计划中的武将全部到位" : "";
 
             Row CastleRow(Castle c)
             {
@@ -189,12 +189,12 @@ namespace Nobu14Viewer.Ui.Pages
                 if (cs.Count == 0) continue;
                 int bad = cs.Count(c => _r.CastleIssues.ContainsKey(c.Idx));
                 bool shut = _collapsed.Contains(sec);
-                var head = Row.Sec(sec, (shut ? "▸ " : "▾ ") + Store.RoleText(role) + "　" + cs.Count + (bad > 0 ? $"　·　{bad} 座没到位" : ""));
+                var head = Row.Sec(sec, (shut ? "▸ " : "▾ ") + Store.RoleText(role) + "　" + cs.Count + (bad > 0 ? $"　·　{bad} 座未到位" : ""));
                 head.Style = role ?? "plain";
                 rows.Add(head);
                 if (!shut) rows.AddRange(cs.Select(CastleRow));
             }
-            CastleTable.EmptyText = list.Count == 0 ? "当前势力没有城池" : _q.Length > 0 ? "没有这个名字的城" : _filter == "issue" ? "计划里的人都到位了" : "还没有做过计划的城";
+            CastleTable.EmptyText = list.Count == 0 ? "当前势力没有城池" : _q.Length > 0 ? "没有符合的城池" : _filter == "issue" ? "计划中的武将全部到位" : "暂无未做计划的城";
             CastleTable.SetRows(rows);
             var shown = CastleTable.Shown.Where(r => !r.IsSection).ToList();
             if (!shown.Any(r => ((Castle)r.Tag).Idx == _active)) { _active = shown.Count > 0 ? ((Castle)shown[0].Tag).Idx : (int?)null; _selIdx = null; }
@@ -256,8 +256,8 @@ namespace Nobu14Viewer.Ui.Pages
                 var extras = _r.Items.Where(i => i.Kind == ReconKind.Extra && i.Plan?.Idx == c.Idx).ToList();
                 if (extras.Count > 0)
                 {
-                    rows.Add(Row.Sec("hx", $"在城里，但不在计划里　{extras.Count} 人"));
-                    rows.AddRange(extras.Select(i => R("x" + i.Idx, i.O, i.Idx, i.StatusText, PlanKit.ShortNote(i), "补进计划")));
+                    rows.Add(Row.Sec("hx", $"现属此城，不在计划内　{extras.Count} 人"));
+                    rows.AddRange(extras.Select(i => R("x" + i.Idx, i.O, i.Idx, i.StatusText, PlanKit.ShortNote(i), "加入计划")));
                 }
             }
             else
@@ -265,8 +265,8 @@ namespace Nobu14Viewer.Ui.Pages
                 var here = c.Officers.Select(O).Where(o => o != null && o.InPlay && o.Force == c.Force).ToList();
                 if (here.Count > 0)
                 {
-                    rows.Add(Row.Sec("ha", $"现在属于这座城　{here.Count} 人"));
-                    rows.AddRange(here.Select(o => R("a" + o.Idx, o, o.Idx, "", "", "加进计划")));
+                    rows.Add(Row.Sec("ha", $"现属此城　{here.Count} 人"));
+                    rows.AddRange(here.Select(o => R("a" + o.Idx, o, o.Idx, "", "", "加入计划")));
                 }
             }
             PlanTable.SetRows(rows);
@@ -275,11 +275,11 @@ namespace Nobu14Viewer.Ui.Pages
             if (CastleTable.Dragging) Panel.ShowSoon(who); else Panel.Show(who);
             int issues = _r.CastleIssues.TryGetValue(c.Idx, out var n) ? n : 0;
             int extra = _r.Items.Count(i => i.Kind == ReconKind.Extra && i.Plan?.Idx == c.Idx);
-            _summary.Text = $"最大兵力 {c.Troops:N0}　·　{(St.DepthOf(c) == 1 ? "接敌：" + string.Join("、", St.Facing(c).Take(3).Select(x => x.c.Name)) : "离敌" + Store.DepthText(St.DepthOf(c)).Replace(" ", ""))}　·　在城武将 {c.NOfficers} 人　·　计划 {plannedN} 人" + (issues > 0 ? $"，{issues} 人没到位" : plannedN > 0 ? "，都到位了" : "")
+            _summary.Text = $"最大兵力 {c.Troops:N0}　·　{(St.DepthOf(c) == 1 ? "接敌：" + string.Join("、", St.Facing(c).Take(3).Select(x => x.c.Name)) : (St.DepthOf(c) == 0 ? "与敌城" : "与敌城相") + Store.DepthText(St.DepthOf(c)))}　·　在城武将 {c.NOfficers} 人　·　计划 {plannedN} 人" + (issues > 0 ? $"，{issues} 人未到位" : plannedN > 0 ? "，全部到位" : "")
                             + (extra > 0 ? $"　·　计划外 {extra} 人" : "");
         }
 
-        /// <summary>行尾按钮：撤下配队 / 移出散将 / 补进计划。</summary>
+        /// <summary>行尾按钮：撤下配队 / 移出散将 / 加入计划。</summary>
         public void OnOp(Row r)
         {
             var c = Active;

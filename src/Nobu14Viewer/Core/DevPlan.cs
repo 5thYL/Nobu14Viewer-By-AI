@@ -168,7 +168,7 @@ namespace Nobu14Viewer.Core
         }
 
         /// <summary>
-        /// 这一格自动规划时可选的：锚定的格只有它现在的规划；其余的什么类型都可以，也可以就是现状。
+        /// 这一格自动规划时可选的：锚定的格只有它现在的规划；其余的什么类型都可以，备选就是现状。
         /// </summary>
         List<Pick> Candidates(District d, bool allowCond, ICollection<int> anchored = null)
         {

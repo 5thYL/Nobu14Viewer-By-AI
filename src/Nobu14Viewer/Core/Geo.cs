@@ -7,7 +7,7 @@ namespace Nobu14Viewer.Core
 {
     /// <summary>
     /// 从街道网算出来的位置关系：哪座城直接对着敌城、隔几座城、每个路口离哪座城最近、哪些路口能筑城。
-    /// 只用现在走得通的陆路：探明了的捷径算，没探明的和这一局没有的不算，海路不算。每次刷新重算，城多了少了都跟着变。
+    /// 只用现在走得通的陆路：探明了的捷径算，未探明的和本局没有的不算，海路不算。每次刷新重算，城多了少了都跟着变。
     /// </summary>
     public sealed class Geo
     {
@@ -65,7 +65,7 @@ namespace Nobu14Viewer.Core
         }
 
         /// <summary>
-        /// 每座自己的城离敌城隔几座城：1 = 出门就是敌城（直接接敌），2 = 中间隔着一座自己的城……走不到 = 没有这一项。
+        /// 每座自己的城距敌城隔几座城：1 = 接敌（与敌城相邻），2 = 中间隔着一座自己的城……走不到 = 没有这一项。
         /// </summary>
         public Dictionary<int, int> Depth(Func<int, bool> own)
         {
@@ -102,7 +102,7 @@ namespace Nobu14Viewer.Core
         }
 
         /// <summary>
-        /// 现在能筑城的路口，和收拢国人众以后才能筑的村庄。规则是从游戏自己的判断里读出来的（2026-12-21 用 1543 年的局面和「築城」画面的可选路口逐个对过，301 个全中）：
+        /// 可筑城的路口，和收拢国人众以后才能筑的村庄。规则是从游戏自己的判断里读出来的（2026-12-21 用 1543 年的局面和「築城」画面的可选路口逐个对过，301 个全中）：
         /// 在自己的领地里，或离自己某座城两段路以内；是空的陆上路口；预设用地和两段路以内的城都不重叠；全国不到 350 座城。
         /// </summary>
         public (HashSet<int> now, HashSet<int> later) BuildSites(Func<int, bool> own, Func<int, bool> ownArea)
@@ -123,7 +123,7 @@ namespace Nobu14Viewer.Core
     }
 
     /// <summary>
-    /// 一个区块的升级余地：现在几级、还能升几级、离下一级差多少开发度。
+    /// 一个区块的升级余地：现在几级、可升级几级、离下一级差多少开发度。
     /// 「现在就能升」游戏里看闪光就知道；这里要紧的是没到顶的格——往它身上投开发还有用，到顶的投了也升不了。门槛读自游戏参数。
     /// </summary>
     public sealed class UpState
@@ -138,7 +138,7 @@ namespace Nobu14Viewer.Core
         /// <summary>下一级能建的设施；沿着升级线最后能到的设施。</summary>
         public List<RawFacility> Next = new List<RawFacility>(), Best = new List<RawFacility>();
         public int Cost => Next.Count > 0 ? Next.Min(f => f.Cost) : 0;
-        public string Text => Building ? Left > 0 ? "建设中，之后还能升" : "建设中，建完到顶" : Top ? "已到顶" : Ready ? $"开发度够了，可升{Han(Level + 1)}级"
+        public string Text => Building ? Left > 0 ? "建设中，完成后仍可升级" : "建设中，完成后满级" : Top ? "已满级" : Ready ? $"开发度已足，可升{Han(Level + 1)}级"
             : Need > 0 ? $"再开发 {Gap:N0} → {(Level == 0 ? "自动建" : "")}{Han(Level + 1)}级" : "";
         /// <summary>「商·市 差 26 → 二级」。</summary>
         public string Brief(District d) => "石商兵".Substring(Math.Max(0, d.Kind), 1) + "·" + (d.Facility.Length > 0 ? d.Facility : "空") + (Building ? " 建设中" : Ready ? " 可升" + Han(Level + 1) + "级" : $" 差 {Gap:N0}→{Han(Level + 1)}级");
@@ -194,12 +194,12 @@ namespace Nobu14Viewer.Core
     /// <summary>一座城的开发余地。</summary>
     public sealed class DevRoom
     {
-        /// <summary>还没到顶的格，离下一级近的在前。</summary>
+        /// <summary>未满级的格，离下一级近的在前。</summary>
         public List<(District d, UpState u)> Open = new List<(District, UpState)>();
-        /// <summary>还没开发的空地数；其中按现在的人口能开的；再开下一块要的人口、还差多少（0 = 不缺人口或没空地了）。</summary>
+        /// <summary>还没开发的空地数；其中按现在的人口能开的；再开下一块要的人口、尚缺多少（0 = 不缺人口或没空地了）。</summary>
         public int Empty, OpenNow, NextPop; public long PopGap;
-        /// <summary>「可开 1」「差 863」；地都开满了 = 空。</summary>
-        public string PlotText => Empty == 0 ? "" : OpenNow > 0 ? "可开 " + OpenNow : PopGap > 0 ? "差 " + PopGap.ToString("N0") : "";
+        /// <summary>「可扩 1」「差 863」；地都开满了 = 空。</summary>
+        public string PlotText => Empty == 0 ? "" : OpenNow > 0 ? "可扩 " + OpenNow : PopGap > 0 ? "差 " + PopGap.ToString("N0") : "";
         /// <summary>现有的格都升到顶（不改类型、不扩张、不退回），石高 / 商业 / 兵舍上限各能再涨多少；每项全城最多 9999。</summary>
         public int[] Gain = new int[3];
         /// <summary>算 Gain 时每格选的设施。</summary>
@@ -210,13 +210,13 @@ namespace Nobu14Viewer.Core
     public sealed class Clue
     {
         public Castle Castle; public string Kind, Text; public Road Road; public Mine Mine;
-        /// <summary>捷径一头是自己、一头是别家：敌军走没探明的捷径不会现形，要防。</summary>
+        /// <summary>捷径一头是自己、一头是其他势力：敌军走未探明的捷径不会现形，要防。</summary>
         public bool Border;
     }
 
     public sealed partial class Store
     {
-        /// <summary>全国还没探明的捷径和金山、银山（没发现的特产不算，和游戏里一样不显示）；自己的城按城查 FindsOf。</summary>
+        /// <summary>全国还未探明的捷径和金山、银山（没发现的特产不算，和游戏里一样不显示）；自己的城按城查 FindsOf。</summary>
         public List<Clue> Finds { get; private set; } = new List<Clue>();
         public List<Clue> FindsOf(Castle c) => Finds.Where(f => f.Castle == c).ToList();
         void BuildFinds()
@@ -232,7 +232,7 @@ namespace Nobu14Viewer.Core
             Finds = l;
         }
         /// <summary>「捷径 布部–佐世、伊秩–朝山；矿山 银山」。</summary>
-        public static string FindText(IEnumerable<Clue> l) => string.Join("；", l.GroupBy(f => f.Kind).Select(g => g.Key + " " + string.Join("、", g.Select(f => f.Text + (f.Border ? "（通敌境）" : "")))));
+        public static string FindText(IEnumerable<Clue> l) => string.Join("；", l.GroupBy(f => f.Kind).Select(g => g.Key + " " + string.Join("、", g.Select(f => f.Text + (f.Border ? "（通往敌境）" : "")))));
 
         public Geo Geo { get; private set; } = new Geo(null);
         public Dictionary<int, int> AreaForce { get; private set; } = new Dictionary<int, int>();

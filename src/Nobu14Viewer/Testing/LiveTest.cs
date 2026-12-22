@@ -70,7 +70,7 @@ namespace Nobu14Viewer
                     int placed = mine.Count(o => st.CastleOfOfficer(o) != null || !o.Free);
                     Check("所在城：本势力已登场武将都能定位到城或命令", placed == mine.Count, $"{placed}/{mine.Count}");
                     var going = offs.Where(o => o.Action.StartsWith("去") || o.Action == "移动").ToList();
-                    Check("命令：在路上的都读得出去哪座城", going.All(o => o.Action != "移动" && st.DestOf(o) != null), $"去某城 {going.Count}　返回 {offs.Count(o => o.Action == "返回")}　读不出 {string.Join("、", going.Where(o => st.DestOf(o) == null).Select(o => o.Name + "=" + o.Action).Take(5))}");
+                    Check("命令：调动中的都读得出去哪座城", going.All(o => o.Action != "移动" && st.DestOf(o) != null), $"去某城 {going.Count}　返回 {offs.Count(o => o.Action == "返回")}　读不出 {string.Join("、", going.Where(o => st.DestOf(o) == null).Select(o => o.Name + "=" + o.Action).Take(5))}");
                     var by = offs.GroupBy(o => o.Status).ToDictionary(g => g.Key, g => g.Count()); int Num(OfficerStatus s) => by.TryGetValue(s, out var n) ? n : 0;
                     Check("日期：年、月都读到", st.CurrentYear >= 1500 && st.CurrentYear <= 1700 && st.CurrentMonth >= 1 && st.CurrentMonth <= 12, $"{st.CurrentYear} 年 {st.CurrentMonth} 月");
                     Check("身份：只有游戏里那几种；在任的都有势力或是国人众头领，都已出生、没过没年", by.Keys.All(k => k <= OfficerStatus.Absent) && Num(OfficerStatus.Serving) > 300
@@ -92,16 +92,16 @@ namespace Nobu14Viewer
                     Check("地图：路口 ≥ 1400、街道 ≥ 2000，每座城都在路口上，每块领地正好一座本城", roads.Nodes.Count >= 1400 && roads.Roads.Count >= 2000 && st.Castles.All(c => roads.Nodes.Any(n => n.Castle == c.Idx))
                         && roads.Nodes.Where(n => n.Castle >= 0).GroupBy(n => n.Area).All(g => g.Count(n => st.CastleByIdx(n.Castle)?.IsMain == true) == 1), $"路口 {roads.Nodes.Count}　街道 {roads.Roads.Count}　能筑城 {st.Sites.Count}　收拢后能筑 {st.LaterSites.Count}");
                     var gm = roads;
-                    Check("捷径：标志只有 1 / 3 / 0x11 三种；没探明和这一局没有的都没修过路", gm.Roads.All(r => r.Flag == 0 || r.Flag == 1 || r.Flag == 3 || r.Flag == 0x11) && gm.Roads.Where(r => r.Hidden || r.Absent).All(r => r.Type <= 1 || r.Terrain >= 3),
-                        $"已探明 {gm.Roads.Count(r => r.Shortcut && !r.Hidden && !r.Absent)}　没探明 {gm.Roads.Count(r => r.Hidden)}　这一局没有 {gm.Roads.Count(r => r.Absent)}");
+                    Check("捷径：标志只有 1 / 3 / 0x11 三种；未探明和本局没有的都没修过路", gm.Roads.All(r => r.Flag == 0 || r.Flag == 1 || r.Flag == 3 || r.Flag == 0x11) && gm.Roads.Where(r => r.Hidden || r.Absent).All(r => r.Type <= 1 || r.Terrain >= 3),
+                        $"已探明 {gm.Roads.Count(r => r.Shortcut && !r.Hidden && !r.Absent)}　未探明 {gm.Roads.Count(r => r.Hidden)}　本局没有 {gm.Roads.Count(r => r.Absent)}");
                     int x0 = gm.Nodes.Min(n => n.X), x1 = gm.Nodes.Max(n => n.X), y0 = gm.Nodes.Min(n => n.Y), y1 = gm.Nodes.Max(n => n.Y);
                     Check("矿山：金山银山都读到，位置在地图里", gm.Mines.Count > 0 && gm.Mines.All(m => m.X > x0 && m.X < x1 && m.Y > y0 && m.Y < y1), $"金山 {gm.Mines.Count(m => !m.Silver)}　银山 {gm.Mines.Count(m => m.Silver)}　没发现 {gm.Mines.Count(m => !m.Found)}");
-                    Check("巡察：没探明的都归到一座城", st.Finds.All(f => f.Castle != null), $"全国 {st.Finds.Count}　自己的城 {st.Finds.Count(f => f.Castle?.Force == st.PlayerCid)}：" + Store.FindText(st.Finds.Where(f => f.Castle?.Force == st.PlayerCid)));
+                    Check("巡察：未探明的都归到一座城", st.Finds.All(f => f.Castle != null), $"全国 {st.Finds.Count}　自己的城 {st.Finds.Count(f => f.Castle?.Force == st.PlayerCid)}：" + Store.FindText(st.Finds.Where(f => f.Castle?.Force == st.PlayerCid)));
                     Check("区块：各格开发值合计 = 城池当前值", st.Castles.All(c => c.Districts.Where(d => d.Kind == 0).Sum(d => d.Cur) == c.Koku && c.Districts.Where(d => d.Kind == 1).Sum(d => d.Cur) == c.Commercial && c.Districts.Where(d => d.Kind == 2).Sum(d => d.Cur) == c.Barrack));
                     Check("参数：升级门槛读到", st.Tables.Params != null, st.Tables.Params == null ? "" : $"{st.Tables.Params.Auto}% / {st.Tables.Params.Up2}% / {st.Tables.Params.Up3}%　扩张 {st.Tables.Params.Extend}　更改 {st.Tables.Params.Rezone}");
                     Check("页面：全部页签在真实数据上都能打开", true);
                     var r = st.Reconcile();
-                    Check("对账：在真实数据上能跑", r != null, $"{r.Items.Count} 条，要处理 {r.Issues}");
+                    Check("对账：在真实数据上能跑", r != null, $"{r.Items.Count} 条，待办 {r.Issues}");
 
                     if (st.Source is LiveGame lg)
                         Check("表：都从游戏的总管理对象拿到", lg.TablesRead.Count() >= 10,

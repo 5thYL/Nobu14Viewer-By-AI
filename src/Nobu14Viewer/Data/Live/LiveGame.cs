@@ -59,7 +59,7 @@ namespace Nobu14Viewer.Data
             _base = _pm.ModuleBase();
             if (_base != 0) { NewRound(); return; }
             _pm.Dispose();
-            throw new InvalidOperationException("读不到游戏模块基址（32/64 位不匹配或权限不足）");
+            throw new InvalidOperationException("无法读取游戏模块基址（32/64 位不匹配或权限不足）");
         }
 
         public void Dispose() => _pm.Dispose();
@@ -75,11 +75,11 @@ namespace Nobu14Viewer.Data
         {
             if (_read.TryGetValue(at.Name, out var got)) return got;
             long lo = _world == 0 ? 0 : _pm.U32(_world + at.Slot), hi = lo == 0 ? 0 : _pm.U32(_world + at.Slot + 4);
-            if (hi <= lo) throw new InvalidOperationException($"还没有{at.Name}表（游戏是否已载入进度？）");
+            if (hi <= lo) throw new InvalidOperationException($"未找到{at.Name}表（游戏是否已载入存档？）");
             int n = (int)Math.Min(20000, (hi - lo) / 4);
             long head = _pm.U32(lo), last = _pm.U32(lo + 4L * (n - 1));
             var d = last == head + (long)(n - 1) * at.Stride && _pm.U32(head) == (uint)(_base + at.Vt) ? _pm.Read(head, n * at.Stride) : null;
-            if (d == null) throw new InvalidOperationException($"{at.Name}表和预期的结构不一样（游戏版本不同，或正在载入）");
+            if (d == null) throw new InvalidOperationException($"{at.Name}表的结构与预期不符（游戏版本不同，或正在载入）");
             return _read[at.Name] = new GameTable(head, n, at.Stride, d);
         }
 

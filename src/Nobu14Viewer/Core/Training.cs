@@ -10,10 +10,10 @@ namespace Nobu14Viewer.Core
     {
         public Officer O;
         public int Skill;          // 目标专长 id
-        public int Cond;           // 该专长在其成长类型里的条件码；-1 = 他的成长类型没有这个专长
+        public int Cond;           // 该专长在其成长类型里的条件码；-1 = 其成长类型不含此专长
         public bool Own;           // true = 武将单独设的；false = 沿用成长类型默认
         public bool Ok;            // 已练成
-        public int Points, Exp;    // 还差的成长点数 / 经验
+        public int Points, Exp;    // 尚缺的成长点数 / 经验
         public double Frac;        // 进度 0..1（四维已有 / 需要，按点数加权）
         public bool Reachable => Cond >= 0 && StaticData.NeedOf(Cond) != null;
         public string StateText => !Reachable ? "无此专长" : Ok ? "已练成" : $"差 {Points} 点";
@@ -90,19 +90,19 @@ namespace Nobu14Viewer.Core
             var g = GoalOf(o);
             if (g == null) return null;
             var head = "培养目标　" + S.SkillName(g.Skill) + (g.Own ? "（单独设）" : "（类型默认）");
-            if (!g.Reachable) return head + "\n他的成长类型没有这个专长";
+            if (!g.Reachable) return head + "\n其成长类型不含此专长";
             if (g.Ok) return head + "\n已练成";
             var need = StaticData.NeedOf(g.Cond);
             string[] n = { "统", "武", "智", "政" };
             var gap = string.Join(" · ", Enumerable.Range(0, 4).Where(k => need[k] > o.Grow(k)).Select(k => $"{n[k]} {o.Grow(k)}/{need[k]}"));
-            return head + $"\n还差 {g.Points} 点 / {g.Exp:N0} 经验　{gap}";
+            return head + $"\n尚缺 {g.Points} 点 / {g.Exp:N0} 经验　{gap}";
         }
 
         public string GoalText(Officer o)
         {
             var g = GoalOf(o);
             if (g == null) return OfficerGoal.TryGetValue(o.Idx, out var v) && v == NoGoal ? "不培养" : "";
-            return S.SkillName(g.Skill) + "（" + (g.Ok ? "已练成" : g.Reachable ? $"差 {g.Points} 点 / {g.Exp} 经验" : "成长类型没有这个专长") + "）" + (g.Own ? "" : "·类型默认");
+            return S.SkillName(g.Skill) + "（" + (g.Ok ? "已练成" : g.Reachable ? $"差 {g.Points} 点 / {g.Exp} 经验" : "成长类型不含此专长") + "）" + (g.Own ? "" : "·类型默认");
         }
 
         public void SetGrowthGoal(int growthId, int? skill)

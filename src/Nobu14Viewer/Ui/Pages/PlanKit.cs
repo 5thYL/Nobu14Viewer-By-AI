@@ -22,7 +22,7 @@ namespace Nobu14Viewer.Ui.Pages
 
         public static string Stats(Officer o) => o.StatsText;
 
-        /// <summary>所在城；正在移动（命令「去 X」）时显示「所在→X」——所属城池要到了才变，调度按目的地判断。</summary>
+        /// <summary>所在城；正在移动（命令「去 X」）时显示「所在→X」——所属城池要到了才变，待办按目的地判断。</summary>
         public static string Where(Store st, Officer o)
         {
             if (o == null) return "—";
@@ -38,7 +38,7 @@ namespace Nobu14Viewer.Ui.Pages
         };
 
         /// <summary>
-        /// 部署 / 调度的短说明：状态 / 计划城 / 所在 / 命令几列已经说清的不再重复（「从 A 调到 B」「正在前往」「当前命令」之类）；
+        /// 部署 / 调动明细的短说明：状态 / 计划城 / 所在 / 命令几列已经说清的不再重复（「从 A 调到 B」「正在前往」「当前命令」之类）；
         /// 只留表格里看不出来的：计划在别的城、会离开计划城、冲突和无法调动的原因。完整说明仍在 ReconItem.Note。
         /// </summary>
         public static string ShortNote(ReconItem it, string here = "本城")
@@ -49,7 +49,7 @@ namespace Nobu14Viewer.Ui.Pages
                 case ReconKind.Ok:
                 case ReconKind.Moving: return "";
                 case ReconKind.Off:
-                    return it.Dest == null ? "" : it.Actual != null && it.Plan != null && it.Actual.Idx == it.Plan.Idx ? "会离开" + here : "去的不是" + here;
+                    return it.Dest == null ? "" : it.Actual != null && it.Plan != null && it.Actual.Idx == it.Plan.Idx ? "会离开" + here : "目的地不是" + here;
                 case ReconKind.Extra:
                     int k = it.Note.IndexOf("计划在", StringComparison.Ordinal);
                     return k >= 0 ? it.Note.Substring(k) : "";
@@ -72,9 +72,9 @@ namespace Nobu14Viewer.Ui.Pages
                 bool lit = g != null && g.Skill == t.Sid;
                 t.PickLit = lit;
                 t.Pick = !lit ? "设为目标" : g.Own ? "◎ 目标" : "◎ 类型默认";
-                t.PickTip = !lit ? "把「" + t.Name + "」设为 " + o.Name + " 的培养目标（单独设置，立即保存）" + (marked ? "" : "\n他还没标记：会顺便标记（只有已标记的武将参与培养）")
-                          : g.Own ? "再点 = 去掉单独设置，恢复成长类型默认" + (st.GrowthGoal.ContainsKey(o.Growth) ? "（" + st.S.SkillName(st.GrowthGoal[o.Growth]) + "）" : "（类型没有默认 → 没有目标）")
-                          : "这是成长类型的默认目标\n再点 = 他不培养（类型默认不再算他）";
+                t.PickTip = !lit ? "把「" + t.Name + "」设为 " + o.Name + " 的培养目标（单独设置，立即保存）" + (marked ? "" : "\n尚未标记，将一并标记（只有已标记的武将参与培养）")
+                          : g.Own ? "再次点击 = 清除单独设置，恢复成长类型默认" + (st.GrowthGoal.ContainsKey(o.Growth) ? "（" + st.S.SkillName(st.GrowthGoal[o.Growth]) + "）" : "（类型无默认 → 无目标）")
+                          : "成长类型的默认目标\n再次点击 = 不培养该武将（不再套用类型默认）";
             }
         }
 
@@ -90,7 +90,7 @@ namespace Nobu14Viewer.Ui.Pages
                 {
                     st.SetOfficerGoal(o.Idx, null);
                     var d = st.GoalOf(o);
-                    msg = d != null ? $"{o.Name} 恢复用类型默认目标：{st.S.SkillName(d.Skill)}" : $"{o.Name} 去掉了单独目标（类型没有默认，现在没有目标）";
+                    msg = d != null ? $"{o.Name} 恢复用类型默认目标：{st.S.SkillName(d.Skill)}" : $"{o.Name} 已清除单独目标（类型无默认，当前没有目标）";
                 }
                 else
                 {
@@ -118,7 +118,7 @@ namespace Nobu14Viewer.Ui.Pages
                 bool lit = has && def == t.Sid;
                 t.PickLit = lit;
                 t.Pick = lit ? "◎ 默认目标" : "设为默认";
-                t.PickTip = lit ? "再点 = 取消这个成长类型的默认目标" : "设为「" + gt.Name + "」所有已标记武将的默认培养目标（单独设过的人不受影响，立即保存）";
+                t.PickTip = lit ? "再次点击 = 取消此成长类型的默认目标" : "设为「" + gt.Name + "」所有已标记武将的默认培养目标（单独设过的人不受影响，立即保存）";
             }
         }
 
@@ -167,7 +167,7 @@ namespace Nobu14Viewer.Ui.Pages
             if (pending > 0) return $"待换 {pending}";
             if (st.SquadCastle(s) == null) return s.All().Any() ? "未部署" : "空";
             if (dep.Any(i => r.Planned.TryGetValue(i, out var it) && it.Kind == ReconKind.Moving)) return "调动中";
-            return "就位";
+            return "到位";
         }
     }
 }

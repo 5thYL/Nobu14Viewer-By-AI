@@ -12,7 +12,7 @@ namespace Nobu14Viewer.Ui.Pages
 {
     // ============================== 配队 ==============================
     /// <summary>
-    /// 配队：左 配队列表 · 中 本队的人（当前 / 目标 / 候补三段）+ 可以加进来的人（已标记武将）· 右 武将面板。
+    /// 配队：左 配队列表 · 中 本队的人（当前 / 目标 / 候补三段）+ 可编入的武将（已标记武将）· 右 武将面板。
     /// 每行的「当前 / 目标 / 候补」直接放人、再点移出；部署到哪座城也在这里定。改动立即保存，Ctrl+Z 撤销。
     /// </summary>
     public sealed class TeamPage : PageBase
@@ -66,7 +66,7 @@ namespace Nobu14Viewer.Ui.Pages
             left.Children.Add(SquadTable.At(0));
             left.Children.Add(Kit.Row(6, Small("＋ 新配队", Add), Small("上移", () => Move(-1)), Small("下移", () => Move(1)), Small("删除", Del)).Margin(0, 10, 0, 0).At(1));
 
-            // ---- 中：本队 + 可以加进来的人 ----
+            // ---- 中：本队 + 可编入的武将 ----
             _mid = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star);
             _title = Kit.Btn("", () => Rename(St.ActiveSquad), "Btn.Ghost", "改名（F2）");
             _title.FontSize = 20; _title.FontFamily = Kit.GameFont; _title.FontWeight = FontWeights.SemiBold; _title.Foreground = Kit.B("Fg");
@@ -78,7 +78,7 @@ namespace Nobu14Viewer.Ui.Pages
             head.Children.Add(Small("当前 / 目标 专长对比", ShowTeamSkills).At(0, 2));
             _mid.Children.Add(head.Margin(0, 0, 0, 10).At(0));
 
-            Lineups = new Table(TeamCols(St)) { EmptyText = "本队还没有人：在下面点「当前 / 目标 / 候补」把人放进来" };
+            Lineups = new Table(TeamCols(St)) { EmptyText = "本队尚无武将：在下方点「当前 / 目标 / 候补」编入" };
             Lineups.List.VerticalAlignment = VerticalAlignment.Top;
             Lineups.VerticalAlignment = VerticalAlignment.Top;
             Lineups.SectionClicked += r => ToggleSection(r.Id);
@@ -89,10 +89,10 @@ namespace Nobu14Viewer.Ui.Pages
             Lineups.Status += Shell.Status;
             _mid.Children.Add(Lineups.At(1));
 
-            Free = new Parts.Chip("没编队的", _ => RefreshRight());
-            Ready = new Parts.Chip("练成了的", _ => RefreshRight());
+            Free = new Parts.Chip("未编队", _ => RefreshRight());
+            Ready = new Parts.Chip("已练成", _ => RefreshRight());
             var poolHead = Kit.Cols(Kit.Star, Kit.Auto);
-            poolHead.Children.Add(Kit.Row(10, Kit.H3("可以加进来的人"), _poolCount).At(0, 0));
+            poolHead.Children.Add(Kit.Row(10, Kit.H3("可编入的武将"), _poolCount).At(0, 0));
             poolHead.Children.Add(Kit.Row(8, Free, Ready, Parts.Search("名字 / 战法 / 成长 / 城", 178, q => { _q = q; RefreshRight(); })).At(0, 1));
             _mid.Children.Add(poolHead.Margin(0, 16, 0, 8).At(2));
             Pool = new Table(TeamCols(St)) { KeepScroll = true };
@@ -134,11 +134,11 @@ namespace Nobu14Viewer.Ui.Pages
                     case "name": x.Width = 102; break;
                     case "growth": x.Width = 106; break;
                     case "tactic": x.Width = 84; break;
-                    case "castle": x.Width = 90; x.Title = "现在在"; x.Fill = false; break;   // 城名最长 5 字
+                    case "castle": x.Width = 90; x.Title = "所在城"; x.Fill = false; break;   // 城名最长 5 字
                     default: x.Width = 62; break;
                 }
             l.Add(new Col("plan", "编制 / 状态", 118, CellKind.Muted, TextAlignment.Left) { Fill = true });
-            l.Add(new Col("lu", "放进", 130, CellKind.Lineup) { Sortable = false, Filterable = false });
+            l.Add(new Col("lu", "编入", 130, CellKind.Lineup) { Sortable = false, Filterable = false });
             return l;
         }
 
@@ -191,7 +191,7 @@ namespace Nobu14Viewer.Ui.Pages
             var s = St.ActiveSquad;
             var ci = St.SquadCastle(s);
             if (!Equals(_title.Content, s.Name)) _title.Content = s.Name;
-            var where = ci.HasValue ? "部署于 " + (St.CastleByIdx(ci.Value)?.Name ?? "城#" + ci) + "  ▾" : "还没部署，选一座城  ▾";
+            var where = ci.HasValue ? "部署于 " + (St.CastleByIdx(ci.Value)?.Name ?? "城#" + ci) + "  ▾" : "未部署，选一座城  ▾";
             if (!Equals(_where.Content, where)) _where.Content = where;
             _unplace.Visibility = ci.HasValue ? Visibility.Visible : Visibility.Collapsed;
 
@@ -216,7 +216,7 @@ namespace Nobu14Viewer.Ui.Pages
             var tgtLeft = s.Target.Where(i => !s.Current.Contains(i)).ToList();
             int tgtIn = s.Target.Count - tgtLeft.Count;
             Sec(SecCur, $"当前　{s.Current.Count} 人" + (tgtIn > 0 ? $"　·　其中 {tgtIn} 人也是目标" : ""), s.Current, "c", Deploy);
-            Sec(SecTgt, $"目标　还差 {tgtLeft.Count} 人换上", tgtLeft, "t", i => PendingText(St, St.ByIdx[i]));
+            Sec(SecTgt, $"目标　{tgtLeft.Count} 人待编入", tgtLeft, "t", i => PendingText(St, St.ByIdx[i]));
             Sec(SecBench, $"候补　{s.Bench.Count} 人" + (ci.HasValue ? "　·　跟着配队一起部署" : ""), s.Bench, "b", Deploy);
             Lineups.SetRows(rows);
 
@@ -241,7 +241,7 @@ namespace Nobu14Viewer.Ui.Pages
                     if (Free.On && used.Contains(i) || Ready.On && St.GoalOf(po)?.Ok != true || !PageKit.Match(St, po, _q)) continue;
                     pool.Add(PoolRow(po));
                 }
-            Pool.EmptyText = St.Marked.Count == 0 ? "还没有标记武将\n在「武将」页点标记，或按 Ctrl+K 搜到人再标记" : all == 0 ? "已标记的武将都在这个配队里了" : "没有符合的人";
+            Pool.EmptyText = St.Marked.Count == 0 ? "尚未标记武将\n在「武将」页点标记，或按 Ctrl+K 搜索后标记" : all == 0 ? "已标记的武将均已在本配队中" : "没有符合的武将";
             Pool.SetRows(pool);
             _poolCount.Text = pool.Count == all ? $"已标记 {all} 人" : $"{pool.Count} / {all} 人";
             var sel = _selIdx ?? s.Current.Concat(s.Bench).Concat(s.Target).Select(i => (int?)i).FirstOrDefault();
@@ -283,7 +283,7 @@ namespace Nobu14Viewer.Ui.Pages
             if (Lineups.Scroller is ScrollViewer sv) sv.VerticalScrollBarVisibility = on ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden;
         }
 
-        /// <summary>按像素滚动：ScrollableHeight 就是还差的像素。补到能全露出为止；到了上限才让滚动条出来。</summary>
+        /// <summary>按像素滚动：ScrollableHeight 就是尚缺的像素。补到能全露出为止；到了上限才让滚动条出来。</summary>
         void GrowLineups(int pass)
         {
             if (!(Lineups.Scroller is ScrollViewer sv) || sv.ScrollableHeight <= 0.5) return;
@@ -304,7 +304,7 @@ namespace Nobu14Viewer.Ui.Pages
         static string PendingText(Store st, Officer o)
         {
             var g = st.GoalOf(o);
-            return g == null || !g.Reachable ? "待替换" : g.Ok ? "练成了，可以换上" : $"{st.S.SkillName(g.Skill)} 差 {g.Points} 点";
+            return g == null || !g.Reachable ? "待替换" : g.Ok ? "已练成，可编入当前" : $"{st.S.SkillName(g.Skill)} 差 {g.Points} 点";
         }
 
         void Picked(Table other, Row r)
@@ -397,8 +397,8 @@ namespace Nobu14Viewer.Ui.Pages
             var cur = st.SkillCounts(s.Current).Select(x => x.sid).ToList();
             var tgt = st.SkillCounts(s.Target).Select(x => x.sid).ToList();
             Body.Children.Add(Label(hasTarget
-                ? $"当前 {cur.Count} 种 · 目标 {tgt.Count} 种　　金色「待新增」= 换成目标后新增，红色「失去」= 换后会失去 · 双击看专长详情"
-                : $"当前 {cur.Count} 种 · 还没设目标阵容（在配队页把人加进「目标」就能对比）"));
+                ? $"当前 {cur.Count} 种 · 目标 {tgt.Count} 种　　金色「待新增」= 换为目标阵容后新增，红色「失去」= 更换后失去 · 双击查看专长详情"
+                : $"当前 {cur.Count} 种 · 未设定目标阵容（在配队页将武将编入「目标」即可对比）"));
 
             Table Make(string title, List<int> members, List<int> mineSids, List<int> otherSids, string diffText)
             {
@@ -409,7 +409,7 @@ namespace Nobu14Viewer.Ui.Pages
                     new Col("rank", "等级", 56, CellKind.Rank) { SortKey = x => (object)(long)(4 - RankConv.Tone(x)) },
                     new Col("diff", "变化", 72, CellKind.Status),
                     new Col("eff", "效果", 220, CellKind.Cond, TextAlignment.Left) { Fill = true },
-                }) { EmptyText = title + "还没有人" };
+                }) { EmptyText = title + "尚无武将" };
                 t.SetRows(mineSids.Select(sid =>
                 {
                     st.S.SkillById.TryGetValue(sid, out var sk);

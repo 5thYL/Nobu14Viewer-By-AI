@@ -9,9 +9,9 @@ using Nobu14Viewer.Data;
 
 namespace Nobu14Viewer.Ui.Pages
 {
-    // ============================== 调度 ==============================
+    // ============================== 调动明细 ==============================
     /// <summary>
-    /// 调度：所有城的「计划 vs 实际」汇总成一张待办，照着在游戏里操作，F5 后处理完的自动消失。
+    /// 调动明细（地图 → 待办 → 调动明细）：所有城的「计划 vs 实际」汇总成一张待办，照着在游戏里操作，F5 后处理完的自动消失。
     /// 只管实际部署的人（配队的当前 + 候补、散将）；目标阵容不在这里。正在移动的人按目的地判断，「实际所在」显示「所在→目的地」。
     /// </summary>
     public sealed class DispatchPage : PageBase
@@ -23,12 +23,12 @@ namespace Nobu14Viewer.Ui.Pages
 
         static readonly (ReconKind k, string title)[] Order =
         {
-            (ReconKind.Conflict, "冲突：同一人被计划在两处 / 在多个当前 / 既在当前又是散将"),
+            (ReconKind.Conflict, "冲突：同一人被计划在两处 / 在多个当前阵容 / 既在当前阵容又是散将"),
             (ReconKind.Off, "需调动"),
-            (ReconKind.Missing, "无法调动：被俘、还没元服、已经不在，或者归了别家"),
+            (ReconKind.Missing, "无法调动：被俘、未元服、已不在本局，或归属其他势力"),
             (ReconKind.Moving, "调动中"),
-            (ReconKind.Extra, "计划外（只是提示）：在计划过的城里、但不在计划里"),
-            (ReconKind.Ok, "已就位"),
+            (ReconKind.Extra, "计划外（仅提示）：身在有计划的城，但不在该城计划内"),
+            (ReconKind.Ok, "已到位"),
         };
 
         readonly StackPanel _bar;
@@ -47,7 +47,7 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("actual", "所在", 110, CellKind.Text, TextAlignment.Left),   // 只写城名，目的地看命令列
                 new Col("action", "当前命令", 120, CellKind.Action, TextAlignment.Left),
                 new Col("note", "说明", 240, CellKind.Muted, TextAlignment.Left) { Fill = true },
-            }) { EmptyText = "没有待办：所有计划都和游戏一致\n（在「配队」建配队、在「部署」把配队和散将挂到城上，这里就会出现对账结果）" };
+            }) { EmptyText = "没有待办：所有计划均与游戏一致\n（在「配队」页新建配队，在「部署」页将配队和散将部署到城，此处即显示核对结果）" };
             Table.Activated += r => { if (r.Tag is ReconItem it && it.O != null) Shell.ShowOfficer(it.O); };
             Table.Status += Shell.Status;
             _root.Children.Add(Table.At(1));
@@ -73,7 +73,7 @@ namespace Nobu14Viewer.Ui.Pages
                 }));
             }
             Table.SetRows(rows);
-            _count.Text = r.Issues > 0 ? $"{r.Issues} 条要处理" : "全部一致";
+            _count.Text = r.Issues > 0 ? $"{r.Issues} 项待办" : "全部一致";
             _pills.Children.Clear();
             foreach (var (k, _) in Order)
             {

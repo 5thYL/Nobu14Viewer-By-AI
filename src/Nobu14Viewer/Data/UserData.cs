@@ -77,7 +77,7 @@ namespace Nobu14Viewer.Data
                 catch (FileNotFoundException) { return null; }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                 {
-                    if (tries >= 5) throw new IOException("读不出用户数据文件（可能正被别的程序占用）：\n" + p + "\n\n" + ex.Message, ex);
+                    if (tries >= 5) throw new IOException("无法读取用户数据文件（可能正被其他程序占用）：\n" + p + "\n\n" + ex.Message, ex);
                     System.Threading.Thread.Sleep(60);
                 }
             }

@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -21,8 +20,8 @@ namespace Nobu14Viewer.Ui
         public static bool On => !Off && Soft;
         /// <summary>没有显卡加速。</summary>
         public static bool Soft => RenderCapability.Tier >> 16 == 0;
-        /// <summary>上一帧各段用时（压测用）：备浮层、拼图、送进窗口，毫秒。</summary>
-        public static double MsTop, MsMix, MsShow;
+        /// <summary>上一帧各段用时（压测用）：画地图、备浮层、拼图、送进窗口，毫秒。</summary>
+        public static double MsMap, MsTop, MsMix, MsShow;
         /// <summary>可能浮在地图上面的东西（提示条）：直接送屏时让开。</summary>
         public static readonly List<FrameworkElement> Above = new List<FrameworkElement>();
 
@@ -33,7 +32,8 @@ namespace Nobu14Viewer.Ui
             public Pixels(int w, int h) { W = w; H = h; P = (uint*)Alloc(); }
             protected virtual IntPtr Alloc() => _own = Marshal.AllocHGlobal(new IntPtr((long)W * H * 4));
             public uint[] ToArray() { var o = new uint[W * H]; fixed (uint* d = o) Buffer.MemoryCopy(P, d, o.Length * 4L, o.Length * 4L); return o; }
-            public void Load(BitmapSource b) => b.CopyPixels(new Int32Rect(0, 0, W, H), (IntPtr)P, W * H * 4, W * 4);
+            /// <summary>交给 WPF 的图。</summary>
+            public void To(WriteableBitmap b) => b.WritePixels(new Int32Rect(0, 0, W, H), (IntPtr)P, W * H * 4, W * 4);
             protected virtual void Free() { if (_own != IntPtr.Zero) { Marshal.FreeHGlobal(_own); _own = IntPtr.Zero; } }
             public void Dispose() { P = null; Free(); GC.SuppressFinalize(this); }
             ~Pixels() { Free(); }
@@ -87,23 +87,6 @@ namespace Nobu14Viewer.Ui
         {
             c = c.Cut(new Area(ox, oy, ox + s.W, oy + s.H)); if (c.Empty) return; long n = (c.X1 - c.X0) * 4L;
             for (int y = c.Y0; y < c.Y1; y++) Buffer.MemoryCopy(s.P + (long)(y - oy) * s.W + (c.X0 - ox), d.P + (long)y * d.W + c.X0, n, n);
-        }
-        /// <summary>按 q 倍放大 / 缩小，左上角放在 (ox, oy)，双线性，按行并行。</summary>
-        public static void Scale(Pixels s, Pixels d, double q, double ox, double oy, Area c)
-        {
-            if (c.Empty) return; long step = (long)(65536 / q);
-            Parallel.For(c.Y0, c.Y1, y =>
-            {
-                long fy = (long)((y + 0.5 - oy) / q * 65536) - 32768; int sy = (int)(fy >> 16); if (sy < 0 || sy >= s.H - 1) return; uint wy = (uint)(fy >> 8) & 255;
-                uint* a = s.P + (long)sy * s.W, b = a + s.W, o = d.P + (long)y * d.W; long fx = (long)((c.X0 + 0.5 - ox) / q * 65536) - 32768;
-                for (int x = c.X0; x < c.X1; x++, fx += step)
-                {
-                    int sx = (int)(fx >> 16); if (sx < 0 || sx >= s.W - 1) continue; uint wx = (uint)(fx >> 8) & 255, p = a[sx], r = a[sx + 1], t = b[sx], u = b[sx + 1];
-                    uint rb1 = ((p & 0xff00ff) * (256 - wx) + (r & 0xff00ff) * wx >> 8) & 0xff00ff, g1 = ((p & 0xff00) * (256 - wx) + (r & 0xff00) * wx >> 8) & 0xff00;
-                    uint rb2 = ((t & 0xff00ff) * (256 - wx) + (u & 0xff00ff) * wx >> 8) & 0xff00ff, g2 = ((t & 0xff00) * (256 - wx) + (u & 0xff00) * wx >> 8) & 0xff00;
-                    o[x] = ((rb1 * (256 - wy) + rb2 * wy >> 8) & 0xff00ff) | ((g1 * (256 - wy) + g2 * wy >> 8) & 0xff00);
-                }
-            });
         }
         /// <summary>带透明度盖上去（像素已经乘过透明度）。</summary>
         public static void Blend(Art s, Pixels d, int ox, int oy, Area c)

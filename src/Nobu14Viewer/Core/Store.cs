@@ -154,7 +154,7 @@ namespace Nobu14Viewer.Core
             _castleByIdx = new Dictionary<int, Castle>();
             var byCastle = new Dictionary<int, List<int>>();
             foreach (var o in Offs)
-                if (o.CastleIdx >= 0 && o.Status != OfficerStatus.Absent)   // 没启用的特典也挂着城，但人不在这一局
+                if (o.CastleIdx >= 0 && o.Status != OfficerStatus.Absent)   // 没启用的特典也挂着城，但人不在本局
                 {
                     if (!byCastle.TryGetValue(o.CastleIdx, out var l)) byCastle[o.CastleIdx] = l = new List<int>();
                     l.Add(o.Idx);
@@ -181,7 +181,7 @@ namespace Nobu14Viewer.Core
 
         // ======================= 派生显示值 =======================
         /// <summary>
-        /// 「登场」列。只看游戏自己记的身份（Officer.Status），不拿元服年和今年比：到了年份还没元服、早死、没进这局的都会比错。
+        /// 「登场」列。只看游戏自己记的身份（Officer.Status），不拿元服年和今年比：到了年份未元服、早死、没进这局的都会比错。
         /// 不在的三种分开写：特典没启用；没年已过；其余（这局没安排他，或者提前退场了）。
         /// </summary>
         string DebutOf(Officer o)

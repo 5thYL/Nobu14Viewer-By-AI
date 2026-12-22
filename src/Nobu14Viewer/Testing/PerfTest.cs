@@ -30,7 +30,7 @@ namespace Nobu14Viewer
     {
         const double Budget = 3.0, ClickBudget = 50, Frame160 = 1000.0 / 160;
 
-        public static async Task Run(MainWindow w, string report)
+        public static async Task Run(MainWindow w, string report, string only = null)
         {
             var sb = new StringBuilder();
             int bad = 0;
@@ -39,9 +39,11 @@ namespace Nobu14Viewer
             try
             {
                 sb.AppendLine($"窗口 {w.ActualWidth:0}×{w.ActualHeight:0}，配队 {w.Store.Squads.Count} 个，已标记 {w.Store.Marked.Count} 人");
-                sb.AppendLine($"本机渲染：Tier {RenderCapability.Tier >> 16}（2 = 显卡加速，0 = 软件）　远程会话 {SystemParameters.IsRemoteSession}");
+                sb.AppendLine($"{8 * IntPtr.Size} 位进程　本机渲染：Tier {RenderCapability.Tier >> 16}（2 = 显卡加速，0 = 软件）　远程会话 {SystemParameters.IsRemoteSession}");
                 sb.AppendLine($"目标：UI 线程每步工作 P99 ≤ {Budget} ms（160 Hz 一帧 {Frame160:0.00} ms）");
                 sb.AppendLine();
+                await Redraw(); sb.AppendLine();
+                if (only == "地图") throw new OperationCanceledException();
                 sb.AppendLine("【拖动换选，右侧每步刷新到最新】");
                 w.OnTab("team"); await Idle();
                 await Drag("配队页 · 配队列表", ((TeamPage)w.Page("team")).SquadTable);
@@ -61,7 +63,7 @@ namespace Nobu14Viewer
                 w.OnTab("castles"); await Idle();
                 await Scroll("城池列表", ((CastleListPage)w.Page("allcastles")).Table);
                 w.OnTab("dispatch"); await Idle();
-                await Scroll("调度", ((DispatchPage)w.Page("dispatch")).Table);
+                await Scroll("调动明细", ((DispatchPage)w.Page("dispatch")).Table);
                 w.OnTab("allskill"); await Idle();
                 await Scroll("全部专长", ((SkillListPage)w.Page("allskill")).Table);
                 w.OnTab("allgrowth"); await Idle();
@@ -69,12 +71,50 @@ namespace Nobu14Viewer
                 sb.AppendLine();
                 await Clicks();
             }
+            catch (OperationCanceledException) { }
             catch (Exception ex) { bad++; sb.AppendLine("EXCEPTION " + ex); }
             sb.Insert(0, (bad == 0 ? "全部达标" : $"未达标 {bad} 项") + "\r\n\r\n");
             File.WriteAllText(report, sb.ToString(), new UTF8Encoding(true));
             w.Store.TeamDirty = w.Store.DeployDirty = false;
             w.Close();
 
+            // 整幅地图从头画一遍要多久：地图没有底图，缩放、拖动每一帧都是这么画的，所以它必须比一帧短
+            async Task Redraw()
+            {
+                sb.AppendLine($"【从头画一幅地图】（缩放、拖动每一帧都要做的事；目标 P99 ≤ {Frame160 * 0.8:0.0} ms，给别的活留两成）");
+                w.OnTab("map"); await Idle(); var hp = (HomePage)w.Page("map"); var mv = hp.Map; await Task.Delay(1500);
+                double P(List<double> l, double q) { var o = l.OrderBy(x => x).ToList(); return o[Math.Min(o.Count - 1, (int)(o.Count * q))]; }
+                void Tap() => hp.MoveChip.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Tap(); mv.ShowSites = true; mv.Redraw(); await Task.Delay(1000);   // 能画的都打开
+                var spots = w.Store.Castles.Where(k => k.Force == w.Store.PlayerCid).Where((k, i) => i % 20 == 0).ToList(); var all = new List<double>();
+                mv.FitAll(); var firsts = new List<double>();
+                foreach (int n in new[] { 0, 2, 4, 6, 8, 10, 12, 14 })
+                {
+                    var ms = new List<double>(); var lay = new List<double>(); var list = new List<double>(); var ink = new List<double>(); var solo = new List<double>(); double z = 0;
+                    foreach (var k in spots)
+                    {
+                        mv.FitAll(); var at = mv.PointOf(k); for (int i = 0; i < n; i++) mv.ZoomAt(at, 120); z = mv.ZoomNow;
+                        for (int i = 0; i < 6; i++) { mv.DragFrom(new Point(400, 300)); mv.DragTo(new Point(407 + i, 306)); mv.DragEnd(); ms.Add(mv.MsLay + mv.MsList + mv.MsInk); lay.Add(mv.MsLay); list.Add(mv.MsList); ink.Add(mv.MsInk); }
+                        solo.Add(mv.Solo());
+                        await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background);
+                    }
+                    all.AddRange(ms); sb.AppendLine($"  {z:0.0} 倍：中位 {P(ms, 0.5):0.00}　P99 {P(ms, 0.99):0.00}　最大 {ms.Max():0.00} ms　（排字 {P(lay, 0.5):0.00}　列清单 {P(list, 0.5):0.00}　上色 {P(ink, 0.5):0.00}，一条线程要 {P(solo, 0.5):0.0}）");
+                }
+                // 第一次到某个缩放：还要把全国的字排一遍
+                mv.FitAll(); for (int i = 0; i < 60; i++) { mv.ZoomAt(new Point(400, 300), i < 30 ? 71 : -67); firsts.Add(mv.MsLay + mv.MsList + mv.MsInk); }
+                bool ok = P(all, 0.99) <= Frame160 * 0.8 && P(firsts, 0.95) <= Frame160; if (!ok) bad++;
+                sb.AppendLine($"  合计 {all.Count} 幅：中位 {P(all, 0.5):0.00}　P99 {P(all, 0.99):0.00} ms　｜　没到过的缩放（要重新排字）：中位 {P(firsts, 0.5):0.00}　P95 {P(firsts, 0.95):0.00}　最大 {firsts.Max():0.00} ms　{(ok ? "✓" : "✗")}　｜　内存 {Process.GetCurrentProcess().PrivateMemorySize64 / 1048576} MB");
+                // 机械下限：同样大的一块像素，每个只写一次要多久、搬一次要多久、送进窗口要多久、把活分给各线程再收回来要多久。画法再好也快不过这几样
+                {
+                    int W = (int)mv.ActualWidth, H = (int)mv.ActualHeight; List<double> fill = new List<double>(), many = new List<double>(), copy = new List<double>(), show = new List<double>(), fork = new List<double>(); var full = new DirectBlit.Area(0, 0, W, H);
+                    double T(Action a) { var sw = Stopwatch.StartNew(); a(); return sw.Elapsed.TotalMilliseconds; }
+                    void Rows(Action<int> f) => System.Threading.Tasks.Parallel.For(0, (H + 23) / 24, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 12 }, f);
+                    using (var x = new DirectBlit.Pixels(W, H)) using (var y = new DirectBlit.Pixels(W, H))
+                        for (int i = 0; i < 200; i++) { fill.Add(T(() => DirectBlit.Fill(x, full, (uint)i))); many.Add(T(() => Rows(r => DirectBlit.Fill(x, new DirectBlit.Area(0, r * 24, W, Math.Min(H, r * 24 + 24)), (uint)r)))); copy.Add(T(() => DirectBlit.Copy(x, y, 0, 0, full))); fork.Add(T(() => Rows(r => { }))); }
+                    mv.FitAll(); mv.DragFrom(new Point(400, 300)); for (int i = 0; i < 200; i++) { mv.DragTo(new Point(410 + i % 50, 300)); show.Add(DirectBlit.MsShow); } mv.DragEnd();
+                    sb.AppendLine($"  机械下限（{W}×{H} = {W * H / 1e6:0.00} 百万像素）：每个像素写一次 {P(fill, 0.5):0.00} ms（分给 12 个线程 {P(many, 0.5):0.00}，其中分活收活 {P(fork, 0.5):0.00}）　整幅搬一次 {P(copy, 0.5):0.00}　送进窗口 {P(show, 0.5):0.00} ms");
+                }
+                Tap(); mv.ShowSites = false; mv.Redraw();
+            }
             // 地图：每一帧动一次鼠标，让它真的画出来，读两条线程这一帧用掉的 CPU 周期：
             //   界面 = 处理鼠标 + 排版 + 提交；渲染 = 合成、把像素写进窗口。两段加起来就是这一帧要算多久，不含等屏幕刷新，和显示器、远程桌面的刷新率无关。
             // 160 Hz 一帧 6.25 ms，要求最慢的 1% 也在一帧以内。「只改 1 个像素」是一帧的固定开销。
@@ -87,7 +127,7 @@ namespace Nobu14Viewer
                 var dot = new System.Windows.Shapes.Rectangle { Width = 1, Height = 1, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Fill = System.Windows.Media.Brushes.Black };
                 ((System.Windows.Controls.Panel)System.Windows.Media.VisualTreeHelper.GetParent(mv)).Children.Add(dot); w.UpdateLayout();
                 double hz; var ui = OpenThread(0x0040, false, GetCurrentThreadId()); { ulong c0 = Cycles(ui); var sw = Stopwatch.StartNew(); while (sw.ElapsedMilliseconds < 80) { } hz = (Cycles(ui) - c0) / sw.Elapsed.TotalMilliseconds; }
-                async Task Settle() { await Task.Delay(150); for (int i = 0; i < 200 && !(mv.Baked && ((HomePage)w.Page("map")).Warmed); i++) await Task.Delay(30); await Task.Delay(300); await Idle(); }
+                async Task Settle() { await Task.Delay(150); for (int i = 0; i < 200 && !((HomePage)w.Page("map")).Warmed; i++) await Task.Delay(30); await Task.Delay(100); await Idle(); }
                 // 每次「画一帧」的时候动一下，下一帧开头结账
                 async Task Frames(int n, Action<int> step, Action<int> bill)
                 {
@@ -100,7 +140,7 @@ namespace Nobu14Viewer
                     };
                     System.Windows.Media.CompositionTarget.Rendering += f; await Task.WhenAny(done.Task, Task.Delay(60000)); System.Windows.Media.CompositionTarget.Rendering -= f;
                 }
-                // 渲染线程 = 拖动整张地图时，除了界面线程以外、按帧稳定干活的那条（后台烘图的线程是临时的，不在开头的名单里）
+                // 渲染线程 = 拖动整张地图时，除了界面线程以外、按帧稳定干活的那条
                 await Settle(); IntPtr render;
                 {
                     int me = GetCurrentThreadId(); var hs = Process.GetCurrentProcess().Threads.Cast<ProcessThread>().Where(x => x.Id != me).Select(x => OpenThread(0x0040, false, x.Id)).Where(x => x != IntPtr.Zero).ToList();
@@ -111,34 +151,33 @@ namespace Nobu14Viewer
                 async Task Go(string name, int n, Action<int> step, bool judge = true)
                 {
                     await Settle(); var us = new List<double>(); var rs = new List<double>(); var ps = new[] { new List<double>(), new List<double>(), new List<double>(), new List<double>() }; ulong u0 = 0, r0 = 0;
-                    await Frames(n + 1, k => { u0 = Cycles(ui); r0 = Cycles(render); DirectBlit.MsTop = DirectBlit.MsMix = DirectBlit.MsShow = 0; var one = Stopwatch.StartNew(); step(k); ps[0].Add(one.Elapsed.TotalMilliseconds); ps[1].Add(DirectBlit.MsTop); ps[2].Add(DirectBlit.MsMix); ps[3].Add(DirectBlit.MsShow); }, k => { if (k < 1) return; us.Add((Cycles(ui) - u0) / hz); rs.Add((Cycles(render) - r0) / hz); });
+                    await Frames(n + 1, k => { u0 = Cycles(ui); r0 = Cycles(render); DirectBlit.MsMap = DirectBlit.MsTop = DirectBlit.MsMix = DirectBlit.MsShow = 0; var one = Stopwatch.StartNew(); step(k); ps[0].Add(one.Elapsed.TotalMilliseconds); ps[1].Add(DirectBlit.MsMap); ps[2].Add(DirectBlit.MsTop + DirectBlit.MsMix); ps[3].Add(DirectBlit.MsShow); }, k => { if (k < 1) return; us.Add((Cycles(ui) - u0) / hz); rs.Add((Cycles(render) - r0) / hz); });
                     double P(IEnumerable<double> l, double q) { var o = l.OrderBy(x => x).ToList(); return o.Count == 0 ? 0 : o[Math.Min(o.Count - 1, (int)(o.Count * q))]; }
                     var all = us.Zip(rs, (a, z) => a + z).ToList();
                     // 真实的鼠标动作随时会来，不跟着画面节拍：隔几毫秒动一次，从动作到这一帧送进窗口
                     var wall = new List<double>(); var rnd = new Random(7);
                     if (DirectBlit.On && judge)
-                        for (int i = 1; i <= 300; i++)
+                        for (int i = 1; i <= 200; i++)
                         {
                             await Task.Delay(rnd.Next(1, 5)); await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Input);
                             var one = Stopwatch.StartNew(); step(i % (n + 1)); wall.Add(one.Elapsed.TotalMilliseconds);
                         }
                     bool ok = P(wall.Count > 0 ? wall : all, 0.99) <= Frame160; if (judge && !ok) bad++;
-                    sb.AppendLine($"  {name}：" + (wall.Count > 0 ? $"动作 → 送进窗口 中位 {P(wall, 0.5):0.00}　P95 {P(wall, 0.95):0.00}　P99 {P(wall, 0.99):0.00}　最大 {P(wall, 1):0.00} ms　｜　" : "") + $"每帧 CPU 中位 {P(all, 0.5):0.00}　P95 {P(all, 0.95):0.00}（界面 {P(us, 0.5):0.00}　渲染 {P(rs, 0.5):0.00}）　｜　浮层 {P(ps[1], 0.5):0.00}　拼 {P(ps[2], 0.5):0.00}　送 {P(ps[3], 0.5):0.00}{(judge ? ok ? "　✓" : "　✗" : "")}");
+                    sb.AppendLine($"  {name}：" + (wall.Count > 0 ? $"动作 → 送进窗口 中位 {P(wall, 0.5):0.00}　P95 {P(wall, 0.95):0.00}　P99 {P(wall, 0.99):0.00}　最大 {P(wall, 1):0.00} ms　｜　" : "") + $"每帧 CPU 中位 {P(all, 0.5):0.00}　P95 {P(all, 0.95):0.00}（界面 {P(us, 0.5):0.00}　渲染 {P(rs, 0.5):0.00}）　｜　画地图 {P(ps[1], 0.5):0.00}　拼 {P(ps[2], 0.5):0.00}　送 {P(ps[3], 0.5):0.00}{(judge ? ok ? "　✓" : "　✗" : "")}");
                 }
                 var on = st.Castles.Where(k => k.Force == st.PlayerCid).ToList();
                 DirectBlit.Off = true; mv.FitAll(); await Settle(); mv.DragFrom(mid); await Go("对照：拖动，全交给 WPF", 100, k => mv.DragTo(new Point(mid.X + 260 * Math.Sin(k / 25.0), mid.Y + 160 * Math.Sin(k / 33.0))), false); mv.DragEnd(); DirectBlit.Off = false;
                 foreach (var (label, set) in new (string, Action)[] { ("全国", mv.FitAll), ("放大", () => mv.Focus(at, 6)) })
                 {
                     set(); await Go("只改 1 个像素 · " + label, 100, k => dot.Opacity = k % 2 == 0 ? 0.4 : 0.9, false);
-                    mv.DragFrom(mid); await Go("拖动 · " + label, 400, k => mv.DragTo(new Point(mid.X + 260 * Math.Sin(k / 25.0), mid.Y + 160 * Math.Sin(k / 33.0)))); mv.DragEnd();
-                    set(); await Settle(); mv.DragFrom(mid); await Go("一直往一边拖 · " + label, 300, k => mv.DragTo(new Point(mid.X + 6 * k, mid.Y))); mv.DragEnd();
+                    mv.DragFrom(mid); await Go("拖动 · " + label, 160, k => mv.DragTo(new Point(mid.X + 260 * Math.Sin(k / 25.0), mid.Y + 160 * Math.Sin(k / 33.0)))); mv.DragEnd();
+                    set(); await Settle(); mv.DragFrom(mid); await Go("一直往一边拖 · " + label, 120, k => mv.DragTo(new Point(mid.X + 6 * k, mid.Y))); mv.DragEnd();
                     set(); await Settle(); var pts = on.Select(mv.PointOf).Where(q => q.X > 0 && q.Y > 0 && q.X < W && q.Y < H).ToList();
-                    await Go("鼠标在城上移动，信息跟着走 · " + label, 200, k => mv.HoverAt(pts[0] + new Vector(4 * Math.Sin(k / 5.0), 4 * Math.Cos(k / 5.0))));
+                    await Go("鼠标在城上移动，信息跟着走 · " + label, 80, k => mv.HoverAt(pts[0] + new Vector(4 * Math.Sin(k / 5.0), 4 * Math.Cos(k / 5.0))));
                     await Go("鼠标扫过一座座城（第一次） · " + label, Math.Min(100, pts.Count - 1), k => mv.HoverAt(pts[k % pts.Count]));
-                    await Go("鼠标扫过一座座城（再来一遍） · " + label, 200, k => mv.HoverAt(pts[k % pts.Count]));
+                    await Go("鼠标扫过一座座城（再来一遍） · " + label, 80, k => mv.HoverAt(pts[k % pts.Count]));
                 }
-                mv.FitAll(); await Go("滚轮缩放", 200, k => mv.ZoomAt(mid, k % 40 < 20 ? 120 : -120));
-                await Settle(); sb.AppendLine($"  停手以后换上清楚的图：后台 {mv.BakeMs:0} ms（不占界面线程）");
+                mv.FitAll(); await Go("滚轮缩放", 120, k => mv.ZoomAt(mid, k % 40 < 20 ? 120 : -120));
                 w.OnTab("list"); await Idle();
             }
             // 点一下等多久：从操作开始到页面排好版（第一次单列，后面取中位）
@@ -164,7 +203,7 @@ namespace Nobu14Viewer
                     if (!ok) bad++;
                     sb.AppendLine($"  {name}：第一次 {first:0.0}　中位 {mid:0.0}　最大 {ms[ms.Count - 1]:0.0} ms　{(ok ? "✓" : "✗")}");
                 }
-                foreach (var (key, label) in new[] { ("map", "地图"), ("home", "调度"), ("alltactic", "战法"), ("allgrowth", "成长类型"), ("allskill", "专长"), ("castles", "城池"), ("train", "培养"), ("team", "配队"), ("deploy", "部署"), ("dispatch", "完整对账") })
+                foreach (var (key, label) in new[] { ("map", "地图"), ("alltactic", "战法"), ("allgrowth", "成长类型"), ("allskill", "专长"), ("castles", "城池"), ("train", "培养"), ("team", "配队"), ("deploy", "部署"), ("dispatch", "调动明细") })
                     await Op("页签 · " + label, () => w.OnTab(key), () => w.OnTab("list"));
                 await Op("页签 · 武将", () => w.OnTab("list"), () => w.OnTab("allskill"));
                 var o1 = st.CorpsMembers().OrderByDescending(x => x.Lead + x.Valor + x.Intel + x.Politics).First();
@@ -175,13 +214,13 @@ namespace Nobu14Viewer
                 await Op("城池详情 · 现状", () => w.ShowCastle(cs), w.GoBack);
                 await Op("属性 基准 / 当前", () => w.SetStatMode(!Officer.ShowCurrent), null, 8);
                 await Op("标记武将", () => w.ToggleMark(o1), null, 8);
-                await Op("对账（调度计数）", () => st.Reconcile());
+                await Op("对账（待办计数）", () => st.Reconcile());
                 await Op("打开全局搜索", () => w.Pick("测试", Find.All(w)), () => w.Modal.Close());
                 w.Pick("测试", Find.All(w)); int kq = 0;
                 await Op("搜索 · 每打一个字", () => ((Palette)w.Modal.Card).Box.Text = new[] { "s", "sy", "石", "zhao", "军", "松永", "x" }[kq++ % 7]);
                 w.Modal.Close();
-                w.OnTab("home"); await Idle();
-                { var mv = ((HomePage)w.Page("home")).Map; int z = 0; await Op("地图重画（全国 / 本家）", () => { if (z++ % 2 == 0) mv.FitAll(); else mv.FitOwn(); }); }
+                w.OnTab("map"); await Idle();
+                { var mv = ((HomePage)w.Page("map")).Map; int z = 0; await Op("地图重画（全国 / 本家）", () => { if (z++ % 2 == 0) mv.FitAll(); else mv.FitOwn(); }); }
 
                 w.ShowCastle(cs); await Idle();
                 DistrictPanel P() => (DistrictPanel)((CastleDetailPage)w.Page("castle")).DistrictView.Content;

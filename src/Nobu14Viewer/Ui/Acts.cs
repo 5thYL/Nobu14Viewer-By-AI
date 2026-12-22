@@ -61,7 +61,7 @@ namespace Nobu14Viewer.Ui
             if (loose.Count > 0)
             {
                 sh.Status($"不能部署「{s.Name}」：" + string.Join("、", loose.Take(3).Select(i => (st.ByIdx.TryGetValue(i, out var x) ? x.Name : "#" + i) + "（" + st.CastleByIdx(st.LooseCastle(i).Value)?.Name + " 的散将）"))
-                          + (loose.Count > 3 ? $" 等 {loose.Count} 人" : "") + "，先把他们移出散将");
+                          + (loose.Count > 3 ? $" 等 {loose.Count} 人" : "") + "，请先将其移出散将");
                 return false;
             }
             st.PlaceSquad(s, c.Idx);
@@ -90,7 +90,7 @@ namespace Nobu14Viewer.Ui
             foreach (var kv in st.Plan) if (kv.Key != c.Idx && kv.Value.Loose.Remove(o.Idx)) from = st.CastleByIdx(kv.Key)?.Name;
             st.PlanOf(c.Idx).Loose.Add(o.Idx);
             st.DeployDirty = true;
-            Commit(sh, $"已把 {o.Name} 作为散将部署到 {c.Name}" + (from != null ? $"（从 {from} 移过来）" : ""));
+            Commit(sh, $"已把 {o.Name} 作为散将部署到 {c.Name}" + (from != null ? $"（由 {from} 移入）" : ""));
             return true;
         }
 
@@ -104,14 +104,14 @@ namespace Nobu14Viewer.Ui
 
         // ---------------- 先挑再做 ----------------
         public static void PickSquadFor(IShell sh, Officer o, string dest) =>
-            sh.Pick($"把 {o.Name} 加入哪个配队的{Squad.LineupText(dest)}", Find.Squads(St(sh), s => Join(sh, s, dest, o)));
+            sh.Pick($"把 {o.Name} 加入配队：选择{Squad.LineupText(dest)}", Find.Squads(St(sh), s => Join(sh, s, dest, o)));
         public static void PickCastleFor(IShell sh, Officer o) =>
-            sh.Pick($"把 {o.Name} 作为散将部署到哪座城", Find.OwnCastles(St(sh), c => AddLoose(sh, c, o)));
+            sh.Pick($"把 {o.Name} 作为散将部署：选择城池", Find.OwnCastles(St(sh), c => AddLoose(sh, c, o)));
         public static void PickCastleFor(IShell sh, Squad s) =>
-            sh.Pick($"把「{s.Name}」部署到哪座城", Find.OwnCastles(St(sh), c => Place(sh, s, c)));
+            sh.Pick($"把「{s.Name}」部署：选择城池", Find.OwnCastles(St(sh), c => Place(sh, s, c)));
         public static void PickSquadTo(IShell sh, Castle c) =>
-            sh.Pick($"把哪个配队部署到 {c.Name}", Find.Squads(St(sh), s => Place(sh, s, c)));
+            sh.Pick($"部署配队到 {c.Name}：选择配队", Find.Squads(St(sh), s => Place(sh, s, c)));
         public static void PickLooseTo(IShell sh, Castle c) =>
-            sh.Pick($"把谁作为散将部署到 {c.Name}", Find.Officers(St(sh), St(sh).Offs.Where(o => o.Force == St(sh).PlayerCid && o.InPlay).OrderByDescending(o => St(sh).Marked.Contains(o.Idx)), o => AddLoose(sh, c, o)));
+            sh.Pick($"部署散将到 {c.Name}：选择武将", Find.Officers(St(sh), St(sh).Offs.Where(o => o.Force == St(sh).PlayerCid && o.InPlay).OrderByDescending(o => St(sh).Marked.Contains(o.Idx)), o => AddLoose(sh, c, o)));
     }
 }

@@ -198,7 +198,7 @@ namespace Nobu14Viewer.Ui
         };
 
         /// <summary>「部署到」：计划里他该在的城。人不在那也没在去的路上 = 红。和「所属城池」并排，现状和计划一眼对上。</summary>
-        public static Col Dest(double w = 100) => new Col("dest", "部署到", w) { Tip = "部署计划里他该在的城；红 = 人还不在那，也没在去的路上" };
+        public static Col Dest(double w = 100) => new Col("dest", "部署到", w) { Tip = "部署部署计划中的目标城；红 = 未到位，也不在调动途中" };
         public static (string text, string look) DestCell(Store st, Officer o) { var (c, there) = st.DeployOf(o); return (c?.Name ?? "", c != null && !there ? "bad" : null); }
 
 

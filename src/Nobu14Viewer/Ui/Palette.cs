@@ -81,7 +81,7 @@ namespace Nobu14Viewer.Ui
         const int PerKind = 2;
         readonly TextBox _box = new TextBox();
         readonly StackPanel _list = new StackPanel();
-        readonly TextBlock _empty = Kit.Txt("没有找到", 13.5, "Muted");
+        readonly TextBlock _empty = Kit.Txt("没有找到结果", 13.5, "Muted");
         readonly List<FindItem> _all;
         readonly Action _close;
         List<FindItem> _hits = new List<FindItem>();
