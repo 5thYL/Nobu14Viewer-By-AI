@@ -39,6 +39,8 @@ README.local.md
 # ---- 用户数据（各自机器上的）----
 nobu14viewer_userdata.json
 nobu14viewer_window.json
+nobu14viewer_savepoint.json
+nobu14viewer_undo.json
 !testdata/*.json
 
 # ---- .NET ----

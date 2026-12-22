@@ -24,21 +24,22 @@ namespace Nobu14Viewer.Ui
         }
 
         /// <summary>「保存」（Ctrl+S）：核对文件，记下这一点。</summary>
-        public static void Save(IShell sh)
+        public static bool Save(IShell sh)
         {
-            if (St(sh).Source == null) return;
-            bool ok = St(sh).SavePoint();
+            var bad = St(sh).SavePoint();
             sh.Redraw();
-            sh.Status(ok ? $"配队和部署已保存（{St(sh).PointAt:HH:mm}）" : "没有存上：无法写入 " + UserData.DataPath);
+            sh.Status(bad == null ? $"配队和部署已保存（{St(sh).PointAt:HH:mm}）" : "没有存上：无法写入 " + bad);
+            return bad == null;
         }
 
         /// <summary>「重置」：配队和部署回到上次保存。能撤销，所以不另外弹窗确认。</summary>
-        public static void Reset(IShell sh)
+        public static bool Reset(IShell sh)
         {
             var st = St(sh); var (q, c) = st.SincePoint();
-            if (!st.ResetToPoint()) { sh.Status("没有重置：无法写入 " + UserData.DataPath); return; }
+            if (!st.ResetToPoint()) { sh.Status("没有重置：无法写入 " + UserData.DataPath); return false; }
             sh.PlanChanged(); sh.Redraw();
             sh.Status($"已回到{SaveBar.PointText(st)}的样子（{SaveBar.DiffText(q, c)}）");
+            return true;
         }
 
         /// <summary>加入某配队的某一段。候补与两套阵容互斥：进阵容就离开候补，进候补就离开两套阵容。</summary>

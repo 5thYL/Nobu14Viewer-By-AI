@@ -209,19 +209,45 @@ namespace Nobu14Viewer.Core
         // 每次改动都已经自动存盘，「保存」多做两件事：和磁盘上的文件核对一遍，把现在的配队和部署记成可以回来的一点。「重置」回到那一点。
         static readonly string[] PointKeys = { "squads", "deploy_plan" };
         Dictionary<string, string> _point;
-        /// <summary>上次点「保存」的时间；null = 这次打开后还没点过，那一点是打开程序时的样子。</summary>
-        public DateTime? PointAt { get; private set; }
+        /// <summary>那一点的时间。<see cref="PointSaved"/> = 点「保存」记下的；否则是打开程序时的样子（从没点过「保存」）。写在文件里，关掉再打开还在。</summary>
+        public DateTime PointAt { get; private set; }
+        public bool PointSaved { get; private set; }
         /// <summary>有改动没写进文件（文件夹写不了、文件被占用）。</summary>
         public bool PlanUnsaved => TeamDirty || DeployDirty;
 
-        void SetPoint(DateTime? at) { _point = PointKeys.ToDictionary(k => k, k => UserDataObj.Has(k) ? Json.Write(UserDataObj[k]) : null); PointAt = at; }
+        void SetPoint(DateTime at, bool saved) { _point = PointKeys.ToDictionary(k => k, k => UserDataObj.Has(k) ? Json.Write(UserDataObj[k]) : null); PointAt = at; PointSaved = saved; }
+        static DateTime Now() { var n = DateTime.Now; return n.AddTicks(-(n.Ticks % TimeSpan.TicksPerSecond)); }
+        const string PointTime = "yyyy-MM-dd HH:mm:ss";
 
-        /// <summary>「保存」：不管有没有改动都和文件核对，不一致就写；存上了才记下这一点。</summary>
-        public bool SavePoint()
+        void LoadPoint()
         {
-            if (!(PersistSquads() & PersistDeployPlan())) return false;
-            SetPoint(DateTime.Now);
-            return true;
+            var f = UserData.LoadExtra(UserData.SavePointPath);
+            if (f?.Arr("squads") != null && DateTime.TryParseExact(f.Str("at", ""), PointTime, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var at))
+            { _point = PointKeys.ToDictionary(k => k, k => f.Has(k) ? Json.Write(f[k]) : null); PointAt = at; PointSaved = f.Str("by", "") != "open"; }
+            else SetPoint(Now(), false);
+        }
+
+        internal void ReloadPoint() => LoadPoint();
+
+        bool WritePoint(DateTime at, bool saved)
+        {
+            var f = new JObj(); f["at"] = at.ToString(PointTime, System.Globalization.CultureInfo.InvariantCulture); f["by"] = saved ? "save" : "open";
+            foreach (var k in PointKeys)
+            {
+                if (saved) { if (UserDataObj.Has(k)) f[k] = UserDataObj[k]; }
+                else if (_point[k] != null) f[k] = Json.Parse(_point[k]);
+            }
+            return UserData.SaveExtra(UserData.SavePointPath, f);
+        }
+
+        /// <summary>「保存」：不管有没有改动都和文件核对，不一致就写；存上了才记下这一点，并写进保存点文件。返回哪个文件没写进去，都好 = null。</summary>
+        public string SavePoint()
+        {
+            if (!(PersistSquads() & PersistDeployPlan())) return UserData.DataPath;
+            var now = Now();
+            if (!WritePoint(now, true)) return UserData.SavePointPath;   // 旧的保存点还在，内存里也不换，免得重启前后对不上
+            SetPoint(now, true);
+            return null;
         }
 
         /// <summary>和保存点比，几个配队、几座城的部署不一样（增、删、改都算）。</summary>

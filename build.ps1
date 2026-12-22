@@ -34,7 +34,7 @@ $pick = if ($Only) { @('--only', $Only) } else { @() }; $deep = if ($Full) { @('
 function Invoke-App([string]$name, [string[]]$appArgs, [string]$report, [int]$timeoutSec = 180) {
     $ud = Join-Path $out "$name`_userdata.json"
     Copy-Item $fixture $ud -Force
-    Remove-Item $report -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item $report, (Join-Path $out "$name`_userdata.savepoint.json"), (Join-Path $out "$name`_userdata.undo.json") -Recurse -Force -ErrorAction SilentlyContinue
     $p = Start-Process $exe -ArgumentList (@('--userdata', $ud) + $appArgs) -PassThru
     if (-not $p.WaitForExit($timeoutSec * 1000)) { Stop-Process -Id $p.Id -Force; throw "超时：$($appArgs -join ' ')" }
     if ($p.ExitCode -ne 0 -or -not (Test-Path $report)) { throw "程序异常退出（退出码 $($p.ExitCode)），没写出 $report" }
@@ -74,7 +74,10 @@ if ($Release) {
     New-Item -ItemType Directory -Force $rel | Out-Null
     # 正常关掉正在运行的 release 版（和点关闭按钮一样，不强杀）
     foreach ($p in Get-Process Nobu14Viewer -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $target }) {
-        [void]$p.CloseMainWindow()
+        # 有改动时关窗口会先问「保存 / 重置 / 下次继续」；换新版不问，发这个消息 = 「下次继续」（旧版不认得，就照常关）
+        Add-Type -Namespace Nobu14 -Name Win -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern uint RegisterWindowMessage(string n); [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr a, IntPtr b);' -ErrorAction SilentlyContinue
+        [void][Nobu14.Win]::PostMessage($p.MainWindowHandle, [Nobu14.Win]::RegisterWindowMessage('Nobu14Viewer.QuietClose'), [IntPtr]::Zero, [IntPtr]::Zero)
+        if (-not $p.WaitForExit(3000)) { [void]$p.CloseMainWindow() }
         if (-not $p.WaitForExit(8000)) { throw "release 版（PID $($p.Id)）没有退出，可能开着对话框：处理完再发布" }
     }
     Copy-Item $exe $target -Force

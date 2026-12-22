@@ -58,7 +58,8 @@ namespace Nobu14Viewer
 
                 var store = new Store();
                 if (headless) WindowPlacement.Disabled = SideDrawer.Still = true;
-                var w = new MainWindow(store) { SnapshotPath = snapshot };
+                var w = new MainWindow(store) { SnapshotPath = snapshot, AskOnClose = !headless };
+                app.SessionEnding += (s, e) => w.AskOnClose = false;   // 关机、注销时不拦
                 if (headless)
                 {
                     w.Width = 1580; w.Height = 900;   // 只看默认窗口大小：平时就用这个，排版以此为准
@@ -213,6 +214,7 @@ namespace Nobu14Viewer
                 tsd.Show();
                 await Snap("16_team_skills", tsd);
                 tsd.Close();
+                w.Modal.Show(new CloseCard(w, 1, 2, () => { }), typing: true, center: true); await Task.Delay(250); await Snap("21_close"); w.Modal.Close(); await Task.Delay(150);
                 w.Navigate(new PageState("deploy", "deploy"));
                 var rc = st.Reconcile();
                 var hot = st.Plan.Keys.OrderByDescending(k => rc.CastleIssues.TryGetValue(k, out var n) ? n : 0).Select(k => st.CastleByIdx(k)).FirstOrDefault(x => x != null);

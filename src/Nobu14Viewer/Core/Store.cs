@@ -91,7 +91,7 @@ namespace Nobu14Viewer.Core
             LoadCastlePlan(UserDataObj);
             LoadSquads(UserDataObj);
             LoadDeployPlan(UserDataObj);
-            if (_point == null) SetPoint(null);   // 还没点过「保存」：重置 = 回到打开程序时的样子
+            LoadPoint(); LoadHistory();
             LoadTraining(UserDataObj);
             LoadPlanOptions(UserDataObj);
             LoadPlotPlans(UserDataObj);
@@ -397,6 +397,26 @@ namespace Nobu14Viewer.Core
             }
             var step = _undo[_undo.Count - 1];
             foreach (var x in moved) if (!step.ContainsKey(x.k)) step[x.k] = x.was;   // null = 原来没有这个键
+        }
+
+        /// <summary>关闭时：撤销记录留到下次；没点过「保存」又有改动的，把「重置」要回到的那一点也留下。</summary>
+        public void Leave()
+        {
+            try
+            {
+                var (q, c) = SincePoint(); if (!PointSaved && q + c > 0) WritePoint(PointAt, false);
+                var f = new JObj(); f["for"] = UserData.Stamp();
+                f["steps"] = _undo.Select(step => { var o = new JObj(); foreach (var kv in step) o[kv.Key] = kv.Value; return (object)o; }).ToList();
+                UserData.SaveExtra(UserData.UndoPath, f);
+            }
+            catch (System.IO.IOException) { }
+        }
+
+        void LoadHistory()
+        {
+            var f = UserData.LoadExtra(UserData.UndoPath);
+            try { if (f == null || f.Str("for", "") != UserData.Stamp()) return; } catch (System.IO.IOException) { return; }
+            foreach (var o in (f.Arr("steps") ?? new List<object>()).OfType<JObj>()) _undo.Add(o.Keys.ToDictionary(k => k, k => o[k] as string));
         }
 
         /// <summary>退回上一步并重新读进来。没有可退的 / 写不了 = false。</summary>

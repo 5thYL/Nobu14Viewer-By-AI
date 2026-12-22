@@ -298,6 +298,12 @@ namespace Nobu14Viewer
             SyncChrome();
             Loaded += async (s, e) => { _ = Dispatcher.BeginInvoke(new Action(FilterPopup.Prewarm), System.Windows.Threading.DispatcherPriority.ApplicationIdle); await RefreshAsync(); if (AfterFirstRefresh != null) await AfterFirstRefresh(); };
             Closing += OnClosing;
+            Leaving = Close;
+            SourceInitialized += (s, e) => System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle).AddHook((IntPtr h, int m, IntPtr a, IntPtr b, ref bool done) =>
+            {
+                if ((uint)m == QuietClose) { done = true; AskOnClose = false; Dispatcher.BeginInvoke(new Action(Close)); }
+                return IntPtr.Zero;
+            });
         }
 
         /// <summary>左上角徽标：和窗口 / 任务栏 / exe 图标同一张图（AppIcon）。</summary>
@@ -734,11 +740,36 @@ namespace Nobu14Viewer
         }
 
         // ============================ 关闭 ============================
+        /// <summary>有改动时关窗口先问。自检、截图不问。</summary>
+        public bool AskOnClose;
+        bool _leave;
+        /// <summary>选好了，真的关（测试换掉它）。</summary>
+        internal Action Leaving;
+        internal void NotLeaving() => _leave = false;
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern uint RegisterWindowMessage(string name);
+        static readonly uint QuietClose = RegisterWindowMessage("Nobu14Viewer.QuietClose");   // build.ps1 发来的：换新版，直接关
+
         void OnClosing(object sender, CancelEventArgs e)
         {
             // 平时每次改动都已经存好；还有没存上的（文件写不进去）再试一次，不行就让用户决定
             if (!Store.PersistPlan() && MessageBox.Show(this, "配队 / 部署的改动保存失败：无法写入\n" + UserData.DataPath + "\n\n程序只在自身文件夹内保存数据，请将整个程序文件夹移到可写的位置（不要放在 Program Files 内）。\n\n仍要关闭吗？未保存的改动会丢失。",
                 "Nobu14Viewer-By-AI", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) { e.Cancel = true; return; }
+            // 配队 / 部署和上次保存不一样：先问（关机、注销和发布脚本换新版时不问，等于「下次继续」）
+            if (AskOnClose && !_leave)
+            {
+                var (q, c) = Store.SincePoint();
+                if (q + c > 0)
+                {
+                    e.Cancel = true;
+                    if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+                    Activate();
+                    var card = new CloseCard(this, q, c, () => { _leave = true; Leaving(); });
+                    Modal.Show(card, typing: true, center: true); card.Save.Focus();
+                    return;
+                }
+            }
+            Store.Leave();
             WindowPlacement.Save(this);
             try { Store.Source?.Dispose(); } catch { }
         }

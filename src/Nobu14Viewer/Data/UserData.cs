@@ -83,9 +83,31 @@ namespace Nobu14Viewer.Data
             }
         }
 
-        public static bool Save(JObj d)
+        /// <summary>保存点单独一个文件：不混进用户数据，撤销不会连它一起退，存档坏了它还在。换了 --userdata 就跟着那个文件走。</summary>
+        public static string SavePointPath => Beside(".savepoint.json", AppFiles.SavePointFile);
+        /// <summary>上次关闭时的撤销记录。</summary>
+        public static string UndoPath => Beside(".undo.json", AppFiles.UndoFile);
+        static string Beside(string ext, string name) => OverridePath != null ? Path.ChangeExtension(OverridePath, null) + ext : AppFiles.PathOf(name);
+
+        /// <summary>读保存点 / 撤销记录；没有、读不出来或内容坏了 = null（当作没有，文件不动）。</summary>
+        public static JObj LoadExtra(string path)
         {
-            var p = DataPath;
+            try { var t = ReadText(path); return string.IsNullOrWhiteSpace(t) ? null : Json.Parse(t) as JObj; }
+            catch (Exception ex) when (ex is IOException || ex is FormatException) { return null; }
+        }
+
+        public static bool SaveExtra(string path, JObj d) => Write(path, d);
+
+        /// <summary>存档文件现在的指纹：撤销记录只对得上关闭时的那份内容，之后换过、改过就不能再用。</summary>
+        public static string Stamp()
+        {
+            using (var h = System.Security.Cryptography.SHA256.Create()) return BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(ReadText(DataPath) ?? ""))).Replace("-", "");
+        }
+
+        public static bool Save(JObj d) => Write(DataPath, d);
+
+        static bool Write(string p, JObj d)
+        {
             var tmp = p + ".tmp";
             try
             {

@@ -1166,6 +1166,20 @@ namespace Nobu14Viewer
                         var victim = st.Squads.First(q => st.SquadCastle(q) != null && q.Deployed().Any()); var vc = st.CastleByIdx(st.SquadCastle(victim).Value); string vid = victim.Id;
                         Acts.Unplace(w, victim); await Idle(); st.Squads.Remove(st.SquadById(vid)); st.TeamDirty = true; Acts.Commit(w, "删除"); await Idle();
                         bool auto = Plans() != at0 && !DiskObj().Arr("squads").OfType<JObj>().Any(x => x.Str("id") == vid) && bar.Reset.IsEnabled; var gone0 = Plans(); string says = bar.StateText + " / " + bar.Reset.ToolTip;
+                        // 关掉再打开（重新从文件读）：保存点还在，照样能重置
+                        var reopen = new Store(); bool later = reopen.PointSaved && reopen.PointAt == st.PointAt && reopen.SincePoint().Equals(st.SincePoint()) && reopen.ResetToPoint() && Plans() == at0 && reopen.Undo() && Plans() == gone0;
+                        var pf = UserData.SavePointPath; var pt = System.IO.File.ReadAllText(pf); System.IO.File.WriteAllText(pf, "{坏"); var torn = new Store(); bool safe = !torn.PointSaved && torn.SincePoint() == (0, 0) && System.IO.File.ReadAllText(pf) == "{坏"; System.IO.File.WriteAllText(pf, pt);
+                        Check("右下角「重置」：关掉再打开，还能回到上次保存；保存点文件坏了当作没点过，不碰存档", later && safe && Plans() == gone0, $"{later} {safe}　{System.IO.Path.GetFileName(pf)}");
+                        // 关窗口：有改动先问；三个选项；撤销记录留到下次；存档之后变过就不用它
+                        {
+                            int left = 0; var leaving = w.Leaving; w.AskOnClose = true; w.Leaving = () => left++; CloseCard Ask() { w.Close(); return w.Modal.Card as CloseCard; }
+                            var a1 = Ask(); await Idle(); bool asks = a1 != null && w.IsVisible && w.Modal.IsOpen; w.Modal.Close(); await Idle(); bool stays1 = left == 0 && w.IsVisible;
+                            var a2 = Ask(); Click(a2.Later); await Idle(); var whole = System.IO.File.ReadAllText(UserData.DataPath); st.Leave(); var next = new Store(); bool later1 = left == 1 && Plans() == gone0 && next.CanUndo && next.SincePoint().Equals(st.SincePoint()) && next.Undo() && Plans() != gone0;
+                            System.IO.File.WriteAllText(UserData.DataPath, whole); bool stale; { var f9 = Json.Parse(System.IO.File.ReadAllText(UserData.UndoPath)) as JObj; f9["for"] = "别的内容"; var keep9 = System.IO.File.ReadAllText(UserData.UndoPath); System.IO.File.WriteAllText(UserData.UndoPath, Json.Write(f9)); stale = !new Store().CanUndo; System.IO.File.WriteAllText(UserData.UndoPath, keep9); }
+                            w.NotLeaving(); var a3 = Ask(); Click(a3.Reset); await Idle(); bool reset1 = left == 2 && Plans() == at0; w.UndoLast(); await Idle();
+                            w.NotLeaving(); var a4 = Ask(); Click(a4.Save); await Idle(); bool save1 = left == 3 && Plans() == gone0 && st.SincePoint() == (0, 0); System.IO.File.WriteAllText(pf, pt); st.ReloadPoint(); w.Modal.Close(); w.NotLeaving(); w.AskOnClose = false; w.Leaving = leaving; await Idle();
+                            Check("关闭窗口：有改动先问「保存 / 重置 / 下次继续」，Esc 不关；撤销记录留到下次，存档换过就作废", asks && stays1 && later1 && stale && reset1 && save1 && Plans() == gone0, $"{asks} {stays1} {later1} {stale} {reset1} {save1}");
+                        }
                         Click(bar.Reset); await Idle(); bool back0 = Plans() == at0 && st.SquadCastle(st.SquadById(vid)) == vc.Idx && !bar.Reset.IsEnabled && Json.Write(new Store().UserDataObj["squads"]) == Json.Write(st.UserDataObj["squads"]);
                         w.UndoLast(); await Idle(); bool undo0 = Plans() == gone0 && bar.Reset.IsEnabled; Click(bar.Save); await Idle(); bool kept = !bar.Reset.IsEnabled && Plans() == gone0;
                         for (int i = 0; i < 2 && Plans() != at0; i++) { w.UndoLast(); await Idle(); } Click(bar.Save); await Idle();

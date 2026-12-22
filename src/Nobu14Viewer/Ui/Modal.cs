@@ -55,7 +55,7 @@ namespace Nobu14Viewer.Ui
         public FrameworkElement Card => _open ? _slot.Content as FrameworkElement : null;
 
         /// <summary>打开（已经开着就换内容，不再播进场动画）。onClose 在关的时候调一次。</summary>
-        public void Show(FrameworkElement card, Action onClose = null, bool typing = false)
+        public void Show(FrameworkElement card, Action onClose = null, bool typing = false, bool center = false)
         {
             Typing = typing;
             bool was = _open;
@@ -64,8 +64,8 @@ namespace Nobu14Viewer.Ui
             _onClose = onClose;
             _slot.Content = card;
             // 搜索窗钉在靠上的位置：结果多少只往下伸缩，输入框不跳
-            _slot.VerticalAlignment = typing ? VerticalAlignment.Top : VerticalAlignment.Center;
-            _slot.Margin = typing ? new Thickness(28, 84, 28, 20) : new Thickness(28, 20, 28, 20);
+            _slot.VerticalAlignment = typing && !center ? VerticalAlignment.Top : VerticalAlignment.Center;
+            _slot.Margin = typing && !center ? new Thickness(28, 84, 28, 20) : new Thickness(28, 20, 28, 20);
             IsHitTestVisible = true;
             Visibility = Visibility.Visible;
             Keyboard.Focus(this);
