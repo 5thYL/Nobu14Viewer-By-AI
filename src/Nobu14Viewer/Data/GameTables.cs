@@ -33,7 +33,7 @@ namespace Nobu14Viewer.Data
             root["skills"] = Skills.Select(s =>
             {
                 var j = new JObj();
-                j["id"] = L(s.Id); j["name"] = s.Name; j["desc"] = s.Desc;
+                j["id"] = L(s.Id); j["order"] = L(s.Order); j["name"] = s.Name; j["desc"] = s.Desc;
                 j["cat"] = L(s.Cat); j["grade"] = L(s.Grade); j["amount"] = L(s.Amount); j["rate"] = L(s.Rate); j["tier"] = L(s.Tier);
                 j["vals"] = s.Vals.Select(v => (object)(long)v).ToList();
                 return (object)j;
@@ -41,7 +41,7 @@ namespace Nobu14Viewer.Data
             root["growth_types"] = Growths.Select(g =>
             {
                 var j = new JObj();
-                j["id"] = L(g.Id); j["name"] = g.Name;
+                j["id"] = L(g.Id); j["order"] = L(g.Order); j["name"] = g.Name;
                 j["skills"] = g.Conds.Select(c => (object)new List<object> { L(c.skill), L(c.val) }).ToList();
                 return (object)j;
             }).ToList();
@@ -81,13 +81,13 @@ namespace Nobu14Viewer.Data
             foreach (JObj s in root.Arr("skills") ?? new List<object>())
                 t.Skills.Add(new RawSkill
                 {
-                    Id = s.Int("id"), Name = s.Str("name"), Desc = s.Str("desc"),
+                    Id = s.Int("id"), Order = s.Int("order", s.Int("id")), Name = s.Str("name"), Desc = s.Str("desc"),
                     Cat = s.Int("cat"), Grade = s.Int("grade"), Amount = s.Int("amount"), Rate = s.Int("rate"), Tier = s.Int("tier"),
                     Vals = (s.Arr("vals") ?? new List<object>()).Select(v => (int)I(v)).ToArray(),
                 });
             foreach (JObj g in root.Arr("growth_types") ?? new List<object>())
             {
-                var x = new RawGrowth { Id = g.Int("id"), Name = g.Str("name") };
+                var x = new RawGrowth { Id = g.Int("id"), Order = g.Int("order", g.Int("id")), Name = g.Str("name") };
                 foreach (var e in g.Arr("skills") ?? new List<object>())
                     if (e is List<object> p && p.Count >= 2) x.Conds.Add((I(p[0]), I(p[1])));
                 t.Growths.Add(x);
@@ -130,6 +130,8 @@ namespace Nobu14Viewer.Data
     public sealed class RawSkill
     {
         public int Id, Cat, Grade, Amount, Rate, Tier;
+        /// <summary>游戏列表里的显示顺序（Id 只是内存里的存放位置）。</summary>
+        public int Order;
         public int[] Vals = new int[0];
         public string Name = "", Desc = "";
     }
@@ -184,6 +186,8 @@ namespace Nobu14Viewer.Data
     public sealed class RawGrowth
     {
         public int Id;
+        /// <summary>游戏列表里的显示顺序：先按类别的通用型，再是人名型（按日文读音）。</summary>
+        public int Order;
         public string Name = "";
         public readonly List<(int skill, int val)> Conds = new List<(int, int)>();
     }

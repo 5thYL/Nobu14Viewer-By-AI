@@ -44,16 +44,16 @@ namespace Nobu14Viewer.Ui
         /// <summary>空闲时预先解析模板，避免第一次打开筛选弹窗时卡一下。</summary>
         public static void Prewarm() { var _ = Xaml.ItemTemplate; }
 
-        public static void Show(FrameworkElement anchor, string title, List<string> universe, HashSet<string> current, Action<HashSet<string>> apply)
-            => new FilterPopup(anchor, title, universe, current, apply);
+        public static void Show(FrameworkElement anchor, string title, List<string> universe, HashSet<string> current, Func<string, object> key, Action<HashSet<string>> apply)
+            => new FilterPopup(anchor, title, universe, current, key, apply);
 
         static object SortKey(string s) => long.TryParse(s, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var v) ? (object)v : s;
 
-        FilterPopup(FrameworkElement anchor, string title, List<string> universe, HashSet<string> current, Action<HashSet<string>> apply)
+        FilterPopup(FrameworkElement anchor, string title, List<string> universe, HashSet<string> current, Func<string, object> key, Action<HashSet<string>> apply)
         {
             _apply = apply;
             var uni = universe.Distinct().ToList();
-            uni.Sort((a, b) => Table.Compare(SortKey(a), SortKey(b)));
+            uni = uni.OrderBy(s => (key ?? SortKey)(s), Comparer<object>.Create(Table.Compare)).ToList();   // 候选和列的排序规则一致
             _items = uni.Select(v => new Item { Value = v, Text = v.Length == 0 ? "(空)" : v, On = current == null || current.Contains(v) }).ToList();
             _all = new Item { IsAll = true, Text = "全部" };
 

@@ -42,7 +42,11 @@ namespace Nobu14Viewer.Ui
         public Func<string, object> SortKey;
 
         public Col(string key, string title, double width, CellKind kind = CellKind.Text, TextAlignment align = TextAlignment.Center)
-        { Key = key; Title = title; Width = width; Kind = kind; Align = align; }
+        {
+            Key = key; Title = title; Width = width; Kind = kind; Align = align;
+            // 这两种名字按游戏里的顺序排，不按字
+            if (title == "成长类型") SortKey = Nobu14Viewer.Data.StaticData.GrowthOrder; else if (title == "专长") SortKey = Nobu14Viewer.Data.StaticData.SkillOrder;
+        }
     }
 
     /// <summary>一行数据。T = 每列显示文字（同时用于筛选与复制）。</summary>
@@ -715,7 +719,7 @@ namespace Nobu14Viewer.Ui
         {
             var universe = FilterChoices(c.Key);
             Filters.TryGetValue(c.Key, out var cur);
-            FilterPopup.Show(anchor, c.Title, universe, cur, allowed =>
+            FilterPopup.Show(anchor, c.Title, universe, cur, c.SortKey, allowed =>
             {
                 if (allowed == null) Filters.Remove(c.Key);
                 else Filters[c.Key] = allowed;

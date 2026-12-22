@@ -290,9 +290,9 @@ namespace Nobu14Viewer.Data
         // ---- 专长 / 成长类型（2026-12-21 实测：都有自己的 vtable，和战法表在同一块堆内存里，按签名定位，不依赖地址）----
         const long SkillVtRva = 0xB16F00, GrowthVtRva = 0xB16F64;
         /// <summary>专长条目：+0x04 名字、+0x26 说明、+0xA8 分类内序号、+0xA9 分类、+0xAA 强度、+0xAB 等级。共 247 条（200 起是官位）。</summary>
-        const int SkillStep = 0xF4, SkOffName = 0x04, SkOffDesc = 0x26, SkOffGrade = 0xA8, SkOffCat = 0xA9, SkOffAmount = 0xAA, SkOffRate = 0xAF, SkOffTier = 0xB2, SkOffVals = 0xB4, SkValCount = 16;
-        /// <summary>成长类型条目：+0x04 名字、+0x13 起每个专长一字节条件码（下标 = 专长编号，0xFF = 学不到）。名字为空 = 表尾。</summary>
-        const int GrowthStep = 0x10C, GrOffName = 0x04, GrOffConds = 0x13;
+        const int SkillStep = 0xF4, SkOffName = 0x04, SkOffDesc = 0x26, SkOffGrade = 0xA8, SkOffCat = 0xA9, SkOffAmount = 0xAA, SkOffRate = 0xAF, SkOffTier = 0xB2, SkOffOrder = 0xB3, SkOffVals = 0xB4, SkValCount = 16;
+        /// <summary>成长类型条目：+0x04 名字、+0x13 起每个专长一字节条件码（下标 = 专长编号，0xFF = 学不到），+0x10A u16 = 显示顺序（0 起，不重复）。名字为空 = 表尾。</summary>
+        const int GrowthStep = 0x10C, GrOffName = 0x04, GrOffConds = 0x13, GrOffOrder = 0x10A;
         /// <summary>专长条件条目（下标 = 条件码，共 44 条）：+0x04 统 / 武 / 智 / 政 各一字节成长要求，+0x08 u32 性别（1 = 女）。2026-12-21 和修改器「特性条件」对照。</summary>
         const long CondVtRva = 0xB16F44;
         const int CondStep = 0x0C, CdOffNeed = 0x04, CdOffFemale = 0x08, CondMax = 64;
@@ -543,7 +543,7 @@ namespace Nobu14Viewer.Data
                 if (r == null || r.Length < SkillStep) break;
                 t.Skills.Add(new RawSkill
                 {
-                    Id = i, Name = Text(r, SkOffName, 0x0D), Desc = Text(r, SkOffDesc, 0x51),
+                    Id = i, Order = r[SkOffOrder], Name = Text(r, SkOffName, 0x0D), Desc = Text(r, SkOffDesc, 0x51),
                     Grade = r[SkOffGrade], Cat = r[SkOffCat], Amount = r[SkOffAmount], Rate = r[SkOffRate], Tier = r[SkOffTier],
                     Vals = Enumerable.Range(0, SkValCount).Select(k => (int)BitConverter.ToInt16(r, SkOffVals + 2 * k)).ToArray(),
                 });
@@ -554,7 +554,7 @@ namespace Nobu14Viewer.Data
             {
                 var r = _pm.Read(_growthTable + (long)i * GrowthStep, GrowthStep);
                 if (r == null || r.Length < GrowthStep) break;
-                var g = new RawGrowth { Id = i, Name = Text(r, GrOffName, 0x0F) };
+                var g = new RawGrowth { Id = i, Order = BitConverter.ToUInt16(r, GrOffOrder), Name = Text(r, GrOffName, 0x0F) };
                 if (g.Name.Length == 0) break;
                 for (int k = 0; k < condCount; k++)
                     if (r[GrOffConds + k] != 0xFF) g.Conds.Add((k, r[GrOffConds + k]));

@@ -78,7 +78,7 @@ namespace Nobu14Viewer
                 list.ToggleSort("lead");
                 Check("多列排序：最新点的列优先级 1", list.SortStack.Count == 2 && list.SortStack[0].col == "lead" && Pairs(list.Shown).All(p => Lead(p.a) >= Lead(p.b)));
                 var inLead = list.Shown.Where(r => r.T[1] == list.Shown[0].T[1]).ToList();
-                Check("多列排序：同统率内按成长类型降序", Pairs(inLead).All(p => Table.Compare(p.a.T[5], p.b.T[5]) >= 0));
+                Check("多列排序：同统率内按成长类型降序", Pairs(inLead).All(p => Table.Compare(StaticData.GrowthOrder(p.a.T[5]), StaticData.GrowthOrder(p.b.T[5])) >= 0));
                 list.ClearSortAndFilters();
                 Check("清空排序筛选后恢复原顺序", list.Shown.Select(r => r.Id).SequenceEqual(origOrder));
 
@@ -1300,6 +1300,19 @@ namespace Nobu14Viewer
                     w.OnTab("team"); await Idle();
                     Check("小窗口（1280 宽）：右侧面板收起，主表不出横向滚动，顶栏按钮都在", cramped.Count == 0 && folded && right <= cw && ((TeamPage)w.Page("team")).Panel.Visibility == System.Windows.Visibility.Visible,
                         string.Join("，", cramped) + $" 刷新按钮右缘 {right:0} / {cw:0}");
+                }
+
+                {
+                    // 成长类型、专长按游戏里的显示顺序列（不是内存下标）
+                    var go = st.Tables.Growths; var so = st.Tables.Skills;
+                    w.Navigate(new PageState("allgrowth", "allgrowth")); await Idle();
+                    var gn = ((GrowthListPage)w.Page("allgrowth")).Table.Shown.Select(r => r.T[0]).ToList();
+                    w.Navigate(new PageState("allskill", "allskill")); await Idle();
+                    var sn = ((SkillListPage)w.Page("allskill")).Table.Shown.Select(r => r.T[0]).ToList();
+                    Check("顺序：成长类型和专长都按游戏里的顺序（中庸 → 統率 → 武勇 …；人名按日文读音）",
+                        go.Select(g2 => g2.Order).OrderBy(x => x).SequenceEqual(Enumerable.Range(0, go.Count)) && so.Select(g2 => g2.Order).OrderBy(x => x).SequenceEqual(Enumerable.Range(0, so.Count))
+                        && gn.Take(6).SequenceEqual(new[] { "中庸型", "統率型", "武勇型", "智略型", "政治型", "萬能型" }) && gn.Last() == "立花誾千代型" && sn.Take(3).SequenceEqual(new[] { "疾行", "電光石火", "神速" }),
+                        string.Join(" ", gn.Take(8)));
                 }
 
                 // ---------- 自造字：名字里不能出现标准 Big5 解码出的制表符（应按 koei_chars.json 换成自造字） ----------

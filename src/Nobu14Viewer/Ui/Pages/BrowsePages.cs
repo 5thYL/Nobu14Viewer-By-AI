@@ -511,7 +511,6 @@ namespace Nobu14Viewer.Ui.Pages
         {
             Table = new Table(new List<Col>
             {
-                Rows.C("id", "ID", 70, num: true),
                 Rows.C("name", "成长类型", 170, CellKind.Name, TextAlignment.Left),
                 Rows.C("n", "专长数", 90, num: true),
                 new Col("skills", "专长一览", 600, CellKind.Muted, TextAlignment.Left) { Fill = true },
@@ -533,7 +532,7 @@ namespace Nobu14Viewer.Ui.Pages
             Table.SetRows(gs.Where(g => PageKit.Hit(_q, new[] { g.Name }.Concat(g.Skills.Select(e => St.S.SkillName(e.skill))).ToArray())).Select(g => new Row
             {
                 Id = g.Id.ToString(), Tag = g,
-                T = new[] { g.Id.ToString(), g.Name, g.Skills.Count.ToString(), string.Join("　", g.Skills.Select(e => St.S.SkillName(e.skill))) },
+                T = new[] { g.Name, g.Skills.Count.ToString(), string.Join("　", g.Skills.Select(e => St.S.SkillName(e.skill))) },
             }));
         }
     }
@@ -672,7 +671,6 @@ namespace Nobu14Viewer.Ui.Pages
         {
             Table = new Table(new List<Col>
             {
-                Rows.C("id", "ID", 64, num: true),
                 Rows.C("name", "专长", 132, CellKind.Name, TextAlignment.Left),
                 Rows.C("sys", "系统", 80),
                 Rows.C("rank", "等级", 72, CellKind.Rank),
@@ -695,7 +693,7 @@ namespace Nobu14Viewer.Ui.Pages
 
         public override void Render(PageState s)
         {
-            Table.SetRows(St.S.Skills.Where(k => PageKit.Hit(_q, k.Name, k.Sys, k.EffectCell, k.Desc)).Select(k => new Row { Id = k.Id.ToString(), Tag = k, T = new[] { k.Id.ToString(), k.Name, k.Sys, k.Rank, k.Rate, k.EffectCell, k.Desc } }));
+            Table.SetRows(St.S.Skills.Where(k => PageKit.Hit(_q, k.Name, k.Sys, k.EffectCell, k.Desc)).Select(k => new Row { Id = k.Id.ToString(), Tag = k, T = new[] { k.Name, k.Sys, k.Rank, k.Rate, k.EffectCell, k.Desc } }));
         }
     }
 

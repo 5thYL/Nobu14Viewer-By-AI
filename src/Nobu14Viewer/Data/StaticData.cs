@@ -68,9 +68,15 @@ namespace Nobu14Viewer.Data
             {
                 var gt = new GrowthType { Id = g.Id, Name = g.Name };
                 gt.Skills.AddRange(g.Conds);
-                GrowthTypes.Add(gt);
                 GrowthById[gt.Id] = gt;
             }
+            // 列表、下拉、搜索都按游戏里的显示顺序；Id 只用来查
+            var ord = t.Skills.ToDictionary(s => s.Id, s => s.Order);
+            Skills.Sort((a, b) => ord[a.Id].CompareTo(ord[b.Id]));
+            foreach (var s in t.Skills) if (!_order.ContainsKey("s" + s.Name) || _order["s" + s.Name] > s.Order) _order["s" + s.Name] = s.Order;
+            GrowthTypes.AddRange(t.Growths.OrderBy(g => g.Order).Select(g => GrowthById[g.Id]));
+            foreach (var g in t.Growths) _order["g" + g.Name] = g.Order;
+            foreach (var g in GrowthTypes) g.Skills.Sort((a, b) => (ord.TryGetValue(a.skill, out int x) ? x : a.skill).CompareTo(ord.TryGetValue(b.skill, out int y) ? y : b.skill));
             foreach (var r in t.Tactics)
             {
                 string nm = Hans.FromHant(r.Name);
@@ -82,6 +88,11 @@ namespace Nobu14Viewer.Data
             }
             foreach (var s in Skills) s.FullText = BuildSkillFullText(s);
         }
+
+        // 名字 → 游戏里的显示顺序（"g" 成长类型 / "s" 专长），给表格按这两列排序用
+        static readonly Dictionary<string, int> _order = new Dictionary<string, int>();
+        public static object GrowthOrder(string name) => _order.TryGetValue("g" + name, out int v) ? (object)(long)v : 9999L;
+        public static object SkillOrder(string name) => _order.TryGetValue("s" + name, out int v) ? (object)(long)v : 9999L;
 
         // ---------------- 条件值 ----------------
         static readonly string[] StatName = { "统率", "武勇", "智略", "政治" };
