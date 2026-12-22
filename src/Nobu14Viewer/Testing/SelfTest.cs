@@ -1275,6 +1275,21 @@ namespace Nobu14Viewer
                             foreach (var layer8 in new[] { "role", "plan" }) { hm.SetLayer(layer8); var said8 = hm.Map.Said().Select(x => x.text).ToList(); var not8 = st.Castles.Where(c => !set8.Contains(c)).Select(c => c.Name).Except(set8.Select(c => c.Name)).ToList(); var leak = said8.Where(not8.Contains).ToList(); if (leak.Count > 0) bad8.Add($"{string.Join("+", keys)} {layer8} 还写着 {leak[0]}"); }
                             hm.SetLayer("role"); foreach (var k8 in keys) Tick(k8);
                         }
+                        {
+                            // 顶上只有一行；筛选平时收着，点开的卡整张都在地图里、窗口最窄时也是；选了什么写在按钮上，✕ 清掉
+                            var row8 = (System.Windows.FrameworkElement)hm.SieveBtn.Parent; while (!(row8.Parent is System.Windows.Controls.Grid)) row8 = (System.Windows.FrameworkElement)row8.Parent; bool shut0 = !hm.SieveOpen; double w8 = w.Width;
+                            foreach (var (width8, what8) in new[] { (w8, "平时"), (w.MinWidth, "最窄") })
+                            {
+                                w.Width = width8; await Idle(); foreach (var k8 in new[] { "main", "front", "bare" }) Tick(k8); hm.OpenSieve(true); await Idle(); double mapW = hm.Map.ActualWidth; double Right(System.Windows.FrameworkElement e8) => e8.TranslatePoint(new System.Windows.Point(e8.ActualWidth, 0), hm.Map).X;
+                                if (row8.ActualHeight > 36) bad8.Add(what8 + "：顶上不止一行"); foreach (bool many in new[] { false, true })
+                                {
+                                    if (many) { Tick("main"); Tick("front"); await Idle(); }   // 只剩「未部署」：城数三位，按钮更宽
+                                    var last8 = (System.Windows.FrameworkElement)hm.SieveBtn.Parent; if (Right(last8) > mapW - 12) bad8.Add($"{what8}：顶上那行超出地图 {Right(last8) - mapW + 12:0}"); if (many) { Tick("main"); Tick("front"); await Idle(); }   // 量按钮本身：外框会被裁成刚好放得下，量不出来
+                                } if (Right(hm.SieveCard) > mapW || hm.SieveCard.ActualHeight > 140) bad8.Add($"{what8}：筛选卡 {Right(hm.SieveCard):0} / {mapW:0} 高 {hm.SieveCard.ActualHeight:0}");
+                                if (!((string)hm.SieveBtn.Content + hm.SieveBtn.ToolTip).Contains("本城 · 前线 · 未部署")) bad8.Add("按钮上写着 " + hm.SieveBtn.Content); hm.OpenSieve(false); foreach (var k8 in new[] { "main", "front", "bare" }) Tick(k8);
+                            }
+                            w.Width = w8; await Idle(); hm.Map.FitOwn(); if (!shut0 || hm.SieveOpen) bad8.Add("筛选没收着");
+                        }
                         Tick("squad"); Tick("bare"); bool single = !hm.Sieve["squad"].On && hm.Sieve["bare"].On; hm.GoCastle(own8.First(Sq)); bool gave = hm.Sieve.Values.All(x => !x.On) && hm.Map.Selected != null; Tick("main"); hm.Reset(); hm.Render(null); hm.Map.Selected = null; hm.Map.FitOwn(); await Idle();
                         bool same8 = hm.Map.Said().Count == all8 && hm.Map.Shot(true).px.Aggregate(17L, (h8, v8) => h8 * 31 + v8) == face0;
                         Check("地图筛选：本城 / 分城、前线 / 后方、部署情况能叠加，图和表是同一批城，数对得上；要看的城被筛掉时自动取消；重置后和原来一样", bad8.Count == 0 && single && gave && same8, $"{string.Join("；", bad8)} {single} {gave} {same8}");

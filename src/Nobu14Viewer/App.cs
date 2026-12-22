@@ -130,7 +130,7 @@ namespace Nobu14Viewer
                 { var mp = ((HomePage)w.Page("map")).Map; mp.FitAll(); await Snap("00c_home_all"); var zc = st.Castles.First(x => x.Name == "石山御坊"); mp.Focus(zc, 9); mp.Pick(zc); await Snap("00d_home_zoom"); mp.FitOwn(); }
                 {
                     var ms = (HomePage)w.Page("map"); w.OnTab("map"); ms.SetLayer("role"); ms.ShowSide("castles"); ms.Map.FitOwn(); void Sv(params string[] ks) { foreach (var x in ms.Sieve) if (x.Value.On != ks.Contains(x.Key)) x.Value.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); }
-                    Sv("front", "bare"); await Snap("00t_sieve_bare"); Sv("squad"); await Snap("00u_sieve_squad"); ms.SetLayer("plan"); Sv("main", "bare"); await Snap("00v_sieve_plan"); Sv(); ms.SetLayer("role");
+                    ms.OpenSieve(true); await Snap("00s_sieve_open"); Sv("main", "front", "bare"); await Snap("00t_sieve_bare"); ms.OpenSieve(false); await Snap("00u_sieve_shut"); { double w0 = w.Width; w.Width = w.MinWidth; await Snap("00w_sieve_narrow"); w.Width = w0; } ms.SetLayer("plan"); Sv("main", "bare"); await Snap("00v_sieve_plan"); Sv(); ms.SetLayer("role");
                 }
                 w.OnTab("list"); await Snap("01_list");
                 {   // 列最多的样子
