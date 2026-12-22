@@ -64,13 +64,13 @@ namespace Nobu14Viewer.Ui.Pages
             return skills && q.Length > 1 && st.S.GrowthById.TryGetValue(o.Growth, out var g) && g.Skills.Any(x => Hit(q, st.S.SkillName(x.skill)));
         }
 
-        /// <summary>专长 / 成长类型 / 战法三页的页头操作：搜索。</summary>
+        /// <summary>专长 / 成长类型 / 战法三页的搜索框，放在表头右端。</summary>
         public static StackPanel RefBar(IShell sh, string key, Action<string> search)
         {
             return Kit.Row(10, Parts.Search("搜索", 220, search));
         }
 
-        /// <summary>副栏里紧跟面包屑的一串（计数、标签…），见 PageBase.HeadBar。列表页不再单占一行大标题。</summary>
+        /// <summary>工具条左边的一串（计数、标签…），见 PageBase.HeadBar。</summary>
         public static StackPanel Bar(params UIElement[] items)
         {
             var p = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -405,7 +405,6 @@ namespace Nobu14Viewer.Ui.Pages
             return st.S.SkillName(g.Skill) + (g.Own ? "" : "（类型默认）") + " · " + g.StateText;
         }
         public override IEnumerable<Table> Tables { get { yield return Plans; yield return Table; } }
-        public override List<string> Crumbs(PageState s) => new List<string> { s.Officer?.Name ?? "" };
 
         /// <summary>「所属配队 / 部署」一行指向的位置：配队的某个阵容，或某城的散将（Squad = null）。</summary>
         public sealed class PlanRef { public Squad Squad; public string Which; public int Castle; }
@@ -507,10 +506,7 @@ namespace Nobu14Viewer.Ui.Pages
         readonly TextBlock _count = PageKit.Count();
         public readonly Table Table;
 
-        readonly StackPanel _bar;
         string _q = "";
-        public override FrameworkElement HeadBar => _count;
-        public override FrameworkElement Actions => _bar;
 
         public GrowthListPage(IShell shell) : base(shell)
         {
@@ -524,7 +520,7 @@ namespace Nobu14Viewer.Ui.Pages
             Table.Activated += r => { if (r.Tag is GrowthType g) Shell.ShowGrowthType(g.Id); };
             PageKit.Follow(_count, Table, "种");
             Table.Status += Shell.Status;
-            _bar = PageKit.RefBar(shell, "allgrowth", q => { _q = q; Render(null); });
+            Table.HeadTools(_count, PageKit.RefBar(shell, "allgrowth", q => { _q = q; Render(null); }));
             _root.Children.Add(Table.At(1));
         }
 
@@ -605,12 +601,6 @@ namespace Nobu14Viewer.Ui.Pages
         public override IEnumerable<Table> Tables { get { yield return Table; } }
         public override void FocusMain() => Table.FocusSelectedOrList();
 
-        public override List<string> Crumbs(PageState s)
-        {
-            var l = new List<string> { s.Growth?.Name ?? "" };
-            if (s.Officer != null) l.Add(s.Officer.Name);
-            return l;
-        }
 
         public override void Render(PageState s)
         {
@@ -669,10 +659,7 @@ namespace Nobu14Viewer.Ui.Pages
         readonly TextBlock _count = PageKit.Count();
         public readonly Table Table;
 
-        readonly StackPanel _bar;
         string _q = "";
-        public override FrameworkElement HeadBar => _count;
-        public override FrameworkElement Actions => _bar;
 
         public SkillListPage(IShell shell) : base(shell)
         {
@@ -691,7 +678,7 @@ namespace Nobu14Viewer.Ui.Pages
             Table.Activated += r => { if (r.Tag is Skill sk) Shell.ShowSkill(sk.Id); };
             PageKit.Follow(_count, Table, "种");
             Table.Status += Shell.Status;
-            _bar = PageKit.RefBar(shell, "allskill", q => { _q = q; Render(null); });
+            Table.HeadTools(_count, PageKit.RefBar(shell, "allskill", q => { _q = q; Render(null); }));
             _root.Children.Add(Table.At(1));
         }
 
@@ -787,7 +774,6 @@ namespace Nobu14Viewer.Ui.Pages
         public override FrameworkElement View => _scroll.Host;
         public override IEnumerable<Table> Tables { get { yield return Growths; yield return Members; } }
         public override void FocusMain() => Members.FocusSelectedOrList();
-        public override List<string> Crumbs(PageState s) => new List<string> { St.S.SkillName(s.SkillId ?? -1) };
 
         public override void Render(PageState s)
         {

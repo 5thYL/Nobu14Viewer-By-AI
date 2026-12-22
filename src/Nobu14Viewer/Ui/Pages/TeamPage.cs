@@ -25,7 +25,7 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>其余已标记武将。</summary>
         public readonly Table Pool;
         public readonly OfficerPanel Panel;
-        readonly TextBlock _squadCount = Kit.Txt("", 13.5, "Muted"), _poolCount = Kit.Txt("", 13, "Muted");
+        readonly TextBlock _poolCount = Kit.Txt("", 13, "Muted");
         readonly Button _title, _where, _unplace;
         /// <summary>双击下表的人编入哪一段：current / target / bench。</summary>
         readonly Parts.Seg _destSeg; string _dest = "bench";
@@ -125,7 +125,6 @@ namespace Nobu14Viewer.Ui.Pages
         static Button Small(string text, Action act) { var b = Kit.Btn(text, act, "Btn.Small"); b.FontSize = 13; return b; }
 
         public override FrameworkElement View => _root;
-        public override FrameworkElement HeadBar => _squadCount;
         public override IEnumerable<Table> Tables { get { yield return Lineups; yield return Pool; } }
         public override void FocusMain() => SquadTable.FocusSelectedOrList();
         public override void Render(PageState s) => RefreshAll();
@@ -187,7 +186,6 @@ namespace Nobu14Viewer.Ui.Pages
                 return new Row { Id = s.Id, Tag = s, T = new[] { s.Name, ci.HasValue ? St.CastleByIdx(ci.Value)?.Name ?? "城#" + ci : "—", PlanKit.SquadStatus(St, s, _r) } };
             }));
             SquadTable.Select(St.ActiveSquad.Id);
-            _squadCount.Text = St.Squads.Count + " 队";
         }
 
         /// <summary>标记变了（别的页点了标记）。</summary>

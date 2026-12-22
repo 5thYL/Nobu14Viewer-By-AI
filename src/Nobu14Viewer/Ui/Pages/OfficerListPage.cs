@@ -95,12 +95,9 @@ namespace Nobu14Viewer.Ui.Pages
     {
         readonly Grid _root = Kit.Cols(Kit.Star, Kit.Px(14), Kit.Px(540));
         readonly TextBlock _count, _title = Kit.Txt("", 20, "Fg", true, true), _desc = Kit.Txt("", 13, "Muted").Wrap();
-        readonly StackPanel _bar;
         public readonly Table Table, Members;
         string _q = "", _sel;
         readonly Parts.Chip _trait;
-        public override FrameworkElement HeadBar => _count;
-        public override FrameworkElement Actions => _bar;
 
         public TacticListPage(IShell shell) : base(shell)
         {
@@ -121,10 +118,8 @@ namespace Nobu14Viewer.Ui.Pages
             }) { EmptyText = "本势力无人掌握此战法" };
             Members.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Members.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
-            _bar = PageKit.RefBar(shell, "alltactic", q => { _q = q; Render(null); });
             _trait = new Parts.Chip("含特性战法", _ => Render(null));   // 特性 = 专长在合战里自动触发的，不是谁「会」的战法
-            _trait.Margin = new Thickness(0, 0, 10, 0);
-            _bar.Children.Insert(0, _trait);
+            _trait.Height = 26; Table.HeadTools(_count, _trait, PageKit.RefBar(shell, "alltactic", q => { _q = q; Render(null); }));
             var right = Kit.Rows(Kit.Auto, Kit.Star);
             right.Children.Add(new StackPanel { Children = { _title, _desc }, Margin = new Thickness(2, 0, 0, 12) }.At(0));
             right.Children.Add(Members.At(1));

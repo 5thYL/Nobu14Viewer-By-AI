@@ -19,10 +19,10 @@ namespace Nobu14Viewer.Ui.Pages
         readonly TextBlock _count;
         public readonly Table Table;
         readonly Parts.Seg _seg;
-        readonly StackPanel _bar;
+        readonly StackPanel _bar, _left;
         string _role = "all", _q = "";
         public readonly Parts.Chip Up, Plot, Find, Build;
-        public override FrameworkElement HeadBar => _count;
+        public override FrameworkElement HeadBar => _left;
         public override FrameworkElement Actions => _bar;
 
         public CastleListPage(IShell shell) : base(shell)
@@ -51,7 +51,8 @@ namespace Nobu14Viewer.Ui.Pages
             Table.Applied += () =>
             {
                 int castles = Table.Shown.Count(r => r.Tag is Castle), sites = Table.Shown.Count(r => r.Tag is MapNode);
-                _count.Text = $"{castles} 座" + (Build.On ? $"　未建成 {sites}" : "");
+                // 「全部 121」已经写在旁边了，筛出来的和它不一样时才写
+                bool part = Table.Rows.Count != Table.Shown.Count || Up.On || Plot.On || Find.On || Build.On || _q.Length > 0; _count.Text = part ? $"{castles} 座" + (Build.On ? $"　未建成 {sites}" : "") : "";
             };
             Table.RoleClicked += (r, role) =>
             {
@@ -65,7 +66,7 @@ namespace Nobu14Viewer.Ui.Pages
             _seg = new Parts.Seg(k => { _role = k; Render(null); }, ("all", "全部"), ("front", "前线"), ("none", "未标"), ("rear", "后方"));
             Up = new Parts.Chip("可升级", _ => Render(null)); Plot = new Parts.Chip("可扩张", _ => Render(null)); Find = new Parts.Chip("巡察可发现", _ => Render(null));
             Build = new Parts.Chip("可筑城", _ => Render(null)) { ToolTip = "把可筑城的地点也列进表里（种类 = 未建成），区块一栏是筑好后最多有几块。没有区块的地点不列：筑好也不能发展，只有几百民兵。双击到地图上看位置" };
-            _bar = Kit.Row(10, _seg, Up, Plot, Find, Build, Parts.Search("搜索城池", 200, q => { _q = q; if (St.Source != null) Render(null); }));
+            _left = Kit.Row(14, _seg, _count); _bar = Kit.Row(10, Up, Plot, Find, Build, Parts.Search("搜索城池", 200, q => { _q = q; if (St.Source != null) Render(null); }));
             _root.Children.Add(Table.At(1));
         }
 
@@ -219,7 +220,6 @@ namespace Nobu14Viewer.Ui.Pages
 
         public override FrameworkElement View => _scroll.Host;
         public override IEnumerable<Table> Tables { get { yield return Table; } }
-        public override List<string> Crumbs(PageState s) => new List<string> { s.Castle?.Name ?? "" };
         public override void FocusMain() => Table.FocusSelectedOrList();
 
         void SetRole(string role)

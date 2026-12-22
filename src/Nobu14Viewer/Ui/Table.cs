@@ -319,6 +319,12 @@ namespace Nobu14Viewer.Ui
             UpdateHeaders();
         }
 
+        /// <summary>计数、开关、搜索框放进表头右端：最后一列很宽，表头那头本来空着，不用为它们另占一行。</summary>
+        public void HeadTools(params UIElement[] tools)
+        {
+            var row = Kit.Row(10, tools); row.Height = 34; row.VerticalAlignment = VerticalAlignment.Top; row.HorizontalAlignment = HorizontalAlignment.Right; row.Margin = new Thickness(0, 1, 6, 0); row.Background = (Brush)Application.Current.FindResource("Head");
+            ((Grid)Child).Children.Add(row);
+        }
         /// <summary>挂上跟滚动有关的东西：吸顶标题、「回到顶部」；整表展开的表不自己滚，跟着外面的页面走。可以重复调用。</summary>
         void Hook()
         {

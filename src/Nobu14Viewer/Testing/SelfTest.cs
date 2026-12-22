@@ -1152,6 +1152,8 @@ namespace Nobu14Viewer
                     Check("撤销：没写存档的操作不给「撤销」", !wrong && !DiskObj().Has("zz_probe"));
                 {
                     w.OnTab("team"); await Idle();
+                    { double hTeam = w.ToolBarHeight; bool backA = w.CanBack; w.ShowOfficer((Officer)((TeamPage)w.Page("team")).Pool.Shown.First(r => r.Tag is Officer).Tag); await Idle(); double hOff = w.ToolBarHeight; bool backB = w.CanBack; w.GoBack(); w.OnTab("list"); await Idle(); double hList = w.ToolBarHeight; w.OnTab("team"); await Idle();
+                      Check("页面：没有筛选可放的页不留空行，返回按钮在顶栏、能退时才亮", hTeam < 15 && hOff < 15 && hList > 30 && !backA && backB, $"{hTeam} {hOff} {hList}"); }
                     // 「移除标记」：下表那行消失，选中下一个；本队的人移除标记后还在队里。不为它占一列
                     var teamP = (TeamPage)w.Page("team"); var file1 = Disk(); var pool = teamP.Pool.Shown.Where(r => !r.IsSection).ToList();
                     void Press() => teamP.UnmarkBtn.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));

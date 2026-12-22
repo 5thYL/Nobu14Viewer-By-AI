@@ -59,15 +59,10 @@ namespace Nobu14Viewer.Ui.Pages
         protected readonly IShell Shell;
         protected Store St => Shell.Store;
         public abstract FrameworkElement View { get; }
-        /// <summary>页头右边的操作（按钮、搜索框、筛选）。</summary>
+        /// <summary>工具条右边的操作（按钮、搜索框、筛选）。</summary>
         public virtual FrameworkElement Actions => null;
-        /// <summary>
-        /// 放进副栏、紧跟在面包屑后面的东西（计数、范围标签、等级徽章、定位按钮…）。
-        /// 页面标题就是面包屑本身，所以页面里不再单独占一行大标题，表格能多显示一两行。
-        /// </summary>
+        /// <summary>工具条左边的东西（计数、概况）。这个和 Actions 都没有的页，工具条整条收起，高度给内容。</summary>
         public virtual FrameworkElement HeadBar => null;
-        /// <summary>面包屑（列表页为空）。</summary>
-        public virtual List<string> Crumbs(PageState s) => new List<string>();
 
         protected PageBase(IShell shell) { Shell = shell; }
 

@@ -24,7 +24,7 @@ namespace Nobu14Viewer.Ui.Pages
         readonly Parts.Seg _seg, _role;
         /// <summary>折叠了的分段（front / none / rear）。</summary>
         readonly HashSet<string> _collapsed = new HashSet<string>();
-        readonly TextBlock _title = Kit.Txt("", 20, "Fg", true, true), _summary = Kit.Txt("", 13, "Muted"), _count = Kit.Txt("", 13.5, "Muted");
+        readonly TextBlock _title = Kit.Txt("", 20, "Fg", true, true), _summary = Kit.Txt("", 13, "Muted");
         /// <summary>拖动换城时右侧每帧刷新一次（按最新的城），见 PageKit.FrameRefresh。</summary>
         readonly PageKit.FrameRefresh _frame;
         readonly StackPanel _tools;
@@ -38,7 +38,8 @@ namespace Nobu14Viewer.Ui.Pages
             var left = Kit.Rows(Kit.Auto, Kit.Star);
             _seg = new Parts.Seg(SetFilter, ("all", "全部"), ("plan", "有计划"), ("issue", "未到位")) { HorizontalAlignment = HorizontalAlignment.Left };
             foreach (var k in new[] { "all", "plan", "issue" }) _seg[k].Padding = new Thickness(8, 0, 8, 0);
-            left.Children.Add(_seg.Margin(0, 0, 0, 10).At(0));
+            _find = Parts.Search("搜索", 96, q => { _q = q; if (St.Source != null) RefreshCastles(); }); System.Windows.Automation.AutomationProperties.SetName(_find, "搜索城池"); _find.HorizontalAlignment = HorizontalAlignment.Right;
+            var bar = new Grid(); bar.Children.Add(_seg); bar.Children.Add(_find); left.Children.Add(bar.Margin(0, 0, 0, 10).At(0));
             CastleTable = new Table(new List<Col>
             {
                 new Col("name", "城池", 104, CellKind.Name, TextAlignment.Left) { Fill = true, Indent = 6, Tip = "行首色条：红 = 有人未到位，绿 = 全部到位，无色条 = 无计划" },
@@ -98,7 +99,6 @@ namespace Nobu14Viewer.Ui.Pages
             mid.Children.Add(PlanTable.At(2));
 
             Panel = new OfficerPanel(shell);
-            _find = Parts.Search("搜索城池", 180, q => { _q = q; if (St.Source != null) RefreshCastles(); });
             _root.Children.Add(left.At(0, 0));
             _root.Children.Add(mid.At(0, 2));
             _root.Children.Add(Panel.At(0, 4));
@@ -108,8 +108,6 @@ namespace Nobu14Viewer.Ui.Pages
         static readonly string[] PlanOfficerKeys = { "name", "lead", "valor", "intel", "politics", "tactic", "castle", "action" };
 
         public override FrameworkElement View => _root;
-        public override FrameworkElement HeadBar => _count;
-        public override FrameworkElement Actions => _find;
         public override IEnumerable<Table> Tables { get { yield return PlanTable; } }
         public override void FocusMain() => CastleTable.FocusSelectedOrList();
 
@@ -166,7 +164,6 @@ namespace Nobu14Viewer.Ui.Pages
             int nIssue = list.Count(c => _r.CastleIssues.ContainsKey(c.Idx));
             _seg["all"].Content = "全部 " + list.Count; _seg["plan"].Content = "有计划 " + nPlan; _seg["issue"].Content = "未到位 " + nIssue;
             _seg.Select(_filter);
-            _count.Text = nIssue > 0 ? $"{nIssue} 座城有人未到位" : nPlan > 0 ? "计划中的武将全部到位" : "";
 
             Row CastleRow(Castle c)
             {

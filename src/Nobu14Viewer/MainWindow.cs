@@ -88,8 +88,12 @@ namespace Nobu14Viewer
             Status(current ? "四维：含成长（和游戏「成长」页一致）" : "四维：原值，旁边小字是成长");
         }
         readonly Button _refresh, _back;
-        /// <summary>页头：标题（详情页前面带来处）+ 页面自己的计数 + 右边的操作。</summary>
-        readonly StackPanel _crumbs = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        /// <summary>工具条：页面自己的计数、筛选和右边的操作。</summary>
+        /// <summary>不在页签上的页（调动明细）才写名字。</summary>
+        readonly TextBlock _pageName = Kit.Txt("", 18, "Fg", true);
+        readonly Border _subBar; const double BarH = 44;
+        /// <summary>页签下面的工具条现在多高（测试用）。</summary>
+        internal double ToolBarHeight => _subBar.Height; internal bool CanBack => _back.IsEnabled;
         readonly ContentControl _headBar = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Focusable = false, IsTabStop = false };
         readonly ContentControl _actions = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Focusable = false, IsTabStop = false };
         readonly TextBlock _year = Kit.Txt("信长之野望·创造 PK", 12, "Muted");
@@ -132,11 +136,20 @@ namespace Nobu14Viewer
             SourceInitialized += (s, e) => Native.UseDarkTitleBar(new WindowInteropHelper(this).Handle);
 
             // ================= 顶栏 =================
-            var top = Kit.Cols(Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto);
+            var top = Kit.Cols(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto);
             var brand = Kit.Row(10, BrandMark(), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _year, Kit.Row(6, _dot, _conn) } });
             _year.FontSize = 14; _year.Foreground = Kit.B("Fg"); _year.FontWeight = FontWeights.SemiBold;
-            brand.Margin = new Thickness(16, 0, 20, 0); brand.MinWidth = 168;
+            brand.Margin = new Thickness(16, 0, 6, 0); brand.MinWidth = 168;
             top.Children.Add(brand.At(0, 0));
+            _back = new Button { Style = (Style)FindResource("Btn.Ghost"), Height = 32, Width = 32, Padding = new Thickness(0), Margin = new Thickness(0, 0, 4, 0), ToolTip = "返回（Alt+←，鼠标后退键）；前进用 Alt+→ 或鼠标前进键" };
+            _back.Content = new Path
+            {
+                Data = Geometry.Parse("M10,3 L5,8 10,13"), Stroke = Kit.B("Fg"), StrokeThickness = 1.7, Width = 16, Height = 16,
+                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
+            };
+            AutomationProperties.SetName(_back, "返回");
+            _back.Click += (s, e) => GoBack();
+            top.Children.Add(_back.At(0, 1));
             var tabs = new StackPanel { Orientation = Orientation.Horizontal };
             KeyboardNavigation.SetDirectionalNavigation(tabs, KeyboardNavigationMode.Cycle);
             int n = 1;
@@ -152,7 +165,7 @@ namespace Nobu14Viewer
                 tabs.Children.Add(rb);
                 n++;
             }
-            top.Children.Add(tabs.At(0, 1));
+            top.Children.Add(tabs.At(0, 2));
             // 全局搜索：看着像输入框，点了弹出搜索窗
             var find = new Button { Height = 34, Width = 250, Padding = new Thickness(12, 0, 10, 0), HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Kit.B("Bg2"), BorderBrush = Kit.B("Line"), Margin = new Thickness(0, 0, 14, 0) };
             TextBlock findText = Kit.Txt("搜武将、城、专长、战法…", 13, "Muted"), findKey = Kit.Txt("Ctrl K", 11.5, "Dim").Margin(6, 1, 0, 0);
@@ -160,10 +173,10 @@ namespace Nobu14Viewer
                 findText, findKey);
             AutomationProperties.SetName(find, "搜索");
             find.Click += (s, e) => OpenSearch();
-            top.Children.Add(find.At(0, 3));
+            top.Children.Add(find.At(0, 4));
             AutomationProperties.SetName(_corps, "势力");
             _corps.SelectionChanged += (s, e) => { if (!_syncCorps) OnCorpsChange(); };
-            top.Children.Add(_corps.At(0, 4));
+            top.Children.Add(_corps.At(0, 5));
             _star.Style = (Style)FindResource("StarToggle");
             _star.Margin = new Thickness(8, 0, 0, 0);
             _star.ToolTip = "把当前势力设为「我的势力」，下次启动沿用（再次点击取消）";
@@ -182,7 +195,7 @@ namespace Nobu14Viewer
             var statLabel = Kit.Txt("四维", 13, "Muted").Margin(16, 0, 7, 0);
             seg.Margin = new Thickness(0);
             SyncStatMode();
-            top.Children.Add(Kit.Row(0, _star, statLabel, seg).At(0, 5));
+            top.Children.Add(Kit.Row(0, _star, statLabel, seg).At(0, 6));
             _refresh = new Button { Margin = new Thickness(8, 0, 16, 0), ToolTip = "重新读取游戏（F5）" };
             _refresh.Padding = new Thickness(8, 0, 8, 0);
             _refresh.Content = Kit.Row(0, new Path
@@ -193,13 +206,13 @@ namespace Nobu14Viewer
             });
             AutomationProperties.SetName(_refresh, "刷新");
             _refresh.Click += async (s, e) => await RefreshAsync();
-            top.Children.Add(_refresh.At(0, 6));
+            top.Children.Add(_refresh.At(0, 7));
             // 窗口窄了先让搜索框，再让势力框，按钮一个都不能挤出去
             double corpsW = double.NaN;
             var topBar = new Border { Background = Kit.B("Tb"), BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(0, 0, 0, 1), Height = 58, Child = top };
             topBar.SizeChanged += (s, e) =>
             {
-                double room = topBar.ActualWidth - 1296;
+                double room = topBar.ActualWidth - 1306;
                 find.Width = room >= 250 ? 250 : room >= 130 ? 130 : 42;
                 findText.Text = room >= 250 ? "搜武将、城、专长、战法…" : "搜索";
                 findText.Visibility = findKey.Visibility = room >= 130 ? Visibility.Visible : Visibility.Collapsed;
@@ -208,22 +221,13 @@ namespace Nobu14Viewer
                 statLabel.Visibility = room >= 0 ? Visibility.Visible : Visibility.Collapsed;
             };
 
-            // ================= 页头：返回 + 标题 + 计数 + 操作 =================
-            var sub = Kit.Cols(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto);
-            _back = new Button { Style = (Style)FindResource("Btn.Ghost"), Height = 32, Width = 32, Padding = new Thickness(0), Margin = new Thickness(-6, 0, 6, 0), ToolTip = "返回（Alt+←，鼠标后退键）；前进用 Alt+→ 或鼠标前进键" };
-            _back.Content = new Path
-            {
-                Data = Geometry.Parse("M10,3 L5,8 10,13"), Stroke = Kit.B("Fg"), StrokeThickness = 1.7, Width = 16, Height = 16,
-                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
-            };
-            AutomationProperties.SetName(_back, "返回");
-            _back.Click += (s, e) => GoBack();
-            sub.Children.Add(_back.At(0, 0));
-            _crumbs.Margin = new Thickness(0, 0, 16, 0);
-            sub.Children.Add(_crumbs.At(0, 1));
-            sub.Children.Add(_headBar.At(0, 2));
-            sub.Children.Add(_actions.At(0, 4));
-            var subBar = new Border { Height = 54, Padding = new Thickness(18, 4, 18, 0), Child = sub };
+            // ================= 工具条：计数、筛选、搜索。页签上已经写着是哪一页，不再另起一行写标题；没有东西可放的页整条收起 =================
+            var sub = Kit.Cols(Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto);
+            _pageName.Margin = new Thickness(0, 0, 16, 0);
+            sub.Children.Add(_pageName.At(0, 0));
+            sub.Children.Add(_headBar.At(0, 1));
+            sub.Children.Add(_actions.At(0, 3));
+            _subBar = new Border { Height = BarH, Padding = new Thickness(18, 4, 18, 0), Child = sub };
 
             _toast = new Toast(() => Undo());
             _dot.Fill = Kit.B("Dim");
@@ -245,10 +249,10 @@ namespace Nobu14Viewer
             };
             _wait.Tick += OnWaitTick;
 
-            var root = Kit.Rows(Kit.Px(58), Kit.Px(54), Kit.Star);
+            var root = Kit.Rows(Kit.Px(58), Kit.Auto, Kit.Star);
             root.Background = Kit.B("Bg");
             root.Children.Add(topBar.At(0));
-            root.Children.Add(subBar.At(1));
+            root.Children.Add(_subBar.At(1));
             _main.Margin = new Thickness(18, 2, 18, 16);
             root.Children.Add(_main.At(2));
             root.Children.Add(_toast.At(2));
@@ -651,20 +655,14 @@ namespace Nobu14Viewer
             if (nav != "map") _navTab[nav] = tab;
             foreach (var kv in _tabBtns) kv.Value.IsChecked = kv.Key == nav;
             bool canBack = (_cur != null && _cur.Page != TabRoot(_cur.Tab)) || tab == "dispatch";
-            _back.Visibility = canBack && Store.Source != null ? Visibility.Visible : Visibility.Collapsed;
+            _back.IsEnabled = canBack && Store.Source != null;   // 位置固定，页签不会因为它左右挪
 
-            _crumbs.Children.Clear();
-            var label = Tabs.First(t => t.key == tab).label;
-            var crumbs = _cur != null && _pages.TryGetValue(_cur.Page, out var p) && !RootPages.Contains(_cur.Page) ? p.Crumbs(_cur) : new List<string>();
-            _crumbs.Children.Add(crumbs.Count == 0 ? Kit.Txt(label, 21, "Fg", true) : Kit.Txt(label, 14, "Muted"));
-            for (int i = 0; i < crumbs.Count; i++)
-            {
-                _crumbs.Children.Add(Kit.Txt("›", 14, "Dim").Margin(8, 0, 8, 0));
-                _crumbs.Children.Add(Kit.Txt(crumbs[i], i == crumbs.Count - 1 ? 17 : 14, i == crumbs.Count - 1 ? "Fg" : "Muted", i == crumbs.Count - 1, true));
-            }
+            _pageName.Text = tab == "dispatch" ? Tabs.First(x => x.key == tab).label : ""; _pageName.Visibility = tab == "dispatch" ? Visibility.Visible : Visibility.Collapsed;
             var cp = _cur != null && _pages.TryGetValue(_cur.Page, out var pp) ? pp : null;
             _headBar.Content = Store.Source == null ? null : cp?.HeadBar;
             _actions.Content = Store.Source == null ? null : cp?.Actions;
+            // 整条收起时留一点空，内容不贴着顶栏
+            bool bare = _headBar.Content == null && _actions.Content == null && tab != "dispatch"; _subBar.Height = bare ? 12 : BarH;
         }
 
         public void ShowOfficer(Officer o) => Navigate(new PageState("list", "officer", officer: o));
