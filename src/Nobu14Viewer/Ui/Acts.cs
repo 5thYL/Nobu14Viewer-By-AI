@@ -28,7 +28,7 @@ namespace Nobu14Viewer.Ui
         {
             var bad = St(sh).SavePoint();
             sh.Redraw();
-            sh.Status(bad == null ? $"配队和部署已保存（{St(sh).PointAt:HH:mm}）" : "没有存上：无法写入 " + bad);
+            sh.Status(bad == null ? $"配队和部署已保存（{St(sh).PointAt:HH:mm}）" : "保存失败：无法写入 " + bad);
             return bad == null;
         }
 
@@ -36,7 +36,7 @@ namespace Nobu14Viewer.Ui
         public static bool Reset(IShell sh)
         {
             var st = St(sh); var (q, c) = st.SincePoint();
-            if (!st.ResetToPoint()) { sh.Status("没有重置：无法写入 " + UserData.DataPath); return false; }
+            if (!st.ResetToPoint()) { sh.Status("重置失败：无法写入 " + UserData.DataPath); return false; }
             sh.PlanChanged(); sh.Redraw();
             sh.Status($"已回到{SaveBar.PointText(st)}的样子（{SaveBar.DiffText(q, c)}）");
             return true;

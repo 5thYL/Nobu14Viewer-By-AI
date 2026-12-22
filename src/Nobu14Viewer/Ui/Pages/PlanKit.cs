@@ -23,7 +23,7 @@ namespace Nobu14Viewer.Ui.Pages
 
         /// <summary>
         /// 部署 / 调动明细的短说明：状态 / 计划城 / 所在 / 命令几列已经说清的不再重复（「从 A 调到 B」「正在前往」「当前命令」之类）；
-        /// 只留表格里看不出来的：计划在别的城、会离开计划城、冲突和调不动的原因。完整说明仍在 ReconItem.Note。
+        /// 只留表格里看不出来的：计划在别的城、会离开计划城、冲突和无法调动的原因。完整说明仍在 ReconItem.Note。
         /// </summary>
         /// <summary>窄列里写的原因，几个字说完：「属松平家」「1554 年元服」「→ 津山城」（计划在别的城）。写得开的地方（调动明细）用 ShortNote。</summary>
         public static string TinyNote(ReconItem it, string here = "本城")
@@ -44,7 +44,7 @@ namespace Nobu14Viewer.Ui.Pages
                 case ReconKind.Extra:
                     int k = it.Note.IndexOf("计划在", StringComparison.Ordinal);
                     return k >= 0 ? it.Note.Substring(k) : "";
-                default: return it.Note;   // 冲突 / 调不动：原因要写全
+                default: return it.Note;   // 冲突 / 无法调动：原因要写全
             }
         }
 

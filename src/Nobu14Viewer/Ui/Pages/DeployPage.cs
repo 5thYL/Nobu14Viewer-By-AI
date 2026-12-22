@@ -93,7 +93,7 @@ namespace Nobu14Viewer.Ui.Pages
             PlanTable = new Table(cols) { EmptyText = "此城尚无计划\n用右上的「＋ 配队」「＋ 散将」加人" };
             PlanTable.PickClicked += OnOp;
             // 双击 = 行尾按钮那件事（散将移出、不在计划内的加入）；撤整个配队牵涉一队人，要双击它的标题
-            PlanTable.Activated += r => { if (r.Id[0] == 'q') Shell.Status("要撤下整个配队，双击它的标题，或点行尾的「撤全队」"); else OnOp(r); };
+            PlanTable.Activated += r => { if (r.Id[0] == 'q') Shell.Status("撤下整个配队：双击配队标题，或点行尾的「撤配队」"); else OnOp(r); };
             PlanTable.SectionActivated += r => { if (r.Id[0] == 'q' && St.SquadById(r.Id.Substring(1)) is Squad s) Acts.Unplace(Shell, s); };
             PlanTable.EnterPressed += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             PlanTable.SelectionChanged += r => { if (r?.Tag is Officer o) { _selIdx = o.Idx; Panel.Show(o); } };
@@ -253,7 +253,7 @@ namespace Nobu14Viewer.Ui.Pages
                     {
                         _r.Planned.TryGetValue(idx, out var it);
                         var note = PlanKit.TinyNote(it);
-                        rows.Add(R($"q{sid}:{idx}", O(idx), idx, it?.StatusText ?? "", it?.Kind == ReconKind.Missing && note.Length > 0 ? note : (s.Current.Contains(idx) ? "当前" : "候补") + (note.Length > 0 ? "　" + note : "")   /* 来不了的只写原因 */, "撤全队"));
+                        rows.Add(R($"q{sid}:{idx}", O(idx), idx, it?.StatusText ?? "", it?.Kind == ReconKind.Missing && note.Length > 0 ? note : (s.Current.Contains(idx) ? "当前" : "候补") + (note.Length > 0 ? "　" + note : "")   /* 来不了的只写原因 */, "撤配队"));
                         plannedN++;
                     }
                 }
@@ -296,7 +296,7 @@ namespace Nobu14Viewer.Ui.Pages
                             + (extra > 0 ? $"　·　计划外 {extra} 人" : "");
         }
 
-        /// <summary>行尾按钮：撤全队 / 移出散将 / 加入计划。</summary>
+        /// <summary>行尾按钮：撤配队 / 移出散将 / 加入计划。</summary>
         public void OnOp(Row r)
         {
             var c = Active;

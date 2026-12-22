@@ -77,9 +77,9 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("name", "地点", 78, CellKind.Name, TextAlignment.Left) { Fill = true },
                 new Col("size", "区块", 48, CellKind.Text) { Numeric = true, Tip = "筑好后最多几块；前 3 块随城建成，其余靠人口扩张" },
                 new Col("area", "格数", 48, CellKind.Text) { Numeric = true, Tip = CastleListPage.CellsTip },
-                new Col("front", "兵商", 98, CellKind.Gauge) { SortKey = Whole, Tip = "最大开发，当前线用：兵舍优先，其次商业。数字 = 兵舍（蓝）+ 商业（金）的上限，按合计排序。「撤除分城后可筑」一类下面写合计比要撤的城多 / 少多少。相连加成已算，和详情页自动规划的结果一样" },
-                new Col("rear", "商农", 98, CellKind.Gauge) { SortKey = Whole, Tip = "最大开发，当后方用：商业优先，其次石高。数字 = 商业（金）+ 石高（绿）的上限，按合计排序。「撤除分城后可筑」一类下面写合计比要撤的城多 / 少多少。相连加成已算，和详情页自动规划的结果一样" },
-                new Col("rival", "互斥", 94, CellKind.Text) { Tip = "用地与这里重叠的其他地点数：筑了这里，那些就不能再筑。「撤除分城后可筑」一类写的是占着用地、要先撤掉的城", SortKey = v => long.TryParse((v ?? "").Split(' ')[0], out var x) ? x : 0L },
+                new Col("front", "兵商", 98, CellKind.Gauge) { SortKey = Whole, Tip = "最大开发，作前线用：兵舍优先，其次商业。数字 = 兵舍（蓝）+ 商业（金）的上限，按合计排序。「撤除分城后可筑」一类下面写合计比要撤的城多 / 少多少。相连加成已算，和详情页自动规划的结果一样" },
+                new Col("rear", "商农", 98, CellKind.Gauge) { SortKey = Whole, Tip = "最大开发，作后方用：商业优先，其次石高。数字 = 商业（金）+ 石高（绿）的上限，按合计排序。「撤除分城后可筑」一类下面写合计比要撤的城多 / 少多少。相连加成已算，和详情页自动规划的结果一样" },
+                new Col("rival", "互斥", 94, CellKind.Text) { Tip = "用地与这里重叠的其他地点数：筑此城后，这些地点不可再筑。「撤除分城后可筑」一类写的是占着用地、要先撤掉的城", SortKey = v => long.TryParse((v ?? "").Split(' ')[0], out var x) ? x : 0L },
             }) { EmptyText = "没有可筑城的地点" };
             SiteList.SelectionChanged += r => { if (r?.Tag is MapNode n && n != _site) { ShowSite(n); Map.Reveal(n); } };
             SiteList.SectionClicked += r => Fold(r.Id); SiteList.KeepScroll = List.KeepScroll = true;   // 收起一类、刷新：停在原处，不跳到选中的那行
@@ -186,7 +186,7 @@ namespace Nobu14Viewer.Ui.Pages
             if (Map.Layer == "plan")
             {
                 var mine = St.Castles.Where(c => c.Force == St.PlayerCid).ToList(); bool Has(Castle c) => St.Plan.TryGetValue(c.Idx, out var p) && !p.IsEmpty; int bare = mine.Count(c => St.RoleOf(c) == "front" && !Has(c));
-                L(Dot("Gold"), $"有部署 {mine.Count(Has)} 城"); L(new Border { Width = 8, Height = 8, BorderBrush = Kit.B("Gold"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, $"前线还没部署 {bare} 城");
+                L(Dot("Gold"), $"有部署 {mine.Count(Has)} 城"); L(new Border { Width = 8, Height = 8, BorderBrush = Kit.B("Gold"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, $"前线未部署 {bare} 城");
                 L(Kit.Txt("金", 12, "Gold"), "前线"); L(Kit.Txt("蓝", 12, "RearFg"), "后方"); L(Kit.Txt("2散", 12, "Fg"), "散将 2 人"); L(Kit.Txt("红字", 12, "Alert"), "有人未到位"); Lines(); return;
             }
             if (Map.Layer == "build") L(Dot("Live"), "有可升级的区块（数字 = 区块数）");
@@ -194,7 +194,7 @@ namespace Nobu14Viewer.Ui.Pages
             {
                 var mine = St.PlayerCid == null ? St.Castles : St.Castles.Where(c => c.Force == St.PlayerCid).ToList();
                 string Sum(string role) { var l = mine.Where(c => St.RoleOf(c) == role).ToList(); return $" {l.Count} 城" + (l.Count > 0 ? $" · 兵力 {l.Sum(c => c.Troops):N0}" : ""); }
-                if (Map.Layer != "force") { L(Dot("Gold"), "前线" + Sum("front")); L(new Border { Width = 9, Height = 9, BorderBrush = Kit.B("RearFg"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, "后方" + Sum("rear")); if (Unset().Count > 0) L(new Border { Width = 8, Height = 8, Background = new SolidColorBrush(MapView.NoneC), VerticalAlignment = VerticalAlignment.Center }, $"没标前线 / 后方 {Unset().Count} 城"); L(new Border { Width = 8, Height = 8, Background = new SolidColorBrush(MapView.FoeC), VerticalAlignment = VerticalAlignment.Center }, "其他势力"); }
+                if (Map.Layer != "force") { L(Dot("Gold"), "前线" + Sum("front")); L(new Border { Width = 9, Height = 9, BorderBrush = Kit.B("RearFg"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, "后方" + Sum("rear")); if (Unset().Count > 0) L(new Border { Width = 8, Height = 8, Background = new SolidColorBrush(MapView.NoneC), VerticalAlignment = VerticalAlignment.Center }, $"未标前线 / 后方 {Unset().Count} 城"); L(new Border { Width = 8, Height = 8, Background = new SolidColorBrush(MapView.FoeC), VerticalAlignment = VerticalAlignment.Center }, "其他势力"); }
             }
             FrameworkElement Tx(string s, Color c) { var x = Kit.Txt(s, 13, "Fg", true); x.Foreground = new SolidColorBrush(c); return x; }
             L(Tx("- -", MapView.ShortC), "捷径"); L(Tx("?", MapView.HideC), "未探明的捷径"); L(Tx("◆", MapView.GoldC), "金山"); L(Tx("◆", MapView.SilverC), "银山");
@@ -244,7 +244,7 @@ namespace Nobu14Viewer.Ui.Pages
             var l = Patrols(); if (l.Count == 0) return; if (Map.Layer == "plan" || Map.Layer == "site") SetLayer("role");   // 这两个图层不画「?」
             var c = l[(l.FindIndex(g => g.Key == _picked) + 1) % l.Count].Key; _picked = c; Map.Focus(c); ShowCastle(c);
         }
-        /// <summary>自己的城里没标前线也没标后方的，兵多的先。</summary>
+        /// <summary>自己的城里未标前线也没标后方的，兵多的先。</summary>
         List<Castle> Unset() => St.PlayerCid == null ? new List<Castle>() : St.Castles.Where(c => c.Force == St.PlayerCid && St.RoleOf(c) == null).OrderByDescending(c => c.Troops).ToList();
         /// <summary>给几座城标前线 / 后方。</summary>
         internal void Mark(IEnumerable<Castle> cs, string role)
@@ -327,7 +327,7 @@ namespace Nobu14Viewer.Ui.Pages
             {
                 // 前线 / 后方决定养兵还是养钱，没标的不会算进任何一边
                 const int most = 8; bool few = unset.Count <= most;
-                Head("没标前线 / 后方", unset.Count + " 城", "Fg", few ? () => Mark(unset, "front") : (Action)(() => Shell.Navigate(new PageState("castles", "castles"))), !few ? "全部城池 ›" : unset.Count > 1 ? "全标为前线" : "标为前线");
+                Head("未标前线 / 后方", unset.Count + " 城", "Fg", few ? () => Mark(unset, "front") : (Action)(() => Shell.Navigate(new PageState("castles", "castles"))), !few ? "全部城池 ›" : unset.Count > 1 ? "全标为前线" : "标为前线");
                 var st = new StackPanel();
                 foreach (var c in unset.Take(most))
                 {
@@ -601,7 +601,7 @@ namespace Nobu14Viewer.Ui.Pages
             if (n.Size > 0 && St.PlotPlanOf(St.SiteCastle(n)).Picks.Count is int made && made > 0) yield return ($"已规划 {made} 块", "Gold");
             var r = St.RivalsOf(n); if (r.Count == 0) yield break;
             bool better = r.Any(m => me != null && St.PeakOf(m) is SitePeak p ? p.FrontSum > me.FrontSum || p.RearSum > me.RearSum : m.Cells > n.Cells);
-            yield return ("筑了这里就不能再筑　" + string.Join("、", r.Take(4).Select(m => St.PeakOf(m) is SitePeak p ? $"{m.Name}（兵商 {p.FrontSum:N0}，商农 {p.RearSum:N0}）" : $"{m.Name}（{m.Size} 块 {m.Cells} 格）")) + (r.Count > 4 ? $" 等 {r.Count} 处" : ""), better ? "Alert" : "Muted");
+            yield return ("筑此城后不可再筑　" + string.Join("、", r.Take(4).Select(m => St.PeakOf(m) is SitePeak p ? $"{m.Name}（兵商 {p.FrontSum:N0}，商农 {p.RearSum:N0}）" : $"{m.Name}（{m.Size} 块 {m.Cells} 格）")) + (r.Count > 4 ? $" 等 {r.Count} 处" : ""), better ? "Alert" : "Muted");
         }
         void ShowCastle(Castle c)
         {

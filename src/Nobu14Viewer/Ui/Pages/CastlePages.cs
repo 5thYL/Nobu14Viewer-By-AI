@@ -73,7 +73,7 @@ namespace Nobu14Viewer.Ui.Pages
         public override void FocusMain() => Table.FocusSelectedOrList();
 
         /// <summary>格数：和区块数一起说明城能长多强。</summary>
-        public const string CellsTip = "全部区块的格数合计，没开发的也算。每块的上限 = 3 × 格数 × (适性 + 设施 + 1)，所以格数越多，石高、商业、兵舍合计能做得越高";
+        public const string CellsTip = "全部区块的格数合计，含未开发的。每块的上限 = 3 × 格数 × (适性 + 设施 + 1)，所以格数越多，石高、商业、兵舍合计上限越高";
         static Col CellsCol(double w) => new Col("cells", "格数", w) { Numeric = true, Tip = CellsTip };
         static Col UpCol() => new Col("up", "可升级", 76, CellKind.Text) { SortKey = CountKey, Tip = "设施尚未满级的区块数，继续开发即可升级；「已满级」= 现有区块全部满级" };
         static Col CapCol(string key, string title) => new Col(key, title, 102, CellKind.Text) { Numeric = true, Tip = "绿色 +N = 现有区块全部满级后可增加的上限（不改类型、不扩张）" + (key == "barrack" ? "；橙色 = 兵舍上限以石高上限为限，超出部分无效，需先提高石高" : "") };
@@ -267,7 +267,7 @@ namespace Nobu14Viewer.Ui.Pages
             {
                 // 未建成：没有兵、没有人，只看能长多大；完工时的三项上限在下面的规划里
                 var pr = St.Tables.Params; var rivals = St.RivalsOf(c.Site);
-                _sub.Text = St.SiteText(c.Site) + (rivals.Count > 0 ? "　·　筑了这里就不能再筑 " + string.Join("、", rivals.Take(4).Select(m => m.Name)) + (rivals.Count > 4 ? $" 等 {rivals.Count} 处" : "") : "");
+                _sub.Text = St.SiteText(c.Site) + (rivals.Count > 0 ? "　·　筑此城后不可再筑 " + string.Join("、", rivals.Take(4).Select(m => m.Name)) + (rivals.Count > 4 ? $" 等 {rivals.Count} 处" : "") : "");
                 _tiles.Content = PageKit.KpiStrip(("最多区块", c.Districts.Count.ToString(), "Gold"), ("格数", c.Cells.ToString(), "Gold"),
                     ("全部扩张需人口", (pr?.PopFor(c.Districts.Count) ?? 0) is int full && full > 0 ? full.ToString("N0") : "—", "Fg"), ("完工时人口", c.Population.ToString("N0"), "Fg"),
                     ("兵商最大（兵舍 + 商业）", St.PeakNow(c.Site) is SitePeak pk ? $"{pk.Front[2]:N0} + {pk.Front[1]:N0}" : "—", "RearFg"), ("商农最大（商业 + 石高）", St.PeakNow(c.Site) is SitePeak pr2 ? $"{pr2.Rear[1]:N0} + {pr2.Rear[0]:N0}" : "—", "Gold"));

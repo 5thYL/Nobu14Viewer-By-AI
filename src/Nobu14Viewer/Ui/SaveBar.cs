@@ -48,7 +48,7 @@ namespace Nobu14Viewer.Ui
             _state.Text = bad ? "没存上，请点「保存」" : moved ? "有改动，已自动存盘" : st.PointSaved ? $"已保存 {When(st.PointAt)}" : "已保存";
             _state.Foreground = Kit.B(bad ? "Alert" : moved ? "Fg" : "Muted");
             Reset.IsEnabled = moved;
-            Reset.ToolTip = moved ? $"配队和部署回到{PointText(st)}的样子（{DiffText(q, c)}会变）。能撤销" : $"和{PointText(st)}一样，没有可重置的";
+            Reset.ToolTip = moved ? $"配队和部署回到{PointText(st)}的样子（{DiffText(q, c)}会变）。可撤销" : $"和{PointText(st)}一样，没有可重置的";
             Save.ToolTip = "核对存档文件，并记下现在的配队和部署，「重置」会回到这里，关掉程序再打开也一样（Ctrl+S）。不点也不会丢：每次改动都自动存盘";
         }
     }

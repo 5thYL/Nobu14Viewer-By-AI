@@ -507,7 +507,7 @@ namespace Nobu14Viewer.Ui
         static Color FrontC => Res("Gold"); static Color RearC => Res("RearFg");
         /// <summary>其他势力：暗红。和前线的金、后方的蓝是三个不同色系；要分是哪一家看「势力」图层。</summary>
         public static readonly Color FoeC = C(0xA8, 0x4C, 0x48);
-        /// <summary>自己的、但没标前线也没标后方的城：中性灰。</summary>
+        /// <summary>自己的、但未标前线也没标后方的城：中性灰。</summary>
         public static readonly Color NoneC = C(0xA6, 0xAB, 0xB5);
         static readonly Brush Back = A(Ground); static readonly Pen Edge = Pen(C(0x3A, 0x3F, 0x48), 1, 1); static readonly Pen Ring = Pen(C(0xE6, 0xE4, 0xDE), 1, 1.8);
         static readonly Brush FoeFg = A(C(0xC2, 0x94, 0x8E));

@@ -761,7 +761,7 @@ namespace Nobu14Viewer
                 var foreign = st.Offs.First(x => st.PlayerCid != null && x.Force >= 0 && x.Force != st.PlayerCid && x.InPlay);
                 st.PlanOf(home.Idx).Loose.Add(foreign.Idx);
                 rec = st.Reconcile();
-                Check("对账：别的势力的人 → 调不动", rec.Planned[foreign.Idx].Kind == ReconKind.Missing && rec.Planned[foreign.Idx].Note.Contains("现属"));
+                Check("对账：别的势力的人 → 无法调动", rec.Planned[foreign.Idx].Kind == ReconKind.Missing && rec.Planned[foreign.Idx].Note.Contains("现属"));
 
                 st.PlanOf(other.Idx).Loose.Add(sq.Current[0]);
                 rec = st.Reconcile();
@@ -780,7 +780,7 @@ namespace Nobu14Viewer
                 Check("对账：已部署配队的候补也要到位（在别处 → 需调动）", rec.Planned.TryGetValue(far.Idx, out var fb) && fb.Kind == ReconKind.Off && fb.Squad == sq);
                 sq.Bench.Remove(far.Idx);
                 rec = st.Reconcile();
-                Check("对账：城的偏差计数 = 需调动 + 调不动（计划外不算）", rec.CastleIssues[home.Idx] == 2 && rec.Issues == rec.Items.Count(i => i.Kind == ReconKind.Off || i.Kind == ReconKind.Missing || i.Kind == ReconKind.Conflict));
+                Check("对账：城的偏差计数 = 需调动 + 无法调动（计划外不算）", rec.CastleIssues[home.Idx] == 2 && rec.Issues == rec.Items.Count(i => i.Kind == ReconKind.Off || i.Kind == ReconKind.Missing || i.Kind == ReconKind.Conflict));
                 {
                     // 城池表「计划」= 「n队 m散」，哪组有人未到位那段标红；行首色条 红 = 有偏差，绿 = 全部到位，没计划不画
                     var dpg = (DeployPage)w.Page("deploy");
@@ -1298,11 +1298,11 @@ namespace Nobu14Viewer
                         st.Plan = keepPlan; hm.Render(null); hm.SetLayer("role"); await Idle();
                     }
                     {
-                        // 没标前线 / 后方的城：顶上写几座、待办里能直接标，标完就不再提
+                        // 未标前线 / 后方的城：顶上写几座、待办里能直接标，标完就不再提
                         var some = st.Castles.Where(k => k.Force == st.PlayerCid && st.RoleOf(k) == "front").Take(2).ToList(); bool Says(System.Windows.DependencyObject at, string s) => Descendants<System.Windows.Controls.TextBlock>(at).Any(t => t.Text.Contains(s));
-                        hm.ShowSide("todo"); await Idle(); bool quiet = !Says(hm.Key, "没标前线") && !Says(hm.Side, "没标前线");
-                        hm.Mark(some, null); await Idle(); bool told = Says(hm.Key, "没标前线") && Says(hm.Side, "没标前线") && some.All(k => Says(hm.Side, k.Name));
-                        hm.Mark(some, "front"); await Idle(); Check("地图：没标前线 / 后方的城会提醒，标完就收起", quiet && told && !Says(hm.Key, "没标前线") && some.All(k => st.RoleOf(k) == "front"), string.Join("、", some.Select(k => k.Name)));
+                        hm.ShowSide("todo"); await Idle(); bool quiet = !Says(hm.Key, "未标前线") && !Says(hm.Side, "未标前线");
+                        hm.Mark(some, null); await Idle(); bool told = Says(hm.Key, "未标前线") && Says(hm.Side, "未标前线") && some.All(k => Says(hm.Side, k.Name));
+                        hm.Mark(some, "front"); await Idle(); Check("地图：未标前线 / 后方的城会提醒，标完就收起", quiet && told && !Says(hm.Key, "未标前线") && some.All(k => st.RoleOf(k) == "front"), string.Join("、", some.Select(k => k.Name)));
                     }
                     hm.ShowSide("castles");
                     {
@@ -1720,7 +1720,7 @@ namespace Nobu14Viewer
                             w.Width = wide; w.OnTab("castles"); Flip();
                             void Note(string where, IEnumerable<Table> ts) { int ti = 0; foreach (var t in ts) { ti++; if (t.List.ActualWidth > 0) lost9.AddRange(t.CutWords().Select(x => $"{wide:0} {where}#{ti} {x}")); } }
                             foreach (var (key, go) in nav) { go(); await Idle(); Note(key, w.Page(key).Tables); if (w.Page(key) is DeployPage d9) Note("部署城池", new[] { d9.CastleTable }); if (w.Page(key) is TeamPage t9) Note("配队列表", new[] { t9.SquadTable }); }
-                            foreach (var c9 in st.Plan.Where(x => !x.Value.IsEmpty).Select(x => st.CastleByIdx(x.Key)).Where(x => x != null).Take(12).ToList()) { w.ShowDeploy(c9); await Idle(); Note("部署 " + c9.Name, w.Page("deploy").Tables); }
+                            foreach (var c9 in st.Plan.Where(x => !x.Value.IsEmpty).Select(x => st.CastleByIdx(x.Key)).Where(x => x != null).ToList()) { w.ShowDeploy(c9); await Idle(); Note("部署 " + c9.Name, w.Page("deploy").Tables); }
                             foreach (var s9 in st.Squads.Take(12).ToList()) { w.ShowSquad(s9); await Idle(); Note("配队 " + s9.Name, w.Page("team").Tables); }
                             foreach (var k9 in st.S.Skills.Where((x, i) => i % 9 == 0).ToList()) { w.ShowSkill(k9.Id); await Idle(); Note("专长 " + st.S.SkillName(k9.Id), w.Page("skill").Tables); }
                             foreach (var c9 in new[] { "石山御坊", "岸和田城", "吉田郡山城" }.Select(x => st.Castles.FirstOrDefault(c => c.Name == x)).Where(x => x != null)) { w.ShowCastle(c9); await Idle(); Note("城池 " + c9.Name, w.Page("castle").Tables); }
