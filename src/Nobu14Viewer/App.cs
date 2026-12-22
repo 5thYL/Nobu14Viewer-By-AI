@@ -149,6 +149,8 @@ namespace Nobu14Viewer
                     cl.Table.ToggleSort("size"); await Snap("07c_castles_size"); cl.Table.ClearSortAndFilters(); cl.Build.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                     w.ShowSite(st.Sites.Select(i => st.Geo.Node[i]).OrderByDescending(n => n.Plots?.Sum() ?? 0).First()); await Snap("07d_site_map");
                     { var mz = (HomePage)w.Page("map"); mz.Map.ZoomAt(mz.Map.PointOf(mz.Map.Site), 240); await Snap("07e_site_zoom"); }
+                    w.ShowCastle(st.SiteCastle(st.SitesInScope().OrderByDescending(n => n.Cells).First())); await Snap("08k_site_plan");
+                    if (((CastleDetailPage)w.Page("castle")).DistrictView.Content is DistrictPanel sp) { sp.Buttons["自动规划"].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Snap("08l_site_plan_auto"); }
                     ((HomePage)w.Page("map")).SetLayer("role"); w.OnTab("castles");
                 }
                 var c = st.CastlesInScope().OrderByDescending(x => x.NOfficers).FirstOrDefault();

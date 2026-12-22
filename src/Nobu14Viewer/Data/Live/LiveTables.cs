@@ -14,6 +14,8 @@ namespace Nobu14Viewer.Data
         static readonly int[] ParamRva = { 0xC6C8F4, 0xC6C8FC, 0xC6C904, 0xC6C140, 0xC6C148 };
         /// <summary>开第 4–10 块地要的人口：文件里连着的「20000 25000 … 50000」。1543 年全部城对过，开了 n 块的城人口都不低于对应的数。</summary>
         const int PlotPopRva = 0xC6C100;
+        /// <summary>新筑的城前三块区块的基础适性（石高、商业、兵舍）；后面一个是完工时的人口。</summary>
+        static readonly int[] NewCastleRva = { 0xC6C598, 0xC6C5A0, 0xC6C5A8, 0xC6C5B0 };
 
         public GameTables Tables()
         {
@@ -68,7 +70,8 @@ namespace Nobu14Viewer.Data
                 });
             }
             var v = ParamRva.Select(a => (int)_pm.U32(_base + a)).ToArray();
-            var p = new GameParams { Auto = v[0], Up2 = v[1], Up3 = v[2], Extend = v[3], Rezone = v[4], PlotPop = Enumerable.Range(0, 7).Select(k => (int)_pm.U32(_base + PlotPopRva + k * 4)).ToArray() };
+            var p = new GameParams { Auto = v[0], Up2 = v[1], Up3 = v[2], Extend = v[3], Rezone = v[4], PlotPop = Enumerable.Range(0, 7).Select(k => (int)_pm.U32(_base + PlotPopRva + k * 4)).ToArray(),
+                NewApt = NewCastleRva.Take(3).Select(a => (int)_pm.U32(_base + a)).ToArray(), NewPop = (int)_pm.U32(_base + NewCastleRva[3]) };
             t.Params = p.Sane ? p : null;
             return _static = t;
         }

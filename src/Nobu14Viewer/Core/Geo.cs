@@ -252,7 +252,7 @@ namespace Nobu14Viewer.Core
         Dictionary<int, int> _depth = new Dictionary<int, int>();
         void BuildGeo(WorldMap map)
         {
-            _room.Clear(); _siteDepth.Clear();
+            _room.Clear(); _siteDepth.Clear(); _siteCastle.Clear();
             Geo = new Geo(map);
             // 领地归谁 = 领地里那座本城归谁
             AreaForce = Geo.Map.Nodes.Where(n => n.Castle >= 0).Select(n => (n.Area, c: CastleByIdx(n.Castle))).Where(x => x.c != null && x.c.IsMain).GroupBy(x => x.Area).ToDictionary(g => g.Key, g => g.First().c.Force);
@@ -277,6 +277,36 @@ namespace Nobu14Viewer.Core
         }
         /// <summary>可筑城、筑好后有区块的路口（只有自己能筑，看别家时没有）。筑了也没有区块的不算：花 8000 金只得一座不能发展的城（实筑芝生：石高、商业、兵舍、常备兵都是 0，民兵 430）。</summary>
         public List<MapNode> SitesInScope() => PlayerCid == null || CurCorps != null && CurCorps != PlayerCid ? new List<MapNode>() : Sites.Select(i => Geo.Node[i]).Where(n => n.Size > 0).ToList();
+        readonly Dictionary<int, Castle> _siteCastle = new Dictionary<int, Castle>();
+        /// <summary>规划等按城记的东西，未建成的地点用这个编号（和城池序号、-1 都不会撞）。</summary>
+        public static int SiteKey(int node) => -1000 - node;
+        /// <summary>
+        /// 可筑城的地点当成一座城：完工那一刻的样子。前三块已开、依次是商业、兵舍、石高，还没有设施；其余未开；特产要到完工才随机，这里没有。
+        /// 没有预设地块的地点 = null。
+        /// </summary>
+        public Castle SiteCastle(MapNode n)
+        {
+            if (n == null || n.Size == 0) return null;
+            if (_siteCastle.TryGetValue(n.Id, out var hit)) return hit;
+            var p = Tables.Params; var first = new[] { District.Commerce, District.Barrack, District.Koku };
+            var c = new Castle { Id = "site:" + n.Id, Idx = SiteKey(n.Id), Name = n.Name, Kind = "未建成", Force = PlayerCid ?? -1, Population = p?.NewPop ?? 0, Site = n };
+            for (int i = 0; i < n.Size; i++)
+            {
+                var d = new District { Slot = i, Cells = n.Plots[i], Kind = i < 3 ? first[i] : District.Undeveloped };
+                for (int k = 0; k < 3; k++) d.Apt[k] = i < 3 && p != null ? p.NewApt[k] : GameParams.NewAptRest;
+                if (d.Kind >= 0) d.Cap = 3 * d.Cells * (d.Apt[d.Kind] + 1);
+                if (n.Links != null) d.Links = Enumerable.Range(0, n.Size).Where(j => (n.Links[i] >> j & 1) != 0).ToList();
+                if (n.Shapes != null) for (int j = 0; j + 1 < n.Shapes[i].Length; j += 2) d.Poly.Add((n.Shapes[i][j], n.Shapes[i][j + 1]));
+                c.Districts.Add(d);
+            }
+            c.KokuMax = c.Districts.Where(d => d.Kind == District.Koku).Sum(d => d.Cap); c.CommercialMax = c.Districts.Where(d => d.Kind == District.Commerce).Sum(d => d.Cap); c.BarrackMax = c.Districts.Where(d => d.Kind == District.Barrack).Sum(d => d.Cap);
+            return _siteCastle[n.Id] = c;
+        }
+        /// <summary>这个地点现在能不能筑、要先做什么，离哪座城近。</summary>
+        public string SiteText(MapNode n) => (FoeSites.Contains(n.Id) ? (AreaForce.TryGetValue(n.Area, out var f) ? ForceLabel(f) : "敌方") + "领地" + (n.Kind == MapNode.Village ? " · 国人众村庄" : "")
+            : LaterSites.Contains(n.Id) ? "招揽国人众后可筑" : n.Kind == MapNode.Building ? "正在筑城" : "可筑城") + (Geo.Nearest.TryGetValue(n.Id, out int ci) && CastleByIdx(ci) is Castle c ? " · 近 " + c.Name : "");
+        /// <summary>和它用地重叠、只能二选一的地点（没有区块的不算：本来就不值得筑）。</summary>
+        public List<MapNode> RivalsOf(MapNode n) => Geo.Rivals(n, AllSites).Where(m => m.Size > 0).ToList();
         /// <summary>出门就能走到的敌城（近的在前）。</summary>
         public List<(Castle c, int len)> Facing(Castle c) => c != null && Geo.Next.TryGetValue(c.Idx, out var l)
             ? l.Select(x => (CastleByIdx(x.castle), x.len)).Where(x => x.Item1 != null && x.Item1.Force != c.Force).ToList() : new List<(Castle, int)>();

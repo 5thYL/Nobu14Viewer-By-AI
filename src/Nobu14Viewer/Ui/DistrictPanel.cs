@@ -44,7 +44,10 @@ namespace Nobu14Viewer.Ui
         int? _hot;
 
         /// <summary>测试用：是不是规划模式、规划本身、地图、弹窗正在编辑的格、各格卡片、弹窗里的设施块（Tag = DevPlan.Pick）、要保留的效果。</summary>
-        public bool PlanMode => _planMode && _plan.Usable;
+        public bool PlanMode => (_planMode || NotBuilt) && _plan.Usable;
+        /// <summary>还没建成的地点：没有「现状」可看，一直是规划；拿来比的是完工那一刻的样子。</summary>
+        bool NotBuilt => _me.Site != null;
+        string NowWord => NotBuilt ? "完工时" : "现在";
         public DevPlan Plan => _plan;
         public DistrictMap Map => _map;
         public int? EditingSlot => _sel;
@@ -76,6 +79,13 @@ namespace Nobu14Viewer.Ui
             _role = role;
             _castle = c.Idx; _me = c;
             _ds = c.Districts;
+            // 照着规划把城筑起来以后：那个地点上做过的规划接着用
+            if (c.Site == null && !Saved.ContainsKey(_castle) && st.Geo.Map.Nodes.FirstOrDefault(n => n.Castle == c.Idx) is MapNode at && Saved.TryGetValue(Store.SiteKey(at.Id), out var early))
+            {
+                int key = Store.SiteKey(at.Id); Saved[_castle] = new Dictionary<int, DevPlan.Pick>(early);
+                if (SavedAnchor.TryGetValue(key, out var pins)) SavedAnchor[_castle] = new HashSet<int>(pins);
+                if (SavedAim.TryGetValue(key, out var goal)) SavedAim[_castle] = goal;
+            }
             Saved.TryGetValue(_castle, out var start);
             _plan = new DevPlan(_ds, tables?.Facilities, start);
             if (!SavedAnchor.ContainsKey(_castle)) SavedAnchor[_castle] = new HashSet<int>();
@@ -126,8 +136,8 @@ namespace Nobu14Viewer.Ui
                 var seg = Segment(new (string, string, Action)[] { ("现状", "查看游戏中当前的区块", () => SetMode(false)), ("规划", "为每块选择设施，计算建成后的开发值上限（不保存，不写入游戏）", () => SetMode(true)) });
                 SegLook(Buttons["现状"], !_planMode); SegLook(Buttons["规划"], _planMode);
                 DockPanel.SetDock(seg, Dock.Right);
-                dock.Children.Add(seg);
-                if (_planMode)
+                if (!NotBuilt) dock.Children.Add(seg);
+                if (PlanMode)
                 {
                     var hint = Kit.Txt("点地图上的区块或右边的卡片 = 选设施", 12, "Dim").Margin(0, 5, 12, 0);
                     DockPanel.SetDock(hint, Dock.Right);
@@ -152,8 +162,9 @@ namespace Nobu14Viewer.Ui
                 head.Children.Add(Kit.Txt("特产", 13, "Muted").Margin(0, 1, 6, 0));
                 foreach (var r in res.Distinct()) head.Children.Add(ResPill("◆ " + r + (res.Count(x => x == r) > 1 ? " ×" + res.Count(x => x == r) : "")).Margin(0, 0, 4, 0));
             }
-            int open = _planMode ? 0 : _ds.Count(x => Up(x).Left > 0);
-            if (!_planMode) head.Children.Add((open > 0 ? Kit.Pill($"{open} 块可升级", "KokuBg", "Live", "KokuLine") : Kit.Pill("现有区块均已满级")).Margin(14, 1, 0, 0));
+            int open = PlanMode ? 0 : _ds.Count(x => Up(x).Left > 0);
+            if (!PlanMode) head.Children.Add((open > 0 ? Kit.Pill($"{open} 块可升级", "KokuBg", "Live", "KokuLine") : Kit.Pill("现有区块均已满级")).Margin(14, 1, 0, 0));
+            if (NotBuilt) { head.Children.Add(Kit.Txt("特产完工时才随机出现，要特产的设施现在不能选", 12.5, "Muted").Margin(14, 1, 0, 0)); dock.Children.Add(head); return dock; }
             var room = _st.RoomOf(_me);
             if (room.OpenNow > 0) head.Children.Add(Kit.Pill($"人口已足，可扩张 {room.OpenNow} 块", "ComBg", "Gold", "ComLine").Margin(8, 1, 0, 0));
             if (room.PopGap > 0) head.Children.Add(Kit.Txt($"扩张第 {_ds.Count - room.Empty + room.OpenNow + 1} 块需人口 {room.NextPop:N0}，尚缺 {room.PopGap:N0}", 12.5, "Muted").Margin(10, 1, 0, 0));
@@ -241,7 +252,7 @@ namespace Nobu14Viewer.Ui
             big.Children.Add(Kit.Txt(n.ToString(), 22, n > 0 ? "DirtyFg" : "Dim", true, true));
             big.Children.Add(Kit.Txt(" 块", 13, "Muted").Margin(2, 6, 0, 0));
             ch.Children.Add(big);
-            ch.Children.Add(Kit.Txt(n == 0 ? "与游戏现状一致" : $"总费用 {cost:N0}" + (rezone > 0 ? $" · 扩张 / 改类型 {rezone} 块" : ""), 11.5, "Dim"));
+            ch.Children.Add(Kit.Txt(n == 0 ? (NotBuilt ? "与完工时一致" : "与游戏现状一致") : $"总费用 {cost:N0}" + (rezone > 0 ? $" · 扩张 / 改类型 {rezone} 块" : ""), 11.5, "Dim"));
             // 规划开的地比现在的人口能开的多：写明要涨到多少人口
             int plots = _ds.Count(d => _plan.Picks[d.Slot].Kind >= 0), need = _st.Tables.Params?.PopFor(plots) ?? 0;
             if (plots > _ds.Count(d => d.Kind >= 0)) ch.Children.Add(Kit.Txt(need <= _me.Population ? $"扩张到 {plots} 块，人口已足" : $"扩张到 {plots} 块需人口 {need:N0}，尚缺 {need - _me.Population:N0}", 11.5, need <= _me.Population ? "Live" : "DirtyFg").Margin(0, 2, 0, 0));
@@ -293,7 +304,7 @@ namespace Nobu14Viewer.Ui
             only.IsEnabled = Anchors.Count > 0 && _ds.Any(x => !Anchors.Contains(x.Slot) && _plan.Picks[x.Slot].Kind >= 0);
             Buttons["只留锚定"] = only;
             t2.Children.Add(only);
-            var reset = SmallBtn("恢复现状", () => { _plan.Reset(); Anchors.Clear(); Anchors.UnionWith(_plan.Built); _lastOutcome = null; Changed(); }, null);
+            var reset = SmallBtn(NotBuilt ? "恢复完工时" : "恢复现状", () => { _plan.Reset(); Anchors.Clear(); Anchors.UnionWith(_plan.Built); _lastOutcome = null; Changed(); }, null);
             reset.Height = 24; reset.FontSize = 12; reset.Padding = new Thickness(10, 0, 10, 0); reset.Margin = new Thickness(6, 0, 0, 0);
             reset.IsEnabled = n > 0 || !Anchors.SetEquals(_plan.Built);
             Buttons["恢复现状"] = reset;
@@ -336,7 +347,7 @@ namespace Nobu14Viewer.Ui
                 Buttons["全部解除"] = un;
                 wrap.Children.Add(un);
             }
-            else wrap.Children.Add(Kit.Txt("自动规划会重排所有未锚定的块。保留现有设施：点「恢复现状」；指定设施：点该块自行选择。两者都会锚定。", 12, "Dim"));
+            else wrap.Children.Add(Kit.Txt(NotBuilt ? "自动规划会重排所有未锚定的块。指定设施：点该块自行选择，选过的会锚定。" : "自动规划会重排所有未锚定的块。保留现有设施：点「恢复现状」；指定设施：点该块自行选择。两者都会锚定。", 12, "Dim"));
             row2.Children.Add(wrap);
 
             var outer = new StackPanel();
@@ -380,7 +391,7 @@ namespace Nobu14Viewer.Ui
                 ? Kit.Txt($"以石高为限 · 超出 {plan - shown:N0} 无效", 11.5, "DirtyFg")
                 : plan > DevPlan.HardCap
                 ? Kit.Txt($"已满 · 溢出 {plan - DevPlan.HardCap:N0}", 11.5, "KokuFg")
-                : Kit.Txt($"现在 {now:N0}", 11.5, "Dim"));
+                : Kit.Txt($"{NowWord} {now:N0}", 11.5, "Dim"));
             return k == 0 ? (UIElement)st : Sep(st);
         }
 
@@ -597,7 +608,7 @@ namespace Nobu14Viewer.Ui
             var row2 = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
             row2.Children.Add(Fact("规划", cur.Kind < 0 ? "不开发" : nowFac?.Name ?? "无设施", cur.Kind >= 0 && nowFac != null ? "Gold" : "Muted", true));
             if (cur.Kind >= 0) row2.Children.Add(Fact("本块上限", _plan.Cap(slot).ToString("N0"), "Fg").Margin(22, 0, 0, 0));
-            row2.Children.Add(Fact("游戏里", d.Kind < 0 ? "未开发" : (d.Facility.Length > 0 ? d.Facility : "无设施") + $" · {d.Cap:N0}", "Muted", true).Margin(22, 0, 0, 0));
+            row2.Children.Add(Fact(NotBuilt ? "完工时" : "游戏里", d.Kind < 0 ? "未开发" : (d.Facility.Length > 0 ? d.Facility : "无设施") + $" · {d.Cap:N0}", "Muted", true).Margin(22, 0, 0, 0));
 
             // ---- 第三行：相连的格各给这一格什么 ----
             var row3 = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };

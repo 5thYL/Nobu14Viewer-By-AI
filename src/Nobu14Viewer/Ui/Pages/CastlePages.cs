@@ -46,7 +46,7 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("loyal", "民忠", 60) { Numeric = true, Tip = "领民兵 = 人口 × 民忠 …，民忠低则招募不满" },
                 Rows.C("role", "定位", 184, CellKind.Role),   // 操作类按钮列统一放最后
             }) { EmptyText = "没有符合的城池" };
-            Table.Activated += r => { if (r.Tag is Castle c) Shell.ShowCastle(c); else if (r.Tag is MapNode n) Shell.ShowSite(n); };
+            Table.Activated += r => { if (r.Tag is Castle c) Shell.ShowCastle(c); else if (r.Tag is MapNode n) Shell.ShowCastle(St.SiteCastle(n)); };
             _count = PageKit.Count();
             Table.Applied += () =>
             {
@@ -162,6 +162,9 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>城下区块（DistrictPanel：地图 + 卡片 + 规划；测试读这里）。</summary>
         public readonly ContentControl DistrictView = new ContentControl();
         readonly Button _bFront, _bNone, _bRear;
+        /// <summary>未建成的地点：右上角换成「在地图上看」（测试也点这里）。</summary>
+        public readonly Button OnMap;
+        readonly StackPanel _seg; readonly FrameworkElement _offHead;
         public readonly Table Table;
         Castle _cur;
 
@@ -173,7 +176,8 @@ namespace Nobu14Viewer.Ui.Pages
             _bRear = Kit.Btn("后方", () => SetRole("rear"), "Btn.Small", "设为后方（立即保存）");
             var toPlan = Kit.Btn("部署计划 ›", () => { if (_cur != null) Shell.ShowDeploy(_cur); }, "Btn.Ghost");
             toPlan.FontSize = 13;
-            var seg = Kit.Row(4, toPlan, _bFront, _bNone, _bRear);
+            var seg = _seg = Kit.Row(4, toPlan, _bFront, _bNone, _bRear);
+            OnMap = Kit.Btn("在地图上看", () => { if (_cur?.Site != null) Shell.ShowSite(_cur.Site); }, "Btn.Small"); OnMap.VerticalAlignment = VerticalAlignment.Center;
 
             // 一张卡：第一行 城名 + 类型 + 武将人数，右边定位；分隔线；第二行六项数字一条（竖线隔开）
             var head = Kit.Cols(Kit.Star, Kit.Auto);
@@ -182,7 +186,7 @@ namespace Nobu14Viewer.Ui.Pages
             _kind.VerticalAlignment = VerticalAlignment.Center;
             head.Children.Add(Kit.Row(12, _title, _kind, _sub).At(0, 0));
             seg.VerticalAlignment = VerticalAlignment.Center;
-            head.Children.Add(seg.At(0, 1));
+            head.Children.Add(seg.At(0, 1)); head.Children.Add(OnMap.At(0, 1));
             var heroBody = new StackPanel();
             heroBody.Children.Add(head);
             heroBody.Children.Add(new Border { Height = 1, Background = Kit.B("Line"), Margin = new Thickness(0, 12, 0, 12) });
@@ -208,7 +212,7 @@ namespace Nobu14Viewer.Ui.Pages
             _root.Children.Add(hero.At(0));
             DistrictView.Margin = new Thickness(0, 0, -10, 14);
             _root.Children.Add(DistrictView.At(1));
-            _root.Children.Add(PageKit.SubHead("部署与在城武将", _offCount, "双击查看详情 · 最后一列标记").At(2));
+            _offHead = PageKit.SubHead("部署与在城武将", _offCount, "双击查看详情 · 最后一列标记"); _root.Children.Add(_offHead.At(2));
             _root.Children.Add(Table.At(3));
             _scroll = new PageKit.PageScroll(_root);
         }
@@ -229,7 +233,7 @@ namespace Nobu14Viewer.Ui.Pages
 
         public void SyncRole()
         {
-            if (_cur == null) return;
+            if (_cur == null || _cur.Site != null) return;
             var role = St.RoleOf(_cur);
             void Look(Button b, bool on, string bg, string fg)
             {
@@ -271,6 +275,17 @@ namespace Nobu14Viewer.Ui.Pages
             _scroll.TopIfNew(c.Idx);
             _title.Text = c.Name;
             ((TextBlock)_kind.Child).Text = c.Kind;
+            bool site = c.Site != null; _seg.Visibility = _offHead.Visibility = Table.Visibility = site ? Visibility.Collapsed : Visibility.Visible; OnMap.Visibility = site ? Visibility.Visible : Visibility.Collapsed;
+            if (site)
+            {
+                // 未建成：没有兵、没有人，只看能长多大；数字是完工那一刻的
+                var pr = St.Tables.Params; var rivals = St.RivalsOf(c.Site);
+                _sub.Text = St.SiteText(c.Site) + (rivals.Count > 0 ? "　·　筑了这里就不能再筑 " + string.Join("、", rivals.Take(4).Select(m => m.Name)) + (rivals.Count > 4 ? $" 等 {rivals.Count} 处" : "") : "");
+                _tiles.Content = PageKit.KpiStrip(("最多区块", c.Districts.Count.ToString(), "Gold"), ("格数", c.Cells.ToString(), "Gold"),
+                    ("全部扩张需人口", (pr?.PopFor(c.Districts.Count) ?? 0) is int full && full > 0 ? full.ToString("N0") : "—", "Fg"), ("完工时人口", c.Population.ToString("N0"), "Fg"),
+                    ("完工时石高上限", c.KokuMax.ToString("N0"), "KokuFg"), ("完工时商业上限", c.CommercialMax.ToString("N0"), "Fg"), ("完工时兵舍上限", c.BarrackMax.ToString("N0"), "RearFg"));
+                DistrictView.Content = new DistrictPanel(c, St, null); return;
+            }
             _tiles.Content = PageKit.KpiStrip(
                 ("最大兵力", c.Troops.ToString("N0"), "Gold"),
                 ("领民兵 + 常备兵", $"{c.MaxLevy:N0} + {c.MaxStanding:N0}", "Fg"),

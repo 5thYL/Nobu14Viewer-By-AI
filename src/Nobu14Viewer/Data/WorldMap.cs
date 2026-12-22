@@ -24,6 +24,8 @@ namespace Nobu14Viewer.Data
         public int[] Plots;
         /// <summary>每块预设地块的大致边界（地图坐标，x y 交替），由小格位置外扩半格围成；筑好以后的准确边界由游戏算。</summary>
         public int[][] Shapes;
+        /// <summary>每块预设地块和哪几块相连，一位一块（筑好以后照搬）。</summary>
+        public int[] Links;
         /// <summary>在这里筑城最多能有几块区块。</summary>
         public int Size => Plots?.Length ?? 0;
         /// <summary>格数：各块小格合计，决定上限能做到多高（见 Castle.Cells）。</summary>
@@ -65,19 +67,23 @@ namespace Nobu14Viewer.Data
         public int Extend, Rezone;
         /// <summary>开第 4、5 … 10 块地各要多少人口（前三块不要）。</summary>
         public int[] PlotPop = new int[0];
+        /// <summary>新筑的城：前三块区块的基础适性（石高、商业、兵舍；第 4 块起游戏固定是 NewAptRest）、完工时的人口。</summary>
+        public int[] NewApt = new int[0]; public int NewPop; public const int NewAptRest = 2;
         /// <summary>这么多人口最多能有几块开发了的地。</summary>
         public int PlotsFor(long pop) => 3 + PlotPop.Count(v => pop >= v);
         /// <summary>要有 n 块地得多少人口。</summary>
         public int PopFor(int n) => n <= 3 || PlotPop.Length == 0 ? 0 : PlotPop[Math.Min(n - 4, PlotPop.Length - 1)];
         public int NeedFor(int level) => level <= 1 ? Auto : level == 2 ? Up2 : Up3;
         public bool Sane => Auto > 0 && Auto <= Up2 && Up2 <= Up3 && Up3 <= 100 && Extend >= 0 && Extend < 200000 && Rezone >= 0 && Rezone < 200000
-            && PlotPop.Length == 7 && PlotPop[0] > 0 && PlotPop.Zip(PlotPop.Skip(1), (a, b) => a <= b).All(x => x);
+            && PlotPop.Length == 7 && PlotPop[0] > 0 && PlotPop.Zip(PlotPop.Skip(1), (a, b) => a <= b).All(x => x)
+            && NewApt.Length == 3 && NewApt.All(v => v >= 0 && v < 32) && NewPop >= 0;
 
-        public JObj ToJson() { var j = new JObj(); j["fac_auto"] = (long)Auto; j["fac_up2"] = (long)Up2; j["fac_up3"] = (long)Up3; j["extend"] = (long)Extend; j["rezone"] = (long)Rezone; j["plot_pop"] = PlotPop.Select(v => (object)(long)v).ToList(); return j; }
+        public JObj ToJson() { var j = new JObj(); j["fac_auto"] = (long)Auto; j["fac_up2"] = (long)Up2; j["fac_up3"] = (long)Up3; j["extend"] = (long)Extend; j["rezone"] = (long)Rezone; j["plot_pop"] = PlotPop.Select(v => (object)(long)v).ToList(); j["new_apt"] = NewApt.Select(v => (object)(long)v).ToList(); j["new_pop"] = (long)NewPop; return j; }
         public static GameParams FromJson(JObj j)
         {
             if (j == null) return null;
-            var p = new GameParams { Auto = j.Int("fac_auto"), Up2 = j.Int("fac_up2"), Up3 = j.Int("fac_up3"), Extend = j.Int("extend"), Rezone = j.Int("rezone"),
+            var p = new GameParams { Auto = j.Int("fac_auto"), Up2 = j.Int("fac_up2"), Up3 = j.Int("fac_up3"), Extend = j.Int("extend"), Rezone = j.Int("rezone"), NewPop = j.Int("new_pop"),
+                NewApt = (j.Arr("new_apt") ?? new List<object>()).Select(v => (int)Json.ToLong(v)).ToArray(),
                 PlotPop = (j.Arr("plot_pop") ?? new List<object>()).Select(v => (int)Json.ToLong(v)).ToArray() };
             return p.Sane ? p : null;
         }
@@ -93,7 +99,7 @@ namespace Nobu14Viewer.Data
         public JObj ToJson()
         {
             var j = new JObj();
-            j["nodes"] = Nodes.Select(n => (object)$"{n.Id},{n.X},{n.Y},{n.Kind},{n.Castle},{n.Area},{(n.Sea ? 1 : 0)},{(n.Site == null ? "" : string.Join(" ", n.Site))},{(n.Plots == null ? "" : string.Join(" ", n.Plots))},{(n.Shapes == null || n.Castle >= 0 ? "" : string.Join(";", n.Shapes.Select(q => string.Join(" ", q.Select((v, i) => (v - (i % 2 == 0 ? n.X : n.Y)) / 16)))))},{n.Name}").ToList();
+            j["nodes"] = Nodes.Select(n => (object)$"{n.Id},{n.X},{n.Y},{n.Kind},{n.Castle},{n.Area},{(n.Sea ? 1 : 0)},{(n.Site == null ? "" : string.Join(" ", n.Site))},{(n.Plots == null ? "" : string.Join(" ", n.Plots))},{(n.Links == null || n.Castle >= 0 ? "" : string.Join(" ", n.Links))},{(n.Shapes == null || n.Castle >= 0 ? "" : string.Join(";", n.Shapes.Select(q => string.Join(" ", q.Select((v, i) => (v - (i % 2 == 0 ? n.X : n.Y)) / 16)))))},{n.Name}").ToList();
             j["roads"] = Roads.Select(r => (object)$"{r.A},{r.B},{r.Len},{r.Type},{r.Flag},{r.Terrain},{r.X},{r.Y}").ToList();
             j["mines"] = Mines.Select(m => (object)$"{m.X},{m.Y},{(m.Silver ? 1 : 0)},{(m.Found ? 1 : 0)}").ToList();
             return j;
@@ -105,9 +111,9 @@ namespace Nobu14Viewer.Data
             foreach (var s in (j.Arr("nodes") ?? new List<object>()).OfType<string>())
             {
                 int[] Ints(string t) => t.Length == 0 ? null : t.Split(' ').Select(int.Parse).ToArray();
-                var p = s.Split(new[] { ',' }, 11); if (p.Length != 11) continue;
-                var n = new MapNode { Id = int.Parse(p[0]), X = int.Parse(p[1]), Y = int.Parse(p[2]), Kind = int.Parse(p[3]), Castle = int.Parse(p[4]), Area = int.Parse(p[5]), Sea = p[6] == "1", Site = Ints(p[7]), Plots = Ints(p[8]), Name = p[10] };
-                if (p[9].Length > 0) n.Shapes = p[9].Split(';').Select(q => Ints(q).Select((v, i) => v * 16 + (i % 2 == 0 ? n.X : n.Y)).ToArray()).ToArray();
+                var p = s.Split(new[] { ',' }, 12); if (p.Length != 12) continue;
+                var n = new MapNode { Id = int.Parse(p[0]), X = int.Parse(p[1]), Y = int.Parse(p[2]), Kind = int.Parse(p[3]), Castle = int.Parse(p[4]), Area = int.Parse(p[5]), Sea = p[6] == "1", Site = Ints(p[7]), Plots = Ints(p[8]), Links = Ints(p[9]), Name = p[11] };
+                if (p[10].Length > 0) n.Shapes = p[10].Split(';').Select(q => Ints(q).Select((v, i) => v * 16 + (i % 2 == 0 ? n.X : n.Y)).ToArray()).ToArray();
                 w.Nodes.Add(n);
             }
             foreach (var s in (j.Arr("roads") ?? new List<object>()).OfType<string>())

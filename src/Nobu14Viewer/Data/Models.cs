@@ -86,6 +86,9 @@ namespace Nobu14Viewer.Data
         /// <summary>格数：全部区块的小格合计（没开发的也算）。每块上限 = 3 × 格数 × (适性 + 设施 + 1)，所以它定了城能长多强。</summary>
         public int Cells => Districts.Sum(d => d.Cells);
 
+        /// <summary>还没建成：这是可筑城的地点完工那一刻的样子（Store.SiteCastle）；真的城 = null。</summary>
+        public MapNode Site;
+
         // 刷新后绑定
         public List<int> Officers = new List<int>();
         /// <summary>属于这座城的自家武将（出门办事、出阵的也算；浪人、俘虏不算）。</summary>

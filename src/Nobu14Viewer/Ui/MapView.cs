@@ -72,7 +72,7 @@ namespace Nobu14Viewer.Ui
         bool _touched, _all;
         Node _hot; int? _sel;
         Point? _drag; Point _dragCenter; bool _moved;
-        public event Action<Castle> Picked, Opened; public event Action<MapNode> SitePicked;
+        public event Action<Castle> Picked, Opened; public event Action<MapNode> SitePicked, SiteOpened;
         /// <summary>鼠标停在哪座城或哪个可筑城的地点上（另一个是 null）；都是 null = 移开了。</summary>
         public event Action<Castle, MapNode> Hover;
         /// <summary>鼠标停在城上时每动一下；画面挪了或缩放了；点了空地。</summary>
@@ -443,7 +443,7 @@ namespace Nobu14Viewer.Ui
         }
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
         {
-            if (e.ClickCount == 2) { if (Hit(e.GetPosition(this)) is Node n && n.C != null) Opened?.Invoke(n.C); return; }
+            if (e.ClickCount == 2) { if (Hit(e.GetPosition(this)) is Node n) { if (n.C != null) Opened?.Invoke(n.C); else SiteOpened?.Invoke(n.M); } return; }
             DragFrom(e.GetPosition(this)); CaptureMouse();
         }
         protected override void OnMouseMove(MouseEventArgs e)

@@ -277,7 +277,13 @@ namespace Nobu14Viewer.Core
             return Castles.Where(c => c.Force == CurCorps).ToList();
         }
 
-        public Castle CastleById(string id) => id != null && _castleById.TryGetValue(id, out var c) ? c : null;
+        public Castle CastleById(string id)
+        {
+            if (id == null) return null;
+            if (_castleById.TryGetValue(id, out var c)) return c;
+            // 未建成的地点：刷新时如果城已经筑好，就换成那座真的城
+            return id.StartsWith("site:") && int.TryParse(id.Substring(5), out int node) && Geo.Node.TryGetValue(node, out var n) ? (n.Castle >= 0 ? CastleByIdx(n.Castle) : SiteCastle(n)) : null;
+        }
 
         /// <summary>★：把当前势力设为「我的势力」；再点一次取消。返回状态栏提示。</summary>
         public string TogglePlayerCorps()

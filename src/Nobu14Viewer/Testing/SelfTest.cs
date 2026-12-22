@@ -1230,6 +1230,22 @@ namespace Nobu14Viewer
                         var bigN = hs.SiteList.Rows.Select(r => r.Tag).OfType<MapNode>().First(); hs.Map.FocusSite(bigN); hs.SetLayer("role"); hs.SetLayer("site"); hs.Map.HoverAt(hs.Map.PointOf(bigN)); bool tip = hs.Tip.Now != null; hs.Map.Pick(bigN);
                         Check("筑城图层：鼠标停上去有信息，点了出卡片", tip && hs.Map.Site == bigN && hs.Pin.Content != null && hs.Tip.Now == null, bigN.Name);
                         Check("筑城图层：卡片不压住选中地点的用地", !hs.Map.FootprintOf(bigN).IntersectsWith(new System.Windows.Rect(hs.Map.PinAt, new System.Windows.Size(hs.Pin.ActualWidth, hs.Pin.ActualHeight))));
+                        {
+                            // 未建成的地点能当成一座城来规划：完工时的样子按规则算，自动规划、刷新、筑好以后都接得上
+                            var sc = st.SiteCastle(bigN); var ds5 = sc.Districts; int[] cap3 = DevPlan.CurrentTotals(ds5);
+                            Check("未建成规划：完工时前三块是商业、兵舍、石高，上限 = 3 × 格数 × 3，相连左右对称、都连着", ds5.Count == bigN.Size && ds5.Take(3).Select(d => d.Kind).SequenceEqual(new[] { 1, 2, 0 }) && ds5.Skip(3).All(d => d.Kind < 0) && cap3[1] == 9 * bigN.Plots[0] && cap3[2] == 9 * bigN.Plots[1] && cap3[0] == 9 * bigN.Plots[2]
+                                && st.AllSites.Select(i => st.SiteCastle(st.Geo.Node[i])).Where(k => k != null).All(k => k.Districts.All(d => d.Links.All(j => j != d.Slot && k.Districts[j].Links.Contains(d.Slot)))) && ds5.Any(d => d.Links.Count > 0), $"{bigN.Name} {string.Join(" / ", cap3)}");
+                            hs.Map.Pick(bigN); var go = Descendants<System.Windows.Controls.Button>(hs.Pin.Content as System.Windows.DependencyObject).First(b => Equals(b.Content, "区块规划")); Press(go); await Idle();
+                            var cd5 = (CastleDetailPage)w.Page("castle"); var dp5 = cd5.DistrictView.Content as DistrictPanel; bool opened = w.Current.Page == "castle" && w.Current.Castle == sc && dp5 != null && dp5.PlanMode && cd5.Table.Visibility != System.Windows.Visibility.Visible;
+                            Press(dp5.Buttons["自动规划"]); var made = dp5.Plan.Totals(); int moved5 = dp5.Plan.ChangedCount;
+                            Check("未建成规划：地图卡片「区块规划」进详情页，直接就能自动规划", opened && moved5 > 0 && made.Sum() > cap3.Sum() * 3, $"{string.Join(" / ", cap3)} → {string.Join(" / ", made)}");
+                            await w.RefreshAsync(true); await Idle(); var after5 = cd5.DistrictView.Content as DistrictPanel;
+                            Check("未建成规划：刷新后还在这一页，规划不丢", w.Current.Page == "castle" && w.Current.Castle?.Id == sc.Id && after5.Plan.Totals().SequenceEqual(made));
+                            // 筑好了：原来的地点指向新城，规划接着用
+                            var spot5 = st.Geo.Node[bigN.Id]; int was5 = spot5.Castle; var real5 = new Castle { Id = "x", Idx = 9999, Name = "x", Force = st.PlayerCid ?? 0, Districts = ds5 };
+                            spot5.Castle = 9999; var newDp = new DistrictPanel(real5, st, null); spot5.Castle = was5; Check("未建成规划：城筑好以后，地点上做的规划转到新城", newDp.Plan.Totals().SequenceEqual(made));
+                            Press(cd5.OnMap); await Idle(); Check("未建成规划：「在地图上看」回到地图并选中它", w.Current.Page == "map" && hs.Map.Site?.Id == bigN.Id); bigN = hs.Map.Site;
+                        }
                         hs.SetLayer("role"); Check("筑城图层：换回别的图层，选中和卡片都收起，右边回到原来那一页", hs.Map.Site == null && hs.Pin.Content == null && hs.List.Visibility == System.Windows.Visibility.Visible);
                         w.OnTab("castles"); await Idle(); Press(cp.Build); await Idle();
                         Check("城池页：再点「可筑城」收起，只剩城", cp.Table.Rows.Count == castles && hs.Map.Site == null);
