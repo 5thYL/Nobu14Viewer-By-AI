@@ -178,6 +178,19 @@ namespace Nobu14Viewer
                     await Go("鼠标扫过一座座城（再来一遍） · " + label, 80, k => mv.HoverAt(pts[k % pts.Count]));
                 }
                 mv.FitAll(); await Go("滚轮缩放", 120, k => mv.ZoomAt(mid, k % 40 < 20 ? 120 : -120));
+                var dw = ((HomePage)w.Page("map")).Drawer; await Go("右侧面板跟着鼠标推拉（全交给 WPF）", 120, k => dw.Hold(242 - 242 * Math.Cos(k / 12.0)), false); dw.Go(true);
+                {
+                    // 真的收放几次：每次出了多少帧，两帧之间最长隔多久
+                    SideDrawer.Still = false; var gaps = new List<double>(); var counts = new List<int>();
+                    for (int i = 0; i < 12; i++)
+                    {
+                        await Task.Delay(200); var clock = Stopwatch.StartNew(); double last = -1; int n = 0; var rt = TimeSpan.MinValue;
+                        EventHandler f = (s, e) => { var a = ((System.Windows.Media.RenderingEventArgs)e).RenderingTime; if (a == rt || !dw.Sliding) return; rt = a; double t = clock.Elapsed.TotalMilliseconds; if (last >= 0) gaps.Add(t - last); last = t; n++; };
+                        System.Windows.Media.CompositionTarget.Rendering += f; dw.Go(!dw.Open); while (dw.Sliding) await Task.Delay(10); System.Windows.Media.CompositionTarget.Rendering -= f; counts.Add(n);
+                    }
+                    SideDrawer.Still = true; gaps.Sort(); counts.Sort();
+                    sb.AppendLine($"  右侧面板真的收放：每次 {counts[counts.Count / 2]} 帧　两帧间隔 中位 {gaps[gaps.Count / 2]:0.0}　P95 {gaps[(int)(gaps.Count * 0.95)]:0.0}　最长 {gaps[gaps.Count - 1]:0.0} ms");
+                }
                 w.OnTab("list"); await Idle();
             }
             // 点一下等多久：从操作开始到页面排好版（第一次单列，后面取中位）
@@ -220,6 +233,13 @@ namespace Nobu14Viewer
                 await Op("搜索 · 每打一个字", () => ((Palette)w.Modal.Card).Box.Text = new[] { "s", "sy", "石", "zhao", "军", "松永", "x" }[kq++ % 7]);
                 w.Modal.Close();
                 w.OnTab("map"); await Idle();
+                {
+                    // 点下去到能滑的那一刻：地图铺满 + 面板拍成一张图；滑动本身只是挪位置
+                    w.OnTab("map"); await Idle(); var dr = ((HomePage)w.Page("map")).Drawer; SideDrawer.Still = false;
+                    await Op("地图右侧 · 开始收起", () => dr.Go(false), () => dr.Go(true, still: true)); dr.Go(false, still: true);
+                    await Op("地图右侧 · 开始展开", () => dr.Go(true), () => dr.Go(false, still: true)); SideDrawer.Still = true;
+                    await Op("地图右侧 · 展开停稳", () => dr.Go(true), () => dr.Go(false)); dr.Go(true);
+                }
                 { var mv = ((HomePage)w.Page("map")).Map; int z = 0; await Op("地图重画（全国 / 本家）", () => { if (z++ % 2 == 0) mv.FitAll(); else mv.FitOwn(); }); }
 
                 w.ShowCastle(cs); await Idle();

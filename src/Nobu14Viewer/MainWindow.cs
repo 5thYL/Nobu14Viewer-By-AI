@@ -281,6 +281,7 @@ namespace Nobu14Viewer
             InputBindings.Add(new KeyBinding(new Cmd(GoForward), Key.BrowserForward, ModifierKeys.None));
             InputBindings.Add(new KeyBinding(new Cmd(OpenSearch), Key.K, ModifierKeys.Control));
             InputBindings.Add(new KeyBinding(new Cmd(Undo), Key.Z, ModifierKeys.Control));
+            InputBindings.Add(new KeyBinding(new Cmd(() => { if (_cur?.Page == "map" && Store.Source != null) { var d = ((HomePage)_pages["map"]).Drawer; d.Go(!d.Open); } }), Key.B, ModifierKeys.Control));
             for (int i = 0; i < Nav.Length; i++)
             {
                 var key = Nav[i].key;

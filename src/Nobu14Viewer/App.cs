@@ -57,7 +57,7 @@ namespace Nobu14Viewer
                 Converters.Register(app.Resources);
 
                 var store = new Store();
-                if (headless) WindowPlacement.Disabled = true;
+                if (headless) WindowPlacement.Disabled = SideDrawer.Still = true;
                 var w = new MainWindow(store) { SnapshotPath = snapshot };
                 if (headless)
                 {
@@ -266,7 +266,11 @@ namespace Nobu14Viewer
                 lt.Apply(); await Snap("14_list_filtered");
                 lt.Filters.Clear(); lt.Apply();
                 w.SetStatMode(false);
-                w.OnTab("map"); ((HomePage)w.Page("map")).SetLayer("role"); ((HomePage)w.Page("map")).Map.FitOwn(); ((HomePage)w.Page("map")).ShowPanel(false); await Snap("20b_home_folded");
+                w.OnTab("map"); ((HomePage)w.Page("map")).SetLayer("role"); ((HomePage)w.Page("map")).Map.FitOwn(); ((HomePage)w.Page("map")).Drawer.Go(false); await Snap("20b_home_folded");
+                {
+                    var dr = ((HomePage)w.Page("map")).Drawer; dr.Go(true); dr.Edge.Lit(180); await Snap("20c_home_edge");   // 鼠标停在分界上
+                    dr.Hold(250); await Snap("20d_home_slide"); dr.Go(true); dr.Edge.Lit(-1);   // 拖到一半
+                }
                 w.OnTab("map"); ((HomePage)w.Page("map")).ShowSide("todo"); w.UpdateLayout(); ((HomePage)w.Page("map")).Side.ScrollToEnd(); await Snap("20_home_side");
                 File.WriteAllText(Path.Combine(dir, "status.txt"), "OK\r\n" + w.StatusText, new UTF8Encoding(true));
             }

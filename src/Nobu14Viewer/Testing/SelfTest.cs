@@ -1195,14 +1195,38 @@ namespace Nobu14Viewer
                     Check("地图：城名下面写部署到这里的第一支配队", tag0.text.StartsWith(st.SquadById(squadAt.Value.Squads[0]).Name) && st.Castles.Where(k => !st.Plan.ContainsKey(k.Idx)).All(k => st.SquadTag(k, hr2).text == ""), tag0.text);
                     hm.ShowSide("castles");
                     {
-                        // 右侧收起：地图占满整页，看着的城留在原位、比例不变；点页签展开到那一页；再展开回到原样
-                        var see = st.Castles.First(k => k.Force == st.PlayerCid); hm.Map.Focus(see); await Idle(); var p0 = hm.Map.PointOf(see); double w0 = hm.Map.ActualWidth, gap0 = 0; var mate = st.Castles.First(k => k != see); gap0 = (hm.Map.PointOf(mate) - p0).Length;
-                        void Fold() => hm.FoldBtn.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-                        Fold(); await Idle(); var p1 = hm.Map.PointOf(see); bool wide = hm.Folded && Math.Abs(hm.Map.ActualWidth - w0 - 484) < 2 && (p1 - p0).Length < 1.5 && Math.Abs((hm.Map.PointOf(mate) - p1).Length - gap0) < 1.5 && !hm.List.IsVisible;
-                        var onMap = hm.Map.TransformToVisual(hm.FoldBtn).Transform(new System.Windows.Point(hm.Map.ActualWidth, hm.Map.ActualHeight / 2)); wide &= Math.Abs(onMap.X) < 1 && Math.Abs(onMap.Y - hm.FoldBtn.ActualHeight / 2) < 1;   // 把手贴着地图右边、上下居中
-                        Fold(); await Idle(); wide &= !hm.Folded && hm.List.IsVisible; Fold(); await Idle();
-                        hm.ShowSide("todo"); await Idle(); bool open = !hm.Folded && Math.Abs(hm.Map.ActualWidth - w0) < 1 && (hm.Map.PointOf(see) - p0).Length < 1.5 && hm.Side.IsVisible;
-                        Check("地图：右侧能收起，看着的地方不动、不缩放；把手一直贴在地图右边正中", wide && open, $"{w0:0} → {w0 + 484:0}，{p0:0} / {p1:0}");
+                        // 右侧抽屉：收起后地图占满整页，每座城都在原位、比例不变；再展开回到原样。没拖过地图时也不许跳
+                        bool Same(System.Windows.Point[] a, System.Windows.Point[] b2) => a.Zip(b2, (p, q) => (p - q).Length).All(x => x < 1.1);
+                        System.Windows.Point[] All() => st.Castles.Select(k => hm.Map.PointOf(k)).ToArray();
+                        void Click() => hm.Drawer.Edge.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                        double w0 = hm.Map.ActualWidth; bool held = true;
+                        foreach (var set in new Action[] { hm.Map.FitOwn, hm.Map.FitAll, () => hm.Map.Focus(st.Castles.First(k => k.Force == st.PlayerCid)) })
+                        {
+                            set(); await Idle(); var a0 = All(); double z0 = hm.Map.ZoomNow; Click(); await Idle();
+                            held &= !hm.Drawer.Open && Math.Abs(hm.Map.ActualWidth - w0 - 484) < 1.1 && Same(a0, All()) && hm.Map.ZoomNow == z0 && !hm.List.IsVisible;
+                            Click(); await Idle(); held &= hm.Drawer.Open && Math.Abs(hm.Map.ActualWidth - w0) < 1.1 && Same(a0, All()) && hm.List.IsVisible;
+                        }
+                        Check("地图：右侧收起 / 展开时每座城都在原位，不缩放", held, $"{w0:0} → {w0 + 484:0}");
+                        // 整条边都是把手：展开时占满缝，收起后伸到窗口右边
+                        System.Windows.Rect At(System.Windows.FrameworkElement x) => x.TransformToAncestor((System.Windows.Media.Visual)w.Content).TransformBounds(new System.Windows.Rect(x.RenderSize));
+                        var e1 = At(hm.Drawer.Edge); var m1 = At(hm.Map); bool edge = Math.Abs(e1.Left - m1.Right) < 1.1 && Math.Abs(e1.Height - m1.Height) < 1.1; Click(); await Idle();
+                        var e2 = At(hm.Drawer.Edge); var m2 = At(hm.Map); double right2 = ((System.Windows.FrameworkElement)w.Content).ActualWidth; edge &= Math.Abs(e2.Left - m2.Right) < 1.1 && Math.Abs(e2.Right - right2) < 1.1;
+                        Check("地图：分界的整条边都能点，收起后一直到窗口右边", edge, $"{e1:0} / {e2:0}，窗口宽 {right2:0}");
+                        hm.ShowSide("todo"); await Idle(); bool open = hm.Drawer.Open && hm.Side.IsVisible;
+                        // 带动画：连点几下、拖一半松手，最后都停在该停的那头，不留半截
+                        SideDrawer.Still = false; Click(); bool sliding = hm.Drawer.Sliding; Click(); Click(); await Task.Delay(450); await Idle();
+                        bool ended = sliding && !hm.Drawer.Open && !hm.Drawer.Sliding && Math.Abs(hm.Map.ActualWidth - w0 - 484) < 1.1; Click(); await Task.Delay(450); await Idle(); ended &= hm.Drawer.Open && !hm.Drawer.Sliding && Math.Abs(hm.Map.ActualWidth - w0) < 1.1;
+                        SideDrawer.Still = true;
+                        {
+                            // 拖：跟着鼠标走；停住松手看过没过半，甩一下看方向；抖一两个像素不算拖
+                            var grip = hm.Drawer.Edge; bool pull = true; double X() => grip.TransformToAncestor((System.Windows.Media.Visual)w.Content).Transform(new System.Windows.Point()).X; double x0 = X();
+                            grip.Press(1000, 0); grip.Move(1002, 10); pull &= !hm.Drawer.Sliding; grip.Release(20);
+                            grip.Press(1000, 0); grip.Move(1100, 100); pull &= hm.Drawer.Sliding && Math.Abs(X() - x0 - 100) < 1.1; grip.Move(900, 200); pull &= Math.Abs(X() - x0) < 1.1; grip.Move(1200, 300); grip.Release(600); await Idle(); pull &= hm.Drawer.Open && !hm.Drawer.Sliding;
+                            grip.Press(1000, 0); grip.Move(1300, 300); grip.Release(600); await Idle(); pull &= !hm.Drawer.Open && WindowPlacement.MapFolded;
+                            grip.Press(1000, 0); grip.Move(980, 20); grip.Move(950, 40); grip.Release(45); await Idle(); pull &= hm.Drawer.Open && !WindowPlacement.MapFolded && Math.Abs(X() - x0) < 1.1;
+                            Check("地图：分界能拖着推拉，松手停到该停的那头", pull);
+                        }
+                        Check("地图：滑动途中连点也停得准，开着时点哪个页签看哪个", open && ended, $"{open} {sliding} {ended}");
                         hm.ShowSide("castles");
                     }
                     hm.Map.FitOwn();

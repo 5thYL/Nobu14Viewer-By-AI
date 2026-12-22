@@ -32,10 +32,8 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>「筑城」：能筑出区块的地点。</summary>
         public readonly Table SiteList;
         public readonly Parts.Chip MoveChip;
-        readonly Grid _right;
-        /// <summary>地图和右边之间那条缝中间的把手：收起 / 展开右边。收起后它还贴着地图右边（测试也点这里）。</summary>
-        public readonly Button FoldBtn; readonly System.Windows.Shapes.Path _arrow;
-        public bool Folded { get; private set; }
+        /// <summary>右边整块是个抽屉：点或拖它和地图之间的那条边（Ctrl+B）。</summary>
+        public readonly SideDrawer Drawer;
         readonly Parts.Seg _side; string _tab = "castles", _before = "castles"; bool _onTodo => _tab == "todo";
         List<MapView.Move> _moves = new List<MapView.Move>();
         readonly WrapPanel _key = new WrapPanel();
@@ -88,14 +86,11 @@ namespace Nobu14Viewer.Ui.Pages
             SiteList.Activated += r => { if (r.Tag is MapNode n) PlanSite(n); };
             SiteList.Status += Shell.Status;
             _side = new Parts.Seg(ShowSide, ("castles", "城池"), ("todo", "待办"), ("site", "筑城")) { HorizontalAlignment = HorizontalAlignment.Left };
-            _arrow = new System.Windows.Shapes.Path { StrokeThickness = 1.6, Width = 6, Height = 10, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round };
-            // 伸到地图外面 14：展开时正好在缝里，收起时在窗口右边距里，都不压着地图
-            FoldBtn = new Button { Style = (Style)Application.Current.Resources["EdgeGrip"], Content = _arrow, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, -14, 0) };
-            _arrow.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { Source = FoldBtn });
-            FoldBtn.Click += (s, e) => ShowPanel(Folded); _root.Children.Add(FoldBtn.At(0, 0));
-            var right = _right = Kit.Rows(Kit.Auto, Kit.Px(10), Kit.Star); right.Children.Add(_side.At(0, 0)); right.Children.Add(List.At(2, 0)); right.Children.Add(SiteList.At(2, 0)); _root.Children.Add(right.At(0, 2));
+            var right = Kit.Rows(Kit.Auto, Kit.Px(10), Kit.Star); right.Background = Kit.B("Bg"); right.Children.Add(_side.At(0, 0)); right.Children.Add(List.At(2, 0)); right.Children.Add(SiteList.At(2, 0)); _root.Children.Add(right.At(0, 2));
             right.Children.Add(new ScrollViewer { Content = _todo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Margin = new Thickness(0, 0, -12, 0) }.At(2, 0));
             _todo.Margin = new Thickness(0, 0, 14, 0);
+            Drawer = new SideDrawer(_root, left, right, key, 470, Map.Spare); Map.Above.Add(right); Map.Above.Add(Drawer.Edge);
+            Drawer.Starting += Map.Land; Drawer.Toggled += () => WindowPlacement.MapFolded = !Drawer.Open;
             Map.RoleOf = c => St.RoleOf(c);
             Map.DepthOf = c => St.DepthOf(c);
             Map.ReadyOf = c => _ready.TryGetValue(c.Idx, out var n) ? n : 0;
@@ -112,25 +107,14 @@ namespace Nobu14Viewer.Ui.Pages
             Map.SitePicked += n => { ShowSite(n); if (_tab == "site" && n.Size > 0) SiteList.Reveal("site:" + n.Id); };
             Map.Opened += c => Shell.ShowCastle(c); Map.SiteOpened += PlanSite;
             St.PeaksReady += () => { if (_tab == "site") FillSites(); if (_site != null) ShowSite(_site); };
-            ShowSide("castles"); ShowPanel(!WindowPlacement.MapFolded);
+            ShowSide("castles"); Drawer.Go(!WindowPlacement.MapFolded, still: true);
         }
         /// <summary>右边看城池、待办还是筑城。点「筑城」时地图也换到筑城图层。</summary>
         public void ShowSide(string k)
         {
-            if (Folded) ShowPanel(true);
+            if (!Drawer.Open) Drawer.Go(true);
             if (k == "site" && Map.Layer != "site") { SetLayer("site"); return; }
             Side0(k);
-        }
-        /// <summary>展开 / 收起右边。收起后地图占满整页。下次打开沿用。</summary>
-        public void ShowPanel(bool on)
-        {
-            _arrow.Data = Geometry.Parse(on ? "M1,1 L5,5 1,9" : "M5,1 L1,5 5,9"); FoldBtn.ToolTip = on ? "收起右侧，地图占满" : "展开右侧";
-            System.Windows.Automation.AutomationProperties.SetName(FoldBtn, on ? "收起右侧" : "展开右侧");
-            if (on == !Folded) return;
-            Folded = WindowPlacement.MapFolded = !on; Map.HoldLeft();
-            _right.Visibility = on ? Visibility.Visible : Visibility.Collapsed; _root.ColumnDefinitions[1].Width = on ? Kit.Px(14) : Kit.Px(0); _root.ColumnDefinitions[2].Width = on ? Kit.Px(470) : Kit.Px(0);
-            if (!on || St.Source == null) return;
-            FillSide(); if (_tab == "castles" && _picked != null && List.Shown.Any(r => r.Id == _picked.Id)) List.Reveal(_picked.Id); else if (_tab == "site" && _site?.Size > 0) SiteList.Reveal("site:" + _site.Id);
         }
         void Side0(string k)
         {
@@ -217,7 +201,7 @@ namespace Nobu14Viewer.Ui.Pages
         public override FrameworkElement View => _root;
         public override FrameworkElement HeadBar => _kpi;
         public override IEnumerable<Table> Tables { get { if (_tab == "castles") yield return List; else if (_tab == "site") yield return SiteList; } }
-        public override void FocusMain() { if (!_onTodo && !Folded) (_tab == "site" ? SiteList : List).FocusSelectedOrList(); }
+        public override void FocusMain() { if (!_onTodo && Drawer.Open) (_tab == "site" ? SiteList : List).FocusSelectedOrList(); }
         /// <summary>右栏滚动区（截图用）。</summary>
         public ScrollViewer Side => (ScrollViewer)_todo.Parent;
 
