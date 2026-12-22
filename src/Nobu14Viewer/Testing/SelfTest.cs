@@ -691,8 +691,8 @@ namespace Nobu14Viewer
 
                 // ---------- 部署 + 对账 ----------
                 w.OnTab("deploy"); await Idle();
-                Check("部署页：城池表列为 城池/兵力/距敌/计划，总宽不超过 294（不比原来宽）",
-                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/兵力/距敌/计划" && dep.Cols.Sum(c => c.Width) <= 294,
+                Check("部署页：城池表列为 城池/种类/兵力/距敌/计划，总宽不超过 324",
+                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/种类/兵力/距敌/计划" && dep.Cols.Sum(c => c.Width) <= 324,
                     string.Join("/", dep.Cols.Select(c => c.Title)) + " = " + dep.Cols.Sum(c => c.Width));
                 Check("部署页：城池表没有横向滚动", dep.Scroller != null && dep.Scroller.ScrollableWidth <= 0.5,
                     dep.Scroller == null ? "no scroller" : "scrollableWidth=" + dep.Scroller.ScrollableWidth);
@@ -775,15 +775,15 @@ namespace Nobu14Viewer
                     var hp = st.Plan[home.Idx];
                     // 本城此时：配队整队到位（「队」不红），散将里有调错城的和其他势力的人（「散」那段红，段号 1）
                     Check("部署页：城池表「计划」写 n队 m散，只标红有人未到位的那组；行首色条按偏差",
-                        hr != null && hr.T[3] == hp.Squads.Count + "队 " + hp.Loose.Count + "散" && hr.K != null && hr.K[3] == "1" && hr.Stripe == "bad"
-                        && dep.Rows.Where(r => !r.IsSection).All(r => (r.T[3] == "") == (r.Stripe == null)
+                        hr != null && hr.T[4] == hp.Squads.Count + "队 " + hp.Loose.Count + "散" && hr.K != null && hr.K[4] == "1" && hr.Stripe == "bad"
+                        && dep.Rows.Where(r => !r.IsSection).All(r => (r.T[4] == "") == (r.Stripe == null)
                                                                        && (r.Stripe == "bad") == rec.CastleIssues.ContainsKey(((Castle)r.Tag).Idx)),
-                        hr == null ? "本城不在表里" : $"{hr.T[0]} 计划={hr.T[3]} K={hr.K?[3]} 条={hr.Stripe}");
+                        hr == null ? "本城不在表里" : $"{hr.T[0]} 计划={hr.T[4]} K={hr.K?[4]} 条={hr.Stripe}");
                     dpg.SetFilter("issue"); await Idle();
                     var issueRows = dep.Rows.Where(r => !r.IsSection).ToList();
                     bool issueOk = issueRows.Count == rec.CastleIssues.Keys.Count(k => issueRows.Any(r => ((Castle)r.Tag).Idx == k)) && issueRows.All(r => r.Stripe == "bad") && HomeRow() != null;
                     dpg.SetFilter("plan"); await Idle();
-                    bool planOk = dep.Rows.Where(r => !r.IsSection).All(r => r.T[3] != "") && HomeRow() != null;
+                    bool planOk = dep.Rows.Where(r => !r.IsSection).All(r => r.T[4] != "") && HomeRow() != null;
                     var homeSec = st.RoleOf(home) == "front" ? DeployPage.SecFront : st.RoleOf(home) == "rear" ? DeployPage.SecRear : DeployPage.SecNone;
                     dpg.ToggleSection(homeSec); await Idle();
                     bool shut = HomeRow() == null && dep.Rows.Any(r => r.IsSection && r.Id == homeSec && r.Section.StartsWith("▸"));
@@ -1186,6 +1186,35 @@ namespace Nobu14Viewer
                     }
                     int most = st.Sites.First(i => Lost(i, MapNode.CastleAt) > 1);
                     Check("筑城：正在筑的城也占地，旁边重叠的路口不再标可筑", Lost(most, MapNode.Building) == Lost(most, MapNode.CastleAt) && Lost(most, MapNode.Building) > 1, $"{st.Geo.Node[most].Name} 挡住 {Lost(most, MapNode.Building) - 1} 个");
+                    // 预先画好的地块 = 筑好以后的区块；城池页「可筑城」把这些地点当未建成的城列在一起
+                    {
+                        var byCastle = wm.Nodes.Where(n => n.Castle >= 0).ToDictionary(n => n.Castle);
+                        var off = st.Castles.Where(k => !(byCastle[k.Idx].Plots ?? new int[0]).SequenceEqual(k.Districts.OrderBy(x => x.Slot).Select(x => x.Cells))).Select(k => k.Name).ToList();
+                        var free = st.SitesInScope();
+                        Check("筑城：每个路口预先画好的地块和现有的城一致；可筑城且有区块的 128 处都读到最多几块", off.Count == 0 && free.Count == 128 && free.All(n => n.Plots.Length >= 3 && n.Plots.Length <= 10), $"不一致 {off.Count}；最多 " + string.Join(" ", free.GroupBy(n => n.Plots.Length).OrderByDescending(x => x.Key).Select(x => $"{x.Key} 块×{x.Count()}")));
+                        w.OnTab("castles"); w.OnTab("castles"); await Idle();
+                        var cp = (CastleListPage)w.Page("allcastles"); int castles = cp.Table.Rows.Count;
+                        void Press(System.Windows.Controls.Button x) => x.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                        Check("城池页：列序 = 城池 种类 最大兵力 人口 区块 可升级，其余在后", cp.Table.Cols.Take(6).Select(x => x.Title).SequenceEqual(new[] { "城池", "种类", "最大兵力", "人口", "区块", "可升级" }) && cp.Table.Rows.All(r => r.T[1] == ((Castle)r.Tag).Kind));
+                        {
+                            // 没有区块的城（在路口筑出来的）：区块写「无」，不能写成已满级，详情页说明原因
+                            var bare = st.Castles.First(k => k.Force == st.PlayerCid); var keep = bare.Districts; bare.Districts = new List<District>(); st.ForgetRooms();
+                            var br = CastleListPage.CastleRow(st, bare, st.Reconcile()); w.ShowCastle(bare); await Idle();
+                            bool said = ((CastleDetailPage)w.Page("castle")).DistrictView.Content is System.Windows.Controls.TextBlock;
+                            bare.Districts = keep; st.ForgetRooms(); w.OnTab("castles"); w.OnTab("castles"); await Idle();
+                            Check("城池：没有区块的城写「无」，不说成已满级", br.T[4] == "0/0" && br.T[5] == "" && br.T[6] == "" && said, bare.Name);
+                        }
+                        Press(cp.Build); await Idle();
+                        var srow = cp.Table.Rows.Where(r => r.Tag is MapNode).ToList(); int iz = cp.Table.ColIndex("size");
+                        cp.Table.ToggleSort("size"); await Idle();
+                        var big = cp.Table.Shown.Select(r => int.Parse(r.T[iz].Split('/')[1])).ToList(); var seq = cp.Table.Shown.ToList(); bool mixed = seq.FindIndex(r => r.Tag is MapNode) < seq.FindLastIndex(r => r.Tag is Castle);
+                        Check("城池页：「可筑城」把未建成的和现有的城排在同一张表，按区块排能直接比", srow.Count == free.Count && cp.Table.Rows.Count == castles + srow.Count && srow.All(r => r.T.Length == cp.Table.Cols.Count && r.T[1] == CastleListPage.Unbuilt && r.T[iz].StartsWith("0/")) && big.SequenceEqual(big.OrderByDescending(x => x)) && mixed, $"{castles} + {srow.Count}");
+                        cp.Table.ClearSortAndFilters(); w.ShowSite((MapNode)srow[0].Tag); await Idle();
+                        var hs = (HomePage)w.Page("map"); Check("城池页：双击未建成的 → 地图上圈出那个路口", w.Current.Page == "map" && hs.SiteChip.On && hs.Map.Site == srow[0].Tag);
+                        Press(hs.SiteChip); w.OnTab("castles"); await Idle(); Press(cp.Build); await Idle();
+                        Check("城池页：再点「可筑城」收起，只剩城", cp.Table.Rows.Count == castles && hs.Map.Site == null);
+                        w.OnTab("map"); await Idle();
+                    }
                     // 收拢国人众：村庄变成空路口
                     int vil = st.LaterSites.First(); clone = WorldMap.FromJson(wm.ToJson()); clone.Nodes.First(n => n.Id == vil).Kind = MapNode.Empty;
                     var (after4, _) = new Geo(clone).BuildSites(i => st.CastleByIdx(i)?.Force == st.PlayerCid, a => st.AreaForce.TryGetValue(a, out var ff) && ff == st.PlayerCid);

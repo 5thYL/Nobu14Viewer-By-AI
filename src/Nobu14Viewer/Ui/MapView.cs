@@ -47,6 +47,8 @@ namespace Nobu14Viewer.Ui
         public string Layer = "role";
         /// <summary>画出能筑城的路口。</summary>
         public bool ShowSites;
+        /// <summary>圈出来、写上名字的那个可筑城的路口；null = 没有。</summary>
+        public MapNode Site;
 
         double _zoom = 1; Point _center; bool _fitted;
         /// <summary>自己拖过、缩放过或跳到了某座城：不再自动对准。_all = 现在停在「全国」。</summary>
@@ -263,7 +265,7 @@ namespace Nobu14Viewer.Ui
                 n.Role = RoleOf(n.C); n.Depth = DepthOf(n.C); n.Ready = ReadyOf(n.C); n.Tag = TagOf(n.C);
                 n.Ups = Player != null && n.C.Force == Player ? new HashSet<District>(n.C.Districts.Where(d => CanUp(n.C, d))) : null;
             }
-            _data = new Scene { Geo = _geo, Nodes = _nodes, ByIdx = _byIdx, Area = _area, Player = Player, Layer = Layer, ShowSites = ShowSites, Sites = Sites, Later = LaterSites, Finds = Finds, Moves = Moves, Max = _nodes.Count > 0 ? _nodes.Max(n => (double)n.C.Troops) : 1 }; Early(_data); return _data;
+            _data = new Scene { Geo = _geo, Nodes = _nodes, ByIdx = _byIdx, Area = _area, Player = Player, Layer = Layer, ShowSites = ShowSites, Site = Site, Sites = Sites, Later = LaterSites, Finds = Finds, Moves = Moves, Max = _nodes.Count > 0 ? _nodes.Max(n => (double)n.C.Troops) : 1 }; Early(_data); return _data;
         }
         Painter Brushy() => new Painter(Data(), _uiText ?? (_uiText = new Texts(Dpi)), _zoom, S);
         Node _markOn, _overOn; readonly Dictionary<int, DirectBlit.Art> _plates = new Dictionary<int, DirectBlit.Art>();
@@ -339,6 +341,11 @@ namespace Nobu14Viewer.Ui
             if (c == null || !_byIdx.TryGetValue(c.Idx, out var n)) return;
             _touched = true; _all = false;
             Unhover(); _center = n.P; _zoom = Math.Max(_zoom, zoom); _fitted = true; _sel = c.Idx; Top(); Act(Moved);
+        }
+        public void FocusSite(MapNode n)
+        {
+            Site = n; _touched = true; _all = false;
+            Unhover(); _center = new Point(n.X, n.Y); _zoom = Math.Max(_zoom, 5); _fitted = true; _sel = null; _data = null; Top(); Act(Moved);
         }
         /// <summary>选中一座城；在画面外才挪过去，不改缩放。</summary>
         public void Reveal(Castle c)
@@ -444,7 +451,7 @@ namespace Nobu14Viewer.Ui
         /// <summary>一次要画的全部数据，备好以后不再变：后台备字的时候，界面线程照常换数据。</summary>
         sealed class Scene
         {
-            public Geo Geo; public List<Node> Nodes; public Dictionary<int, Node> ByIdx; public Dictionary<int, int> Area; public int? Player; public string Layer; public bool ShowSites;
+            public Geo Geo; public List<Node> Nodes; public Dictionary<int, Node> ByIdx; public Dictionary<int, int> Area; public int? Player; public string Layer; public bool ShowSites; public MapNode Site;
             public HashSet<int> Sites, Later; public List<Clue> Finds; public List<Move> Moves; public double Max; public readonly Dictionary<(double, double, Texts), Laid> Lay = new Dictionary<(double, double, Texts), Laid>();
             public Painter.Way[] Ways; public uint[] Soils; public List<Node> Order;
         }
@@ -607,13 +614,13 @@ namespace Nobu14Viewer.Ui
                     if (w.Clash) clash?.Curve(ax, ay, kx, ky, bx, by); else if (!w.Shortcut) (w.Own ? own : other).Curve(ax, ay, kx, ky, bx, by);
                 }
 
-                // ---- 路口：放大后画小点；打开「可筑城」时画出能筑的（白）和招揽国人众后可筑的（空心）
+                // ---- 路口：放大后画小点；打开「可筑城」时画出能筑的（白；筑了也没有区块的小灰点）和招揽国人众后可筑的（空心）
                 double nr = Math.Min(5.5, 1.6 + Zoom * 0.42) * k; uint dark = Rgb(Ground);
                 if (d.ShowSites || Zoom >= 4)
                     foreach (var n in d.Geo.Map.Nodes)
                     {
                         double x = n.X * s, y = n.Y * s; if (n.Castle >= 0 || n.Sea || !g.Sees(x, y, 12 * k)) continue;
-                        if (d.ShowSites && d.Sites.Contains(n.Id)) g.Put(Ink.Form.Disc, x, y, nr, Rgb(C(0xD8, 0xDA, 0xDF)), 1, dark, 0.9, 1.2 * k);
+                        if (d.ShowSites && d.Sites.Contains(n.Id)) { if (n.Plots != null) g.Put(Ink.Form.Disc, x, y, nr, Rgb(C(0xD8, 0xDA, 0xDF)), 1, dark, 0.9, 1.2 * k); else g.Put(Ink.Form.Disc, x, y, nr * 0.6, Rgb(C(0x7C, 0x80, 0x8A)), 1, dark, 0.9, 1 * k); }
                         else if (d.ShowSites && d.Later.Contains(n.Id)) g.Put(Ink.Form.Disc, x, y, nr, dark, 1, Rgb(C(0xB9, 0x9B, 0xD6)), 1, 1.5 * k);
                         else if (Zoom >= 4) g.Put(Ink.Form.Disc, x, y, nr * 0.55, n.Kind == MapNode.Village ? Rgb(C(0x7E, 0x6A, 0x96)) : Rgb(C(0x55, 0x5A, 0x63)), 1);
                     }
@@ -621,6 +628,11 @@ namespace Nobu14Viewer.Ui
                 foreach (bool going in new[] { true, false })
                     foreach (var m in d.Moves) if (m.Going == going && m.From != null && m.To != null && d.ByIdx.TryGetValue(m.From.Idx, out var a) && d.ByIdx.TryGetValue(m.To.Idx, out var b) && a != b) Arrow(g, k, At(a.P), At(b.P), m);
                 foreach (var n in d.Order) if (g.Sees(n.P.X * s, n.P.Y * s, 24 * k)) CastleMark(g, k, n);
+                if (d.Site != null)
+                {
+                    double x = d.Site.X * s, y = d.Site.Y * s; g.Put(Ink.Form.Disc, x, y, nr + 6 * k, 0, 0, Rgb(Res("RearFg")), 1, 2 * k);
+                    Center(g, k, _text.Cached(d.Site.Name + (d.Site.Plots == null ? "" : $" · 最多 {d.Site.Plots.Length} 块"), 13.5, A(Res("RearFg")), true), x, y - nr - 18 * k);
+                }
 
                 // ---- 矿山和未探明的东西
                 foreach (var m in d.Geo.Map.Mines) if (m.Found) g.Put(Ink.Form.Diamond, m.X * s, m.Y * s, Math.Min(4.5, 2.6 + Zoom * 0.2) * k, Rgb(m.Silver ? SilverC : GoldC), 0.6);

@@ -16,7 +16,7 @@ namespace Nobu14Viewer.Ui.Pages
     /// </summary>
     public sealed class DeployPage : PageBase
     {
-        readonly Grid _root = Kit.Cols(Kit.Px(296), Kit.Px(14), Kit.Star, Kit.Px(14), Kit.Px(364));
+        readonly Grid _root = Kit.Cols(Kit.Px(326), Kit.Px(14), Kit.Star, Kit.Px(14), Kit.Px(338));
         public readonly Table CastleTable, PlanTable;
         public readonly OfficerPanel Panel;
         /// <summary>城池表筛选：all 全部 / plan 有计划 / issue 未到位。</summary>
@@ -41,10 +41,11 @@ namespace Nobu14Viewer.Ui.Pages
             left.Children.Add(_seg.Margin(0, 0, 0, 10).At(0));
             CastleTable = new Table(new List<Col>
             {
-                new Col("name", "城池", 102, CellKind.Name, TextAlignment.Left) { Fill = true, Indent = 6, Tip = "行首色条：红 = 有人未到位，绿 = 全部到位，无色条 = 无计划" },
-                new Col("troops", "兵力", 52, CellKind.Text) { Numeric = true, Tip = "最大兵力" },
+                new Col("name", "城池", 100, CellKind.Name, TextAlignment.Left) { Fill = true, Indent = 6, Tip = "行首色条：红 = 有人未到位，绿 = 全部到位，无色条 = 无计划" },
+                new Col("kind", "种类", 44, CellKind.Text),
+                new Col("troops", "兵力", 54, CellKind.Text) { Numeric = true, Tip = "最大兵力" },
                 new Col("depth", "距敌", 60, CellKind.Text) { SortKey = CastleListPage.DepthKey, Tip = "经陆路到最近敌城所隔的城数；接敌 = 与敌城直接相邻" },
-                new Col("plan", "计划", 80, CellKind.Plan) { Tip = "部署到这座城的配队数 / 散将数（有人未到位的组，该组标红）", SortKey = PlanSortKey },
+                new Col("plan", "计划", 66, CellKind.Plan) { Tip = "部署到这座城的配队数 / 散将数（有人未到位的组，该组标红）", SortKey = PlanSortKey },
             }) { DragSelect = true };
             CastleTable.SectionClicked += r => ToggleSection(r.Id);
             _frame = new PageKit.FrameRefresh(RefreshRight);
@@ -175,8 +176,8 @@ namespace Nobu14Viewer.Ui.Pages
                 {
                     Id = c.Id, Tag = c,
                     Stripe = parts.Count == 0 ? null : _r.CastleIssues.ContainsKey(c.Idx) ? "bad" : "ok",
-                    T = new[] { c.Name, c.Troops.ToString(), Store.DepthText(St.DepthOf(c)), string.Join(" ", parts) },
-                    K = new[] { null, null, null, bad == "" ? null : bad },
+                    T = new[] { c.Name, c.Kind, c.Troops.ToString(), Store.DepthText(St.DepthOf(c)), string.Join(" ", parts) },
+                    K = new[] { null, CastleListPage.KindTone(c), null, null, bad == "" ? null : bad },
                 };
             }
             bool Pass(Castle c) => PageKit.Hit(_q, c.Name) && (_filter == "plan" ? St.Plan.TryGetValue(c.Idx, out var p1) && !p1.IsEmpty

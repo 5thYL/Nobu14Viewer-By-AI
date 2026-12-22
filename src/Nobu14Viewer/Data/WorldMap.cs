@@ -19,6 +19,9 @@ namespace Nobu14Viewer.Data
         public bool Sea;
         /// <summary>游戏给这个路口预先划好的城下用地（左、上、右、下）；null = 没有。</summary>
         public int[] Site;
+        /// <summary>游戏给这个路口预先画好的地块，各有几小格；块数 = 在这里筑城最多能有几块区块（和筑好以后一模一样）。
+        /// null = 没有画过：能筑城，但筑好也一块区块都没有（游戏筑城时会提醒「城下町在此地形無法期待發展」；实筑过一座核对）。</summary>
+        public int[] Plots;
     }
 
     /// <summary>两个节点之间的一段路。Len = 游戏里的路程长度。</summary>
@@ -84,7 +87,7 @@ namespace Nobu14Viewer.Data
         public JObj ToJson()
         {
             var j = new JObj();
-            j["nodes"] = Nodes.Select(n => (object)$"{n.Id},{n.X},{n.Y},{n.Kind},{n.Castle},{n.Area},{(n.Sea ? 1 : 0)},{(n.Site == null ? "" : string.Join(" ", n.Site))},{n.Name}").ToList();
+            j["nodes"] = Nodes.Select(n => (object)$"{n.Id},{n.X},{n.Y},{n.Kind},{n.Castle},{n.Area},{(n.Sea ? 1 : 0)},{(n.Site == null ? "" : string.Join(" ", n.Site))},{(n.Plots == null ? "" : string.Join(" ", n.Plots))},{n.Name}").ToList();
             j["roads"] = Roads.Select(r => (object)$"{r.A},{r.B},{r.Len},{r.Type},{r.Flag},{r.Terrain},{r.X},{r.Y}").ToList();
             j["mines"] = Mines.Select(m => (object)$"{m.X},{m.Y},{(m.Silver ? 1 : 0)},{(m.Found ? 1 : 0)}").ToList();
             return j;
@@ -95,8 +98,9 @@ namespace Nobu14Viewer.Data
             if (j == null) return w;
             foreach (var s in (j.Arr("nodes") ?? new List<object>()).OfType<string>())
             {
-                var p = s.Split(new[] { ',' }, 9);
-                if (p.Length == 9) w.Nodes.Add(new MapNode { Id = int.Parse(p[0]), X = int.Parse(p[1]), Y = int.Parse(p[2]), Kind = int.Parse(p[3]), Castle = int.Parse(p[4]), Area = int.Parse(p[5]), Sea = p[6] == "1", Site = p[7].Length == 0 ? null : p[7].Split(' ').Select(int.Parse).ToArray(), Name = p[8] });
+                int[] Ints(string t) => t.Length == 0 ? null : t.Split(' ').Select(int.Parse).ToArray();
+                var p = s.Split(new[] { ',' }, 10);
+                if (p.Length == 10) w.Nodes.Add(new MapNode { Id = int.Parse(p[0]), X = int.Parse(p[1]), Y = int.Parse(p[2]), Kind = int.Parse(p[3]), Castle = int.Parse(p[4]), Area = int.Parse(p[5]), Sea = p[6] == "1", Site = Ints(p[7]), Plots = Ints(p[8]), Name = p[9] });
             }
             foreach (var s in (j.Arr("roads") ?? new List<object>()).OfType<string>())
             {

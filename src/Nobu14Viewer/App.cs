@@ -144,6 +144,12 @@ namespace Nobu14Viewer
                 // 带合战触发效果的专长（軍神 = 84）
                 if (st.S.SkillById.ContainsKey(84)) { w.ShowSkill(84); await Snap("06b_skill_trigger"); }
                 w.Navigate(new PageState("castles", "allcastles")); await Snap("07_castles");
+                {
+                    var cl = (CastleListPage)w.Page("allcastles"); cl.Build.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Snap("07b_castles_sites");
+                    cl.Table.ToggleSort("size"); await Snap("07c_castles_size"); cl.Table.ClearSortAndFilters(); cl.Build.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                    w.ShowSite(st.Sites.Select(i => st.Geo.Node[i]).OrderByDescending(n => n.Plots?.Sum() ?? 0).First()); await Snap("07d_site_map");
+                    var hs = (HomePage)w.Page("map"); hs.SiteChip.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); w.OnTab("castles");
+                }
                 var c = st.CastlesInScope().OrderByDescending(x => x.NOfficers).FirstOrDefault();
                 if (c != null) { w.ShowCastle(c); await Snap("08_castle"); }
                 if (st.Castles.Where(x => st.HeldAt(x).Count > 0).OrderByDescending(x => st.HeldAt(x, true).Count).FirstOrDefault() is Castle hc)

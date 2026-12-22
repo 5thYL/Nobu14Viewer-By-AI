@@ -38,6 +38,9 @@ namespace Nobu14Viewer.Core
         void Link(int a, int b, int len) { if (!_adj.TryGetValue(a, out var l)) _adj[a] = l = new List<(int, int)>(); l.Add((b, len)); }
         List<(int to, int len)> Adj(int n) => _adj.TryGetValue(n, out var l) ? l : new List<(int, int)>();
 
+        /// <summary>从一个路口走陆路、中间不经过别的城就能到的城。</summary>
+        public List<(int castle, int len)> From(MapNode n) => Walk(n);
+
         List<(int, int)> Walk(MapNode from)
         {
             var best = new Dictionary<int, int>(); var q = new SortedSet<(int d, int n)> { (0, from.Id) }; var hit = new List<(int, int)>();
@@ -242,7 +245,7 @@ namespace Nobu14Viewer.Core
         Dictionary<int, int> _depth = new Dictionary<int, int>();
         void BuildGeo(WorldMap map)
         {
-            _room.Clear();
+            _room.Clear(); _siteDepth.Clear();
             Geo = new Geo(map);
             // 领地归谁 = 领地里那座本城归谁
             AreaForce = Geo.Map.Nodes.Where(n => n.Castle >= 0).Select(n => (n.Area, c: CastleByIdx(n.Castle))).Where(x => x.c != null && x.c.IsMain).GroupBy(x => x.Area).ToDictionary(g => g.Key, g => g.First().c.Force);
@@ -253,6 +256,17 @@ namespace Nobu14Viewer.Core
         }
         /// <summary>离最近的敌城隔几座城；1 = 直接接敌；0 = 走陆路到不了（隔着海）。</summary>
         public int DepthOf(Castle c) => c != null && _depth.TryGetValue(c.Idx, out var d) ? d : 0;
+        readonly Dictionary<int, int> _siteDepth = new Dictionary<int, int>();
+        /// <summary>在这个路口筑城的话，距敌隔几座城（算法同城池）。</summary>
+        public int DepthOf(MapNode n)
+        {
+            if (_siteDepth.TryGetValue(n.Id, out var hit)) return hit;
+            var near = Geo.From(n).Select(x => CastleByIdx(x.castle)).Where(c => c != null).ToList();
+            var own = near.Where(c => c.Force == PlayerCid).Select(DepthOf).Where(d => d > 0).ToList();
+            return _siteDepth[n.Id] = near.Any(c => c.Force != PlayerCid) ? 1 : own.Count > 0 ? own.Min() + 1 : 0;
+        }
+        /// <summary>可筑城、筑好后有区块的路口（只有自己能筑，看别家时没有）。筑了也没有区块的不算：花 8000 金只得一座不能发展的城（实筑芝生：石高、商业、兵舍、常备兵都是 0，民兵 430）。</summary>
+        public List<MapNode> SitesInScope() => PlayerCid == null || CurCorps != null && CurCorps != PlayerCid ? new List<MapNode>() : Sites.Select(i => Geo.Node[i]).Where(n => n.Plots != null).ToList();
         /// <summary>出门就能走到的敌城（近的在前）。</summary>
         public List<(Castle c, int len)> Facing(Castle c) => c != null && Geo.Next.TryGetValue(c.Idx, out var l)
             ? l.Select(x => (CastleByIdx(x.castle), x.len)).Where(x => x.Item1 != null && x.Item1.Force != c.Force).ToList() : new List<(Castle, int)>();

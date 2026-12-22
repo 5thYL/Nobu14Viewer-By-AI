@@ -340,6 +340,16 @@ namespace Nobu14Viewer.Ui
                     int cut = s.IndexOf('/');
                     long.TryParse(cut < 0 ? s : s.Substring(0, cut), out long now); long.TryParse(cut < 0 ? s : s.Substring(cut + 1), out long max);
                     string kind = r.K != null && _index < r.K.Length ? r.K[_index] : null;
+                    if (kind == "plot")
+                    {
+                        if (max == 0) { var no = Text("无", fam, 13, FontWeights.Normal, Muted); Draw(dc, no, Px((W - no.Width) / 2), Px((H - no.Height) / 2)); return; }
+                        // 一块一段：段数 = 最多几块，亮的 = 已开发，一眼看出城能长多大
+                        var pa = Text(now.ToString(), Num, 14, FontWeights.SemiBold, Fg); var pm = Text(" / " + max, Num, 14, FontWeights.Normal, max >= 8 ? Gold : Muted);
+                        double pt = Px((H - pa.Height - 6) / 2), px = Px((W - pa.Width - pm.Width) / 2), sw = 7, step = 9, sx = Px((W - (max * step - (step - sw))) / 2);
+                        Draw(dc, pa, px, pt); Draw(dc, pm, px + pa.Width, pt);
+                        for (int i = 0; i < max; i++) dc.DrawRoundedRectangle(i < now ? Gold : PlotOff, null, new Rect(sx + i * step, pt + pa.Height + 2, sw, 4), 1, 1);
+                        return;
+                    }
                     Brush bar = kind == "koku" ? KokuFg : kind == "com" ? Gold : kind == "rear" ? RearFg : Muted;
                     double f = max > 0 ? Math.Max(0, Math.Min(1, now / (double)max)) : 0;
                     var a = Text(now.ToString("N0"), Num, 14, FontWeights.Normal, Fg);
@@ -450,6 +460,18 @@ namespace Nobu14Viewer.Ui
                         case CellKind.Squad: f2 = Ui; sz = 13.5; b = Conv(SquadFg, r.K != null && _index < r.K.Length ? r.K[_index] : null); break;
                     }
                     if (_numeric && _kind == CellKind.Text && r.K != null && _index < r.K.Length && r.K[_index] == "over") b = Over;
+                    if (_kind == CellKind.Text && r.K != null && _index < r.K.Length && r.K[_index] is string tone)
+                    {
+                        if (tone == "main") { b = Gold; wt = FontWeights.SemiBold; } else if (tone == "dim") b = Muted; else if (tone == "new") b = RearFg;
+                    }
+                    string after = _kind == CellKind.Name && r.G != null && _index < r.G.Length ? r.G[_index] : null;
+                    if (!string.IsNullOrEmpty(after))
+                    {
+                        var nm = Fit(Text(s, f2, sz, wt, b), W, f2, sz, wt, b); Draw(dc, nm, 0, Px((H - nm.Height) / 2));
+                        double room = W - nm.Width - 8; if (room < 24) return;
+                        var side = Fit(Text(after, Ui, 12, FontWeights.Normal, Dim), room, Ui, 12, FontWeights.Normal, Dim); Draw(dc, side, Px(nm.Width + 8), Px((H - side.Height) / 2 + 1));
+                        return;
+                    }
                     string plus = _numeric && _kind == CellKind.Text && r.G != null && _index < r.G.Length ? r.G[_index] : null;
                     if (!string.IsNullOrEmpty(plus))
                     {
@@ -530,6 +552,7 @@ namespace Nobu14Viewer.Ui
         static Brush RearFg => _rearFg ?? (_rearFg = R("RearFg"));
         static Brush BorderB => _borderB ?? (_borderB = R("BorderB"));
         static Brush Head => _head ?? (_head = R("Head"));
+        static readonly Brush PlotOff = Frozen(Color.FromRgb(0x3C, 0x3F, 0x48));
         static readonly Brush MarkOn = Frozen(Color.FromRgb(0x8A, 0x70, 0x3E));
         static readonly Brush SegGroupBg = Frozen(Color.FromRgb(0x0F, 0x10, 0x13)), MarkLine = Frozen(Color.FromRgb(0x3A, 0x3D, 0x47)),
             RearBg = Frozen(Color.FromRgb(0x1A, 0x1F, 0x25)), TgtBg = Frozen(Color.FromRgb(0x1E, 0x20, 0x26)), TgtFg = Frozen(Color.FromRgb(0xC1, 0xAF, 0x7E)),
@@ -573,6 +596,7 @@ namespace Nobu14Viewer.Ui
                     return;
                 }
                 case CellKind.Role:
+                    if (r.T == null || _index >= r.T.Length || string.IsNullOrEmpty(r.T[_index])) return;   // 未建成的城没有定位
                     Group(W, H, 9,
                         new Seg { Tag = "role:front", Label = "前线", On = r.Role == "front", OnBg = HeadA, OnFg = Gold },
                         new Seg { Tag = "role:none", Label = "未标", On = r.Role == null, OnBg = Bg3, OnFg = Fg },

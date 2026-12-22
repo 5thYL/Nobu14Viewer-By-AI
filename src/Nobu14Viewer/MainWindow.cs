@@ -652,6 +652,7 @@ namespace Nobu14Viewer
         public void ShowGrowthOfOfficer(Officer o) { if (Store.S.GrowthById.TryGetValue(o.Growth, out var g)) Navigate(new PageState("allgrowth", "growth", officer: o, growth: g)); }
         public void ShowSkill(int sid) => Navigate(new PageState("allskill", "skill", skillId: sid));
         public void ShowCastle(Castle c) { if (c != null) Navigate(new PageState("castles", "castle", castle: c)); }
+        public void ShowSite(MapNode n) { Navigate(new PageState("map", "map")); ((HomePage)_pages["map"]).GoSite(n); }
         public void ShowTactic(string name) { ((TacticListPage)_pages["alltactic"]).Focus(name); Navigate(new PageState("alltactic", "alltactic")); }
         public void ShowSquad(Squad s) { if (s == null) return; Store.ActiveSquadId = s.Id; Navigate(new PageState("team", "team")); }
         public void ShowDeploy(Castle c) { if (c != null) ((DeployPage)_pages["deploy"]).Activate(c); Navigate(new PageState("deploy", "deploy")); }

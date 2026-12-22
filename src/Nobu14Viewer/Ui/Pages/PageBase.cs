@@ -34,6 +34,8 @@ namespace Nobu14Viewer.Ui.Pages
         void ShowGrowthOfOfficer(Officer o);
         void ShowSkill(int sid);
         void ShowCastle(Castle c);
+        /// <summary>到地图上看这个可筑城的路口。</summary>
+        void ShowSite(MapNode n);
         /// <summary>切换标记并立即只写 marked，同步所有表格的勾选。</summary>
         void ToggleMark(Officer o);
         /// <summary>标记集合整体变了（剔除 / 导入 / 重置）。</summary>

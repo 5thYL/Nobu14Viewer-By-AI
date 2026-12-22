@@ -9,7 +9,10 @@ using Nobu14Viewer.Data;
 namespace Nobu14Viewer.Ui.Pages
 {
     // ============================== 城池列表 ==============================
-    /// <summary>城池：看最大兵力（回兵快，当前兵数不列）、距敌远近、开发余地——哪几格没到顶、离下一级差多少、升完上限能涨多少。</summary>
+    /// <summary>
+    /// 城池：先看是本城还是分城、最大兵力（回兵快，当前兵数不列）、人口、能长到几块区块、还能升级几格，其余往后排。
+    /// 「可筑城」打开后，能筑城的地点也作为「未建成」的城排在同一张表里，和现有的城直接比区块数。
+    /// </summary>
     public sealed class CastleListPage : PageBase
     {
         readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Star);
@@ -18,7 +21,7 @@ namespace Nobu14Viewer.Ui.Pages
         readonly Parts.Seg _seg;
         readonly StackPanel _bar;
         string _role = "all", _q = "";
-        public readonly Parts.Chip Up, Plot, Find;
+        public readonly Parts.Chip Up, Plot, Find, Build;
         public override FrameworkElement HeadBar => _count;
         public override FrameworkElement Actions => _bar;
 
@@ -27,22 +30,28 @@ namespace Nobu14Viewer.Ui.Pages
             Table = new Table(new List<Col>
             {
                 new Col("name", "城池", 120, CellKind.Name, TextAlignment.Left) { Fill = true },
-                Rows.C("troops", "最大兵力", 92, num: true),
+                Rows.C("kind", "种类", 66),
+                Rows.C("troops", "最大兵力", 88, num: true),
                 // 人口：决定能不能扩张，也决定领民兵，和最大兵力放一起
-                new Col("pop", "人口", 84) { Numeric = true, Tip = "决定可扩张的区块数和领民兵人数" },
-                new Col("loyal", "民忠", 60) { Numeric = true, Tip = "领民兵 = 人口 × 民忠 …，民忠低则招募不满" },
+                new Col("pop", "人口", 82) { Numeric = true, Tip = "决定可扩张的区块数和领民兵人数" },
+                new Col("size", "区块", 112, CellKind.Gauge) { SortKey = SizeKey, Tip = "已开发 / 最多几块；一段 = 一块，段数越多，城能发展得越大；无 = 没有区块，不能发展。排序先比最多几块" },
+                UpCol(),
                 new Col("plot", "扩张", 88, CellKind.Text) { SortKey = PlotKey, Tip = "可扩 N = 人口已足，现在可扩张 N 块；差 N = 距扩张下一块所缺的人口；空 = 已全部扩张" },
-                new Col("up", "可升级", 78, CellKind.Text) { SortKey = CountKey, Tip = "设施尚未满级的区块数，继续开发即可升级；「已满级」= 现有区块全部满级" },
-                CapCol("koku", "石高上限"), CapCol("com", "商业上限"), CapCol("barrack", "兵舍上限"),
                 new Col("depth", "距敌", 78, CellKind.Text) { SortKey = DepthKey, Tip = "经陆路到最近敌城所隔的城数；接敌 = 与敌城直接相邻" },
+                CapCol("koku", "石高上限"), CapCol("com", "商业上限"), CapCol("barrack", "兵舍上限"),
                 new Col("plan", "部署计划", 98, CellKind.Plan) { SortKey = DeployPage.PlanSortKey, Tip = "部署到这座城的配队数 / 散将数，有人未到位则标红" },
                 new Col("n", "在城武将", 80) { Numeric = true },
                 Rows.C("marked", "已标记", 72, num: true),     // 城里已标记（要培养 / 要用）的武将数
-                Rows.C("kind", "种类", 62),
+                new Col("loyal", "民忠", 60) { Numeric = true, Tip = "领民兵 = 人口 × 民忠 …，民忠低则招募不满" },
                 Rows.C("role", "定位", 184, CellKind.Role),   // 操作类按钮列统一放最后
             }) { EmptyText = "没有符合的城池" };
-            Table.Activated += r => { if (r.Tag is Castle c) Shell.ShowCastle(c); };
-            _count = PageKit.Count(Table, "座");
+            Table.Activated += r => { if (r.Tag is Castle c) Shell.ShowCastle(c); else if (r.Tag is MapNode n) Shell.ShowSite(n); };
+            _count = PageKit.Count();
+            Table.Applied += () =>
+            {
+                int castles = Table.Shown.Count(r => r.Tag is Castle), sites = Table.Shown.Count(r => r.Tag is MapNode);
+                _count.Text = $"{castles} 座" + (Build.On ? $"　未建成 {sites}" : "");
+            };
             Table.RoleClicked += (r, role) =>
             {
                 if (!(r.Tag is Castle c)) return;
@@ -54,7 +63,8 @@ namespace Nobu14Viewer.Ui.Pages
             Table.Status += Shell.Status;
             _seg = new Parts.Seg(k => { _role = k; Render(null); }, ("all", "全部"), ("front", "前线"), ("none", "未标"), ("rear", "后方"));
             Up = new Parts.Chip("可升级", _ => Render(null)); Plot = new Parts.Chip("可扩张", _ => Render(null)); Find = new Parts.Chip("巡察可发现", _ => Render(null));
-            _bar = Kit.Row(10, _seg, Up, Plot, Find, Parts.Search("搜索城池", 200, q => { _q = q; if (St.Source != null) Render(null); }));
+            Build = new Parts.Chip("可筑城", _ => Render(null)) { ToolTip = "把可筑城的地点也列进表里（种类 = 未建成），区块一栏是筑好后最多有几块。没有区块的地点不列：筑好也不能发展，只有几百民兵。双击到地图上看位置" };
+            _bar = Kit.Row(10, _seg, Up, Plot, Find, Build, Parts.Search("搜索城池", 200, q => { _q = q; if (St.Source != null) Render(null); }));
             _root.Children.Add(Table.At(1));
         }
 
@@ -62,7 +72,13 @@ namespace Nobu14Viewer.Ui.Pages
         public override IEnumerable<Table> Tables { get { yield return Table; } }
         public override void FocusMain() => Table.FocusSelectedOrList();
 
+        static Col UpCol() => new Col("up", "可升级", 78, CellKind.Text) { SortKey = CountKey, Tip = "设施尚未满级的区块数，继续开发即可升级；「已满级」= 现有区块全部满级" };
         static Col CapCol(string key, string title) => new Col(key, title, 104, CellKind.Text) { Numeric = true, Tip = "绿色 +N = 现有区块全部满级后可增加的上限（不改类型、不扩张）" + (key == "barrack" ? "；橙色 = 兵舍上限以石高上限为限，超出部分无效，需先提高石高" : "") };
+        /// <summary>「3/8」：先比最多几块，再比已开发几块。</summary>
+        public static object SizeKey(string s) { var p = (s ?? "").Split('/'); return p.Length == 2 && long.TryParse(p[0], out var a) && long.TryParse(p[1], out var b) ? b * 100 + a : -1L; }
+        /// <summary>本城金色，分城灰，未建成蓝。</summary>
+        public static string KindTone(Castle c) => c.IsMain ? "main" : "dim";
+        public const string Unbuilt = "未建成";
         static object CountKey(string s) => long.TryParse((s ?? "").Split(' ')[0], out var v) ? v : 0L;
         /// <summary>可开的在前（多的先），再按差的人口从少到多。</summary>
         public static object PlotKey(string s) => string.IsNullOrEmpty(s) ? 9999999L : s.StartsWith("可开") ? -long.Parse(s.Substring(3)) : long.Parse(s.Substring(2).Replace(",", ""));
@@ -88,24 +104,41 @@ namespace Nobu14Viewer.Ui.Pages
             return new Row
             {
                 Id = c.Id, Tag = c, Role = role,
-                T = new[] { c.Name, c.Troops.ToString(), c.Population.ToString(), c.Loyalty.ToString(), room.PlotText, room.Open.Count > 0 ? room.Open.Count + " 格" : "已满级",
-                            c.KokuMax.ToString(), c.CommercialMax.ToString(), c.BarrackMax.ToString(), Store.DepthText(d), plan, c.NOfficers.ToString(),
-                            c.Officers.Count(i => st.Marked.Contains(i) && st.ByIdx.ContainsKey(i)).ToString(), c.Kind, Store.RoleText(role) },
-                K = new[] { null, null, null, null, room.OpenNow > 0 ? "good" : null, room.Open.Count > 0 ? "good" : null, null, null, c.BarrackMax > c.KokuMax ? "over" : null, d == 1 ? "bad" : null, bad, null, null, null, null },
-                G = new[] { null, null, null, null, null, null, Plus(room.Gain[0]), Plus(room.Gain[1]), Plus(room.Gain[2]), null, null, null, null, null, null },
+                T = new[] { c.Name, c.Kind, c.Troops.ToString(), c.Population.ToString(), c.Districts.Count - room.Empty + "/" + c.Districts.Count, room.Open.Count > 0 ? room.Open.Count + " 格" : c.Districts.Count > 0 ? "已满级" : "",
+                            room.PlotText, Store.DepthText(d), c.KokuMax.ToString(), c.CommercialMax.ToString(), c.BarrackMax.ToString(), plan, c.NOfficers.ToString(),
+                            c.Officers.Count(i => st.Marked.Contains(i) && st.ByIdx.ContainsKey(i)).ToString(), c.Loyalty.ToString(), Store.RoleText(role) },
+                K = new[] { null, KindTone(c), null, null, "plot", room.Open.Count > 0 ? "good" : null, room.OpenNow > 0 ? "good" : null, d == 1 ? "bad" : null, null, null, c.BarrackMax > c.KokuMax ? "over" : null, bad, null, null, null, null },
+                G = new[] { null, null, null, null, null, null, null, null, Plus(room.Gain[0]), Plus(room.Gain[1]), Plus(room.Gain[2]), null, null, null, null, null },
             };
+        }
+
+        /// <summary>可筑城的地点：和城排在一起的一行，只有区块数和距敌，其余要建好才有。</summary>
+        public static Row SiteRow(Store st, MapNode n)
+        {
+            int d = st.DepthOf(n); var near = st.Geo.Nearest.TryGetValue(n.Id, out int ci) ? st.CastleByIdx(ci)?.Name : null;
+            var r = new Row { Id = "site:" + n.Id, Tag = n, T = Enumerable.Repeat("", 16).ToArray(), K = new string[16], G = new string[16] };
+            r.T[0] = n.Name; r.G[0] = near == null ? null : "近 " + near;
+            r.T[1] = Unbuilt; r.K[1] = "new";
+            r.T[4] = "0/" + (n.Plots?.Length ?? 0); r.K[4] = "plot";
+            r.T[7] = Store.DepthText(d); if (d == 1) r.K[7] = "bad";
+            return r;
         }
 
         public override void Render(PageState s)
         {
-            var all = St.CastlesInScope();
+            var all = St.CastlesInScope(); var sites = St.SitesInScope();
+            Build.Visibility = sites.Count > 0 ? Visibility.Visible : Visibility.Collapsed; Build.Count(sites.Count);
+            // 未建成的当一座还没标定位的城，和现有的城同样筛、同样排
+            if (!Build.On || Up.On || Plot.On || Find.On) sites.Clear();
             foreach (var (k, text) in new[] { ("all", "全部"), ("front", "前线"), ("none", "未标"), ("rear", "后方") })
-                _seg[k].Content = text + " " + all.Count(c => k == "all" || (St.RoleOf(c) ?? "none") == k);
+                _seg[k].Content = text + " " + (all.Count(c => k == "all" || (St.RoleOf(c) ?? "none") == k) + (k == "all" || k == "none" ? sites.Count : 0));
             _seg.Select(_role);
             var rec = St.Reconcile();
-            Table.SetRows(all.Where(c => (_role == "all" || (St.RoleOf(c) ?? "none") == _role) && PageKit.Hit(_q, c.Name) && (!Up.On || St.RoomOf(c).Open.Count > 0) && (!Plot.On || St.RoomOf(c).OpenNow > 0) && (!Find.On || St.FindsOf(c).Count > 0))
-                // 默认：前线在前，距敌近的在前，再按最大兵力
-                .OrderBy(c => St.RoleOf(c) == "front" ? 0 : St.RoleOf(c) == null ? 1 : 2).ThenBy(c => St.DepthOf(c) == 0 ? 99 : St.DepthOf(c)).ThenByDescending(c => c.Troops).Select(c => CastleRow(St, c, rec)));
+            var rows = all.Where(c => (_role == "all" || (St.RoleOf(c) ?? "none") == _role) && PageKit.Hit(_q, c.Name) && (!Up.On || St.RoomOf(c).Open.Count > 0) && (!Plot.On || St.RoomOf(c).OpenNow > 0) && (!Find.On || St.FindsOf(c).Count > 0))
+                .Select(c => (row: CastleRow(St, c, rec), role: St.RoleOf(c), depth: St.DepthOf(c), troops: c.Troops, cells: 0))
+                .Concat(sites.Where(n => (_role == "all" || _role == "none") && PageKit.Hit(_q, n.Name)).Select(n => (row: SiteRow(St, n), role: (string)null, depth: St.DepthOf(n), troops: 0L, cells: n.Plots?.Sum() ?? 0)));
+            // 默认：前线在前，距敌近的在前，再按最大兵力（未建成的没有兵力，按地块总面积）
+            Table.SetRows(rows.OrderBy(x => x.role == "front" ? 0 : x.role == null ? 1 : 2).ThenBy(x => x.depth == 0 ? 99 : x.depth).ThenByDescending(x => x.troops).ThenByDescending(x => x.cells).Select(x => x.row));
         }
 
         /// <summary>定位变了（这页或别的页点的）：重画，保留选中与排序。</summary>
@@ -242,7 +275,7 @@ namespace Nobu14Viewer.Ui.Pages
                 ("石高上限", c.KokuMax.ToString("N0") + (Gain(c, 0)), "KokuFg"),
                 ("商业上限", c.CommercialMax.ToString("N0") + (Gain(c, 1)), "Fg"),
                 ("兵舍上限", c.BarrackMax.ToString("N0") + (Gain(c, 2)), "RearFg"));
-            DistrictView.Content = c.Districts.Count == 0 ? null : new DistrictPanel(c, St, St.RoleOf(c));
+            DistrictView.Content = c.Districts.Count == 0 ? (object)Kit.Txt("没有区块：石高、商业、兵舍都是 0，不能发展；兵力只有人口带来的民兵", 13, "Muted") : new DistrictPanel(c, St, St.RoleOf(c));
             _rec = St.Reconcile();
             SyncRole();
             bool own = c.Force == St.PlayerCid;

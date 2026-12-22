@@ -41,7 +41,7 @@ namespace Nobu14Viewer.Ui.Pages
         {
             _layer = new Parts.Seg(SetLayer, ("role", "前线 / 后方"), ("troops", "最大兵力"), ("build", "可升级"), ("force", "势力"));
             _layer.Select("role");
-            SiteChip = new Parts.Chip("可筑城的路口", on => { Map.ShowSites = on; Map.Redraw(); Legend(); });
+            SiteChip = new Parts.Chip("可筑城的路口", on => { Map.ShowSites = on; if (!on) Map.Site = null; Map.Redraw(); Legend(); });
             SiteChip.Height = 32;
             MoveChip = new Parts.Chip("调动线", on => { World(); Legend(); }); MoveChip.Height = 32; MoveChip.ToolTip = "以箭头显示计划中武将的调动路线；红 = 需调动，蓝 = 调动中";
             _hidden = Tool("", NextFind); _hidden.Foreground = Kit.B("Hidden");
@@ -57,12 +57,13 @@ namespace Nobu14Viewer.Ui.Pages
             _root.Children.Add(left.At(0, 0));
             List = new Table(new List<Col>
             {
-                new Col("name", "城池", 100, CellKind.Name, TextAlignment.Left) { Fill = true },
-                new Col("troops", "最大兵力", 74, CellKind.Text) { Numeric = true },
-                new Col("pop", "人口", 66, CellKind.Text) { Numeric = true, Tip = "决定可扩张的区块数和领民兵人数" },
-                new Col("depth", "距敌", 64, CellKind.Text) { SortKey = CastleListPage.DepthKey, Tip = "经陆路到最近敌城所隔的城数；接敌 = 与敌城直接相邻" },
-                new Col("plan", "部署", 92, CellKind.Plan) { SortKey = DeployPage.PlanSortKey, Tip = "部署到这座城的第一支配队，+N = 其余配队数；散 = 散将。红 = 有人未到位" },
+                new Col("name", "城池", 94, CellKind.Name, TextAlignment.Left) { Fill = true },
+                new Col("kind", "种类", 44, CellKind.Text),
+                new Col("troops", "兵力", 56, CellKind.Text) { Numeric = true, Tip = "最大兵力" },
+                new Col("pop", "人口", 59, CellKind.Text) { Numeric = true, Tip = "决定可扩张的区块数和领民兵人数" },
                 new Col("up", "可升级", 60, CellKind.Text) { Tip = "设施尚未满级的区块数，继续开发即可升级" },
+                new Col("depth", "距敌", 60, CellKind.Text) { SortKey = CastleListPage.DepthKey, Tip = "经陆路到最近敌城所隔的城数；接敌 = 与敌城直接相邻" },
+                new Col("plan", "部署", 90, CellKind.Plan) { SortKey = DeployPage.PlanSortKey, Tip = "部署到这座城的第一支配队，+N = 其余配队数；散 = 散将。红 = 有人未到位" },
             }) { EmptyText = "当前势力没有城池" };
             List.SectionClicked += r => { if (!_shut.Remove(r.Id)) _shut.Add(r.Id); FillList(); };
             List.SelectionChanged += r => { if (r?.Tag is Castle k && k != _picked) { _picked = k; Map.Reveal(k); ShowCastle(k); } };
@@ -116,7 +117,8 @@ namespace Nobu14Viewer.Ui.Pages
             if (Map.Layer != "build") L(new Border { Child = Kit.Txt("队", 10.5, "Fg"), Background = Kit.B("Bg4"), BorderBrush = Kit.B("BorderB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center }, "部署的配队（红 = 有人未到位）");
             if (Map.ShowSites)
             {
-                L(new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(5), Background = Kit.B("Fg"), VerticalAlignment = VerticalAlignment.Center }, $"可筑城 {St.Sites.Count}");
+                L(new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(5), Background = Kit.B("Fg"), VerticalAlignment = VerticalAlignment.Center }, $"可筑城 {St.SitesInScope().Count}");
+                L(new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = Kit.B("Muted"), VerticalAlignment = VerticalAlignment.Center }, $"可筑城，但没有区块 {St.Sites.Count - St.SitesInScope().Count}");
                 L(new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(5), BorderBrush = Kit.B("ResFg"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, $"招揽国人众后可筑 {St.LaterSites.Count}");
             }
         }
@@ -198,7 +200,7 @@ namespace Nobu14Viewer.Ui.Pages
                 {
                     var (plan, bad) = CastleListPage.PlanCell(St, c, _r, true);
                     int d = St.DepthOf(c), up = _ready.TryGetValue(c.Idx, out var n) ? n : 0;
-                    rows.Add(new Row { Id = c.Id, Tag = c, T = new[] { c.Name, c.Troops.ToString(), c.Population.ToString(), Store.DepthText(d), plan, up > 0 ? up + " 格" : "" }, K = new[] { null, null, null, d == 1 ? "bad" : null, bad, up > 0 ? "good" : null } });
+                    rows.Add(new Row { Id = c.Id, Tag = c, T = new[] { c.Name, c.Kind, c.Troops.ToString(), c.Population.ToString(), up > 0 ? up + " 格" : "", Store.DepthText(d), plan }, K = new[] { null, CastleListPage.KindTone(c), null, null, up > 0 ? "good" : null, d == 1 ? "bad" : null, bad } });
                 }
             }
             List.SetRows(rows);
@@ -459,6 +461,8 @@ namespace Nobu14Viewer.Ui.Pages
             bool see = p.X >= 0 && p.Y >= 0 && p.X <= W && p.Y <= H;
             Map.PinTo(see, new Point(Math.Round(Math.Max(6, Math.Min(W - w - 6, p.X + 14))), Math.Round(p.Y + 20 + h <= H - 6 ? p.Y + 20 : Math.Max(6, p.Y - 20 - h))));
         }
+        /// <summary>从城池页过来：打开「可筑城的路口」，把这个路口移到中间、圈出来写上名字。</summary>
+        public void GoSite(MapNode n) { SiteChip.Set(true); Map.ShowSites = true; Legend(); _picked = null; ShowCastle(null); Map.FocusSite(n); }
         void Unpin() { _picked = null; Map.Selected = null; ShowCastle(null); }
         void ShowCastle(Castle c)
         {
@@ -481,7 +485,7 @@ namespace Nobu14Viewer.Ui.Pages
             else if (St.DepthOf(c) > 1) yield return ($"与敌城相{Store.DepthText(St.DepthOf(c))}", "Muted");
             var room = St.RoomOf(c);
             if (room.Empty > 0) yield return (room.OpenNow > 0 ? $"人口已足，可扩张 {room.OpenNow} 块" : $"扩张下一块需人口 {room.NextPop:N0}，尚缺 {room.PopGap:N0}", room.OpenNow > 0 ? "Gold" : "Muted");
-            yield return (room.Open.Count == 0 ? "现有区块均已满级" : $"可升级 {room.Open.Count} 格　" + string.Join("、", room.Open.Take(3).Select(x => x.u.Brief(x.d))) + (room.Open.Count > 3 ? " …" : ""), room.Open.Count > 0 ? "Live" : "Dim");
+            yield return (c.Districts.Count == 0 ? "没有区块，不能发展" : room.Open.Count == 0 ? "现有区块均已满级" : $"可升级 {room.Open.Count} 格　" + string.Join("、", room.Open.Take(3).Select(x => x.u.Brief(x.d))) + (room.Open.Count > 3 ? " …" : ""), room.Open.Count > 0 ? "Live" : "Dim");
             St.Plan.TryGetValue(c.Idx, out var p); int miss = _r.CastleIssues.TryGetValue(c.Idx, out var mi) ? mi : 0;
             if (p != null && !p.IsEmpty)
                 yield return ("部署　" + string.Join("、", p.Squads.Select(i => St.SquadById(i)?.Name).Where(x => x != null)) + (p.Loose.Count > 0 ? (p.Squads.Count > 0 ? " · " : "") + $"散将 {p.Loose.Count}" : "") + (miss > 0 ? $"　{miss} 人未到位" : "　全部到位"), miss > 0 ? "Alert" : "Muted");

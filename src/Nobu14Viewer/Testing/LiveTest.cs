@@ -91,6 +91,8 @@ namespace Nobu14Viewer
                     var roads = st.Geo.Map;
                     Check("地图：路口 ≥ 1400、街道 ≥ 2000，每座城都在路口上，每块领地正好一座本城", roads.Nodes.Count >= 1400 && roads.Roads.Count >= 2000 && st.Castles.All(c => roads.Nodes.Any(n => n.Castle == c.Idx))
                         && roads.Nodes.Where(n => n.Castle >= 0).GroupBy(n => n.Area).All(g => g.Count(n => st.CastleByIdx(n.Castle)?.IsMain == true) == 1), $"路口 {roads.Nodes.Count}　街道 {roads.Roads.Count}　能筑城 {st.Sites.Count}　收拢后能筑 {st.LaterSites.Count}");
+                    var at = roads.Nodes.Where(n => n.Castle >= 0).ToDictionary(n => n.Castle);
+                    Check("筑城：预先画好的地块和每座城现有的区块一致，能筑出区块的地点读得到", st.Castles.All(c => (at[c.Idx].Plots ?? new int[0]).SequenceEqual(c.Districts.OrderBy(d => d.Slot).Select(d => d.Cells))) && st.Sites.Any(i => st.Geo.Node[i].Plots != null), $"{st.Castles.Count} 座城　可筑城且有区块 {st.Sites.Count(i => st.Geo.Node[i].Plots != null)} / {st.Sites.Count}");
                     var gm = roads;
                     Check("捷径：标志只有 1 / 3 / 0x11 三种；未探明和本局没有的都没修过路", gm.Roads.All(r => r.Flag == 0 || r.Flag == 1 || r.Flag == 3 || r.Flag == 0x11) && gm.Roads.Where(r => r.Hidden || r.Absent).All(r => r.Type <= 1 || r.Terrain >= 3),
                         $"已探明 {gm.Roads.Count(r => r.Shortcut && !r.Hidden && !r.Absent)}　未探明 {gm.Roads.Count(r => r.Hidden)}　本局没有 {gm.Roads.Count(r => r.Absent)}");
