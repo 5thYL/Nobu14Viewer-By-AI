@@ -45,7 +45,6 @@ namespace Nobu14Viewer.Core
         Dictionary<string, Castle> _castleById = new Dictionary<string, Castle>();
         Dictionary<int, Castle> _castleByIdx = new Dictionary<int, Castle>();
         /// <summary>城名 → 城（命令「去 X」只有名字）。同名的不收：宁可认不出，也不认错。</summary>
-        Dictionary<string, Castle> _castleByName = new Dictionary<string, Castle>();
         public Dictionary<int, string> ForceNames = new Dictionary<int, string>();
         public int CurrentYear, CurrentMonth;
 
@@ -138,7 +137,6 @@ namespace Nobu14Viewer.Core
                 o.TacticName = TacticName(o);
                 if (o.TacticName.Length == 0) o.TacticName = "—";
                 o.DebutText = DebutOf(o);
-                if (o.Status == OfficerStatus.Captive) o.Action = "被俘";   // 跟着抓他的部队走，那支部队的去向不是他的命令
                 o.CorpsLabel = !string.IsNullOrEmpty(o.Kokujin) ? o.Kokujin : ForceLabel(o.Force);
             }
 
@@ -154,10 +152,9 @@ namespace Nobu14Viewer.Core
             Castles = snap.Castles;
             _castleById = new Dictionary<string, Castle>();
             _castleByIdx = new Dictionary<int, Castle>();
-            _castleByName = Castles.GroupBy(c => c.Name).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.First());
             var byCastle = new Dictionary<int, List<int>>();
             foreach (var o in Offs)
-                if (o.CastleIdx >= 0)
+                if (o.CastleIdx >= 0 && o.Status != OfficerStatus.Absent)   // 没启用的特典也挂着城，但人不在这一局
                 {
                     if (!byCastle.TryGetValue(o.CastleIdx, out var l)) byCastle[o.CastleIdx] = l = new List<int>();
                     l.Add(o.Idx);
@@ -167,8 +164,10 @@ namespace Nobu14Viewer.Core
                 _castleById[c.Id] = c;
                 _castleByIdx[c.Idx] = c;
                 c.Officers = byCastle.TryGetValue(c.Idx, out var l) ? l : new List<int>();
-                c.NOfficers = c.Officers.Count(i => ByIdx.TryGetValue(i, out var o) && o.InPlay);
+                c.NOfficers = c.Officers.Count(i => ByIdx.TryGetValue(i, out var o) && o.InPlay && o.Force == c.Force);
             }
+            foreach (var o in Offs.Where(o => o.UnitLead >= 0)) o.UnitText = UnitText(o);
+            foreach (var o in Offs.Where(o => o.Held)) o.HeldText = HeldBy(o) is var by && o.Status == OfficerStatus.Hostage ? "人质 · " + by : "被俘 · " + by;
             BuildGeo(snap.Map);
         }
 

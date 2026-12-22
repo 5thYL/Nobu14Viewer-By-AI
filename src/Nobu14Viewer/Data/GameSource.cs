@@ -62,7 +62,7 @@ namespace Nobu14Viewer.Data
                     Growth = o.Int("growth"), Birth = o.Int("birth"), Debut = o.Int("debut"), Death = o.Int("death"),
                     Status = (OfficerStatus)o.Int("status"), Force = o.Int("force", -1), CastleIdx = o.Int("castle_idx", -1), Castle = o.Str("castle"),
                     TacticId = tid == null ? (int?)null : (int)Json.ToLong(tid),
-                    Action = o.Str("action"),
+                    Action = o.Str("action"), DestIdx = o.Int("dest_idx", -1), UnitLead = o.Int("unit_lead", -1), UnitTo = o.Int("unit_to", -1), UnitHalt = o.Int("unit_halt") == 1,
                     Exp = new[] { o.Int("lead_exp"), o.Int("valor_exp"), o.Int("intel_exp"), o.Int("politics_exp") },
                 });
             }
@@ -146,7 +146,8 @@ namespace Nobu14Viewer.Data
                 j["growth"] = L(o.Growth); j["status"] = L((int)o.Status); j["force"] = L(o.Force); j["castle_idx"] = L(o.CastleIdx); j["castle"] = o.Castle;
                 j["birth"] = L(o.Birth); j["debut"] = L(o.Debut); j["death"] = L(o.Death);
                 j["tactic_id"] = o.TacticId.HasValue ? (object)(long)o.TacticId.Value : null;
-                j["action"] = o.Action;
+                j["action"] = o.Action; if (o.DestIdx >= 0) j["dest_idx"] = L(o.DestIdx);
+                if (o.UnitLead >= 0) { j["unit_lead"] = L(o.UnitLead); j["unit_to"] = L(o.UnitTo); j["unit_halt"] = L(o.UnitHalt ? 1 : 0); }
                 return (object)j;
             }).ToList();
             root["castles"] = st.Castles.Select(c =>

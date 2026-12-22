@@ -741,7 +741,7 @@ namespace Nobu14Viewer
                 var foreign = st.Offs.First(x => st.PlayerCid != null && x.Force >= 0 && x.Force != st.PlayerCid && x.InPlay);
                 st.PlanOf(home.Idx).Loose.Add(foreign.Idx);
                 rec = st.Reconcile();
-                Check("对账：别的势力的人 → 用不了", rec.Planned[foreign.Idx].Kind == ReconKind.Missing && rec.Planned[foreign.Idx].Note.Contains("现属"));
+                Check("对账：别的势力的人 → 无法调动", rec.Planned[foreign.Idx].Kind == ReconKind.Missing && rec.Planned[foreign.Idx].Note.Contains("现属"));
 
                 st.PlanOf(other.Idx).Loose.Add(sq.Current[0]);
                 rec = st.Reconcile();
@@ -760,7 +760,7 @@ namespace Nobu14Viewer
                 Check("对账：已部署配队的候补也要到位（在别处 → 需调动）", rec.Planned.TryGetValue(far.Idx, out var fb) && fb.Kind == ReconKind.Off && fb.Squad == sq);
                 sq.Bench.Remove(far.Idx);
                 rec = st.Reconcile();
-                Check("对账：城的偏差计数 = 需调动 + 用不了（计划外不算）", rec.CastleIssues[home.Idx] == 2 && rec.Issues == rec.Items.Count(i => i.Kind == ReconKind.Off || i.Kind == ReconKind.Missing || i.Kind == ReconKind.Conflict));
+                Check("对账：城的偏差计数 = 需调动 + 无法调动（计划外不算）", rec.CastleIssues[home.Idx] == 2 && rec.Issues == rec.Items.Count(i => i.Kind == ReconKind.Off || i.Kind == ReconKind.Missing || i.Kind == ReconKind.Conflict));
                 {
                     // 城池表「计划」= 「n队 m散」，哪组有人没就位那段标红；行首色条 红 = 有偏差，绿 = 全部就位，没计划不画
                     var dpg = (DeployPage)w.Page("deploy");
@@ -1217,7 +1217,14 @@ namespace Nobu14Viewer
                     Check("登场：按游戏记的身份，不拿元服年和今年比", tag[OfficerStatus.Serving].Count() > 300 && st.Offs.All(o => o.InPlay == (o.DebutText == "是" || o.DebutText == "浪人"))
                         && tag[OfficerStatus.Child].Any(o => o.Debut <= st.CurrentYear && !o.InPlay) && tag[OfficerStatus.Absent].Any(o => o.Debut <= st.CurrentYear && o.DebutText == "已故") && st.Offs.Where(o => o.DebutText == "已故").All(o => o.Death < st.CurrentYear),
                         string.Join("　", st.Offs.GroupBy(o => o.Status).OrderBy(g => g.Key).Select(g => g.Key + " " + g.Count())));
-                    Check("登场：被俘的写「被俘」，不写成抓他的部队要去的地方", tag[OfficerStatus.Captive].Any() && tag[OfficerStatus.Captive].All(o => o.DebutText == "俘虏" && o.Action == "被俘" && st.DestOf(o) == null));
+                    var jail = tag[OfficerStatus.Captive].ToList(); var odawara = st.Castles.First(k => k.Name == "小田原城");
+                    Check("俘虏：写出被谁抓、部队属哪座城、去哪；自己不算在移动，也不算在城人数", jail.Count == 5 && jail.All(o => o.DebutText == "俘虏" && o.ActionText == "被俘 · 北条氏綱" && st.HeldNote(o) == "被北条家的北条氏綱俘虏，部队属小田原城，出阵在富士吉田城"
+                        && st.DestOf(o) == null && st.CastleOfOfficer(o) == odawara) && st.HeldAt(odawara).Count == 5, string.Join("；", jail.Select(st.HeldNote).Distinct()));
+                    var shiki = st.Offs.First(o => o.Name == "敷地藤安");
+                    Check("出阵：不算搬家（所属不变，不当成正在前往），手上还有别的命令时两样都写", st.DestOf(shiki) == null && shiki.ActionText == "密谈 · 出阵→石山御坊" && !shiki.Free
+                        && st.Offs.Where(o => o.UnitLead >= 0).All(o => st.DestOf(o) == null && !o.Free) && st.Offs.Any(o => o.UnitText == "出阵返回") && st.Offs.Any(o => o.UnitText.StartsWith("攻打")));
+                    Check("城池：武将数只算这家在任的；浪人、俘虏另算，这一局不在的不挂在城下", st.Castles.All(k => k.NOfficers == k.Officers.Count(i => st.ByIdx[i].Force == k.Force && st.ByIdx[i].Status == OfficerStatus.Serving))
+                        && st.Castles.All(k => k.Officers.All(i => st.ByIdx[i].Status != OfficerStatus.Absent)) && st.Castles.Sum(k => st.RoninAt(k).Count) == 3);
                     var saito = st.Castles.First(k => k.Name == "稻葉山城");
                     Check("势力：0 号势力（齋藤家）是真的势力，不当成没有势力", saito.Force == 0 && st.ForceLabel(0) == "齋藤家" && st.ForceLabel(-1) == "—" && st.CorpsList.Any(x => x.Key == 0) && st.Offs.Any(o => o.Force == 0 && o.Name == "齋藤道三"));
                     // 捷径三种：已探明的当路走，没探明的和这一局没有的都不算；没探明的归直线最近的城，巡察那座城能找到

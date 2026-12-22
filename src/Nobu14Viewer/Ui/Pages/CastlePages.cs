@@ -209,9 +209,11 @@ namespace Nobu14Viewer.Ui.Pages
 
         string SubText(Castle c)
         {
-            int present = c.NOfficers, hidden = c.Officers.Count(i => St.ByIdx.ContainsKey(i)) - present;
-            var t = Store.DepthText(St.DepthOf(c)) is var dt && dt == "接敌" ? "接敌：" + string.Join("、", St.Facing(c).Take(3).Select(x => x.c.Name)) + "　·　" : dt == "隔海" ? "离敌城隔着海　·　" : "离敌" + dt.Replace(" ", "") + "　·　";
-            t += $"在城武将 {present} 人";
+            int present = c.NOfficers, held = St.HeldAt(c).Count, ronin = St.RoninAt(c).Count, hidden = c.Officers.Count(i => St.ByIdx[i].Status <= OfficerStatus.Child);
+            var t = c.Force != St.PlayerCid ? St.ForceLabel(c.Force) + "　·　" : Store.DepthText(St.DepthOf(c)) is var dt && dt == "接敌" ? "接敌：" + string.Join("、", St.Facing(c).Take(3).Select(x => x.c.Name)) + "　·　" : dt == "隔海" ? "离敌城隔着海　·　" : "离敌" + dt.Replace(" ", "") + "　·　";
+            t += $"武将 {present} 人";
+            if (ronin > 0) t += $"　·　浪人 {ronin} 人";
+            if (held > 0) t += $"　·　俘虏 {held} 人";
             if (hidden > 0) t += $"　·　未登场 {hidden} 人";
             if (c.Force == St.PlayerCid)
             {
@@ -244,10 +246,11 @@ namespace Nobu14Viewer.Ui.Pages
             _rec = St.Reconcile();
             SyncRole();
             bool own = c.Force == St.PlayerCid;
-            foreach (var k in new[] { "squad", "dest", "status" }) Table.ShowCol(k, own);
+            foreach (var k in new[] { "dest", "status" }) Table.ShowCol(k, own);
+            Table.ShowCol("squad", own || St.HeldAt(c).Count > 0);   // 别家的城：俘虏原来是哪家的写在这一列
             var rows = Members(c);
-            int here = c.Officers.Count(i => St.ByIdx.ContainsKey(i)), plan = PlannedHere(c).Count;
-            _offCount.Text = plan > 0 ? $"部署 {plan} 人 · 在城 {here} 人" : here + " 人";
+            int here = c.NOfficers, plan = PlannedHere(c).Count;
+            _offCount.Text = plan > 0 ? $"部署 {plan} 人 · 属于这里 {here} 人" : here + " 人";
             Table.SetRows(rows);
         }
 
@@ -266,7 +269,7 @@ namespace Nobu14Viewer.Ui.Pages
                 _rec.Planned.TryGetValue(o.Idx, out var it);
                 var (dest, look) = Rows.DestCell(St, o);
                 // 名字 四维 成长 战法 现在在 编制 部署到 状态 命令 标记
-                r.T = r.T.Take(7).Concat(new[] { o.CastleText, St.PlanText(o) + (it != null && (it.Kind == ReconKind.Missing || it.Kind == ReconKind.Conflict) ? "　" + it.Note : ""), dest, it?.StatusText ?? "", o.ActionText, r.T.Last() }).ToArray();
+                r.T = r.T.Take(7).Concat(new[] { o.CastleText, (o.Held || o.Force != c.Force ? o.CorpsLabel + "　" : "") + St.PlanText(o) + (it != null && (it.Kind == ReconKind.Missing || it.Kind == ReconKind.Conflict) ? "　" + it.Note : ""), dest, it?.StatusText ?? "", o.ActionText, r.T.Last() }).ToArray();
                 r.G = Rows.Grows(o, r.T.Length, 1);
                 r.K = new string[r.T.Length]; r.K[9] = look;
                 return r;
@@ -279,7 +282,9 @@ namespace Nobu14Viewer.Ui.Pages
                 rows.AddRange(l.Select(One));
             }
             var here = c.Officers.Where(St.ByIdx.ContainsKey).Select(i => St.ByIdx[i]).OrderByDescending(o => o.Shown(0) + o.Shown(1) + o.Shown(2) + o.Shown(3)).ToList();
-            if (c.Force != St.PlayerCid) { rows.AddRange(here.Select(One)); return rows; }
+            var held = St.HeldAt(c); var ronin = here.Where(o => o.Status == OfficerStatus.Ronin).ToList(); here = here.Except(held).Except(ronin).ToList();
+            void Others() { Sec("hw", "城里的浪人", ronin); Sec("hj", "关在这里的俘虏、人质（跟着这座城的部队走的也算）", held); }
+            if (c.Force != St.PlayerCid) { Others(); if (held.Count + ronin.Count > 0) Sec("hr", "这座城的武将", here); else rows.AddRange(here.Select(One)); return rows; }
             var planned = new HashSet<int>(PlannedHere(c));
             var mine = PlannedHere(c).Where(St.ByIdx.ContainsKey).Select(i => St.ByIdx[i]).ToList();
             bool Late(Officer o) => _rec.Planned.TryGetValue(o.Idx, out var it) && it.Kind != ReconKind.Ok;
@@ -289,7 +294,8 @@ namespace Nobu14Viewer.Ui.Pages
             Sec("hg", "在城里，但部署到别的城", rest.Where(o => o.InPlay && _rec.Planned.ContainsKey(o.Idx) && St.DeployOf(o).castle != null));
             Sec("hc", "正在过来，不在这里的计划里", St.Offs.Where(o => o.Force == St.PlayerCid && !planned.Contains(o.Idx) && !c.Officers.Contains(o.Idx) && St.DestOf(o)?.Idx == c.Idx));
             Sec("hn", "在城里，没有部署", rest.Where(o => o.InPlay && St.DeployOf(o).castle == null));
-            Sec("hu", "现在用不了（公主、俘虏、还没元服）", rest.Where(o => !o.InPlay));
+            Others();
+            Sec("hu", "还没登场（没元服、公主）", rest.Where(o => !o.InPlay));
             return rows;
         }
     }

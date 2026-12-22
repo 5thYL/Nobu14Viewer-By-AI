@@ -106,11 +106,12 @@ namespace Nobu14Viewer.Ui
             if (o.Force != St.PlayerCid) Fact("势力", o.CorpsLabel);
             Fact("在", o.CastleText);
             if (St.DeployOf(o) is var dp && dp.castle != null) Fact("部署到", dp.castle.Name + (dp.there ? "" : "（还没到）"), dp.there ? "Live" : "Alert");
-            Fact("命令", o.ActionText, "RearFg");
-            if (!o.InPlay) Fact("登场", o.DebutText, "DirtyFg");
+            if (!o.Held) Fact("命令", o.ActionText, "RearFg");
+            if (!o.InPlay && !o.Held) Fact("登场", o.DebutText, "DirtyFg");
             int b = St.MetaYear(o, true), d = St.MetaYear(o, false);
             if (b != 0) Fact("生卒", $"{b}–{(d != 0 ? d.ToString() : "?")}");
             st.Children.Add(line);
+            if (o.Held) st.Children.Add(Kit.Txt(St.HeldNote(o), 13.5, "Alert").Wrap().Margin(0, 2, 0, 0));
             return st;
         }
 

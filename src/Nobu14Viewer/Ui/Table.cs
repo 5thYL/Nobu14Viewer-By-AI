@@ -1098,17 +1098,17 @@ namespace Nobu14Viewer.Ui
     }
     sealed class ActionBgConv : IValueConverter
     {
-        static readonly Brush Go = Freeze(new SolidColorBrush(Color.FromRgb(0x15, 0x1A, 0x20)));
+        static readonly Brush Go = Freeze(new SolidColorBrush(Color.FromRgb(0x15, 0x1A, 0x20))), Bad = StatusConv.BadBg;
         static readonly Brush Act = Freeze(new SolidColorBrush(Color.FromRgb(0x1D, 0x1F, 0x25)));
         public static Brush Freeze(Brush b) { b.Freeze(); return b; }
-        public object Convert(object v, Type t, object p, CultureInfo c) => (v as string ?? "").StartsWith("去") ? Go : Act;
+        public object Convert(object v, Type t, object p, CultureInfo c) => (v as string ?? "").StartsWith("去") ? Go : (v as string ?? "").StartsWith("被俘") ? Bad : Act;
         public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
     }
     sealed class ActionFgConv : IValueConverter
     {
-        static readonly Brush Go = ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(0x85, 0xAB, 0xC8)));
+        static readonly Brush Go = ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(0x85, 0xAB, 0xC8))), Bad = StatusConv.BadFg;
         static readonly Brush Act = ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(0xC1, 0xAF, 0x7E)));
-        public object Convert(object v, Type t, object p, CultureInfo c) => (v as string ?? "").StartsWith("去") ? Go : Act;
+        public object Convert(object v, Type t, object p, CultureInfo c) => (v as string ?? "").StartsWith("去") ? Go : (v as string ?? "").StartsWith("被俘") ? Bad : Act;
         public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
     }
 
@@ -1135,7 +1135,7 @@ namespace Nobu14Viewer.Ui
             if (s.StartsWith("无此专长")) return 2;
             if (s == "默认目标") return 4;
             if (s.StartsWith("调动中")) return 1;
-            if (s.StartsWith("需调动") || s.StartsWith("用不了") || s.StartsWith("失去") || s.StartsWith("冲突") || s.StartsWith("缺 ")) return 2;
+            if (s.StartsWith("需调动") || s.StartsWith("无法调动") || s.StartsWith("失去") || s.StartsWith("冲突") || s.StartsWith("缺 ")) return 2;
             if (s.StartsWith("计划外")) return 3;
             if (s.StartsWith("待")) return 4;
             return 5;

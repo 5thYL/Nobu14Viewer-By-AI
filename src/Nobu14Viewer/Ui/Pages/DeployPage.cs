@@ -262,10 +262,10 @@ namespace Nobu14Viewer.Ui.Pages
             }
             else
             {
-                var here = c.Officers.Select(O).Where(o => o != null && o.InPlay).ToList();
+                var here = c.Officers.Select(O).Where(o => o != null && o.InPlay && o.Force == c.Force).ToList();
                 if (here.Count > 0)
                 {
-                    rows.Add(Row.Sec("ha", $"现在在城里　{here.Count} 人"));
+                    rows.Add(Row.Sec("ha", $"现在属于这座城　{here.Count} 人"));
                     rows.AddRange(here.Select(o => R("a" + o.Idx, o, o.Idx, "", "", "加进计划")));
                 }
             }

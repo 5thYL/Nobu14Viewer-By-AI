@@ -140,6 +140,11 @@ namespace Nobu14Viewer
                 w.Navigate(new PageState("castles", "allcastles")); await Snap("07_castles");
                 var c = st.CastlesInScope().OrderByDescending(x => x.NOfficers).FirstOrDefault();
                 if (c != null) { w.ShowCastle(c); await Snap("08_castle"); }
+                if (st.Castles.Where(x => st.HeldAt(x).Count > 0).OrderByDescending(x => st.HeldAt(x, true).Count).FirstOrDefault() is Castle hc)
+                {
+                    w.ShowCastle(hc); await Snap("08j_castle_held"); w.ShowOfficer(st.HeldAt(hc)[0]); await Snap("02b_officer_held");
+                    var mph = (HomePage)w.Page("map"); w.OnTab("map"); mph.Map.Focus(hc, 7); mph.Map.Pick(hc); await Snap("00l_map_held");
+                }
                 // 区块地图：和游戏「建設」画面对照过的两座城（10 格的石山御坊、3 格的能島城）
                 foreach (var (nm, shot) in new[] { ("石山御坊", "08b_castle_districts"), ("能島城", "08c_castle_districts") })
                 {

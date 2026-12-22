@@ -226,6 +226,19 @@ namespace Nobu14Viewer.Ui.Pages
             var off = _r.Items.Where(i => i.Kind == ReconKind.Off && i.Plan != null).ToList();
             foreach (var g in off.GroupBy(i => i.Plan.Idx)) Cards[g.Key] = g.ToList();
             Action all = () => Shell.Navigate(new PageState("dispatch", "dispatch"));
+            var lost = St.Offs.Where(o => o.Held && o.Force == St.PlayerCid && St.PlayerCid != null).ToList();
+            if (lost.Count > 0)
+            {
+                Head("被俘的自家武将", lost.Count + " 人", "Alert");
+                var st = new StackPanel();
+                foreach (var g in lost.GroupBy(o => St.HeldNote(o)).OrderByDescending(g => g.Count()))
+                {
+                    var names = new WrapPanel(); foreach (var o in g) names.Children.Add(Name(o).Margin(0, 0, 14, 2));
+                    var at = St.CastleOfOfficer(g.First()); var box = new StackPanel { Margin = new Thickness(0, 2, 0, 4) }; box.Children.Add(names); box.Children.Add(Kit.Txt(g.Key, 12.5, "Muted").Wrap());
+                    st.Children.Add(at == null ? (UIElement)box : new Border { Child = box }.Clickable(() => { _picked = at; Map.Focus(at); ShowCastle(at); }));
+                }
+                _todo.Children.Add(Card(st, null));
+            }
             if (off.Count > 0)
             {
                 Head("要调动", $"{off.Count} 人 → {Cards.Count} 座城", "Alert", all, "完整对账 ›");
@@ -443,12 +456,16 @@ namespace Nobu14Viewer.Ui.Pages
             Pin.Content = c == null ? null : CastleCard(c); PlacePin(); Map.PinChanged();
         }
         string KindText(Castle c) => c.Kind + (c.Force == St.PlayerCid ? "" : " · " + St.ForceLabel(c.Force));
-        static (string, string)[] Nums(Castle c) => new[] { ("最大兵力", c.Troops.ToString("N0")), ("人口", c.Population.ToString("N0")), ("民忠", c.Loyalty.ToString()), ("在城", c.NOfficers + " 人") };
+        static (string, string)[] Nums(Castle c) => new[] { ("最大兵力", c.Troops.ToString("N0")), ("人口", c.Population.ToString("N0")), ("民忠", c.Loyalty.ToString()), ("武将", c.NOfficers + " 人") };
         /// <summary>城的几句要紧话和颜色，悬停信息和固定的卡片用同一份。没探明的放最前：那是现在就能去做的。</summary>
         IEnumerable<(string text, string fg)> Facts(Castle c)
         {
+            var held = St.HeldAt(c); var ours = held.Where(o => o.Force == St.PlayerCid && c.Force != St.PlayerCid).ToList();
+            if (ours.Count > 0) yield return ("关着自家的　" + string.Join("、", ours.Take(6).Select(o => o.Name)) + (ours.Count > 6 ? " …" : ""), "Alert");
+            if (held.Count > ours.Count) yield return ("俘虏　" + string.Join("、", held.Except(ours).Take(4).Select(o => $"{o.Name}（{o.CorpsLabel}）")) + (held.Count - ours.Count > 4 ? $" 等 {held.Count - ours.Count} 人" : ""), "Muted");
             if (c.Force != St.PlayerCid) yield break;
             var finds = St.FindsOf(c); if (finds.Count > 0) yield return ("巡察这里能找到　" + Store.FindText(finds), "Hidden");
+            var ronin = St.RoninAt(c); if (ronin.Count > 0) yield return ("城里有浪人　" + string.Join("、", ronin.Take(6).Select(o => o.Name)), "Gold");
             var facing = St.Facing(c);
             if (facing.Count > 0) yield return ("对着　" + string.Join("、", facing.Take(3).Select(x => $"{x.c.Name}（{St.ForceLabel(x.c.Force)} {x.c.Troops:N0}）")), "Alert");
             else if (St.DepthOf(c) > 1) yield return ($"离敌城{Store.DepthText(St.DepthOf(c)).Replace(" ", "")}", "Muted");

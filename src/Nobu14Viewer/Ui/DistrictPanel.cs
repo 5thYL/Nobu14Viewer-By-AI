@@ -158,7 +158,7 @@ namespace Nobu14Viewer.Ui
             if (room.OpenNow > 0) head.Children.Add(Kit.Pill($"人口够，现在能再开 {room.OpenNow} 块地", "ComBg", "Gold", "ComLine").Margin(8, 1, 0, 0));
             if (room.PopGap > 0) head.Children.Add(Kit.Txt($"开第 {_ds.Count - room.Empty + room.OpenNow + 1} 块地要人口 {room.NextPop:N0}，还差 {room.PopGap:N0}", 12.5, "Muted").Margin(10, 1, 0, 0));
             var finds = _st.FindsOf(_me);
-            if (finds.Count > 0) { var ft = Kit.Txt("巡察这里能找到　" + Store.FindText(finds), 12.5, "Fg"); ft.Foreground = new SolidColorBrush(MapView.HideC); head.Children.Add(ft.Margin(14, 1, 0, 0)); }
+            if (_me.Force == _st.PlayerCid && finds.Count > 0) { var ft = Kit.Txt("巡察这里能找到　" + Store.FindText(finds), 12.5, "Fg"); ft.Foreground = new SolidColorBrush(MapView.HideC); head.Children.Add(ft.Margin(14, 1, 0, 0)); }
             dock.Children.Add(head);
             return dock;
         }

@@ -465,10 +465,10 @@ namespace Nobu14Viewer.Ui.Pages
             if (o.CorpsLabel != "—") Fact("势力", o.CorpsLabel);
             if (o.CastleText != "—") Fact("所属", o.CastleText);
             if (St.DeployOf(o) is var dp && dp.castle != null) Fact("部署到", dp.castle.Name + (dp.there ? "" : "（还没到）"), dp.there ? "Live" : "Alert");
-            Fact("登场", o.DebutText);
+            if (o.Held) Fact(o.DebutText, St.HeldNote(o), "Alert"); else Fact("登场", o.DebutText);
             int b = St.MetaYear(o, true), d = St.MetaYear(o, false);
             if (b != 0) Fact("生卒", $"{b} – {(d != 0 ? d.ToString() : "?")}");
-            if (o.ActionText != "—") Fact("命令", o.ActionText);
+            if (!o.Held && o.ActionText != "—") Fact("命令", o.ActionText);
             _goal.Content = GoalPill(o);
 
             var plans = PlanRows(St, o);

@@ -19,17 +19,29 @@ namespace Nobu14Viewer.Data
         public OfficerStatus Status = OfficerStatus.Absent;
         /// <summary>势力编号；没有势力 = -1（0 号是真的势力）。</summary>
         public int Force = -1;
-        /// <summary>所在的城（编号）；在部队里、路上 = 出发的城；没有 = -1。</summary>
+        /// <summary>所在的城（编号）；在部队里、路上 = 出发的城；俘虏 = 抓他的人（部队）所属的城；没有 = -1。</summary>
         public int CastleIdx = -1;
         public string Castle = "";
         public int? TacticId;
+        /// <summary>游戏「命令」列的字：建设、密谈、返回、去某城……出阵不在这里，见 UnitText。</summary>
         public string Action = "";
+        /// <summary>正在搬去的城（「移動」命令，到了所属就改）；没有 = -1。出阵不算搬：打完还回原来的城。</summary>
+        public int DestIdx = -1;
+        /// <summary>在部队里（跟着打仗，或者被它抓着）：大将的武将编号；不在部队里 = -1。</summary>
+        public int UnitLead = -1;
+        /// <summary>部队去的 / 打的城，读不出 = -1；Halt = 已经停在那里。</summary>
+        public int UnitTo = -1;
+        public bool UnitHalt;
+        /// <summary>「出阵→忍城」「攻打忍城」「出阵返回」，不在部队里 = 空；「被俘 · 北条氏綱」，不是俘虏、人质 = 空。都由 Store 算。</summary>
+        public string UnitText = "", HeldText = "";
         public string Kokujin = "";
 
         /// <summary>登场了、能用：在势力里任职，或是浪人。</summary>
         public bool InPlay => Status == OfficerStatus.Serving || Status == OfficerStatus.Ronin;
-        /// <summary>人还在，只是暂时用不了：被俘，或在别家当人质。名单里照常显示，免得以为人没了。</summary>
+        /// <summary>人还在，只是暂时调不动：被俘，或在别家当人质。名单里照常显示，免得以为人没了。</summary>
         public bool Held => Status == OfficerStatus.Captive || Status == OfficerStatus.Hostage;
+        /// <summary>手上没有命令，也没出阵。</summary>
+        public bool Free => InPlay && Action.Length == 0 && UnitLead < 0;
         /// <summary>特典武将：生年 1400、没年 1700 是游戏里的占位（游戏自己也用这两个数认）。</summary>
         public bool Bonus => Birth == 1400 && Death == 1700;
 
@@ -40,7 +52,7 @@ namespace Nobu14Viewer.Data
         public string DebutText = "—";
         public string CorpsLabel = "—";
         public string CastleText => string.IsNullOrEmpty(Castle) ? "—" : Castle;
-        public string ActionText => string.IsNullOrEmpty(Action) ? "—" : Action;
+        public string ActionText => HeldText.Length > 0 ? HeldText : Action.Length + UnitText.Length == 0 ? "—" : Action + (Action.Length > 0 && UnitText.Length > 0 ? " · " : "") + UnitText;
 
         /// <summary>全局显示模式：false = 基准（原四维），true = 当前（原四维 + 成长）。</summary>
         public static bool ShowCurrent;
@@ -73,6 +85,7 @@ namespace Nobu14Viewer.Data
 
         // 刷新后绑定
         public List<int> Officers = new List<int>();
+        /// <summary>属于这座城的自家武将（出门办事、出阵的也算；浪人、俘虏不算）。</summary>
         public int NOfficers;
         public long Troops => MaxLevy + MaxStanding;
     }

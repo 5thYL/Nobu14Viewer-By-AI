@@ -1,7 +1,7 @@
 {
  "_meta": {
   "schema": "nobu14pk-viewer-snapshot-v2",
-  "generated_at": "2026-12-21T21:03:56-08:00",
+  "generated_at": "2026-12-21T21:19:14-08:00",
   "source": "PID 4956",
   "officers": 2318,
   "castles": 267
@@ -29,7 +29,10 @@
    "debut": 1522,
    "death": 1595,
    "tactic_id": 21,
-   "action": "去山形城"
+   "action": "",
+   "unit_lead": 6,
+   "unit_to": 8,
+   "unit_halt": 0
   },
   {
    "idx": 1,
@@ -161,7 +164,10 @@
    "debut": 1532,
    "death": 1582,
    "tactic_id": 8,
-   "action": "去山形城"
+   "action": "",
+   "unit_lead": 6,
+   "unit_to": 8,
+   "unit_halt": 0
   },
   {
    "idx": 7,
@@ -183,7 +189,10 @@
    "debut": 1511,
    "death": 1571,
    "tactic_id": 3,
-   "action": "去雫石御所"
+   "action": "",
+   "unit_lead": 7,
+   "unit_to": 125,
+   "unit_halt": 0
   },
   {
    "idx": 8,
@@ -601,7 +610,10 @@
    "debut": 1510,
    "death": 1559,
    "tactic_id": 23,
-   "action": "去天童城"
+   "action": "",
+   "unit_lead": 1080,
+   "unit_to": 141,
+   "unit_halt": 0
   },
   {
    "idx": 27,
@@ -1041,7 +1053,10 @@
    "debut": 1515,
    "death": 1591,
    "tactic_id": 30,
-   "action": "去山形城"
+   "action": "",
+   "unit_lead": 46,
+   "unit_to": 8,
+   "unit_halt": 0
   },
   {
    "idx": 47,
@@ -1239,7 +1254,8 @@
    "debut": 1534,
    "death": 1586,
    "tactic_id": 6,
-   "action": "去小高城"
+   "action": "去小高城",
+   "dest_idx": 5
   },
   {
    "idx": 56,
@@ -1415,7 +1431,8 @@
    "debut": 1519,
    "death": 1588,
    "tactic_id": 27,
-   "action": "去茂別館"
+   "action": "去茂別館",
+   "dest_idx": 310
   },
   {
    "idx": 64,
@@ -1569,7 +1586,8 @@
    "debut": 1504,
    "death": 1574,
    "tactic_id": 23,
-   "action": "去雜太城"
+   "action": "去雜太城",
+   "dest_idx": 326
   },
   {
    "idx": 71,
@@ -2185,7 +2203,10 @@
    "debut": 1529,
    "death": 1604,
    "tactic_id": 30,
-   "action": "去山形城"
+   "action": "",
+   "unit_lead": 98,
+   "unit_to": 8,
+   "unit_halt": 0
   },
   {
    "idx": 99,
@@ -2273,7 +2294,10 @@
    "debut": 1508,
    "death": 1578,
    "tactic_id": 27,
-   "action": "去山形城"
+   "action": "",
+   "unit_lead": 6,
+   "unit_to": 8,
+   "unit_halt": 0
   },
   {
    "idx": 103,
@@ -2405,7 +2429,10 @@
    "debut": 1522,
    "death": 1590,
    "tactic_id": 27,
-   "action": "去天童城"
+   "action": "",
+   "unit_lead": 108,
+   "unit_to": 141,
+   "unit_halt": 1
   },
   {
    "idx": 109,
@@ -2691,7 +2718,8 @@
    "debut": 1534,
    "death": 1577,
    "tactic_id": 19,
-   "action": "去須賀川城"
+   "action": "去須賀川城",
+   "dest_idx": 133
   },
   {
    "idx": 122,
@@ -3065,7 +3093,10 @@
    "debut": 1518,
    "death": 1575,
    "tactic_id": 20,
-   "action": "去山形城"
+   "action": "",
+   "unit_lead": 995,
+   "unit_to": 8,
+   "unit_halt": 0
   },
   {
    "idx": 139,
@@ -3791,7 +3822,8 @@
    "debut": 1518,
    "death": 1559,
    "tactic_id": 6,
-   "action": "去富士吉田城"
+   "action": "去富士吉田城",
+   "dest_idx": 159
   },
   {
    "idx": 172,
@@ -4319,7 +4351,10 @@
    "debut": 1529,
    "death": 1576,
    "tactic_id": 8,
-   "action": "建设"
+   "action": "建设",
+   "unit_lead": 195,
+   "unit_to": 291,
+   "unit_halt": 0
   },
   {
    "idx": 196,
@@ -4429,7 +4464,10 @@
    "debut": 1509,
    "death": 1583,
    "tactic_id": 23,
-   "action": "去箕輪城"
+   "action": "",
+   "unit_lead": 200,
+   "unit_to": 15,
+   "unit_halt": 0
   },
   {
    "idx": 201,
@@ -5243,7 +5281,10 @@
    "debut": 1521,
    "death": 1578,
    "tactic_id": 21,
-   "action": "去上原城"
+   "action": "",
+   "unit_lead": 466,
+   "unit_to": 295,
+   "unit_halt": 0
   },
   {
    "idx": 238,
@@ -5375,7 +5416,10 @@
    "debut": 1537,
    "death": 1591,
    "tactic_id": 3,
-   "action": "去忍城"
+   "action": "",
+   "unit_lead": 243,
+   "unit_to": 156,
+   "unit_halt": 0
   },
   {
    "idx": 244,
@@ -5551,7 +5595,10 @@
    "debut": 1531,
    "death": 1590,
    "tactic_id": 1,
-   "action": "去國峰城"
+   "action": "",
+   "unit_lead": 251,
+   "unit_to": 291,
+   "unit_halt": 1
   },
   {
    "idx": 252,
@@ -5573,7 +5620,10 @@
    "debut": 1530,
    "death": 1571,
    "tactic_id": 87,
-   "action": "去忍城"
+   "action": "",
+   "unit_lead": 252,
+   "unit_to": 156,
+   "unit_halt": 1
   },
   {
    "idx": 253,
@@ -5727,7 +5777,10 @@
    "debut": 1530,
    "death": 1587,
    "tactic_id": 7,
-   "action": "去箕輪城"
+   "action": "",
+   "unit_lead": 259,
+   "unit_to": 15,
+   "unit_halt": 0
   },
   {
    "idx": 260,
@@ -6057,7 +6110,8 @@
    "debut": 1536,
    "death": 1560,
    "tactic_id": 4,
-   "action": "去引馬城"
+   "action": "去引馬城",
+   "dest_idx": 30
   },
   {
    "idx": 275,
@@ -7795,7 +7849,10 @@
    "debut": 1542,
    "death": 1581,
    "tactic_id": 0,
-   "action": "去飯田城"
+   "action": "",
+   "unit_lead": 353,
+   "unit_to": 162,
+   "unit_halt": 0
   },
   {
    "idx": 354,
@@ -8191,7 +8248,8 @@
    "debut": 1541,
    "death": 1586,
    "tactic_id": 29,
-   "action": "去吉田城"
+   "action": "去吉田城",
+   "dest_idx": 185
   },
   {
    "idx": 372,
@@ -8455,7 +8513,8 @@
    "debut": 1543,
    "death": 1595,
    "tactic_id": 21,
-   "action": "去花倉城"
+   "action": "去花倉城",
+   "dest_idx": 325
   },
   {
    "idx": 384,
@@ -9445,7 +9504,10 @@
    "debut": 1535,
    "death": 1602,
    "tactic_id": 0,
-   "action": "去音羽城"
+   "action": "",
+   "unit_lead": 428,
+   "unit_to": 201,
+   "unit_halt": 0
   },
   {
    "idx": 429,
@@ -9863,7 +9925,10 @@
    "debut": 1523,
    "death": 1577,
    "tactic_id": 0,
-   "action": "去郡上八幡城"
+   "action": "",
+   "unit_lead": 447,
+   "unit_to": 191,
+   "unit_halt": 0
   },
   {
    "idx": 448,
@@ -9995,7 +10060,10 @@
    "debut": 1536,
    "death": 1573,
    "tactic_id": 8,
-   "action": "去忍城"
+   "action": "",
+   "unit_lead": 453,
+   "unit_to": 156,
+   "unit_halt": 0
   },
   {
    "idx": 454,
@@ -10281,7 +10349,10 @@
    "debut": 1519,
    "death": 1565,
    "tactic_id": 7,
-   "action": "去上原城"
+   "action": "",
+   "unit_lead": 466,
+   "unit_to": 295,
+   "unit_halt": 0
   },
   {
    "idx": 467,
@@ -10347,7 +10418,10 @@
    "debut": 1508,
    "death": 1561,
    "tactic_id": 12,
-   "action": "去忍城"
+   "action": "",
+   "unit_lead": 485,
+   "unit_to": 156,
+   "unit_halt": 0
   },
   {
    "idx": 470,
@@ -10413,7 +10487,10 @@
    "debut": 1512,
    "death": 1564,
    "tactic_id": 2,
-   "action": "被俘"
+   "action": "",
+   "unit_lead": 1393,
+   "unit_to": 159,
+   "unit_halt": 1
   },
   {
    "idx": 473,
@@ -10699,7 +10776,10 @@
    "debut": 1518,
    "death": 1573,
    "tactic_id": 7,
-   "action": "去忍城"
+   "action": "",
+   "unit_lead": 485,
+   "unit_to": 156,
+   "unit_halt": 0
   },
   {
    "idx": 486,
@@ -12877,7 +12957,8 @@
    "debut": 1543,
    "death": 1582,
    "tactic_id": 1,
-   "action": "去音羽城"
+   "action": "去音羽城",
+   "dest_idx": 201
   },
   {
    "idx": 585,
@@ -14945,7 +15026,8 @@
    "debut": 1526,
    "death": 1577,
    "tactic_id": 19,
-   "action": "去吉田郡山城"
+   "action": "去吉田郡山城",
+   "dest_idx": 53
   },
   {
    "idx": 679,
@@ -15099,7 +15181,8 @@
    "debut": 1539,
    "death": 1574,
    "tactic_id": 28,
-   "action": "去岸和田城"
+   "action": "去岸和田城",
+   "dest_idx": 43
   },
   {
    "idx": 686,
@@ -15473,7 +15556,8 @@
    "debut": 1526,
    "death": 1580,
    "tactic_id": 1,
-   "action": "去此隅城"
+   "action": "去此隅城",
+   "dest_idx": 56
   },
   {
    "idx": 703,
@@ -15671,7 +15755,8 @@
    "debut": 1513,
    "death": 1575,
    "tactic_id": 1,
-   "action": "去竹田城"
+   "action": "去竹田城",
+   "dest_idx": 229
   },
   {
    "idx": 712,
@@ -17651,7 +17736,8 @@
    "debut": 1536,
    "death": 1555,
    "tactic_id": 8,
-   "action": "去備中高松城"
+   "action": "去備中高松城",
+   "dest_idx": 51
   },
   {
    "idx": 802,
@@ -21809,7 +21895,10 @@
    "debut": 1494,
    "death": 1545,
    "tactic_id": 20,
-   "action": "密谈"
+   "action": "密谈",
+   "unit_lead": 990,
+   "unit_to": 141,
+   "unit_halt": 0
   },
   {
    "idx": 991,
@@ -21919,7 +22008,10 @@
    "debut": 1508,
    "death": 1546,
    "tactic_id": 0,
-   "action": "去山形城"
+   "action": "",
+   "unit_lead": 995,
+   "unit_to": 8,
+   "unit_halt": 0
   },
   {
    "idx": 996,
@@ -23789,7 +23881,10 @@
    "debut": 1491,
    "death": 1549,
    "tactic_id": 0,
-   "action": "去天童城"
+   "action": "",
+   "unit_lead": 1080,
+   "unit_to": 141,
+   "unit_halt": 0
   },
   {
    "idx": 1081,
@@ -23965,7 +24060,8 @@
    "debut": 1494,
    "death": 1551,
    "tactic_id": 0,
-   "action": "去三戶城"
+   "action": "去三戶城",
+   "dest_idx": 1
   },
   {
    "idx": 1089,
@@ -23987,7 +24083,10 @@
    "debut": 1512,
    "death": 1541,
    "tactic_id": 7,
-   "action": "去山形城"
+   "action": "",
+   "unit_lead": 1089,
+   "unit_to": 8,
+   "unit_halt": 0
   },
   {
    "idx": 1090,
@@ -24251,7 +24350,10 @@
    "debut": 1526,
    "death": 1572,
    "tactic_id": 2,
-   "action": "去天童城"
+   "action": "",
+   "unit_lead": 1101,
+   "unit_to": 141,
+   "unit_halt": 0
   },
   {
    "idx": 1102,
@@ -24273,7 +24375,10 @@
    "debut": 1518,
    "death": 1562,
    "tactic_id": 0,
-   "action": "去天童城"
+   "action": "",
+   "unit_lead": 1102,
+   "unit_to": 141,
+   "unit_halt": 0
   },
   {
    "idx": 1103,
@@ -24295,7 +24400,10 @@
    "debut": 1518,
    "death": 1557,
    "tactic_id": 1,
-   "action": "去天童城"
+   "action": "",
+   "unit_lead": 1103,
+   "unit_to": 141,
+   "unit_halt": 0
   },
   {
    "idx": 1104,
@@ -24515,7 +24623,8 @@
    "debut": 1505,
    "death": 1553,
    "tactic_id": 3,
-   "action": "去米澤城"
+   "action": "去米澤城",
+   "dest_idx": 9
   },
   {
    "idx": 1114,
@@ -24647,7 +24756,8 @@
    "debut": 1506,
    "death": 1554,
    "tactic_id": 27,
-   "action": "去相馬中村城"
+   "action": "去相馬中村城",
+   "dest_idx": 137
   },
   {
    "idx": 1120,
@@ -24691,7 +24801,10 @@
    "debut": 1529,
    "death": 1553,
    "tactic_id": 29,
-   "action": "去天童城"
+   "action": "",
+   "unit_lead": 1121,
+   "unit_to": 141,
+   "unit_halt": 0
   },
   {
    "idx": 1122,
@@ -24713,7 +24826,10 @@
    "debut": 1514,
    "death": 1564,
    "tactic_id": 7,
-   "action": "密谈"
+   "action": "密谈",
+   "unit_lead": 1122,
+   "unit_to": -1,
+   "unit_halt": 1
   },
   {
    "idx": 1123,
@@ -24757,7 +24873,10 @@
    "debut": 1531,
    "death": 1568,
    "tactic_id": 28,
-   "action": "建设"
+   "action": "建设",
+   "unit_lead": 1124,
+   "unit_to": 141,
+   "unit_halt": 0
   },
   {
    "idx": 1125,
@@ -24889,7 +25008,8 @@
    "debut": 1519,
    "death": 1554,
    "tactic_id": 30,
-   "action": "去富士吉田城"
+   "action": "去富士吉田城",
+   "dest_idx": 159
   },
   {
    "idx": 1131,
@@ -24911,7 +25031,10 @@
    "debut": 1500,
    "death": 1558,
    "tactic_id": 7,
-   "action": "去富士吉田城"
+   "action": "",
+   "unit_lead": 1131,
+   "unit_to": 159,
+   "unit_halt": 0
   },
   {
    "idx": 1132,
@@ -25153,7 +25276,10 @@
    "debut": 1538,
    "death": 1596,
    "tactic_id": 2,
-   "action": "去鳴海城"
+   "action": "",
+   "unit_lead": 1142,
+   "unit_to": 112,
+   "unit_halt": 0
   },
   {
    "idx": 1143,
@@ -25725,7 +25851,10 @@
    "debut": 1526,
    "death": 1560,
    "tactic_id": 18,
-   "action": "被俘"
+   "action": "",
+   "unit_lead": 1393,
+   "unit_to": 159,
+   "unit_halt": 1
   },
   {
    "idx": 1169,
@@ -25791,7 +25920,10 @@
    "debut": 1525,
    "death": 1559,
    "tactic_id": 22,
-   "action": ""
+   "action": "",
+   "unit_lead": 1171,
+   "unit_to": -1,
+   "unit_halt": 1
   },
   {
    "idx": 1172,
@@ -26143,7 +26275,10 @@
    "debut": 1538,
    "death": 1585,
    "tactic_id": 23,
-   "action": "去清水山城"
+   "action": "",
+   "unit_lead": 1187,
+   "unit_to": 200,
+   "unit_halt": 0
   },
   {
    "idx": 1188,
@@ -26209,7 +26344,10 @@
    "debut": 1534,
    "death": 1573,
    "tactic_id": 29,
-   "action": "营造"
+   "action": "营造",
+   "unit_lead": 1190,
+   "unit_to": 27,
+   "unit_halt": 0
   },
   {
    "idx": 1191,
@@ -27507,7 +27645,8 @@
    "debut": 1526,
    "death": 1562,
    "tactic_id": 8,
-   "action": "去吉田郡山城"
+   "action": "去吉田郡山城",
+   "dest_idx": 53
   },
   {
    "idx": 1251,
@@ -28519,7 +28658,8 @@
    "debut": 1514,
    "death": 1559,
    "tactic_id": 0,
-   "action": "去本佐倉城"
+   "action": "去本佐倉城",
+   "dest_idx": 149
   },
   {
    "idx": 1297,
@@ -28607,7 +28747,8 @@
    "debut": 1536,
    "death": 1550,
    "tactic_id": 1,
-   "action": "去小高城"
+   "action": "去小高城",
+   "dest_idx": 5
   },
   {
    "idx": 1301,
@@ -28981,7 +29122,10 @@
    "debut": 1495,
    "death": 1546,
    "tactic_id": 19,
-   "action": "去山形城"
+   "action": "",
+   "unit_lead": 98,
+   "unit_to": 8,
+   "unit_halt": 0
   },
   {
    "idx": 1318,
@@ -29355,7 +29499,10 @@
    "debut": 1542,
    "death": 1584,
    "tactic_id": 2,
-   "action": ""
+   "action": "",
+   "unit_lead": 1171,
+   "unit_to": -1,
+   "unit_halt": 1
   },
   {
    "idx": 1335,
@@ -29641,7 +29788,10 @@
    "debut": 1508,
    "death": 1550,
    "tactic_id": 4,
-   "action": "去中野城"
+   "action": "",
+   "unit_lead": 1396,
+   "unit_to": 158,
+   "unit_halt": 0
   },
   {
    "idx": 1348,
@@ -29707,7 +29857,8 @@
    "debut": 1530,
    "death": 1547,
    "tactic_id": 2,
-   "action": "去館山城"
+   "action": "去館山城",
+   "dest_idx": 13
   },
   {
    "idx": 1351,
@@ -29927,7 +30078,10 @@
    "debut": 1495,
    "death": 1549,
    "tactic_id": 2,
-   "action": "去忍城"
+   "action": "",
+   "unit_lead": 1360,
+   "unit_to": 156,
+   "unit_halt": 0
   },
   {
    "idx": 1361,
@@ -29971,7 +30125,10 @@
    "debut": 1541,
    "death": 1595,
    "tactic_id": 24,
-   "action": "去中野城"
+   "action": "",
+   "unit_lead": 1362,
+   "unit_to": 158,
+   "unit_halt": 0
   },
   {
    "idx": 1363,
@@ -30191,7 +30348,10 @@
    "debut": 1487,
    "death": 1548,
    "tactic_id": 29,
-   "action": "去唐澤山城"
+   "action": "",
+   "unit_lead": 1372,
+   "unit_to": 97,
+   "unit_halt": 0
   },
   {
    "idx": 1373,
@@ -30213,7 +30373,10 @@
    "debut": 1503,
    "death": 1560,
    "tactic_id": 2,
-   "action": "密谈"
+   "action": "密谈",
+   "unit_lead": 1372,
+   "unit_to": 97,
+   "unit_halt": 0
   },
   {
    "idx": 1374,
@@ -30543,7 +30706,10 @@
    "debut": 1540,
    "death": 1546,
    "tactic_id": 0,
-   "action": "去國峰城"
+   "action": "",
+   "unit_lead": 1388,
+   "unit_to": 291,
+   "unit_halt": 1
   },
   {
    "idx": 1389,
@@ -30565,7 +30731,10 @@
    "debut": 1512,
    "death": 1546,
    "tactic_id": 23,
-   "action": "去忍城"
+   "action": "",
+   "unit_lead": 2049,
+   "unit_to": 156,
+   "unit_halt": 1
   },
   {
    "idx": 1390,
@@ -30587,7 +30756,8 @@
    "debut": 1508,
    "death": 1547,
    "tactic_id": 6,
-   "action": "去館山城"
+   "action": "去館山城",
+   "dest_idx": 13
   },
   {
    "idx": 1391,
@@ -30609,7 +30779,10 @@
    "debut": 1523,
    "death": 1547,
    "tactic_id": 22,
-   "action": "去箕輪城"
+   "action": "",
+   "unit_lead": 1391,
+   "unit_to": 15,
+   "unit_halt": 0
   },
   {
    "idx": 1392,
@@ -30653,7 +30826,10 @@
    "debut": 1502,
    "death": 1541,
    "tactic_id": 87,
-   "action": "建设"
+   "action": "建设",
+   "unit_lead": 1393,
+   "unit_to": 159,
+   "unit_halt": 1
   },
   {
    "idx": 1394,
@@ -30719,7 +30895,10 @@
    "debut": 1521,
    "death": 1585,
    "tactic_id": 8,
-   "action": "去中野城"
+   "action": "",
+   "unit_lead": 1396,
+   "unit_to": 158,
+   "unit_halt": 0
   },
   {
    "idx": 1397,
@@ -30807,7 +30986,8 @@
    "debut": 1543,
    "death": 1590,
    "tactic_id": 2,
-   "action": "去祇園城"
+   "action": "去祇園城",
+   "dest_idx": 288
   },
   {
    "idx": 1401,
@@ -30851,7 +31031,10 @@
    "debut": 1524,
    "death": 1557,
    "tactic_id": 3,
-   "action": "去忍城"
+   "action": "",
+   "unit_lead": 1402,
+   "unit_to": 156,
+   "unit_halt": 1
   },
   {
    "idx": 1403,
@@ -33755,7 +33938,8 @@
    "debut": 1478,
    "death": 1544,
    "tactic_id": 1,
-   "action": "去苗木城"
+   "action": "去苗木城",
+   "dest_idx": 189
   },
   {
    "idx": 1535,
@@ -33865,7 +34049,10 @@
    "debut": 1534,
    "death": 1572,
    "tactic_id": 0,
-   "action": "建设"
+   "action": "建设",
+   "unit_lead": 1539,
+   "unit_to": 151,
+   "unit_halt": 0
   },
   {
    "idx": 1540,
@@ -34481,7 +34668,8 @@
    "debut": 1505,
    "death": 1539,
    "tactic_id": 6,
-   "action": "去二本松城"
+   "action": "去二本松城",
+   "dest_idx": 93
   },
   {
    "idx": 1568,
@@ -34525,7 +34713,8 @@
    "debut": 1539,
    "death": 1582,
    "tactic_id": 81,
-   "action": "去富山城"
+   "action": "去富山城",
+   "dest_idx": 23
   },
   {
    "idx": 1570,
@@ -34635,7 +34824,8 @@
    "debut": 1540,
    "death": 1577,
    "tactic_id": 6,
-   "action": "去新發田城"
+   "action": "去新發田城",
+   "dest_idx": 21
   },
   {
    "idx": 1575,
@@ -35075,7 +35265,10 @@
    "debut": 1506,
    "death": 1542,
    "tactic_id": 3,
-   "action": "去小谷城"
+   "action": "",
+   "unit_lead": 1594,
+   "unit_to": 37,
+   "unit_halt": 0
   },
   {
    "idx": 1595,
@@ -36593,7 +36786,8 @@
    "debut": 1539,
    "death": 1582,
    "tactic_id": 1,
-   "action": "去此隅城"
+   "action": "去此隅城",
+   "dest_idx": 56
   },
   {
    "idx": 1664,
@@ -36637,7 +36831,8 @@
    "debut": 1504,
    "death": 1564,
    "tactic_id": 30,
-   "action": "去竹田城"
+   "action": "去竹田城",
+   "dest_idx": 229
   },
   {
    "idx": 1666,
@@ -36967,7 +37162,8 @@
    "debut": 1525,
    "death": 1559,
    "tactic_id": 29,
-   "action": "去此隅城"
+   "action": "去此隅城",
+   "dest_idx": 56
   },
   {
    "idx": 1681,
@@ -37011,7 +37207,8 @@
    "debut": 1519,
    "death": 1543,
    "tactic_id": 20,
-   "action": "去竹田城"
+   "action": "去竹田城",
+   "dest_idx": 229
   },
   {
    "idx": 1683,
@@ -38815,7 +39012,8 @@
    "debut": 1530,
    "death": 1569,
    "tactic_id": 0,
-   "action": "去吉田郡山城"
+   "action": "去吉田郡山城",
+   "dest_idx": 53
   },
   {
    "idx": 1765,
@@ -38947,7 +39145,10 @@
    "debut": 1484,
    "death": 1540,
    "tactic_id": 23,
-   "action": "密谈"
+   "action": "密谈",
+   "unit_lead": 1770,
+   "unit_to": 44,
+   "unit_halt": 0
   },
   {
    "idx": 1771,
@@ -42181,7 +42382,10 @@
    "debut": 1521,
    "death": 1570,
    "tactic_id": 6,
-   "action": "被俘"
+   "action": "",
+   "unit_lead": 1393,
+   "unit_to": 159,
+   "unit_halt": 1
   },
   {
    "idx": 1947,
@@ -42203,7 +42407,10 @@
    "debut": 1528,
    "death": 1543,
    "tactic_id": 6,
-   "action": "被俘"
+   "action": "",
+   "unit_lead": 1393,
+   "unit_to": 159,
+   "unit_halt": 1
   },
   {
    "idx": 1948,
@@ -42313,7 +42520,10 @@
    "debut": 1534,
    "death": 1605,
    "tactic_id": 24,
-   "action": "去富士吉田城"
+   "action": "",
+   "unit_lead": 1960,
+   "unit_to": 159,
+   "unit_halt": 0
   },
   {
    "idx": 1961,
@@ -42445,7 +42655,8 @@
    "debut": 1542,
    "death": 1610,
    "tactic_id": 10,
-   "action": "去竹田城"
+   "action": "去竹田城",
+   "dest_idx": 229
   },
   {
    "idx": 1967,
@@ -42533,7 +42744,10 @@
    "debut": 1534,
    "death": 1593,
    "tactic_id": 2,
-   "action": "去山形城"
+   "action": "",
+   "unit_lead": 1970,
+   "unit_to": 8,
+   "unit_halt": 0
   },
   {
    "idx": 1971,
@@ -42797,7 +43011,10 @@
    "debut": 1535,
    "death": 1587,
    "tactic_id": 26,
-   "action": "去山形城"
+   "action": "",
+   "unit_lead": 1982,
+   "unit_to": 8,
+   "unit_halt": 0
   },
   {
    "idx": 1983,
@@ -42951,7 +43168,8 @@
    "debut": 1535,
    "death": 1591,
    "tactic_id": 27,
-   "action": "去相馬中村城"
+   "action": "去相馬中村城",
+   "dest_idx": 137
   },
   {
    "idx": 1990,
@@ -43259,7 +43477,10 @@
    "debut": 1536,
    "death": 1600,
    "tactic_id": 2,
-   "action": "去天童城"
+   "action": "",
+   "unit_lead": 990,
+   "unit_to": 141,
+   "unit_halt": 0
   },
   {
    "idx": 2004,
@@ -43303,7 +43524,10 @@
    "debut": 1536,
    "death": 1599,
    "tactic_id": 2,
-   "action": "去忍城"
+   "action": "",
+   "unit_lead": 453,
+   "unit_to": 156,
+   "unit_halt": 0
   },
   {
    "idx": 2006,
@@ -43853,7 +44077,10 @@
    "debut": 1539,
    "death": 1583,
    "tactic_id": 19,
-   "action": "去清水山城"
+   "action": "",
+   "unit_lead": 1187,
+   "unit_to": 200,
+   "unit_halt": 0
   },
   {
    "idx": 2031,
@@ -44161,7 +44388,10 @@
    "debut": 1539,
    "death": 1590,
    "tactic_id": 28,
-   "action": "被俘"
+   "action": "",
+   "unit_lead": 1393,
+   "unit_to": 159,
+   "unit_halt": 1
   },
   {
    "idx": 2045,
@@ -44271,7 +44501,10 @@
    "debut": 1540,
    "death": 1618,
    "tactic_id": 26,
-   "action": "去忍城"
+   "action": "",
+   "unit_lead": 2049,
+   "unit_to": 156,
+   "unit_halt": 1
   },
   {
    "idx": 2050,
@@ -44359,7 +44592,8 @@
    "debut": 1540,
    "death": 1591,
    "tactic_id": 1,
-   "action": "去北条城"
+   "action": "去北条城",
+   "dest_idx": 167
   },
   {
    "idx": 2054,
@@ -44425,7 +44659,8 @@
    "debut": 1540,
    "death": 1586,
    "tactic_id": 19,
-   "action": "去久留里城"
+   "action": "去久留里城",
+   "dest_idx": 12
   },
   {
    "idx": 2057,
@@ -49639,7 +49874,10 @@
    "debut": 1515,
    "death": 1530,
    "tactic_id": 8,
-   "action": ""
+   "action": "",
+   "unit_lead": 2481,
+   "unit_to": -1,
+   "unit_halt": 1
   },
   {
    "idx": 2482,
@@ -49947,7 +50185,10 @@
    "debut": 1515,
    "death": 1530,
    "tactic_id": 0,
-   "action": ""
+   "action": "",
+   "unit_lead": 2499,
+   "unit_to": -1,
+   "unit_halt": 1
   },
   {
    "idx": 2500,

@@ -33,6 +33,8 @@ namespace Nobu14Viewer.Data
                     Birth = r.U16(OfBirth), Debut = r.U16(OfDebut), Death = r.U16(OfDeath), Status = (OfficerStatus)r.U8(OfStatus),
                     CastleIdx = CastleOf(r), Action = ActionOf(r),
                 };
+                if (r.I32(OfPlaceKind) == InUnit) ReadUnit(UnitOf(r.U32(OfPlace)), o);
+                if (r.I32(OfPlaceKind) == OnMarch && r.U32(OfTask) == 0) o.DestIdx = MarchTo(MarchOf(r.U32(OfPlace)));
                 for (int s = 0; s < 4; s++) o.Exp[s] = Math.Min(2000, r.U16(OfExp + 2 * s));   // = 成长 × 100 + 经验
                 o.Castle = CastleName(o.CastleIdx);
                 outp.Add(o);
@@ -64,6 +66,18 @@ namespace Nobu14Viewer.Data
         }
 
         Rec UnitOf(long ptr) { var t = Table(UnitAt); return t[t.IndexOf(ptr)]; }
+
+        /// <summary>
+        /// 部队：+0x38 所属的城；+0x40 成员名单（第一个 = 大将）、+0x48 俘虏名单，都是双向链表：表头 → 节点，节点 +8 = 武将指针；
+        /// +0x04 / +0x08 正去的地方和它的种类（0 = 已经停下）、+0x7C、+0x11C 作战目标（多半同一座城，停下以后只剩后两个）。
+        /// </summary>
+        const int UnitMembers = 0x40;
+        void ReadUnit(Rec u, Officer o)
+        {
+            o.UnitLead = Table(OfficerAt).IndexOf(_pm.U32(_pm.U32(u.U32(UnitMembers)) + 8));
+            o.UnitTo = new[] { 0x04, 0x7C, 0x11C }.Select(k => NamedCastle(u.U32(k))).Where(k => k >= 0).DefaultIfEmpty(-1).First();
+            o.UnitHalt = u.U32(0x04) == 0;
+        }
 
         /// <summary>行军节点 → 命令对象（+0x10 / +0x14 里是「移動」或「返回」的那个）。</summary>
         Rec MarchOf(long node)
@@ -97,21 +111,14 @@ namespace Nobu14Viewer.Data
                 if (!c.Ok) return "";
                 label = CommandOf(c.U32(0));
                 if (label != "移动") return label;
-                long first = _pm.U32(c.U32(0x0C) + 4), to = _pm.U32(first + 8);
-                string name = to != c.U32(0x18) ? CastleName(NamedCastle(to)) : "";   // 读不到或 = 出发城：只写「移动」，不猜
-                return name.Length > 0 ? "去" + name : label;
-            }
-            if (r.I32(OfPlaceKind) == InUnit)
-            {
-                var u = UnitOf(p);
-                foreach (int off in new[] { 0x11C, 0x7C, 0x04 })
-                {
-                    string name = CastleName(NamedCastle(u.U32(off)));
-                    if (name.Length > 0) return "去" + name;
-                }
+                int to = MarchTo(c);
+                return to >= 0 ? "去" + CastleName(to) : label;
             }
             return "";
         }
+
+        /// <summary>「移動」的目标城；是「返回」、读不到、或者等于出发城 = -1，不猜。</summary>
+        int MarchTo(Rec c) => c.U32(0) == (uint)(_base + MoveCmdVt) && _pm.U32(_pm.U32(c.U32(0x0C) + 4) + 8) is uint to && to != c.U32(0x18) ? NamedCastle(to) : -1;
 
         /// <summary>任务 / 命令对象的类 → 命令名：第 9 个虚函数只有一句「返回命令编号」，读出那个编号。</summary>
         string CommandOf(long vtable)

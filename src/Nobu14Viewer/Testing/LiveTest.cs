@@ -67,7 +67,7 @@ namespace Nobu14Viewer
                     Check("区块加成：按设施表（本格 + 相连格）重算的上限全部和游戏一致", planOk == devd.Count, $"{planOk}/{devd.Count}");
                     Check("势力：识别出玩家势力", st.PlayerCid != null, st.PlayerCid?.ToString() ?? "");
                     var mine = st.CorpsMembers().Where(o => o.InPlay).ToList();
-                    int placed = mine.Count(o => st.CastleOfOfficer(o) != null || o.Action.Length > 0);
+                    int placed = mine.Count(o => st.CastleOfOfficer(o) != null || !o.Free);
                     Check("所在城：本势力已登场武将都能定位到城或命令", placed == mine.Count, $"{placed}/{mine.Count}");
                     var going = offs.Where(o => o.Action.StartsWith("去") || o.Action == "移动").ToList();
                     Check("命令：在路上的都读得出去哪座城", going.All(o => o.Action != "移动" && st.DestOf(o) != null), $"去某城 {going.Count}　返回 {offs.Count(o => o.Action == "返回")}　读不出 {string.Join("、", going.Where(o => st.DestOf(o) == null).Select(o => o.Name + "=" + o.Action).Take(5))}");
@@ -75,6 +75,12 @@ namespace Nobu14Viewer
                     Check("日期：年、月都读到", st.CurrentYear >= 1500 && st.CurrentYear <= 1700 && st.CurrentMonth >= 1 && st.CurrentMonth <= 12, $"{st.CurrentYear} 年 {st.CurrentMonth} 月");
                     Check("身份：只有游戏里那几种；在任的都有势力或是国人众头领，都已出生、没过没年", by.Keys.All(k => k <= OfficerStatus.Absent) && Num(OfficerStatus.Serving) > 300
                         && offs.Where(o => o.Status == OfficerStatus.Serving).All(o => (o.Force >= 0 || o.Kokujin.Length > 0) && o.Birth <= st.CurrentYear), string.Join("　", by.OrderBy(k => k.Key).Select(k => k.Key + " " + k.Value)));
+                    var war = offs.Where(o => o.UnitLead >= 0 && !o.Held).ToList();
+                    Check("出阵：大将都在自己的部队里，和部下一家；出阵不算搬家", war.All(o => st.ByIdx[o.UnitLead].UnitLead == o.UnitLead && st.ByIdx[o.UnitLead].Force == o.Force && st.DestOf(o) == null && o.UnitText.Length > 0),
+                        $"{war.Count} 人：" + string.Join("　", war.GroupBy(o => o.ActionText).OrderByDescending(g => g.Count()).Take(14).Select(g => g.Key + " " + g.Count())));
+                    var caught = offs.Where(o => o.Status == OfficerStatus.Captive).ToList();
+                    Check("俘虏：都读得出谁抓的、在哪座城；抓人的在任，而且和俘虏不是一家", caught.All(o => st.CastleOfOfficer(o) != null && (o.UnitLead < 0 || st.ByIdx[o.UnitLead].Status == OfficerStatus.Serving && st.ByIdx[o.UnitLead].CastleIdx == o.CastleIdx && st.ByIdx[o.UnitLead].Force != o.Force)),
+                        string.Join("；", caught.GroupBy(st.HeldNote).Select(g => string.Join("、", g.Select(o => o.Name)) + " " + g.Key)));
                     Check("身份：没出生、没元服的都不算登场，写元服年", offs.Where(o => o.Status <= OfficerStatus.Child).All(o => !o.InPlay && o.DebutText == o.Debut.ToString()));
                     Check("势力：每座城的势力都有名字（0 号势力也算）", st.Castles.All(c => c.Force < 0 || st.ForceNames[c.Force].Length > 0), string.Join("、", st.Castles.GroupBy(c => c.Force).Select(g => st.ForceLabel(g.Key) + " " + g.Count())));
 
@@ -117,7 +123,7 @@ string.Join("　", lg.TablesRead.Select(x => x.name + " " + x.count)));
                         string Of(Officer o) => Json.Write(new List<object> { (long)o.Idx, o.Name, (long)o.Lead, (long)o.Valor, (long)o.Intel, (long)o.Politics,
                             string.Join(",", o.Exp), (long)o.Growth, (long)o.CastleIdx, o.Castle, (long)o.Birth, (long)o.Debut, (long)o.Death,
                             (long)o.Status, (long)o.Force,
-                            o.TacticId.HasValue ? (object)(long)o.TacticId.Value : null, o.Action });
+                            o.TacticId.HasValue ? (object)(long)o.TacticId.Value : null, o.Action, (long)o.DestIdx, (long)o.UnitLead, (long)o.UnitTo, o.UnitHalt });
                         string Cf(Castle c) => Json.Write(new List<object> { c.Id, (long)c.Idx, c.Name, c.Kind, c.IsMain, (long)c.Force, c.Population,
                             (long)c.CurrentSoldiers, (long)c.Loyalty, (long)c.Commercial, (long)c.Koku, (long)c.Barrack, (long)c.CommercialMax, (long)c.KokuMax,
                             (long)c.BarrackMax, c.MaxLevy, c.MaxStanding, c.LevyBase, c.StandingBase, (long)c.PolicyModStand, (long)c.F8, (long)c.F9,
