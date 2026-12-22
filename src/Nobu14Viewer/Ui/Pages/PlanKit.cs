@@ -11,17 +11,6 @@ namespace Nobu14Viewer.Ui.Pages
 {
     static class PlanKit
     {
-        public static List<Col> LineupCols() => new List<Col>
-        {
-            new Col("name", "武将", 90, CellKind.Name, TextAlignment.Left),
-            new Col("stats", "四维", 110),
-            new Col("growth", "成长类型", 92),
-            new Col("castle", "所在城", 80, CellKind.Text, TextAlignment.Left),
-            new Col("status", "状态", 80, CellKind.Status),
-        };
-
-        public static string Stats(Officer o) => o.StatsText;
-
         /// <summary>所在城；正在移动（命令「去 X」）时显示「所在→X」——所属城池要到了才变，待办按目的地判断。</summary>
         public static string Where(Store st, Officer o)
         {
@@ -31,11 +20,6 @@ namespace Nobu14Viewer.Ui.Pages
             var d = st.DestOf(o);
             return d != null && d != c ? here + "→" + d.Name : here;
         }
-
-        public static Row Lineup(Store st, Officer o, string id, string status) => new Row
-        {
-            Id = id, Tag = o, T = new[] { o.Name, Stats(o), o.GrowthName, Where(st, o), status ?? "" },
-        };
 
         /// <summary>
         /// 部署 / 调动明细的短说明：状态 / 计划城 / 所在 / 命令几列已经说清的不再重复（「从 A 调到 B」「正在前往」「当前命令」之类）；

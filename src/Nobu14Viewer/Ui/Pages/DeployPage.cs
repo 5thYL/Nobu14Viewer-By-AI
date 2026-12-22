@@ -81,12 +81,12 @@ namespace Nobu14Viewer.Ui.Pages
                 {
                     case "name": x.Width = 96; break;
                     case "tactic": x.Width = 82; break;
-                    case "castle": x.Width = 86; x.Title = "所在城"; x.Fill = false; break;   // 城名最长 5 字；目的地看命令列
+                    case "castle": x.Width = 96; break;
                     case "action": x.Width = 90; break;
                     default: x.Width = 60; break;
                 }
+            cols.Insert(cols.FindIndex(x => x.Key == "action"), new Col("note", "编制", 70, CellKind.Muted, TextAlignment.Left) { Fill = true });
             cols.Add(new Col("status", "状态", 74, CellKind.Status));
-            cols.Add(new Col("note", "说明", 70, CellKind.Muted, TextAlignment.Left) { Fill = true });
             cols.Add(new Col("op", "操作", 88, CellKind.Pick) { Sortable = false, Filterable = false });
             PlanTable = new Table(cols) { EmptyText = "此城尚无计划\n用右上的「＋ 配队」「＋ 散将」加人" };
             PlanTable.PickClicked += OnOp;
@@ -201,6 +201,18 @@ namespace Nobu14Viewer.Ui.Pages
             if (!shown.Any(r => ((Castle)r.Tag).Idx == _active)) { _active = shown.Count > 0 ? ((Castle)shown[0].Tag).Idx : (int?)null; _selIdx = null; }
             if (Active != null) CastleTable.Select(Active.Id);
             RefreshRight();
+            Panel.Prepare(shown.Select(r => FirstOf((Castle)r.Tag)));
+        }
+
+        /// <summary>换到这座城时右边先看谁：计划里的第一个，没有就现属此城的第一个（和右表的顺序一致）。</summary>
+        internal Officer FirstOf(Castle c)
+        {
+            Officer O(int i) => St.ByIdx.TryGetValue(i, out var o) ? o : null;
+            St.Plan.TryGetValue(c.Idx, out var p);
+            var plan = p == null ? null : p.Squads.Select(St.SquadById).Where(s => s != null).SelectMany(s => s.Deployed()).Concat(p.Loose).Select(O).FirstOrDefault(o => o != null);
+            if (plan != null) return plan;
+            return p != null && !p.IsEmpty ? _r.Items.Where(i => i.Kind == ReconKind.Extra && i.Plan?.Idx == c.Idx).Select(i => i.O).FirstOrDefault(o => o != null)
+                                           : c.Officers.Select(O).FirstOrDefault(o => o != null && o.InPlay && o.Force == c.Force);
         }
 
         public void RefreshRight()
@@ -220,7 +232,7 @@ namespace Nobu14Viewer.Ui.Pages
                 var t = o == null ? new[] { "#" + idx, "", "", "", "", "", "—", "—" }
                     : Rows.Officer(St, o, id, false).T.Where((_, k) => k <= 4 || k == 6 || k == 9 || k == 11).ToArray();
                 if (o != null) t[6] = St.CastleOfOfficer(o)?.Name ?? o.CastleText;
-                var cells = t.Concat(new[] { status, note, op }).ToArray();
+                var cells = t.Take(7).Concat(new[] { note, t[7], status, op }).ToArray();
                 var row = new Row { Id = id, Tag = (object)o ?? idx, T = cells, G = o == null ? null : Rows.Grows(o, cells.Length, 1) };
                 if (o != null) TeamPage.Train(St, row, o);
                 return row;
@@ -273,7 +285,7 @@ namespace Nobu14Viewer.Ui.Pages
             PlanTable.SetRows(rows);
             var first = _selIdx ?? rows.Select(x => x.Tag).OfType<Officer>().Select(x => (int?)x.Idx).FirstOrDefault();
             var who = first.HasValue ? O(first.Value) : null;
-            if (CastleTable.Dragging) Panel.ShowSoon(who); else Panel.Show(who);
+            if (CastleTable.Dragging) Panel.ShowLive(who); else Panel.Show(who);
             int issues = _r.CastleIssues.TryGetValue(c.Idx, out var n) ? n : 0;
             int extra = _r.Items.Count(i => i.Kind == ReconKind.Extra && i.Plan?.Idx == c.Idx);
             _summary.Text = $"最大兵力 {c.Troops:N0}　·　{(St.DepthOf(c) == 1 ? "接敌：" + string.Join("、", St.Facing(c).Take(3).Select(x => x.c.Name)) : (St.DepthOf(c) == 0 ? "与敌城" : "与敌城相") + Store.DepthText(St.DepthOf(c)))}　·　在城武将 {c.NOfficers} 人　·　计划 {plannedN} 人" + (issues > 0 ? $"，{issues} 人未到位" : plannedN > 0 ? "，全部到位" : "")

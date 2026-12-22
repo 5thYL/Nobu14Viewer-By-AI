@@ -44,24 +44,12 @@ namespace Nobu14Viewer.Ui
         /// <summary>点「培养」列按钮：设 / 取消培养目标（武将详情 = 武将目标，成长类型详情 = 类型默认）。</summary>
         public event Action<SkillTile> Pick;
 
-        readonly TextBlock _title = Kit.Txt("", 15, "Fg", true);
-        readonly TextBlock _sub = Kit.Txt("", 13.5, "Muted");
-        readonly TextBlock _right = Kit.Txt("", 12, "Dim");
         readonly ContentControl _host = new ContentControl();
         Table _officer, _plain;
         public static readonly string[] StatNames = { "统率", "武勇", "智略", "政治" };
 
         public SkillBoard()
         {
-            var head = Kit.Cols(Kit.Auto, Kit.Star, Kit.Auto);
-            head.Margin = new Thickness(2, 0, 0, 8);
-            _sub.Margin = new Thickness(10, 1, 0, 0);
-            _sub.VerticalAlignment = VerticalAlignment.Center;
-            _right.VerticalAlignment = VerticalAlignment.Center;
-            head.Children.Add(_title.At(0, 0));
-            head.Children.Add(_sub.At(0, 1));
-            head.Children.Add(_right.At(0, 2));
-            Children.Add(head);
             Children.Add(_host);
         }
 
@@ -86,7 +74,7 @@ namespace Nobu14Viewer.Ui
         {
             var cols = new List<Col>
             {
-                new Col("name", "专长", 128, CellKind.Name, TextAlignment.Left),
+                new Col("name", "专长", 146, CellKind.Name, TextAlignment.Left),
                 new Col("rank", "等级", 56, CellKind.Rank) { SortKey = x => (object)(long)(4 - RankConv.Tone(x)) },
                 new Col("cond", "条件", 96, CellKind.Cond, TextAlignment.Left),
             };
@@ -94,10 +82,10 @@ namespace Nobu14Viewer.Ui
             {
                 cols.Add(new Col("state", "进度", 96, CellKind.Status) { SortKey = x => (object)Pts(x) });
                 for (int k = 0; k < 4; k++)
-                    cols.Add(new Col("n" + k, StatNames[k], 72, CellKind.Need) { SortKey = x => (object)Deficit(x) });
+                    cols.Add(new Col("n" + k, StatNames[k], 72, CellKind.Need) { SortKey = x => (object)Deficit(x), Tip = "已有 / 需要的成长点" });
                 cols.Add(new Col("exp", "差经验", 76, CellKind.Muted, TextAlignment.Right) { Numeric = true });
             }
-            else cols.Add(new Col("done", "本势力练成", 100) { SortKey = x => (object)(long)(int.TryParse((x ?? "").Split('/')[0].Trim(), out var n) ? n : -1) });
+            else cols.Add(new Col("done", "本势力练成", 100) { Tip = "已练成人数 / 该类型人数", SortKey = x => (object)(long)(int.TryParse((x ?? "").Split('/')[0].Trim(), out var n) ? n : -1) });
             cols.Add(new Col("sys", "系统", 64));
             cols.Add(new Col("rate", "发动率", 70, CellKind.Text) { SortKey = x => (object)(long)(int.TryParse((x ?? "").TrimEnd('%'), out var n) ? n : -1) });
             cols.Add(new Col("eff", "效果", 290, CellKind.Cond, TextAlignment.Left));
@@ -114,16 +102,14 @@ namespace Nobu14Viewer.Ui
             return t;
         }
 
-        public void Set(string title, string sub, IEnumerable<SkillTile> tiles)
+        /// <param name="note">写在「专长」表头后面：练成几种。</param>
+        public void Set(string note, IEnumerable<SkillTile> tiles)
         {
-            _title.Text = title;
-            _sub.Text = sub ?? "";
             var list = tiles.ToList();
             bool officer = list.Count == 0 || list[0].Have != null;
             var t = officer ? (_officer ?? (_officer = Make(true))) : (_plain ?? (_plain = Make(false)));
             if (!ReferenceEquals(_host.Content, t)) _host.Content = t;
-            _right.Text = officer ? "统 / 武 / 智 / 政 = 已有 / 需要的成长点 · 点表头排序 · 双击 → 专长详情"
-                                  : "本势力练成 = 已练成人数 / 该类型人数 · 点表头排序 · 双击 → 专长详情";
+            t.Note("name", note);
             t.SetRows(list.Select((x, i) =>
             {
                 var row = new Row

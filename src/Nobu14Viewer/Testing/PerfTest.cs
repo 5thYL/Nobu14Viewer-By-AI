@@ -44,6 +44,7 @@ namespace Nobu14Viewer
                 sb.AppendLine();
                 await Redraw(); sb.AppendLine();
                 if (only == "地图") throw new OperationCanceledException();
+                sb.AppendLine("【拖动换选的帧率】（每出一帧换一行）"); await FrameProbe.Run(w, sb); sb.AppendLine(); if (Environment.GetEnvironmentVariable("NOBU_FRAMES") != null) throw new OperationCanceledException();
                 sb.AppendLine("【拖动换选，右侧每步刷新到最新】");
                 w.OnTab("team"); await Idle();
                 await Drag("配队页 · 配队列表", ((TeamPage)w.Page("team")).SquadTable);

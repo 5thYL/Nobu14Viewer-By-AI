@@ -17,7 +17,6 @@ namespace Nobu14Viewer.Ui.Pages
     public sealed class DispatchPage : PageBase
     {
         readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Star);
-        readonly TextBlock _count = PageKit.Count();
         readonly StackPanel _pills = new StackPanel { Orientation = Orientation.Horizontal };
         public readonly Table Table;
 
@@ -31,25 +30,20 @@ namespace Nobu14Viewer.Ui.Pages
             (ReconKind.Ok, "已到位"),
         };
 
-        readonly StackPanel _bar;
-        public override FrameworkElement HeadBar => _bar;
-
         public DispatchPage(IShell shell) : base(shell)
         {
-            _bar = PageKit.Bar(_count, _pills);
             Table = new Table(new List<Col>
             {
                 new Col("name", "武将", 110, CellKind.Name, TextAlignment.Left),
                 new Col("tactic", "战法", 96),
+                Rows.Home(110), new Col("plan", "计划城", 110, CellKind.Text, TextAlignment.Left),
+                new Col("owner", "编制", 110, CellKind.Text, TextAlignment.Left),
+                new Col("action", "命令", 120, CellKind.Action, TextAlignment.Left),
                 new Col("status", "状态", 84, CellKind.Status),
-                new Col("owner", "所属", 110, CellKind.Text, TextAlignment.Left),
-                new Col("plan", "计划城", 110, CellKind.Text, TextAlignment.Left),
-                new Col("actual", "所在", 110, CellKind.Text, TextAlignment.Left),   // 只写城名，目的地看命令列
-                new Col("action", "当前命令", 120, CellKind.Action, TextAlignment.Left),
                 new Col("note", "说明", 240, CellKind.Muted, TextAlignment.Left) { Fill = true },
             }) { EmptyText = "没有待办：所有计划均与游戏一致\n（在「配队」页新建配队，在「部署」页将配队和散将部署到城，此处即显示核对结果）" };
             Table.Activated += r => { if (r.Tag is ReconItem it && it.O != null) Shell.ShowOfficer(it.O); };
-            Table.Status += Shell.Status;
+            Table.Status += Shell.Status; Table.HeadTools(_pills);
             _root.Children.Add(Table.At(1));
         }
 
@@ -69,11 +63,10 @@ namespace Nobu14Viewer.Ui.Pages
                 rows.AddRange(items.Select(i => new Row
                 {
                     Id = (int)k + ":" + i.Idx + ":" + (i.Squad?.Id ?? "") + ":" + (i.Plan?.Idx ?? -1), Tag = i,
-                    T = new[] { i.Name, i.O?.TacticName ?? "—", i.StatusText, i.OwnerText, i.Plan?.Name ?? "—", i.O == null ? "—" : St.CastleOfOfficer(i.O)?.Name ?? i.O.CastleText, i.O?.ActionText ?? "—", PlanKit.ShortNote(i, "计划城") },
+                    T = new[] { i.Name, i.O?.TacticName ?? "—", i.O == null ? "—" : St.CastleOfOfficer(i.O)?.Name ?? i.O.CastleText, i.Plan?.Name ?? "—", i.OwnerText, i.O?.ActionText ?? "—", i.StatusText, PlanKit.ShortNote(i, "计划城") },
                 }));
             }
             Table.SetRows(rows);
-            _count.Text = r.Issues > 0 ? $"{r.Issues} 项待办" : "全部一致";
             _pills.Children.Clear();
             foreach (var (k, _) in Order)
             {

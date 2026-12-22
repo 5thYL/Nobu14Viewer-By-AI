@@ -17,20 +17,17 @@ namespace Nobu14Viewer.Ui.Pages
         const string All = "all";
         readonly Grid _root = Kit.Cols(Kit.Px(372), Kit.Px(14), Kit.Star);
         public readonly Table Types, Skills, Members;
-        readonly TextBlock _typeCount = Kit.Txt("", 13, "Muted"), _title = Kit.Txt("", 20, "Fg", true, true), _summary = Kit.Txt("", 13, "Muted");
-        readonly FrameworkElement _skillBox;
-        readonly TextBlock _hint;
+        readonly FrameworkElement _skillBox; readonly Button _own;
         string _active = All;
 
         public TrainPage(IShell shell) : base(shell)
         {
             // ---- 左：成长类型 ----
             var left = Kit.Rows(Kit.Auto, Kit.Star);
-            left.Children.Add(PlanKit.Head(Kit.Row(8, Kit.H3("成长类型"), _typeCount), Kit.Txt("只算已标记武将", 12, "Muted")).At(0));
             Types = new Table(new List<Col>
             {
                 new Col("name", "成长类型", 110, CellKind.Name, TextAlignment.Left) { Fill = true },
-                new Col("n", "人数", 66) { Numeric = true },
+                new Col("n", "已标记", 66) { Numeric = true, Tip = "只有已标记的武将参与培养" },
                 new Col("goal", "默认目标", 90, CellKind.Text, TextAlignment.Left),
                 new Col("done", "练成", 76, CellKind.Status),
             }) { DragSelect = true };
@@ -45,18 +42,8 @@ namespace Nobu14Viewer.Ui.Pages
             left.Children.Add(Types.At(1));
 
             // ---- 右：专长 + 成员 ----
-            // 这页不整页滚动，高度留给表格：类型名 + 概况 + 操作提示压成一行，不再单列「专长」小标题
+            // 高度全给表格：类型、默认目标、练成几人左边都写着，这里不再重复
             var right = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star);
-            _summary.VerticalAlignment = VerticalAlignment.Center;
-            _summary.TextTrimming = TextTrimming.CharacterEllipsis;
-            _summary.SetBinding(FrameworkElement.ToolTipProperty, new System.Windows.Data.Binding("Text") { Source = _summary });
-            _title.VerticalAlignment = VerticalAlignment.Center;
-            var info = Kit.Cols(Kit.Auto, Kit.Star);
-            info.Children.Add(_title.At(0, 0));
-            info.Children.Add(_summary.Margin(14, 1, 12, 0).At(0, 1));
-            _hint = Kit.Txt("「培养」列或双击专长 = 设为默认目标（再点取消）", 12, "Muted");
-            _hint.VerticalAlignment = VerticalAlignment.Center;
-            right.Children.Add(PlanKit.Head(info, _hint).At(0));
 
             var sb = Kit.Rows(Kit.Auto);
             Skills = new Table(new List<Col>
@@ -73,12 +60,12 @@ namespace Nobu14Viewer.Ui.Pages
             Skills.PickClicked += r => ToggleDefault(r);
             Skills.EnterPressed += r => { if (r.Tag is Skill s) Shell.ShowSkill(s.Id); };
             Skills.Status += Shell.Status;
-            sb.Children.Add(Skills.At(0));
+            // 选中下面一个武将 + 这里一个专长 → 只给他单独设；放在「说明」表头的空白处
+            _own = PlanKit.Small("所选武将单独练这个", SetOwn, "所选武将改用这里选中的专长作为目标（覆盖类型默认）"); _own.Height = 26; Skills.HeadTools(_own); ((FrameworkElement)_own.Parent).Margin = new Thickness(0, 1, 112, 0);
+            sb.Children.Add(Skills.At(0)); sb.Margin = new Thickness(0, 0, 0, 12);
             _skillBox = sb;
             right.Children.Add(sb.At(1));
 
-            right.Children.Add(PlanKit.Head(Kit.H3("武将进度"),
-                PlanKit.Small("单独设为所选专长", SetOwn, "所选武将改用上方选中的专长作为目标（覆盖类型默认）"), 16).At(2));
             Members = new Table(new List<Col>
             {
                 new Col("name", "武将", 110, CellKind.Name, TextAlignment.Left),
@@ -93,9 +80,8 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("src", "来源", 68, CellKind.Muted),
                 // 「进度」列去掉：差几点看四维列、练成没有看分段；练不了的（类型里没有这个专长）写在尚缺经验里
                 new Col("exp", "尚缺经验", 96) { Numeric = true },
-                new Col("castle", "所在城", 92, CellKind.Text, TextAlignment.Left),
-                new Col("plan", "配队 / 部署", 132, CellKind.Muted, TextAlignment.Left) { Fill = true },
-                new Col("action", "当前命令", 120, CellKind.Action, TextAlignment.Left),
+                Rows.Home(), Rows.Plan(132),
+                new Col("action", "命令", 116, CellKind.Action, TextAlignment.Left),
                 new Col("op", "操作", 96, CellKind.Pick) { Sortable = false, Filterable = false },   // 不培养 / 恢复默认
             }) { EmptyText = "在左侧选择成长类型，再在上方双击专长设定默认目标\n（只有已标记的武将参与培养）" };
             Members.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
@@ -142,7 +128,6 @@ namespace Nobu14Viewer.Ui.Pages
             Types.SetRows(rows);
             if (!rows.Any(r => r.Id == _active)) _active = All;
             Types.Select(_active);
-            _typeCount.Text = (rows.Count - 1) + " 种";
             RefreshRight();
         }
 
@@ -153,7 +138,7 @@ namespace Nobu14Viewer.Ui.Pages
             var gt = ActiveType;
             var mine = Mine();
             var members = gt == null ? mine.Where(o => St.GoalOf(o) != null).ToList() : mine.Where(o => o.Growth == gt.Id).ToList();
-            _skillBox.Visibility = _hint.Visibility = gt == null ? Visibility.Collapsed : Visibility.Visible;
+            _skillBox.Visibility = gt == null ? Visibility.Collapsed : Visibility.Visible;
             if (gt != null)
             {
                 St.GrowthGoal.TryGetValue(gt.Id, out int def);
@@ -166,13 +151,6 @@ namespace Nobu14Viewer.Ui.Pages
                                 sk?.EffectCell ?? "", sk?.Desc ?? "", St.GrowthGoal.ContainsKey(gt.Id) && def == x.skill ? "◎ 默认目标" : "设为默认" },
                     Role = St.GrowthGoal.ContainsKey(gt.Id) && def == x.skill ? "pick-on" : null,
                 }));
-                _title.Text = gt.Name;
-                _summary.Text = St.GrowthGoal.ContainsKey(gt.Id) ? $"默认目标：{St.S.SkillName(def)}（{St.S.ConditionOf(St.CondIn(gt.Id, def))}）" : "尚无默认目标：在下方专长表双击设定";
-            }
-            else
-            {
-                _title.Text = "全部有目标的武将";
-                _summary.Text = "按所缺经验由少到多排列；已练成的可调任副将，或编入目标阵容";
             }
 
             var withGoal = members.Select(o => (o, g: St.GoalOf(o))).ToList();
@@ -190,8 +168,6 @@ namespace Nobu14Viewer.Ui.Pages
             Sec("hd", "已练成　·　可调动 / 编入当前", done);
             Sec("hn", "没有目标", none);
             Members.SetRows(rows);
-            int n = withGoal.Count(x => x.g != null);
-            if (gt != null) _summary.Text += $"　·　{members.Count} 人，有目标 {n}，已练成 {done.Count}";
         }
 
         Row MemberRow(Officer o, Goal g)
@@ -202,7 +178,7 @@ namespace Nobu14Viewer.Ui.Pages
                 o.Name, o.TacticName, Need(o, g, 0), Need(o, g, 1), Need(o, g, 2), Need(o, g, 3),
                 g == null ? (off ? "不培养" : "—") : St.S.SkillName(g.Skill), g == null ? (off ? "单独" : "") : g.Own ? "单独" : "类型",
                 g == null || g.Ok ? "" : !g.Reachable ? g.StateText : g.Exp.ToString(),
-                PlanKit.Where(St, o), St.PlanText(o, true), o.ActionText,
+                o.CastleText, Rows.PlanCell(St, o), o.ActionText,
                 St.OfficerGoal.ContainsKey(o.Idx) ? "恢复默认" : "不培养",
             };
             var frac = new double[t.Length];

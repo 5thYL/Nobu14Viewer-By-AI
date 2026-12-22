@@ -511,6 +511,13 @@ namespace Nobu14Viewer.Ui
                         return;
                     }
                     if (f2 == Num && wt == FontWeights.Normal) wt = Slim;
+                    int to = _kind == CellKind.Muted ? s.LastIndexOf(Rows.Arrow, StringComparison.Ordinal) : -1;
+                    if (to >= 0)
+                    {
+                        // 没到位：「→ 城」红字，放不下时先省前面的
+                        var city = Text(s.Substring(to).TrimStart(), f2, sz, wt, Alert); var who = Fit(Text(s.Substring(0, to), f2, sz, wt, b), Math.Max(20, W - city.Width - 7), f2, sz, wt, b);
+                        Draw(dc, who, 0, Px((H - who.Height) / 2)); Draw(dc, city, Px(who.Width + 7), Px((H - city.Height) / 2)); return;
+                    }
                     var t = Fit(Text(s, f2, sz, wt, b), W, f2, sz, wt, b);
                     Draw(dc, t, Px(AlignX(t.Width, W)), Px((H - t.Height) / 2));
                     return;

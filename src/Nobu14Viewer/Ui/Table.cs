@@ -135,13 +135,16 @@ namespace Nobu14Viewer.Ui
         public Col Col;
         /// <summary>这一列在 Row.T 里的下标（RowView 画格子用）。</summary>
         public int Index;
-        public string Title => Col.Title;
+        /// <summary>这张表是什么：写在第一格表头上，表格上面就不用另起一行小标题。</summary>
+        public string Caption; public string Title => Caption ?? Col.Title;
         public TextAlignment Align => Col.Align;
         public HorizontalAlignment HAlign => Col.Align == TextAlignment.Left ? HorizontalAlignment.Left : Col.Align == TextAlignment.Right ? HorizontalAlignment.Right : HorizontalAlignment.Center;
         public bool CanFilter => Col.Filterable;
         /// <summary>表头悬停提示：完整标题 + 操作方式。</summary>
         public string Tip => Col.Title + (string.IsNullOrEmpty(Col.Tip) ? "" : "：" + Col.Tip) + (Col.Sortable ? "\n左键：排序（降→升→取消）" : "") + (Col.Filterable ? "\n右键：筛选" + (_filtered ? "（已筛选）" : "") : "");
-        string _badge = ""; bool _filtered;
+        string _badge = "", _note = ""; bool _filtered;
+        /// <summary>跟在标题后面的小字：这张表现在有几行。</summary>
+        public string Note { get => _note; set { if (_note != value) { _note = value; On(nameof(Note)); } } }
         public string Badge { get => _badge; set { if (_badge != value) { _badge = value; On(nameof(Badge)); } } }
         public bool Filtered { get => _filtered; set { if (_filtered != value) { _filtered = value; On(nameof(Filtered)); On(nameof(Tip)); } } }
         public event PropertyChangedEventHandler PropertyChanged;
@@ -319,6 +322,11 @@ namespace Nobu14Viewer.Ui
             UpdateHeaders();
         }
 
+        /// <summary>人数写进第 key 列的表头：「武将 364」，筛过是「武将 28 / 364」。</summary>
+        public void CountIn(string key) => Applied += () => { int all = _rows.Count(r => !r.IsSection), shown = _shown.Count(r => !r.IsSection); _heads[key].Note = "  " + (shown == all ? all.ToString() : $"{shown} / {all}"); };
+        public void Note(string key, string text) => _heads[key].Note = string.IsNullOrEmpty(text) ? "" : "  " + text;
+        public void Caption(string key, string title) => _heads[key].Caption = title;
+        internal string HeadNote(string key) => _heads[key].Note;
         /// <summary>计数、开关、搜索框放进表头右端：最后一列很宽，表头那头本来空着，不用为它们另占一行。</summary>
         public void HeadTools(params UIElement[] tools)
         {
@@ -409,7 +417,7 @@ namespace Nobu14Viewer.Ui
         double NeedOf(Col c, int i)
         {
             if (!Bends(c)) return c.Width;
-            double x = Wide(c.Title, 13) + 18 + (_heads[c.Key].Badge?.Length > 0 ? 20 : 0) + (_heads[c.Key].Filtered ? 14 : 0);
+            double x = Wide(_heads[c.Key].Title, 13.5) + Wide(_heads[c.Key].Note, 13.5) + 18 + (_heads[c.Key].Badge?.Length > 0 ? 20 : 0) + (_heads[c.Key].Filtered ? 14 : 0);
             foreach (var r in _rows)
             {
                 if (r.IsSection || r.T == null || i >= r.T.Length) continue;
@@ -430,6 +438,7 @@ namespace Nobu14Viewer.Ui
       <Path x:Name='f' DockPanel.Dock='Right' Data='M1,2 L13,2 8.2,7.6 8.2,12 5.8,10.6 5.8,7.6 Z' Fill='{StaticResource Gold}'
             Width='10' Height='10' Stretch='Uniform' Margin='4,1,0,0' VerticalAlignment='Center' IsHitTestVisible='False' Visibility='Collapsed'/>
       <TextBlock DockPanel.Dock='Right' Text='{Binding Badge}' FontSize='11' Margin='3,1,0,0' VerticalAlignment='Center'/>
+      <TextBlock DockPanel.Dock='Right' Text='{Binding Note}' Foreground='{StaticResource Dim}' VerticalAlignment='Center'/>
       <TextBlock Text='{Binding Title}' TextTrimming='CharacterEllipsis'/>
     </DockPanel>
   </Grid>

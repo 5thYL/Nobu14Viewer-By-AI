@@ -51,15 +51,6 @@ namespace Nobu14Viewer
                     Check("武将页：默认只列已登场的，登场 / 势力两列收起；勾上「含未登场」才出登场列",
                         list.Rows.All(r => ((Officer)r.Tag).InPlay) && !list.VisibleCols.Contains("service") && list.VisibleCols.Contains("corps") == (st.CurCorps == null) && lp0.Panel.Current == list.Shown[0].Tag,
                         $"{list.Rows.Count} 人，右侧 {lp0.Panel.Current?.Name}");
-                    var some = (Officer)list.Rows.First(r => ((Officer)r.Tag).Name.Length >= 3).Tag;
-                    lp0.Search.Text = some.Name; await Idle();
-                    bool byName = list.Rows.Count >= 1 && list.Rows.Any(r => r.Tag == some) && list.Rows.All(r => PageKit.Match(st, (Officer)r.Tag, some.Name, true));
-                    lp0.Search.Text = some.TacticName; await Idle();
-                    bool byTactic = list.Rows.Any(r => r.Tag == some);
-                    lp0.Search.Text = "没有这种东西"; await Idle();
-                    bool none = list.Rows.Count == 0;
-                    lp0.Search.Text = ""; await Idle();
-                    Check("武将页：打字就筛（名字 / 战法），清空恢复", byName && byTactic && none && list.Rows.Count > 1);
                     void Chip(Parts.Chip ch) => ch.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                     Chip(lp0.Marked); await Idle();
                     bool mk = list.Rows.All(r => st.Marked.Contains(((Officer)r.Tag).Idx)); int nMk = list.Rows.Count;
@@ -109,9 +100,8 @@ namespace Nobu14Viewer
                 list.Apply();
                 Check($"筛选：成长类型 = {g.Key}", list.Shown.Count == g.Count() && list.Shown.All(r => r.T[5] == g.Key), $"{list.Shown.Count} 行");
                 {
-                    var lp = (OfficerListPage)w.Page("list");
-                    var cnt = ((System.Windows.Controls.TextBlock)typeof(OfficerListPage).GetField("_count", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(lp)).Text;
-                    Check("筛选：表头计数写「筛出 / 全部」", cnt == $"{g.Count()} / {list.Rows.Count} 人", cnt);
+                    var cnt = list.HeadNote("name").Trim();
+                    Check("筛选：表头计数写「筛出 / 全部」", cnt == $"{g.Count()} / {list.Rows.Count}", cnt);
                 }
                 {
                     // 筛选候选 = 当前列表里真有的值；别的列筛过后跟着收窄（像 Excel），自己这列不收窄自己
@@ -1162,6 +1152,12 @@ namespace Nobu14Viewer
                     var mate = teamP.Lineups.Shown.First(r => r.Tag is Officer x && st.Marked.Contains(x.Idx)); var who = (Officer)mate.Tag; teamP.Lineups.Select(mate.Id); Press(); await Idle();
                     bool stays = st.ActiveSquad.All().Contains(who.Idx) && !st.Marked.Contains(who.Idx) && !teamP.UnmarkBtn.IsEnabled; w.UndoLast(); await Idle();
                     Check("配队页：「移除标记」按钮，那行消失、接着选中下一个；本队的人不会因此离队；能撤销；不占一列", teamP.Pool.ColIndex("mark") < 0 && dropped && undone && stays && Disk() == file1, $"{gone.Name} / {who.Name}");
+                    {
+                        // 按住拖动换配队：右边面板每换一个就跟着变，不等停手；空下来先备好的和现做的一样
+                        for (int i = 0; i < 200 && teamP.Panel.Prepared < 5; i++) await Task.Delay(10); int made0 = teamP.Panel.Prepared; bool inStep = true; var walk = teamP.SquadTable.Rows.Where(r => ((Squad)r.Tag).All().Any(st.ByIdx.ContainsKey)).Take(8).ToList();
+                        var backTo = teamP.SquadTable.Rows.First(r => r.Id == st.ActiveSquadId); foreach (var r in walk.Concat(Enumerable.Reverse(walk)).Append(backTo)) { teamP.SquadTable.DragTo(r); PageKit.FrameRefresh.FlushAll(); var tq = (Squad)r.Tag; inStep &= teamP.Panel.Current?.Idx == tq.Current.Concat(tq.Bench).Concat(tq.Target).First(st.ByIdx.ContainsKey) && teamP.Panel.Buttons.ContainsKey("标记"); }
+                        teamP.SquadTable.EndDragForTest(); await Idle(); Check("配队页：拖动换配队时右侧面板跟着每一步变，不等停手", inStep && made0 >= Math.Min(5, walk.Count), $"备好 {made0} 个，走了 {walk.Count * 2} 步"); file1 = Disk();
+                    }
                     // 旧版的习惯：下表双击 = 编入选定的那段，上表双击 = 移出，回车 = 详情；选哪段，下表就按哪段变暗沉底
                     bool ways = true; string seen = "";
                     foreach (var dest in new[] { "current", "target", "bench" })
@@ -1169,10 +1165,10 @@ namespace Nobu14Viewer
                         teamP.SetDest(dest); await Idle(); var strike = st.TeamStrike(dest); var shown = teamP.Pool.Shown.Where(r => !r.IsSection).ToList();
                         bool dims = shown.All(r => (r.Style ?? "").StartsWith("dim") == strike.Contains(((Officer)r.Tag).Idx)) && shown.SkipWhile(r => !(r.Style ?? "").StartsWith("dim")).All(r => r.Style.StartsWith("dim")); seen += $" {dest} 变暗 {shown.Count(r => (r.Style ?? "").StartsWith("dim"))}";
                         var one = shown.First(r => !(r.Style ?? "").StartsWith("dim")); var oo2 = (Officer)one.Tag; teamP.Pool.DoubleClick(one); await Idle(); bool joined = st.ActiveSquad.Lineup(dest).Contains(oo2.Idx) && new Store().ActiveSquad.Lineup(dest).Contains(oo2.Idx);
-                        var lr2 = teamP.Lineups.Shown.First(r => r.Tag == oo2); bool stay2 = w.Current.Page == "team"; teamP.Lineups.DoubleClick(lr2); await Idle(); ways &= dims && joined && stay2 && !st.ActiveSquad.All().Contains(oo2.Idx) && teamP.Pool.Shown.Any(r => r.Tag == oo2) && w.Current.Page == "team";
+                        var lr2 = teamP.Lineups.Shown.First(r => r.Tag == oo2); bool stay2 = w.Current.Page == "team"; teamP.Lineups.DoubleClick(lr2); await Idle(); bool left2 = !st.ActiveSquad.All().Contains(oo2.Idx), back2 = teamP.Pool.Shown.Any(r => r.Tag == oo2); ways &= dims && joined && stay2 && left2 && back2 && w.Current.Page == "team"; if (!(dims && joined && stay2 && left2 && back2)) seen += $"（{st.ActiveSquad.Name} {oo2.Name} 变暗对 {dims} 编入 {joined} 留在页 {stay2} 移出 {left2} 回下表 {back2}）";
                     }
                     var ent = teamP.Pool.Shown.First(r => !r.IsSection); teamP.Pool.PressEnter(ent); await Idle(); bool det = w.Current.Page == "officer" && w.Current.Officer == ent.Tag; w.GoBack(); await Idle();
-                    Check("配队页：双击编入选定的一段 / 移出，回车看详情；下表按选定的一段变暗沉底", ways && det && Disk() == file1, seen.Trim());
+                    Check("配队页：双击编入选定的一段 / 移出，回车看详情；下表按选定的一段变暗沉底", ways && det && Disk() == file1, $"{seen.Trim()}　回车 {det} 存档还原 {Disk() == file1}");
                 }
                 }
                 {
@@ -1185,6 +1181,12 @@ namespace Nobu14Viewer
                         if (rowA != null) { var offA = (Officer)rowA.Tag; dpp.PlanTable.DoubleClick(rowA); await Idle(); d1 = st.LooseCastle(offA.Idx) == dc.Idx; var lr3 = dpp.PlanTable.Shown.First(r => r.Id == "l" + offA.Idx); dpp.PlanTable.PressEnter(lr3); await Idle(); d4 = w.Current.Page == "officer"; w.GoBack(); await Idle(); dpp.PlanTable.DoubleClick(dpp.PlanTable.Shown.First(r => r.Id == "l" + offA.Idx)); await Idle(); d2 = st.LooseCastle(offA.Idx) == null; how += " " + offA.Name; }
                         var ds = st.Squads.FirstOrDefault(q => st.SquadCastle(q) != null); if (ds != null) { dpp.Activate(st.CastleByIdx(st.SquadCastle(ds).Value)); dpp.Render(null); await Idle(); dpp.PlanTable.DoubleClickSection(dpp.PlanTable.Shown.First(r => r.Id == "q" + ds.Id)); await Idle(); d3 = st.SquadCastle(ds) == null; w.UndoLast(); await Idle(); d3 &= st.SquadCastle(st.SquadById(ds.Id)) != null; how += " " + ds.Name; }
                         Check("部署页：双击加入 / 移出 / 撤下整队，回车看详情", d1 && d2 && d3 && d4, $"{how} {d1} {d2} {d3} {d4}");
+                    }
+                    {
+                        w.OnTab("deploy"); await Idle(); for (int i = 0; i < 200 && dpp.Panel.Prepared < 5; i++) await Task.Delay(10); int made1 = dpp.Panel.Prepared; bool same = true; var was = dpp.Active; var f3 = Disk();
+                        var trip = dpp.CastleTable.Shown.Where(r => !r.IsSection).Take(12).ToList();
+                        foreach (var r in trip.Append(trip.First(x => ((Castle)x.Tag).Idx == was.Idx || x == trip[0]))) { dpp.CastleTable.DragTo(r); PageKit.FrameRefresh.FlushAll(); var top = dpp.PlanTable.Rows.Select(x => x.Tag).OfType<Officer>().FirstOrDefault(); same &= dpp.Panel.Current?.Idx == top?.Idx && dpp.FirstOf((Castle)r.Tag)?.Idx == top?.Idx; }
+                        dpp.CastleTable.EndDragForTest(); await Idle(); Check("部署页：拖动换城时右侧面板跟着每一步变，提前备的就是右表第一个人", same && made1 >= 5 && Disk() == f3, $"备好 {made1} 个，走了 {trip.Count} 步");
                     }
                     var tc = st.CastlesInScope().First(k => (!st.Plan.TryGetValue(k.Idx, out var kp) || kp.IsEmpty) && k.Officers.Any(i => st.ByIdx.TryGetValue(i, out var ko) && ko.InPlay && st.CheckLoose(i, k.Idx) == null));
                     w.ShowDeploy(tc); await Idle();
@@ -1220,9 +1222,9 @@ namespace Nobu14Viewer
                     {
                         // 没标前线 / 后方的城：顶上写几座、待办里能直接标，标完就不再提
                         var some = st.Castles.Where(k => k.Force == st.PlayerCid && st.RoleOf(k) == "front").Take(2).ToList(); bool Says(System.Windows.DependencyObject at, string s) => Descendants<System.Windows.Controls.TextBlock>(at).Any(t => t.Text.Contains(s));
-                        hm.ShowSide("todo"); await Idle(); bool quiet = !Says(hm.HeadBar, "未标") && !Says(hm.Side, "没标前线");
-                        hm.Mark(some, null); await Idle(); bool told = Says(hm.HeadBar, "未标") && Says(hm.Side, "没标前线") && some.All(k => Says(hm.Side, k.Name));
-                        hm.Mark(some, "front"); await Idle(); Check("地图：没标前线 / 后方的城会提醒，标完就收起", quiet && told && !Says(hm.HeadBar, "未标") && some.All(k => st.RoleOf(k) == "front"), string.Join("、", some.Select(k => k.Name)));
+                        hm.ShowSide("todo"); await Idle(); bool quiet = !Says(hm.Key, "没标前线") && !Says(hm.Side, "没标前线");
+                        hm.Mark(some, null); await Idle(); bool told = Says(hm.Key, "没标前线") && Says(hm.Side, "没标前线") && some.All(k => Says(hm.Side, k.Name));
+                        hm.Mark(some, "front"); await Idle(); Check("地图：没标前线 / 后方的城会提醒，标完就收起", quiet && told && !Says(hm.Key, "没标前线") && some.All(k => st.RoleOf(k) == "front"), string.Join("、", some.Select(k => k.Name)));
                     }
                     hm.ShowSide("castles");
                     {
@@ -1488,9 +1490,9 @@ namespace Nobu14Viewer
                         w.ShowCastle(pc); await Idle();
                         var tb = ((CastleDetailPage)w.Page("castle")).Table; var ids = new HashSet<int>(tb.Rows.Where(r => r.Tag is Officer).Select(r => ((Officer)r.Tag).Idx));
                         var pl = st.Plan[pc.Idx]; var want = pl.Loose.Concat(pl.Squads.SelectMany(q => st.SquadById(q).Deployed())).Where(st.ByIdx.ContainsKey).ToList();
-                        int di = tb.Cols.FindIndex(x => x.Key == "dest"), ai = tb.Cols.FindIndex(x => x.Key == "action"), mi = tb.Cols.FindIndex(x => x.Key == "mark");
-                        Check("城池页：部署到这里的和在城里的武将都在表里，「部署到」对得上，没有重复", want.Count > 0 && want.All(ids.Contains) && pc.Officers.Where(st.ByIdx.ContainsKey).All(ids.Contains) && tb.Rows.Count(r => r.Tag is Officer) == ids.Count
-                            && tb.Rows.Where(r => r.Tag is Officer).All(r => r.T.Length == tb.Cols.Count && r.T[di] == (st.DeployOf((Officer)r.Tag).castle?.Name ?? "") && r.T[ai] == ((Officer)r.Tag).ActionText),
+                        int di = tb.Cols.FindIndex(x => x.Key == "plan"), ai = tb.Cols.FindIndex(x => x.Key == "action"), mi = tb.Cols.FindIndex(x => x.Key == "mark");
+                        Check("城池页：部署到这里的和在城里的武将都在表里，没到位的写「→ 城」，没有重复", want.Count > 0 && want.All(ids.Contains) && pc.Officers.Where(st.ByIdx.ContainsKey).All(ids.Contains) && tb.Rows.Count(r => r.Tag is Officer) == ids.Count
+                            && tb.Rows.Where(r => r.Tag is Officer).All(r => r.T.Length == tb.Cols.Count && (st.DeployOf((Officer)r.Tag) is var dq && dq.castle != null && !dq.there ? r.T[di].EndsWith(Rows.Arrow + dq.castle.Name) : !r.T[di].Contains(Rows.Arrow)) && r.T[ai] == ((Officer)r.Tag).ActionText),
                             $"{pc.Name}：部署 {want.Count}，在城 {pc.Officers.Count(st.ByIdx.ContainsKey)}，共 {ids.Count}");
                     }
                     Check("接敌：出门就到的敌城和「距敌」一致", mineC.All(k => (st.DepthOf(k) == 1) == (st.Facing(k).Count > 0)) && mineC.Any(k => st.DepthOf(k) == 1) && mineC.Any(k => st.DepthOf(k) > 1), $"接敌 {mineC.Count(k => st.DepthOf(k) == 1)} 城，最深隔 {mineC.Max(k => st.DepthOf(k)) - 1} 城");

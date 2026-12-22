@@ -187,21 +187,29 @@ namespace Nobu14Viewer.Ui
 
         public static Col Debut(Store st, double w = 84) => new Col("service", "登场", w) { SortKey = s => st.DebutSortKey(s) };
 
+        // 所有武将表同一套叫法、同一个次序：
+        //   武将 · 四维 · 成长类型 · 战法 ·（登场 · 势力，整列一样就不出）·（这一页专有的）· 所属城 · 编制 · 命令 ·（状态）· 操作
         /// <summary>武将标准列（12 列，不含标记）。</summary>
         public static List<Col> OfficerCols(Store st, bool name = true) => new List<Col>
         {
             C("name", "武将", 128, CellKind.Trainee, TextAlignment.Left),   // 名字下带培养进度细条（没有目标不画）
             C("lead", "统率", 76, CellKind.Stat, num: true), C("valor", "武勇", 76, CellKind.Stat, num: true),
             C("intel", "智略", 76, CellKind.Stat, num: true), C("politics", "政治", 76, CellKind.Stat, num: true),
-            C("growth", "成长类型", 140), C("tactic", "战法", 104), Debut(st),
-            C("corps", "势力", 120, a: TextAlignment.Left), new Col("castle", "所属城池", 120, CellKind.Text, TextAlignment.Left) { Fill = true },
-            Dest(),
-            C("action", "命令", 132, CellKind.Action, TextAlignment.Left),
+            C("growth", "成长类型", 126), C("tactic", "战法", 90), Debut(st, 64),
+            C("corps", "势力", 88, a: TextAlignment.Left), Home(), Plan(),
+            C("action", "命令", 116, CellKind.Action, TextAlignment.Left),
         };
 
-        /// <summary>「部署到」：计划里他该在的城。人不在那也没在去的路上 = 红。和「所属城池」并排，现状和计划一眼对上。</summary>
-        public static Col Dest(double w = 100) => new Col("dest", "部署到", w) { Tip = "部署部署计划中的目标城；红 = 未到位，也不在调动途中" };
-        public static (string text, string look) DestCell(Store st, Officer o) { var (c, there) = st.DeployOf(o); return (c?.Name ?? "", c != null && !there ? "bad" : null); }
+        public static Col Home(double w = 96) => new Col("castle", "所属城", w, CellKind.Text, TextAlignment.Left);
+        /// <summary>编制：在哪个配队的哪一段、是不是散将。计划里他该在的城和「所属城」一样时不重复写；没到位、也没在去的路上才写「→ 城」，标红。</summary>
+        public static Col Plan(double w = 190) => new Col("plan", "编制", w, CellKind.Muted, TextAlignment.Left) { Fill = true, Tip = "所在的配队和阵容；红色「→ 城」= 部署在那座城，但人没到位、也没在去的路上" };
+        public const string Arrow = " → ";
+        public static string PlanCell(Store st, Officer o) { var (c, there) = st.DeployOf(o); return st.PlanText(o) + (c != null && !there ? Arrow + c.Name : ""); }
+        /// <summary>登场、势力整列都一样就收起来，不占宽度。</summary>
+        public static void Trim(Table t, params string[] keys)
+        {
+            foreach (var k in keys.Length > 0 ? keys : new[] { "service", "corps" }) { int i = t.ColIndex(k); if (i >= 0) t.ShowCol(k, t.Rows.Where(r => !r.IsSection && r.T != null && i < r.T.Length).Select(r => r.T[i]).Distinct().Skip(1).Any()); }
+        }
 
 
         /// <summary>武将列表：标准列 + 标记（13 列）。</summary>
@@ -225,7 +233,7 @@ namespace Nobu14Viewer.Ui
         static string[] OfficerCells(Store st, Officer o) => new[]
         {
             o.Name, o.Shown(0).ToString(), o.Shown(1).ToString(), o.Shown(2).ToString(), o.Shown(3).ToString(),
-            o.GrowthName, o.TacticName, o.DebutText, o.CorpsLabel, o.CastleText, DestCell(st, o).text, o.ActionText,
+            o.GrowthName, o.TacticName, o.DebutText, o.CorpsLabel, o.CastleText, PlanCell(st, o), o.ActionText,
         };
 
         public static Row Officer(Store st, Officer o, string id, bool mark)
@@ -234,7 +242,6 @@ namespace Nobu14Viewer.Ui
             bool m = st.Marked.Contains(o.Idx);
             if (mark) t.Add(m ? Marks.On : Marks.Off);
             var r = new Row { Id = id, T = t.ToArray(), Tag = o, HasMark = mark, Marked = m, G = Grows(o, t.Count, 1) };
-            if (mark) { r.K = new string[t.Count]; r.K[10] = DestCell(st, o).look; }
             Nobu14Viewer.Ui.Pages.TeamPage.Train(st, r, o);
             return r;
         }

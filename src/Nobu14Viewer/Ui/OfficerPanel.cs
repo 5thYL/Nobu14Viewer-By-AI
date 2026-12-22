@@ -23,7 +23,7 @@ namespace Nobu14Viewer.Ui
         Store St => _sh.Store;
         public Officer Current => _cur;
         /// <summary>面板里的按钮（测试按名字找）。</summary>
-        public readonly Dictionary<string, Button> Buttons = new Dictionary<string, Button>();
+        public Dictionary<string, Button> Buttons { get; private set; } = new Dictionary<string, Button>();
 
         public OfficerPanel(IShell sh)
         {
@@ -32,6 +32,29 @@ namespace Nobu14Viewer.Ui
             _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
             Child = _scroll;
             Show(null);
+        }
+
+        // 按住拖动连着换人：面板要跟着每一帧变。现做一个要近 10 毫秒，所以列表上每行会先看到的那个人，空下来就先做好，拖到时直接换上
+        readonly Dictionary<int, (FrameworkElement view, Dictionary<string, Button> buttons)> _made = new Dictionary<int, (FrameworkElement, Dictionary<string, Button>)>();
+        readonly Queue<Officer> _todo = new Queue<Officer>(); bool _busy;
+        /// <summary>数据变了：备好的全作废，再按这份名单重新备。</summary>
+        public void Prepare(IEnumerable<Officer> who)
+        {
+            _made.Clear(); _todo.Clear(); foreach (var o in who.Where(x => x != null).Distinct().Take(80)) _todo.Enqueue(o); if (!_busy) Later();
+        }
+        void Later() { if (_busy = _todo.Count > 0) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => { if (_todo.Count > 0 && IsVisible) { var o = _todo.Dequeue(); if (!_made.ContainsKey(o.Idx)) Make(o); } else if (!IsVisible) _todo.Clear(); Later(); })); }
+        internal int Prepared => _made.Count;
+        (FrameworkElement view, Dictionary<string, Button> buttons) Make(Officer o)
+        {
+            var was = Buttons; Buttons = new Dictionary<string, Button>(); var v = Build(o); var r = (v, Buttons); Buttons = was;
+            if (_scroll.ViewportWidth > 0) v.Measure(new Size(_scroll.ViewportWidth, double.PositiveInfinity)); return _made[o.Idx] = r;
+        }
+        /// <summary>拖动途中：备好了就直接换上。</summary>
+        public void ShowLive(Officer o)
+        {
+            if (o == null) { Show(null); return; } if (o.Idx == _cur?.Idx) return;
+            if (!_made.TryGetValue(o.Idx, out var m)) m = Make(o);
+            _cur = o; Buttons = m.buttons; _scroll.Content = m.view; _scroll.ScrollToTop();
         }
 
         public void Refresh() => Show(_cur != null && St.ByIdx.TryGetValue(_cur.Idx, out var o) ? o : null);
@@ -44,25 +67,11 @@ namespace Nobu14Viewer.Ui
             return b;
         }
 
-        /// <summary>按住拖动连着换人时用：停下来（70 ms 没有新的）才画，不拖慢旁边逐帧跟着变的表。</summary>
-        public void ShowSoon(Officer o)
-        {
-            _next = o;
-            if (_wait == null)
-            {
-                _wait = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(70) };
-                _wait.Tick += (s, e) => { _wait.Stop(); Show(_next); };
-            }
-            _wait.Stop(); _wait.Start();
-        }
-        System.Windows.Threading.DispatcherTimer _wait; Officer _next;
-
         public void Show(Officer o)
         {
-            _wait?.Stop();
             bool other = o?.Idx != _cur?.Idx;
             _cur = o;
-            Buttons.Clear();
+            Buttons = new Dictionary<string, Button>();
             if (o == null)
             {
                 _scroll.Content = new StackPanel
@@ -72,14 +81,19 @@ namespace Nobu14Viewer.Ui
                 };
                 return;
             }
+            _made.Remove(o.Idx); _scroll.Content = Build(o);
+            if (other) _scroll.ScrollToTop();
+        }
+
+        FrameworkElement Build(Officer o)
+        {
             var st = new StackPanel { Margin = new Thickness(18, 14, 18, 18) };
             st.Children.Add(Head(o));
             st.Children.Add(Stats(o));
             if (o.TacticName != "—") st.Children.Add(Tactic(o));
             if (o.Force == St.PlayerCid) st.Children.Add(Places(o));
             st.Children.Add(Skills(o));
-            _scroll.Content = st;
-            if (other) _scroll.ScrollToTop();
+            return st;
         }
 
         static TextBlock Label(string t) => Kit.Txt(t, 12, "Dim", true);

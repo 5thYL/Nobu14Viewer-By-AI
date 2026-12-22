@@ -57,17 +57,12 @@ namespace Nobu14Viewer.Ui.Pages
             string.IsNullOrEmpty(q) || fields.Any(s => !string.IsNullOrEmpty(s) && (s.Contains(q) || Infra.Hans.FromHant(s).Contains(q) || Pinyin.Matches(q, s)));
 
         /// <summary>页内找武将：名字 / 战法 / 成长类型 / 所在城；skills = 两个字以上时连会的专长一起找。</summary>
-        public static bool Match(Store st, Officer o, string q, bool skills = false)
-        {
-            if (string.IsNullOrEmpty(q)) return true;
-            if (Hit(q, o.Name, o.TacticName, o.GrowthName, o.Castle)) return true;
-            return skills && q.Length > 1 && st.S.GrowthById.TryGetValue(o.Growth, out var g) && g.Skills.Any(x => Hit(q, st.S.SkillName(x.skill)));
-        }
+        public static bool Match(Store st, Officer o, string q) => string.IsNullOrEmpty(q) || Hit(q, o.Name, o.TacticName, o.GrowthName, o.Castle);
 
         /// <summary>专长 / 成长类型 / 战法三页的搜索框，放在表头右端。</summary>
-        public static StackPanel RefBar(IShell sh, string key, Action<string> search)
+        public static StackPanel RefBar(string hint, Action<string> search)
         {
-            return Kit.Row(10, Parts.Search("搜索", 220, search));
+            return Kit.Row(10, Parts.Search(hint, 190, search));
         }
 
         /// <summary>工具条左边的一串（计数、标签…），见 PageBase.HeadBar。</summary>
@@ -217,26 +212,6 @@ namespace Nobu14Viewer.Ui.Pages
             else card.ShowNormal(t.Name, t.Tip ?? "");
         }
 
-        /// <summary>区块小标题：标题 + 金色计数 + 灰色说明。</summary>
-        public static FrameworkElement SubHead(string title, TextBlock count, string hint)
-        {
-            var t = Kit.Txt(title, 15, "Fg", true);
-            count.FontSize = 13.5;
-            count.Margin = new Thickness(10, 1, 0, 0);
-            count.VerticalAlignment = VerticalAlignment.Center;
-            var p = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 0, 0, 8) };
-            p.Children.Add(t);
-            p.Children.Add(count);
-            if (!string.IsNullOrEmpty(hint))
-            {
-                var h = Kit.Txt(hint, 12, "Dim");
-                h.Margin = new Thickness(12, 2, 0, 0);
-                h.VerticalAlignment = VerticalAlignment.Center;
-                p.Children.Add(h);
-            }
-            return p;
-        }
-
         /// <summary>金色小按钮（成长类型 ›）。</summary>
         public static Button Chip(Action click, string tip)
         {
@@ -274,8 +249,6 @@ namespace Nobu14Viewer.Ui.Pages
         readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto);
         readonly PageKit.PageScroll _scroll;
         readonly TextBlock _name = Kit.Txt("", 28, "Fg", true, true);
-        readonly TextBlock _planCount = PageKit.Count();
-        readonly FrameworkElement _planHead;
         /// <summary>所属配队 / 部署：每个「配队 × 阵容」一行，散将一行；「移出」按钮直接拿掉，立即保存。</summary>
         public readonly Table Plans;
         readonly Button _gchip;
@@ -285,7 +258,6 @@ namespace Nobu14Viewer.Ui.Pages
         readonly ContentControl _goal = new ContentControl { VerticalAlignment = VerticalAlignment.Center };
         readonly ContentControl _tiles = new ContentControl();
         readonly InfoCard _tactic = new InfoCard("战法"), _skill = new InfoCard("专长");
-        readonly TextBlock _sameCount = PageKit.Count();
         public readonly SkillBoard Board = new SkillBoard();
         public readonly Table Table;
         Officer _cur;
@@ -341,7 +313,7 @@ namespace Nobu14Viewer.Ui.Pages
 
             Plans = new Table(new List<Col>
             {
-                Rows.C("squad", "配队", 150, CellKind.Squad, TextAlignment.Left),
+                Rows.C("squad", "所属配队", 150, CellKind.Squad, TextAlignment.Left),
                 Rows.C("lineup", "阵容", 90),
                 new Col("castle", "部署", 160, CellKind.Text, TextAlignment.Left) { Fill = true },
                 new Col("op", "操作", 96, CellKind.Pick) { Sortable = false, Filterable = false },   // 操作列放最后
@@ -355,18 +327,16 @@ namespace Nobu14Viewer.Ui.Pages
                 else Shell.Navigate(new PageState("deploy", "deploy"));
             };
             Plans.Status += Shell.Status;
-            _planHead = PageKit.SubHead("所属配队 / 部署", _planCount, null);
 
             Table = new Table(Rows.ListCols(St)) { EmptyText = "当前势力没有同类型武将", FitAll = true };
+            Table.Caption("name", "同类型武将"); Table.CountIn("name");
             Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Table.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
             Table.Status += Shell.Status;
 
             _root.Children.Add(hero.At(0));
-            _root.Children.Add(_planHead.At(1));
             _root.Children.Add(Plans.Margin(0, 0, 0, 14).At(2));
             _root.Children.Add(Board.At(3));
-            _root.Children.Add(PageKit.SubHead("同类型武将", _sameCount, "当前势力中同一成长类型的武将").At(4));
             _root.Children.Add(Table.At(5));
             _scroll = new PageKit.PageScroll(_root);
         }
@@ -396,14 +366,6 @@ namespace Nobu14Viewer.Ui.Pages
             };
         }
 
-        /// <summary>专长表标题后的一句培养状态。</summary>
-        public static string TrainSummary(Store st, Officer o)
-        {
-            if (!st.Marked.Contains(o.Idx)) return "未标记（设定目标时一并标记）";
-            var g = st.GoalOf(o);
-            if (g == null) return st.OfficerGoal.TryGetValue(o.Idx, out var v) && v == Store.NoGoal ? "不培养" : "没有目标";
-            return st.S.SkillName(g.Skill) + (g.Own ? "" : "（类型默认）") + " · " + g.StateText;
-        }
         public override IEnumerable<Table> Tables { get { yield return Plans; yield return Table; } }
 
         /// <summary>「所属配队 / 部署」一行指向的位置：配队的某个阵容，或某城的散将（Squad = null）。</summary>
@@ -475,10 +437,8 @@ namespace Nobu14Viewer.Ui.Pages
             _goal.Content = GoalPill(o);
 
             var plans = PlanRows(St, o);
-            _planCount.Text = plans.Count + " 处";
             Plans.SetRows(plans);
             var vis = plans.Count > 0 ? Visibility.Visible : Visibility.Collapsed;   // 不在任何计划里就整段不占高度
-            _planHead.Visibility = vis;
             Plans.Visibility = vis;
 
             if (o.TacticName != "—") _tactic.ShowNormal(o.TacticName, St.S.TacticFullText(o.TacticName));
@@ -491,11 +451,10 @@ namespace Nobu14Viewer.Ui.Pages
             int gi = skills.FindIndex(x => x.Item1 == goalSid);
             _first = gi >= 0 ? tiles[gi] : tiles.FirstOrDefault(t => t.Tone != 0) ?? tiles.FirstOrDefault();
             PageKit.ShowTile(_skill, _first);
-            Board.Set("专长", $"{skills.Count} 种 · 已练成 {got} · 培养：" + TrainSummary(St, o), tiles);
+            Board.Set($"练成 {got} / {skills.Count}", tiles);
 
             var same = St.CorpsMembers().Where(x => x.Growth == o.Growth).ToList();
-            _sameCount.Text = same.Count + " 人";
-            Table.SetRows(same.Select(x => Rows.Officer(St, x, x.Idx.ToString(), true)));
+            Table.SetRows(same.Select(x => Rows.Officer(St, x, x.Idx.ToString(), true))); Rows.Trim(Table); Table.ShowCol("growth", false);   // 都是同一类型
         }
     }
 
@@ -503,7 +462,6 @@ namespace Nobu14Viewer.Ui.Pages
     public sealed class GrowthListPage : PageBase
     {
         readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Star);
-        readonly TextBlock _count = PageKit.Count();
         public readonly Table Table;
 
         string _q = "";
@@ -518,9 +476,8 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("skills", "专长一览", 600, CellKind.Muted, TextAlignment.Left) { Fill = true },
             });
             Table.Activated += r => { if (r.Tag is GrowthType g) Shell.ShowGrowthType(g.Id); };
-            PageKit.Follow(_count, Table, "种");
             Table.Status += Shell.Status;
-            Table.HeadTools(_count, PageKit.RefBar(shell, "allgrowth", q => { _q = q; Render(null); }));
+            Table.CountIn("name"); Table.HeadTools(PageKit.RefBar("筛选：类型、所含专长", q => { _q = q; Render(null); }));
             _root.Children.Add(Table.At(1));
         }
 
@@ -551,7 +508,6 @@ namespace Nobu14Viewer.Ui.Pages
         readonly InfoCard _tactic = new InfoCard("战法"), _skill = new InfoCard("专长");
         readonly Grid _infos = Kit.Cols(Kit.Star, Kit.Star);
         readonly Reserve _skillBox;
-        readonly TextBlock _memCount = PageKit.Count();
         public readonly SkillBoard Board = new SkillBoard();
         public readonly Table Table;
         Officer _from;
@@ -584,7 +540,7 @@ namespace Nobu14Viewer.Ui.Pages
             };
 
             Table = new Table(Rows.ListCols(St)) { EmptyText = "当前势力没有此成长类型的武将", FitAll = true };
-            PageKit.Follow(_memCount, Table, "人");
+            Table.CountIn("name");
             Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Table.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
             Table.Status += Shell.Status;
@@ -592,7 +548,6 @@ namespace Nobu14Viewer.Ui.Pages
             _root.Children.Add(head.At(0));
             _root.Children.Add(_infos.At(1));
             _root.Children.Add(Board.At(2));
-            _root.Children.Add(PageKit.SubHead("拥有此成长类型的武将", _memCount, "当前势力").At(3));
             _root.Children.Add(Table.At(4));
             _scroll = new PageKit.PageScroll(_root);
         }
@@ -623,13 +578,11 @@ namespace Nobu14Viewer.Ui.Pages
             _skillBox.Margin = new Thickness(showTac ? 12 : 0, 0, 0, 0);
             var members = St.CorpsMembers().Where(x => x.Growth == g.Id).ToList();
             List<SkillTile> tiles;
-            string sub;
             if (o != null)
             {
                 int goalSid = St.GoalOf(o)?.Skill ?? -1;
                 tiles = g.Skills.Select(x => SkillBoard.ForOfficer(St.S, o, x.skill, x.val, x.skill == goalSid)).ToList();
                 PlanKit.FillOfficerPicks(St, o, tiles);
-                sub = $"{g.Skills.Count} 种 · {o.Name} 已练成 {tiles.Count(t => t.Tone == 0)} · 培养：" + OfficerDetailPage.TrainSummary(St, o);
             }
             else
             {
@@ -640,15 +593,11 @@ namespace Nobu14Viewer.Ui.Pages
                         members.Count > 0 ? (double)n / members.Count : -1);
                 }).ToList();
                 PlanKit.FillGrowthPicks(St, g, tiles);
-                var marked = members.Where(m => St.Marked.Contains(m.Idx)).ToList();
-                var goals = marked.Select(St.GoalOf).Where(x => x != null).ToList();
-                sub = $"{g.Skills.Count} 种 · 默认目标：" + (St.GrowthGoal.TryGetValue(g.Id, out var def) ? St.S.SkillName(def) : "无")
-                      + (marked.Count > 0 ? $" · 已标记 {marked.Count} 人，有目标 {goals.Count}，已练成 {goals.Count(x => x.Ok)}" : " · 本势力没有已标记的此类型武将");
             }
             _first = tiles.FirstOrDefault(x => x.PickLit) ?? tiles.FirstOrDefault(x => x.Tone != 0) ?? tiles.FirstOrDefault();
             PageKit.ShowTile(_skill, _first);
-            Board.Set("专长", sub, tiles);
-            Table.SetRows(members.Select(x => Rows.Officer(St, x, x.Idx.ToString(), true)));
+            Board.Set(o != null ? $"练成 {tiles.Count(t => t.Tone == 0)} / {tiles.Count}" : tiles.Count.ToString(), tiles);
+            Table.SetRows(members.Select(x => Rows.Officer(St, x, x.Idx.ToString(), true))); Rows.Trim(Table); Table.ShowCol("growth", false);   // 都是同一类型
         }
     }
 
@@ -656,7 +605,6 @@ namespace Nobu14Viewer.Ui.Pages
     public sealed class SkillListPage : PageBase
     {
         readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Star);
-        readonly TextBlock _count = PageKit.Count();
         public readonly Table Table;
 
         string _q = "";
@@ -676,9 +624,8 @@ namespace Nobu14Viewer.Ui.Pages
             Table.Cols.First(c => c.Key == "rate").SortKey = t => long.TryParse(t.TrimEnd('%'), out var v) ? (object)v : t;
             Table.Cols.First(c => c.Key == "rank").SortKey = t => (object)(long)(4 - RankConv.Tone(t));
             Table.Activated += r => { if (r.Tag is Skill sk) Shell.ShowSkill(sk.Id); };
-            PageKit.Follow(_count, Table, "种");
             Table.Status += Shell.Status;
-            Table.HeadTools(_count, PageKit.RefBar(shell, "allskill", q => { _q = q; Render(null); }));
+            Table.CountIn("name"); Table.HeadTools(PageKit.RefBar("筛选：效果、说明、系统", q => { _q = q; Render(null); }));
             _root.Children.Add(Table.At(1));
         }
 
@@ -704,8 +651,9 @@ namespace Nobu14Viewer.Ui.Pages
         readonly PageKit.PageScroll _scroll;
         readonly TextBlock _title = Kit.H1(""), _desc = new TextBlock(), _eff = new TextBlock();
         readonly StackPanel _attrs = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        readonly TextBlock _gCount = PageKit.Count(), _mCount = PageKit.Count();
-        public readonly Table Growths, Members;
+        public readonly Table Members;
+        /// <summary>带这个专长的成长类型：游戏里固定的，放上面；会随局势变的武将表放下面。点了进那个类型。</summary>
+        public readonly WrapPanel Growths = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
 
         public SkillDetailPage(IShell shell) : base(shell)
         {
@@ -717,25 +665,16 @@ namespace Nobu14Viewer.Ui.Pages
             _eff.TextWrapping = TextWrapping.Wrap; _eff.FontSize = 14; _eff.Foreground = Kit.B("CondFg"); _eff.Margin = new Thickness(0, 4, 0, 0);
             var dp = new StackPanel();
             dp.Children.Add(_desc);
-            dp.Children.Add(_eff);
+            dp.Children.Add(_eff); dp.Children.Add(Growths);
             var card = Kit.Card(dp, 14);
             card.Padding = new Thickness(16, 12, 16, 12);
             card.Margin = new Thickness(0, 0, 0, 14);
 
-            Growths = new Table(new List<Col>
-            {
-                Rows.C("name", "成长类型", 150, CellKind.Name, TextAlignment.Left),
-                Rows.C("n", "本势力", 80, num: true),
-                new Col("cond", "条件", 130, CellKind.Cond, TextAlignment.Left) { Fill = true },
-            }) { EmptyText = "没有成长类型含此专长", FitAll = true };
-            Growths.Activated += r => { if (r.Tag is GrowthType g) Shell.ShowGrowthType(g.Id); };
-            Growths.Status += Shell.Status;
-
             Members = new Table(new List<Col>
             {
-                Rows.C("name", "武将", 108, CellKind.Name, TextAlignment.Left),
-                Rows.C("lead", "统率", 70, CellKind.Stat, num: true), Rows.C("valor", "武勇", 70, CellKind.Stat, num: true),
-                Rows.C("intel", "智略", 70, CellKind.Stat, num: true), Rows.C("politics", "政治", 70, CellKind.Stat, num: true),
+                Rows.C("name", "武将", 142, CellKind.Name, TextAlignment.Left),
+                Rows.C("lead", "统率", 66, CellKind.Stat, num: true), Rows.C("valor", "武勇", 66, CellKind.Stat, num: true),
+                Rows.C("intel", "智略", 66, CellKind.Stat, num: true), Rows.C("politics", "政治", 66, CellKind.Stat, num: true),
                 Rows.C("growth", "成长类型", 126), Rows.C("tactic", "战法", 88),
                 Rows.C("cond", "条件", 96, CellKind.Cond, TextAlignment.Left),
                 new Col("prog", "进度", 104, CellKind.Status) { SortKey = t => t.StartsWith("已") ? (object)0L : long.TryParse(new string(t.Where(char.IsDigit).ToArray()), out var v) ? (object)v : t },
@@ -744,35 +683,22 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("n1", "武＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
                 new Col("n2", "智＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
                 new Col("n3", "政＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
-                // 登场 / 势力 / 所属城池 / 命令：和其他武将列表一样
-                Rows.Debut(St, 64), Rows.C("corps", "势力", 80, a: TextAlignment.Left),
-                new Col("castle", "所属城池", 92, CellKind.Text, TextAlignment.Left) { Fill = true }, Rows.Dest(92),
-                Rows.C("action", "命令", 96, CellKind.Action, TextAlignment.Left),
+                Rows.Debut(St, 64), Rows.C("corps", "势力", 80, a: TextAlignment.Left), Rows.Home(), Rows.Plan(150),
+                Rows.C("action", "命令", 112, CellKind.Action, TextAlignment.Left),
                 Rows.C("mark", "标记", 58, CellKind.Mark),
             }) { EmptyText = "当前势力无人可练成此专长", FitAll = true };
             Members.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Members.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
             Members.Status += Shell.Status;
 
-            var left = Kit.Rows(Kit.Auto, Kit.Auto);
-            left.Children.Add(PageKit.SubHead("出现于成长类型", _gCount, null).At(0));
-            left.Children.Add(Growths.At(1));
-            var right = Kit.Rows(Kit.Auto, Kit.Auto);
-            right.Children.Add(PageKit.SubHead("当前势力可练成的武将", _mCount, "统＋ 武＋ 智＋ 政＋ = 已有成长点 / 需要（金 = 不足，绿 = 已满足）").At(0));
-            right.Children.Add(Members.At(1));
-            // 上下排列（宽度比高度珍贵）：先看自己手下谁能练，再看哪些成长类型带这个专长
-            var split = Kit.Rows(Kit.Auto, Kit.Auto);
-            split.Children.Add(right.At(0));
-            split.Children.Add(left.Margin(0, 18, 0, 0).At(1));
-
             _root.Children.Add(head.At(0));
             _root.Children.Add(card.At(1));
-            _root.Children.Add(split.At(2));
+            _root.Children.Add(Members.At(3));
             _scroll = new PageKit.PageScroll(_root);
         }
 
         public override FrameworkElement View => _scroll.Host;
-        public override IEnumerable<Table> Tables { get { yield return Growths; yield return Members; } }
+        public override IEnumerable<Table> Tables { get { yield return Members; } }
         public override void FocusMain() => Members.FocusSelectedOrList();
 
         public override void Render(PageState s)
@@ -801,12 +727,17 @@ namespace Nobu14Viewer.Ui.Pages
             var gv = grows.ToDictionary(x => x.g.Id, x => x.val);
             var members = corps.Where(o => gv.ContainsKey(o.Growth)).ToList();
 
-            _gCount.Text = grows.Count + " 种";
-            Growths.SetRows(grows.Select(x => new Row
+            Growths.Children.Clear();
+            // 同一个条件的排在一起，条件写在前面；手下有人的类型在前。连着排，不一个条件占一行
+            foreach (var g in grows.GroupBy(x => x.val).Select(g => (val: g.Key, types: g.Select(x => (x.g, n: members.Count(o => o.Growth == x.g.Id))).OrderByDescending(x => x.n).ToList())).OrderByDescending(g => g.types.Sum(x => x.n)).ThenByDescending(g => g.types.Count))
             {
-                Id = "g" + x.g.Id, Tag = x.g,
-                T = new[] { x.g.Name, members.Count(o => o.Growth == x.g.Id).ToString(), St.S.ConditionShort(x.val) },
-            }));
+                Growths.Children.Add(Kit.Txt(St.S.ConditionShort(g.val), 13.5, "CondFg").Margin(Growths.Children.Count == 0 ? 0 : 12, 0, 8, 5));
+                foreach (var (gt, n) in g.types)
+                {
+                    var chip = new Border { Background = Kit.B("Bg3"), CornerRadius = new CornerRadius(5), Padding = new Thickness(8, 1, 8, 2), Margin = new Thickness(0, 0, 6, 5), ToolTip = $"本势力 {n} 人", Child = Kit.Row(6, Kit.Txt(gt.Name, 14, n > 0 ? "Fg" : "Dim", false, true), n > 0 ? Parts.Num(n.ToString(), 13, "Muted") : null) };
+                    Growths.Children.Add(chip.Clickable(() => Shell.ShowGrowthType(gt.Id), "Bg4"));
+                }
+            }
 
             int got = 0;
             var rows = new List<Row>();
@@ -817,17 +748,16 @@ namespace Nobu14Viewer.Ui.Pages
                 if (ok) got++;
                 bool m = St.Marked.Contains(o.Idx);
                 var t = new[] { o.Name, o.Shown(0).ToString(), o.Shown(1).ToString(), o.Shown(2).ToString(), o.Shown(3).ToString(),
-                    o.GrowthName, o.TacticName, St.S.ConditionShort(val), ok ? "已练成" : $"差 {pts} 点", Need(o, val, 0), Need(o, val, 1), Need(o, val, 2), Need(o, val, 3), o.DebutText, o.CorpsLabel, o.CastleText, Rows.DestCell(St, o).text, o.ActionText, m ? Marks.On : Marks.Off };
-                var look = new string[t.Length]; look[16] = Rows.DestCell(St, o).look;
+                    o.GrowthName, o.TacticName, St.S.ConditionShort(val), ok ? "已练成" : $"差 {pts} 点", Need(o, val, 0), Need(o, val, 1), Need(o, val, 2), Need(o, val, 3), o.DebutText, o.CorpsLabel, o.CastleText, Rows.PlanCell(St, o), o.ActionText, m ? Marks.On : Marks.Off };
                 var frac = new double[t.Length];
                 var need = StaticData.NeedOf(val);
                 if (need != null)
                     for (int k = 0; k < 4; k++) frac[9 + k] = StaticData.Fraction(o, need[k], k);
-                rows.Add(new Row { Id = "o" + o.Idx, Tag = o, T = t, K = look, Frac = frac, HasMark = true, Marked = m, G = Rows.Grows(o, t.Length, 1) });
+                rows.Add(new Row { Id = "o" + o.Idx, Tag = o, T = t, Frac = frac, HasMark = true, Marked = m, G = Rows.Grows(o, t.Length, 1) });
             }
-            _mCount.Text = $"{members.Count} 人 · 已练成 {got}";
+            Members.Note("name", $"练成 {got} / {members.Count}");
             if (Members.SortStack.Count == 0) Members.SortStack.Add(("prog", false));
-            Members.SetRows(rows);
+            Members.SetRows(rows); Rows.Trim(Members);
         }
 
         /// <summary>第 k 维「已有成长点/需要」；这条件不要求这一维 = 空。</summary>

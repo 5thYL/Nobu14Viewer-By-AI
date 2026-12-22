@@ -142,10 +142,10 @@ namespace Nobu14Viewer.Ui.Pages
                     case "name": x.Width = 96; break;
                     case "growth": x.Width = 128; break;
                     case "tactic": x.Width = 84; break;
-                    case "castle": x.Width = 96; x.Title = "所在城"; x.Fill = false; break;   // 城名最长 5 字
+                    case "castle": x.Width = 96; break;   // 城名最长 5 字
                     default: x.Width = 60; break;
                 }
-            l.Add(new Col("plan", "编制 / 状态", 106, CellKind.Muted, TextAlignment.Left) { Fill = true });
+            l.Add(new Col("plan", "编制", 106, CellKind.Muted, TextAlignment.Left) { Fill = true });
             l.Add(new Col("lu", "编入", 130, CellKind.Lineup) { Sortable = false, Filterable = false });
             return l;
         }
@@ -176,8 +176,11 @@ namespace Nobu14Viewer.Ui.Pages
             _r = St.Reconcile();
             RefreshSquads();
             RefreshRight();
+            Panel.Prepare(St.Squads.Select(FirstOf));
         }
 
+        /// <summary>换到这个配队时右边先看谁。</summary>
+        Officer FirstOf(Squad s) => s.Current.Concat(s.Bench).Concat(s.Target).Select(i => St.ByIdx.TryGetValue(i, out var o) ? o : null).FirstOrDefault(o => o != null);
         void RefreshSquads()
         {
             SquadTable.SetRows(St.Squads.Select(s =>
@@ -235,7 +238,7 @@ namespace Nobu14Viewer.Ui.Pages
             Row PoolRow(Officer o)
             {
                 if (_poolRows != null && _poolRows.TryGetValue(o.Idx, out var hit)) return hit.Copy();   // 表格会借用行对象，缓存里留原件
-                var r = OfficerRow(o, "p" + o.Idx, St.PlanText(o, true), PoolStyle(used.Contains(o.Idx), St.GoalOf(o)?.Ok == true));
+                var r = OfficerRow(o, "p" + o.Idx, Rows.PlanCell(St, o), PoolStyle(used.Contains(o.Idx), St.GoalOf(o)?.Ok == true));
                 if (_poolRows != null) { _poolRows[o.Idx] = r; return r.Copy(); }
                 return r;
             }
@@ -255,9 +258,9 @@ namespace Nobu14Viewer.Ui.Pages
             Part(SecOpen, "未被占用", open); Part(SecUsed, _dest == "target" ? "已在别队的目标 / 候补" : _dest == "current" ? "已在别队的当前 / 候补，或是散将" : "已在别队，或是散将", taken);
             Pool.SetRows(pool);
             _poolCount.Text = shownN == all ? $"已标记 {all} 人" : $"{shownN} / {all} 人";
-            var sel = _selIdx ?? s.Current.Concat(s.Bench).Concat(s.Target).Select(i => (int?)i).FirstOrDefault();
+            var sel = _selIdx ?? FirstOf(s)?.Idx;
             var who = sel.HasValue && St.ByIdx.TryGetValue(sel.Value, out var so) ? so : null;
-            if (SquadTable.Dragging) Panel.ShowSoon(who); else Panel.Show(who);
+            if (SquadTable.Dragging) Panel.ShowLive(who); else Panel.Show(who);
             CanUnmark();
         }
         void CanUnmark() => UnmarkBtn.IsEnabled = (Pool.Selected ?? Lineups.Selected)?.Tag is Officer o && St.Marked.Contains(o.Idx);

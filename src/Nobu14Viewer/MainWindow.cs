@@ -89,8 +89,6 @@ namespace Nobu14Viewer
         }
         readonly Button _refresh, _back;
         /// <summary>工具条：页面自己的计数、筛选和右边的操作。</summary>
-        /// <summary>不在页签上的页（调动明细）才写名字。</summary>
-        readonly TextBlock _pageName = Kit.Txt("", 18, "Fg", true);
         readonly Border _subBar; const double BarH = 44;
         /// <summary>页签下面的工具条现在多高（测试用）。</summary>
         internal double ToolBarHeight => _subBar.Height; internal bool CanBack => _back.IsEnabled;
@@ -222,11 +220,9 @@ namespace Nobu14Viewer
             };
 
             // ================= 工具条：计数、筛选、搜索。页签上已经写着是哪一页，不再另起一行写标题；没有东西可放的页整条收起 =================
-            var sub = Kit.Cols(Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto);
-            _pageName.Margin = new Thickness(0, 0, 16, 0);
-            sub.Children.Add(_pageName.At(0, 0));
-            sub.Children.Add(_headBar.At(0, 1));
-            sub.Children.Add(_actions.At(0, 3));
+            var sub = Kit.Cols(Kit.Auto, Kit.Star, Kit.Auto);
+            sub.Children.Add(_headBar.At(0, 0));
+            sub.Children.Add(_actions.At(0, 2));
             _subBar = new Border { Height = BarH, Padding = new Thickness(18, 4, 18, 0), Child = sub };
 
             _toast = new Toast(() => Undo());
@@ -657,12 +653,11 @@ namespace Nobu14Viewer
             bool canBack = (_cur != null && _cur.Page != TabRoot(_cur.Tab)) || tab == "dispatch";
             _back.IsEnabled = canBack && Store.Source != null;   // 位置固定，页签不会因为它左右挪
 
-            _pageName.Text = tab == "dispatch" ? Tabs.First(x => x.key == tab).label : ""; _pageName.Visibility = tab == "dispatch" ? Visibility.Visible : Visibility.Collapsed;
             var cp = _cur != null && _pages.TryGetValue(_cur.Page, out var pp) ? pp : null;
             _headBar.Content = Store.Source == null ? null : cp?.HeadBar;
             _actions.Content = Store.Source == null ? null : cp?.Actions;
             // 整条收起时留一点空，内容不贴着顶栏
-            bool bare = _headBar.Content == null && _actions.Content == null && tab != "dispatch"; _subBar.Height = bare ? 12 : BarH;
+            bool bare = _headBar.Content == null && _actions.Content == null; _subBar.Height = bare ? 12 : BarH;
         }
 
         public void ShowOfficer(Officer o) => Navigate(new PageState("list", "officer", officer: o));

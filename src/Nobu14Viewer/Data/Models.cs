@@ -65,7 +65,6 @@ namespace Nobu14Viewer.Data
         public int Now(int k) => Base(k) + Grow(k);
         public int Shown(int k) => ShowCurrent ? Now(k) : Base(k);
         public static string GrowText(int g) => g > 0 ? "+" + g : "";
-        public string StatsText => $"{Shown(0)}·{Shown(1)}·{Shown(2)}·{Shown(3)}";
     }
 
     public sealed class Castle
