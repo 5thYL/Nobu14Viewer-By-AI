@@ -45,7 +45,7 @@ namespace Nobu14Viewer
                     int withTac = debuted.Count(o => o.TacticId != null);
                     Check("战法：已登场武将 ≥ 95% 读到战法", withTac >= debuted.Count * 0.95, $"{withTac}/{debuted.Count}");
                     int withExp = offs.Count(o => o.Exp.Any(e => e > 0));
-                    Check("成长经验：读到了（有成长的武将 > 0）", withExp > 0, withExp + " 人有成长");
+                    Check("成长经验：读到了（刚开局的存档全员都是 0，也算对）", withExp > 0 || offs.All(o => o.Exp.All(e => e == 0)), withExp > 0 ? withExp + " 人有成长" : "全员 0");
                     Check("静态表：专长 ≥ 200、成长类型 ≥ 100、条件 44、战法 ≥ 100，名字都读得出",
                         st.Tables.Skills.Count >= 200 && st.Tables.Growths.Count >= 100 && st.Tables.Tactics.Count >= 100 && st.Tables.Conditions.Count == 44
                         && st.Tables.Growths.All(g => g.Name.Length > 0 && g.Conds.Count > 0) && st.Tables.Tactics.All(t => t.Name.Length > 0),

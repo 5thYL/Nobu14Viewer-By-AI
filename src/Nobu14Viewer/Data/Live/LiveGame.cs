@@ -46,10 +46,12 @@ namespace Nobu14Viewer.Data
         public string SourceLabel => "PID " + _pm.Pid;
         public int Pid => _pm.Pid;
 
+        /// <summary>正在运行的游戏。开了不止一个时取有窗口的、占内存最多的：重复启动会留下一个没有窗口的空进程，里面什么都没有。</summary>
         public static int? FindPid()
         {
             var ps = Process.GetProcessesByName(System.IO.Path.GetFileNameWithoutExtension(GameExe));
-            try { return ps.Length > 0 ? ps[0].Id : (int?)null; }
+            long Size(Process p) { try { return (p.MainWindowHandle != IntPtr.Zero ? 1L << 40 : 0) + p.WorkingSet64; } catch (Exception e) when (e is InvalidOperationException || e is System.ComponentModel.Win32Exception) { return -1; } }   // 刚好退出了
+            try { return ps.Length > 0 ? ps.OrderByDescending(Size).First().Id : (int?)null; }
             finally { foreach (var p in ps) p.Dispose(); }
         }
 
