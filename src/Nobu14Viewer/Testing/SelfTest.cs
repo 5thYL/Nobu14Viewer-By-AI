@@ -1177,6 +1177,15 @@ namespace Nobu14Viewer
                     cn.Kind = MapNode.CastleAt; cn.Castle = 599;
                     var g3 = new Geo(clone); var (after3, _) = g3.BuildSites(i => i == 599 || st.CastleByIdx(i)?.Force == st.PlayerCid, a => st.AreaForce.TryGetValue(a, out var ff) && ff == st.PlayerCid);
                     Check("筑城：新城筑好后地图跟着变（那个路口变成城、不再能筑，最近的城换成它）", !after3.Contains(site) && g3.Nearest[site] == 599 && g3.Next.ContainsKey(599), nd.Name);
+                    // 正在筑：城池表里还没有它，但用地已经占住，挡住的路口和筑好以后一样
+                    int Lost(int id, int kind)
+                    {
+                        var c2 = WorldMap.FromJson(wm.ToJson()); c2.Nodes.First(n => n.Id == id).Kind = kind;
+                        var (a2, _) = new Geo(c2).BuildSites(i => st.CastleByIdx(i)?.Force == st.PlayerCid, a => st.AreaForce.TryGetValue(a, out var ff) && ff == st.PlayerCid);
+                        return st.Sites.Count - a2.Count;
+                    }
+                    int most = st.Sites.First(i => Lost(i, MapNode.CastleAt) > 1);
+                    Check("筑城：正在筑的城也占地，旁边重叠的路口不再标可筑", Lost(most, MapNode.Building) == Lost(most, MapNode.CastleAt) && Lost(most, MapNode.Building) > 1, $"{st.Geo.Node[most].Name} 挡住 {Lost(most, MapNode.Building) - 1} 个");
                     // 收拢国人众：村庄变成空路口
                     int vil = st.LaterSites.First(); clone = WorldMap.FromJson(wm.ToJson()); clone.Nodes.First(n => n.Id == vil).Kind = MapNode.Empty;
                     var (after4, _) = new Geo(clone).BuildSites(i => st.CastleByIdx(i)?.Force == st.PlayerCid, a => st.AreaForce.TryGetValue(a, out var ff) && ff == st.PlayerCid);

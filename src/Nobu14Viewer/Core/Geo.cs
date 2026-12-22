@@ -103,19 +103,19 @@ namespace Nobu14Viewer.Core
 
         /// <summary>
         /// 可筑城的路口，和收拢国人众以后才能筑的村庄。规则是从游戏自己的判断里读出来的（2026-12-21 用 1543 年的局面和「築城」画面的可选路口逐个对过，301 个全中）：
-        /// 在自己的领地里，或离自己某座城两段路以内；是空的陆上路口；预设用地和两段路以内的城都不重叠；全国不到 350 座城。
+        /// 在自己的领地里，或离自己某座城两段路以内；是空的陆上路口；预设用地和两段路以内的城（含正在筑的）都不重叠；全国不到 350 座城。
         /// </summary>
         public (HashSet<int> now, HashSet<int> later) BuildSites(Func<int, bool> own, Func<int, bool> ownArea)
         {
             var now = new HashSet<int>(); var later = new HashSet<int>();
-            if (Map.Nodes.Count(n => n.Castle >= 0) >= MaxCastles) return (now, later);
+            if (Map.Nodes.Count(n => n.Castle >= 0 || n.Kind == MapNode.Building) >= MaxCastles) return (now, later);
             var reach = new HashSet<int>(Map.Nodes.Where(n => ownArea(n.Area)).Select(n => n.Id));
             foreach (var n in Map.Nodes.Where(n => n.Castle >= 0 && own(n.Castle))) reach.UnionWith(Around(n.Id, 2));
             foreach (int id in reach)
             {
                 var n = Node[id];
                 if (n.Sea || n.Kind != MapNode.Empty && n.Kind != MapNode.Village) continue;
-                if (!Always.Contains(id) && Around(id, 2).Any(m => Node[m].Kind == MapNode.CastleAt && Overlap(n, Node[m]))) continue;
+                if (!Always.Contains(id) && Around(id, 2).Any(m => (Node[m].Kind == MapNode.CastleAt || Node[m].Kind == MapNode.Building) && Overlap(n, Node[m]))) continue;
                 (n.Kind == MapNode.Empty ? now : later).Add(id);
             }
             return (now, later);

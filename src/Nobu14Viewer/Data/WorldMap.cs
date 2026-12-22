@@ -8,7 +8,8 @@ namespace Nobu14Viewer.Data
     /// <summary>地图节点（游戏里街道的路口）。每次刷新都从内存读：筑了新城 / 撤了城，这里跟着变。</summary>
     public sealed class MapNode
     {
-        public const int Empty = 0, CastleAt = 3, Village = 15;
+        /// <summary>Building = 正在筑城：已占住用地，完工才变成 CastleAt、才有城池数据。</summary>
+        public const int Empty = 0, Building = 2, CastleAt = 3, Village = 15;
         public int Id, X, Y, Kind;
         /// <summary>城池序号；不是城 = -1。</summary>
         public int Castle = -1;
