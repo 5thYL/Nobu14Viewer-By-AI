@@ -429,7 +429,7 @@ namespace Nobu14Viewer
             finally
             {
                 Mouse.OverrideCursor = null;
-                _refresh.IsEnabled = true;
+                _refresh.IsEnabled = Brand.IsEnabled = true;
                 _busy = false;
             }
         }

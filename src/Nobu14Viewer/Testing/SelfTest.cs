@@ -1691,6 +1691,19 @@ namespace Nobu14Viewer
                 {
                     var widths = new List<string>();
                     var bad = new List<string>(); var cut = new List<string>();
+                    // 滚动条浮在内容上：悬停变宽时内容一个像素也不能动
+                    var pushed = new List<string>(); int barsSeen = 0;
+                    void Bars(string where, System.Windows.DependencyObject root)
+                    {
+                        foreach (var sv in Descendants<System.Windows.Controls.ScrollViewer>(root).Where(x => x.IsVisible))
+                            foreach (var name in new[] { "PART_VerticalScrollBar", "PART_HorizontalScrollBar" })
+                            {
+                                if (!(sv.Template?.FindName(name, sv) is System.Windows.Controls.Primitives.ScrollBar b7) || !b7.IsVisible || !(sv.Template.FindName("PART_ScrollContentPresenter", sv) is System.Windows.FrameworkElement body)) continue;
+                                barsSeen++; bool tall = name == "PART_VerticalScrollBar"; var size = tall ? System.Windows.FrameworkElement.WidthProperty : System.Windows.FrameworkElement.HeightProperty;
+                                double thin = tall ? body.ActualWidth : body.ActualHeight; b7.SetValue(size, 12.0); w.UpdateLayout(); double wide = tall ? body.ActualWidth : body.ActualHeight; b7.ClearValue(size); w.UpdateLayout();
+                                if (Math.Abs(thin - wide) > 0.1 || (tall ? sv.ActualWidth - sv.Padding.Left - sv.Padding.Right - thin : 0) > 1) pushed.Add($"{where} {sv.GetType().Name} {thin:0} → {wide:0} / {sv.ActualWidth:0}");
+                            }
+                    }
                     var probe = st.CorpsMembers().First();
                     var nav = new List<(string key, Action go)>
                     {
@@ -1703,7 +1716,7 @@ namespace Nobu14Viewer
                     ((OfficerListPage)w.Page("list")).Absent.Set(false);
                     foreach (var (key, go) in nav)
                     {
-                        go(); await Idle();
+                        go(); await Idle(); Bars(key, w);
                         int ti = 0;
                         if (w.Page(key) is TeamPage tpc) cut.AddRange(tpc.SquadTable.CutNames().Select(x => "配队列表 " + x)); if (w.Page(key) is DeployPage dpc) cut.AddRange(dpc.CastleTable.CutNames().Select(x => "部署城池 " + x)); if (w.Page(key) is HomePage hpc) { hpc.ShowSide("site"); await Idle(); cut.AddRange(hpc.SiteList.CutNames().Select(x => "筑城表 " + x)); hpc.ShowSide("castles"); hpc.SetLayer("role"); await Idle(); }
                         foreach (var t in w.Page(key).Tables)
@@ -1718,6 +1731,8 @@ namespace Nobu14Viewer
                             if (slack < -0.5) bad.Add($"{key}#{ti} 超出 {-slack:0}");
                         }
                     }
+                    Acts.PickSquadFor(w, probe, "bench"); await Idle(); Bars("选择列表", w.Modal); w.Modal.Close(); await Idle();
+                    Check("滚动条：每一页的滚动条都浮在内容上，悬停变宽不挤内容", pushed.Count == 0 && barsSeen >= 10, $"{barsSeen} 条　" + string.Join("；", pushed));
                     var noTactic = widths.Where(x => x.StartsWith("skill#2") || x.StartsWith("dispatch#1") || x.StartsWith("train#3")).Where(x => !x.Contains("(战法)")).ToList();
                     Check("战法列：有空间的武将表都带（专长详情能练成的武将、调动明细、培养进度也加上）", noTactic.Count == 0, string.Join("，", noTactic));
                     Check("全部表格：名称都写得全，不缩字", cut.Count == 0, string.Join("；", cut));
@@ -1819,8 +1834,9 @@ namespace Nobu14Viewer
                     w.OnTab("list"); await Idle(); var lpR = (OfficerListPage)w.Page("list"); var clR = (CastleListPage)w.Page("allcastles"); var disk5 = Disk();
                     int plain = lpR.Table.Shown.Count; lpR.Free.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); lpR.Table.ToggleSort("lead"); clR.Plot.Set(true); w.ShowDeploy(hasPlan); await Idle(); dpH.SetFilter("plan"); dpH.ToggleSection(DeployPage.SecFront);
                     w.Navigate(new PageState("allskill", "allskill")); await Idle(); var skR = (SkillListPage)w.Page("allskill"); var boxR = Descendants<System.Windows.Controls.TextBox>(skR.Table).First(); boxR.Text = "zzz"; await Idle(); bool none5 = skR.Table.Shown.Count == 0;
+                    bool live5 = w.Brand.IsEnabled;   // 直接发点击事件不管按钮是不是禁用的，要另外看
                     w.Brand.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); for (int i = 0; i < 300 && (!w.Brand.IsEnabled || i < 3); i++) await Task.Delay(10); await Idle();
-                    bool back5 = boxR.Text == "" && skR.Table.Shown.Count > 0 && w.Current.Page == "allskill" && !clR.Plot.On; w.ShowDeploy(hasPlan); await Idle(); bool dep5 = dpH.CastleTable.Rows.Any(r => !r.IsSection && r.T[3] == "") && dpH.CastleTable.Rows.Where(r => r.IsSection).All(r => r.Section.StartsWith("▾"));
+                    live5 &= w.Brand.IsEnabled; bool back5 = live5 && boxR.Text == "" && skR.Table.Shown.Count > 0 && w.Current.Page == "allskill" && !clR.Plot.On; w.ShowDeploy(hasPlan); await Idle(); bool dep5 = dpH.CastleTable.Rows.Any(r => !r.IsSection && r.T[3] == "") && dpH.CastleTable.Rows.Where(r => r.IsSection).All(r => r.Section.StartsWith("▾"));
                     w.OnTab("list"); await Idle(); bool list5 = !lpR.Free.On && lpR.Table.SortStack.Count == 0 && lpR.Table.Shown.Count == plain;
                     Check("刷新：左上角图标也能刷新；筛选、排序、搜索、折叠都还原，留在原来那页，不碰存档", none5 && back5 && dep5 && list5 && Disk() == disk5, $"{none5} {back5} {dep5} {list5} {Disk() == disk5}");
                 }

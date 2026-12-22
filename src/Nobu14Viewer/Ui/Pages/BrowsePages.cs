@@ -184,6 +184,8 @@ namespace Nobu14Viewer.Ui.Pages
             object _key;
             public PageScroll(FrameworkElement content)
             {
+                // 主题里按类型套的样式不管派生类，要自己指定；不指定就是系统模板：滚动条占一列，悬停变宽时把整页往左挤
+                Style = (Style)Application.Current.Resources[typeof(ScrollViewer)];
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
                 Focusable = false;
