@@ -44,7 +44,7 @@ namespace Nobu14Viewer.Ui
             Edge.Click += (s, e) => Go(!Open);
             Edge.Grab += () => { Stop(); Begin(); _from = _slide.X; };
             Edge.Pull += dx => Put(Math.Max(0, Math.Min(_span, _from + dx)));
-            Edge.Drop += v => Go(Math.Abs(v) > 0.35 ? v < 0 : _slide.X < _span / 2);
+            Edge.Released += v => Go(Math.Abs(v) > 0.35 ? v < 0 : _slide.X < _span / 2);
             Edge.Point(true);
         }
 
@@ -106,7 +106,7 @@ namespace Nobu14Viewer.Ui
         bool _open = true, _lit;
         bool _pulled, _mute; double _downX, _lastX, _speed; int _lastAt;
         /// <summary>开始拖；离按下的地方多远；松手时的速度（像素 / 毫秒，往右为正）。</summary>
-        public event Action Grab; public event Action<double> Pull, Drop;
+        public event Action Grab; public event Action<double> Pull, Released;
 
         public EdgeStrip()
         {
@@ -144,7 +144,7 @@ namespace Nobu14Viewer.Ui
             bool was = _pulled; _pulled = false; _mute = was; base.OnMouseLeftButtonUp(e); _mute = false; _pulled = was; Release(e.Timestamp);
             if (!IsMouseOver) Look(false);
         }
-        protected override void OnLostMouseCapture(MouseEventArgs e) { base.OnLostMouseCapture(e); if (_pulled) { _pulled = false; Drop?.Invoke(0); } if (!IsMouseOver) Look(false); }
+        protected override void OnLostMouseCapture(MouseEventArgs e) { base.OnLostMouseCapture(e); if (_pulled) { _pulled = false; Released?.Invoke(0); } if (!IsMouseOver) Look(false); }
 
         internal void Press(double x, int at) { _downX = _lastX = x; _lastAt = at; _pulled = false; _speed = 0; }
         internal void Move(double x, int at)
@@ -154,7 +154,7 @@ namespace Nobu14Viewer.Ui
             Pull?.Invoke(x - _downX);
         }
         /// <summary>松手。停住了再松：看停在哪，不看刚才的速度。</summary>
-        internal void Release(int at) { if (!_pulled) return; _pulled = false; Drop?.Invoke(at - _lastAt > 80 ? 0 : _speed); }
+        internal void Release(int at) { if (!_pulled) return; _pulled = false; Released?.Invoke(at - _lastAt > 80 ? 0 : _speed); }
         protected override void OnClick() { if (!_mute) base.OnClick(); }
     }
 }
