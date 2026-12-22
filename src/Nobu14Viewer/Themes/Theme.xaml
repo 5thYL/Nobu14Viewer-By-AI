@@ -174,6 +174,35 @@
         <Setter Property="FontSize" Value="13"/>
     </Style>
 
+    <!-- 分界线上的把手（地图右侧收起 / 展开）：看得见的只有细细一条，能点的上下更长；悬停变宽变亮 -->
+    <Style x:Key="EdgeGrip" TargetType="Button">
+        <Setter Property="Width" Value="14"/>
+        <Setter Property="Height" Value="132"/>
+        <Setter Property="Foreground" Value="{StaticResource Fg}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Border x:Name="b" Width="10" Height="64" CornerRadius="5" Background="{StaticResource Bg4}" BorderBrush="{StaticResource BorderB}" BorderThickness="1"
+                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="b" Property="Width" Value="14"/>
+                            <Setter TargetName="b" Property="Height" Value="80"/>
+                            <Setter TargetName="b" Property="CornerRadius" Value="7"/>
+                            <Setter TargetName="b" Property="Background" Value="{StaticResource HeadA}"/>
+                            <Setter Property="Foreground" Value="{StaticResource Gold}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- 「我的势力」星标：按下态金色 -->
     <Style x:Key="StarToggle" TargetType="ToggleButton">
         <Setter Property="Width" Value="32"/>

@@ -1199,8 +1199,10 @@ namespace Nobu14Viewer
                         var see = st.Castles.First(k => k.Force == st.PlayerCid); hm.Map.Focus(see); await Idle(); var p0 = hm.Map.PointOf(see); double w0 = hm.Map.ActualWidth, gap0 = 0; var mate = st.Castles.First(k => k != see); gap0 = (hm.Map.PointOf(mate) - p0).Length;
                         void Fold() => hm.FoldBtn.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                         Fold(); await Idle(); var p1 = hm.Map.PointOf(see); bool wide = hm.Folded && Math.Abs(hm.Map.ActualWidth - w0 - 484) < 2 && (p1 - p0).Length < 1.5 && Math.Abs((hm.Map.PointOf(mate) - p1).Length - gap0) < 1.5 && !hm.List.IsVisible;
+                        var onMap = hm.Map.TransformToVisual(hm.FoldBtn).Transform(new System.Windows.Point(hm.Map.ActualWidth, hm.Map.ActualHeight / 2)); wide &= Math.Abs(onMap.X) < 1 && Math.Abs(onMap.Y - hm.FoldBtn.ActualHeight / 2) < 1;   // 把手贴着地图右边、上下居中
+                        Fold(); await Idle(); wide &= !hm.Folded && hm.List.IsVisible; Fold(); await Idle();
                         hm.ShowSide("todo"); await Idle(); bool open = !hm.Folded && Math.Abs(hm.Map.ActualWidth - w0) < 1 && (hm.Map.PointOf(see) - p0).Length < 1.5 && hm.Side.IsVisible;
-                        Check("地图：右侧能收起，看着的地方不动、不缩放；点页签展开到那一页", wide && open, $"{w0:0} → {w0 + 484:0}，{p0:0} / {p1:0}");
+                        Check("地图：右侧能收起，看着的地方不动、不缩放；把手一直贴在地图右边正中", wide && open, $"{w0:0} → {w0 + 484:0}，{p0:0} / {p1:0}");
                         hm.ShowSide("castles");
                     }
                     hm.Map.FitOwn();
