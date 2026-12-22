@@ -278,8 +278,6 @@ namespace Nobu14Viewer.Core
         /// <summary>可筑城、筑好后有区块的路口（只有自己能筑，看别家时没有）。筑了也没有区块的不算：花 8000 金只得一座不能发展的城（实筑芝生：石高、商业、兵舍、常备兵都是 0，民兵 430）。</summary>
         public List<MapNode> SitesInScope() => PlayerCid == null || CurCorps != null && CurCorps != PlayerCid ? new List<MapNode>() : Sites.Select(i => Geo.Node[i]).Where(n => n.Size > 0).ToList();
         readonly Dictionary<int, Castle> _siteCastle = new Dictionary<int, Castle>();
-        /// <summary>规划等按城记的东西，未建成的地点用这个编号（和城池序号、-1 都不会撞）。</summary>
-        public static int SiteKey(int node) => -1000 - node;
         /// <summary>
         /// 可筑城的地点当成一座城：完工那一刻的样子。前三块已开、依次是商业、兵舍、石高，还没有设施；其余未开；特产要到完工才随机，这里没有。
         /// 没有预设地块的地点 = null。
@@ -289,7 +287,7 @@ namespace Nobu14Viewer.Core
             if (n == null || n.Size == 0) return null;
             if (_siteCastle.TryGetValue(n.Id, out var hit)) return hit;
             var p = Tables.Params; var first = new[] { District.Commerce, District.Barrack, District.Koku };
-            var c = new Castle { Id = "site:" + n.Id, Idx = SiteKey(n.Id), Name = n.Name, Kind = "未建成", Force = PlayerCid ?? -1, Population = p?.NewPop ?? 0, Site = n };
+            var c = new Castle { Id = "site:" + n.Id, Idx = -1000 - n.Id, Name = n.Name, Kind = "未建成", Force = PlayerCid ?? -1, Population = p?.NewPop ?? 0, Site = n };
             for (int i = 0; i < n.Size; i++)
             {
                 var d = new District { Slot = i, Cells = n.Plots[i], Kind = i < 3 ? first[i] : District.Undeveloped };

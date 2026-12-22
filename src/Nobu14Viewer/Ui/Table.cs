@@ -284,6 +284,7 @@ namespace Nobu14Viewer.Ui
                 SelectionChanged?.Invoke(List.SelectedItem as Row);
             };
             List.PreviewKeyDown += OnKey;
+            List.PreviewKeyDown += (s, e) => { if (e.Key == Key.Up || e.Key == Key.PageUp) Uncover(null); };
             List.PreviewMouseWheel += (s, e) =>
             {
                 if (!_fitAll) return;
@@ -516,7 +517,7 @@ namespace Nobu14Viewer.Ui
                 if (keep != null)
                 {
                     List.SelectedItem = keep;
-                    if (!KeepScroll && !_fitAll) List.ScrollIntoView(keep);
+                    if (!KeepScroll && !_fitAll) Show(keep);
                 }
                 else if (Selected != null && Selected.Id != selId) List.SelectedItem = null;   // 选中的那个行对象被借去显示别的内容了
             }
@@ -1018,13 +1019,23 @@ namespace Nobu14Viewer.Ui
             return null;
         }
 
+        void Show(Row r) { List.ScrollIntoView(r); Uncover(r); }
+        /// <summary>往上滚到某一行时，系统只让它贴着顶边，正好被吸顶的段标题盖住：再让出一行。null = 这时选中的行（方向键往上走）。</summary>
+        void Uncover(Row r) => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            int i = _shown.IndexOf(r ?? Selected);
+            if (i < 1 || _stickySv == null || _shown[i].IsSection || !_shown.Any(x => x.IsSection)) return;
+            double top = (i - 1) * RowHeight;
+            if (_stickySv.VerticalOffset > top) _stickySv.ScrollToVerticalOffset(top);
+        }), System.Windows.Threading.DispatcherPriority.Loaded);
+
         /// <summary>选中并滚到指定行（新增成员后定位用）。</summary>
         public bool Reveal(string id, bool focus = false)
         {
             var r = _shown.FirstOrDefault(x => x.Id == id);
             if (r == null) return false;
             List.SelectedItem = r;
-            List.ScrollIntoView(r);
+            Show(r);
             if (focus) FocusRow(r);
             return true;
         }
@@ -1033,7 +1044,7 @@ namespace Nobu14Viewer.Ui
         {
             var r = _shown.FirstOrDefault(x => x.Id == id);
             List.SelectedItem = r;
-            if (r != null && scroll) List.ScrollIntoView(r);
+            if (r != null && scroll) Show(r);
         }
 
         public void FocusRow(Row r)

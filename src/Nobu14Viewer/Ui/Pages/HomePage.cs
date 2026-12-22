@@ -551,6 +551,7 @@ namespace Nobu14Viewer.Ui.Pages
         {
             if (n.Size == 0) yield return ("筑好也没有区块：石高、商业、兵舍都是 0，只有人口带来的几百民兵", "Alert");
             else { int less = St.Castles.Count(c => c.Cells < n.Cells); yield return ($"格数超过全国 {St.Castles.Count} 座城里的 {less} 座", less * 2 >= St.Castles.Count ? "Live" : "Muted"); }
+            if (n.Size > 0 && St.PlotPlanOf(St.SiteCastle(n)).Picks.Count is int made && made > 0) yield return ($"已规划 {made} 块", "Gold");
             var r = St.RivalsOf(n); if (r.Count == 0) yield break;
             var better = r.Where(m => m.Cells > n.Cells).ToList();
             yield return ("筑了这里就不能再筑　" + string.Join("、", r.Take(5).Select(m => $"{m.Name}（{m.Size} 块 {m.Cells} 格）")) + (r.Count > 5 ? $" 等 {r.Count} 处" : ""), better.Count > 0 ? "Alert" : "Muted");

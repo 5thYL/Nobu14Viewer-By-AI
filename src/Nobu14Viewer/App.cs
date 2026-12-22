@@ -150,7 +150,8 @@ namespace Nobu14Viewer
                     w.ShowSite(st.Sites.Select(i => st.Geo.Node[i]).OrderByDescending(n => n.Plots?.Sum() ?? 0).First()); await Snap("07d_site_map");
                     { var mz = (HomePage)w.Page("map"); mz.Map.ZoomAt(mz.Map.PointOf(mz.Map.Site), 240); await Snap("07e_site_zoom"); }
                     w.ShowCastle(st.SiteCastle(st.SitesInScope().OrderByDescending(n => n.Cells).First())); await Snap("08k_site_plan");
-                    if (((CastleDetailPage)w.Page("castle")).DistrictView.Content is DistrictPanel sp) { sp.Buttons["自动规划"].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Snap("08l_site_plan_auto"); }
+                    if (((CastleDetailPage)w.Page("castle")).DistrictView.Content is DistrictPanel sp) { sp.Buttons["自动规划"].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Snap("08l_site_plan_auto"); ((CastleDetailPage)w.Page("castle")).OnMap.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Snap("08m_site_planned"); }
+                    if (st.Castles.FirstOrDefault(x => x.Name == "石山御坊") is Castle had) { w.ShowCastle(had); if (((CastleDetailPage)w.Page("castle")).DistrictView.Content is DistrictPanel hp) { hp.Buttons["规划"].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); hp.Buttons["自动规划"].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); hp.Buttons["现状"].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Snap("08n_castle_planned"); } }
                     ((HomePage)w.Page("map")).SetLayer("role"); w.OnTab("castles");
                 }
                 var c = st.CastlesInScope().OrderByDescending(x => x.NOfficers).FirstOrDefault();

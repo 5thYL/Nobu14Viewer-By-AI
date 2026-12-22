@@ -92,6 +92,7 @@ namespace Nobu14Viewer.Core
             LoadDeployPlan(UserDataObj);
             LoadTraining(UserDataObj);
             LoadPlanOptions(UserDataObj);
+            LoadPlotPlans(UserDataObj);
         }
 
         // ======================= 刷新 =======================
@@ -415,7 +416,7 @@ namespace Nobu14Viewer.Core
             _undoAt = default(DateTime);
             UserDataObj = d;
             var active = ActiveSquadId;
-            LoadMarks(d); LoadCastlePlan(d); LoadSquads(d); LoadDeployPlan(d); LoadTraining(d); LoadPlanOptions(d);
+            LoadMarks(d); LoadCastlePlan(d); LoadSquads(d); LoadDeployPlan(d); LoadTraining(d); LoadPlanOptions(d); LoadPlotPlans(d);
             if (SquadById(active) != null) ActiveSquadId = active;
             return true;
         }

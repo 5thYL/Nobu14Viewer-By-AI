@@ -607,7 +607,7 @@ namespace Nobu14Viewer
                             Math.Min(tl[0], tl[2]) > 5000 && Math.Abs(tl[0] - tl[2]) < 300 && new DistrictPanel(elsewhere, st, null).Aim.Link && reopened.PlanLink && !reopened.PlanGated,
                             string.Join("/", tl));
                         Press("兵舍不超过石高"); Press("铁炮·教会已传入"); await Idle();
-                        Check("区块选项：改回默认后存档和原来逐字节一致", Disk() == original);
+                        var noPlans = DiskObj(); noPlans.Remove("district_plans"); Check("区块选项：改回默认后，除了区块规划，存档和原来一致", Json.Write(noPlans) == Json.Write((JObj)Json.Parse(original)));
                         Check("区块规划：清空规划 = 每格未规划、没有锚定；再自动「兵舍优先」从空白补全（搜遍、兵舍到 9999）",
                             cleared && panel.LastOutcome != null && totB[2] >= DevPlan.HardCap,
                             $"{totB[0]:N0} / {totB[1]:N0} / {totB[2]:N0}，{panel.LastOutcome?.Ms:0} ms");
@@ -1244,7 +1244,19 @@ namespace Nobu14Viewer
                             // 筑好了：原来的地点指向新城，规划接着用
                             var spot5 = st.Geo.Node[bigN.Id]; int was5 = spot5.Castle; var real5 = new Castle { Id = "x", Idx = 9999, Name = "x", Force = st.PlayerCid ?? 0, Districts = ds5 };
                             spot5.Castle = 9999; var newDp = new DistrictPanel(real5, st, null); spot5.Castle = was5; Check("未建成规划：城筑好以后，地点上做的规划转到新城", newDp.Plan.Totals().SequenceEqual(made));
-                            Press(cd5.OnMap); await Idle(); Check("未建成规划：「在地图上看」回到地图并选中它", w.Current.Page == "map" && hs.Map.Site?.Id == bigN.Id); bigN = hs.Map.Site;
+                            // 存档：另开一个 Store（等于重启程序）读得回来；撤销退回上一步；别的键不动；清空后不留空壳
+                            var pk = bigN.Id.ToString(); JObj Kept() => DiskObj().Obj("district_plans")?.Obj(pk); string Rest() { var o = DiskObj(); o.Remove("district_plans"); return Json.Write(o); }
+                            var rest5 = Rest(); var reread = new Store().PlotPlanOf(sc); var was6 = st.PlotPlanOf(sc);
+                            Check("区块规划存档：重启后规划、锚定、优先顺序都在", Kept() != null && reread.Picks.Count == moved5 && reread.Picks.All(p => was6.Picks[p.Key].Equals(p.Value)) && reread.Pins.SetEquals(was6.Pins) && Equals(reread.Aim, was6.Aim));
+                            Press(after5.Buttons["一:兵舍"]); await Idle(); bool aimKept = new Store().PlotPlanOf(sc).Aim?.First == 2;
+                            Press(((DistrictPanel)cd5.DistrictView.Content).Buttons["清空规划"]); await Idle(); bool emptied = new Store().PlotPlanOf(sc).Picks.Values.All(p => p.Kind < 0);
+                            w.UndoLast(); await Idle(); var back5 = (DistrictPanel)cd5.DistrictView.Content;
+                            Check("区块规划存档：选优先顺序、清空都立即存；撤销后界面和文件都退回去；别的键不动", aimKept && emptied && back5.Plan.Totals().SequenceEqual(made) && new Store().PlotPlanOf(sc).Picks.Count == moved5 && Rest() == rest5);
+                            st.SavePlotPlan(sc, new PlotPlan()); Check("区块规划存档：没有内容的城不留空壳", Kept() == null);
+                            hs.SiteList.Scroller?.ScrollToBottom(); await Idle();
+                            Press(cd5.OnMap); await Idle(); await Idle(); int at5 = hs.SiteList.Shown.ToList().FindIndex(r => r.Id == "site:" + bigN.Id); double off5 = hs.SiteList.Scroller?.VerticalOffset ?? 0;
+                            Check("表格：滚到某一行时不被吸顶的段标题盖住", at5 > 0 && off5 <= (at5 - 1) * hs.SiteList.RowHeight + 1, $"第 {at5} 行，偏移 {off5:0}");
+                            Check("未建成规划：「在地图上看」回到地图并选中它", w.Current.Page == "map" && hs.Map.Site?.Id == bigN.Id); bigN = hs.Map.Site;
                         }
                         hs.SetLayer("role"); Check("筑城图层：换回别的图层，选中和卡片都收起，右边回到原来那一页", hs.Map.Site == null && hs.Pin.Content == null && hs.List.Visibility == System.Windows.Visibility.Visible);
                         w.OnTab("castles"); await Idle(); Press(cp.Build); await Idle();

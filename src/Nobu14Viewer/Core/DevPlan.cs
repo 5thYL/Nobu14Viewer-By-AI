@@ -55,7 +55,7 @@ namespace Nobu14Viewer.Core
     /// 城下区块开发规划：每格选一个设施（设施决定类型）或不开发，算出各格和全城的开发值上限。
     /// 公式（2026-12-21 用全部 961 个已开发区块验证，见 docs/02）：
     /// 上限 = 3 × 格数 × (基础适性 + 本块设施的本区画加成 + 相连各格设施的邻接区画加成之和 + 1)。
-    /// 规划只在界面里用、不保存；不写游戏。
+    /// 规划存在用户数据里（Store.SavePlotPlan），不写游戏。
     /// </summary>
     public sealed class DevPlan
     {
@@ -81,7 +81,7 @@ namespace Nobu14Viewer.Core
             _fac = facilities ?? new List<RawFacility>();
             _bySlot = ds.ToDictionary(d => d.Slot);
             _condMet = new HashSet<int>(ds.Select(d => Fac(d.FacId)?.Cond ?? 0).Where(c => c != 0));
-            foreach (var d in ds) Picks[d.Slot] = start != null && start.TryGetValue(d.Slot, out var p) ? p : Current(d);
+            foreach (var d in ds) Picks[d.Slot] = start != null && start.TryGetValue(d.Slot, out var p) && (p.Kind < 0 || Fac(p.Fac) != null) ? p : Current(d);
         }
 
         /// <summary>有设施数据（旧快照没有就不能规划）。</summary>

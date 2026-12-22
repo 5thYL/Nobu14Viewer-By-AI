@@ -19,20 +19,17 @@ namespace Nobu14Viewer.Ui
     /// 鼠标停在地图或卡片上，两边同时高亮这一格和相连的格。
     /// 规划模式：上面一张汇总卡（建完后三项上限、改动和费用、自动规划和要保留的设施效果）；
     /// 点地图上的区块或卡片 = 弹出这一格的设施选择（窗口内模态：三栏设施块，加成、效果、换上后本块上限和全城增减，点一块就换上）。
-    /// 规划只在这次运行里按城记住，不保存、不写游戏。
+    /// 规划、锚定、优先顺序改了立即存档（Store.SavePlotPlan，Ctrl+Z 撤销），不写游戏。
     /// </summary>
     public sealed class DistrictPanel : StackPanel
     {
-        // 这次运行里记住的：每座城的规划、锚定的格；是否规划模式
-        static readonly Dictionary<int, Dictionary<int, DevPlan.Pick>> Saved = new Dictionary<int, Dictionary<int, DevPlan.Pick>>();
-        static readonly Dictionary<int, HashSet<int>> SavedAnchor = new Dictionary<int, HashSet<int>>();
-        static bool _planMode;
+        static bool _planMode;   // 看现状还是规划：换一座城也沿用
+        readonly PlotPlan _saved;
         readonly Store _st;      // 两个选项（所有城共用、存档）在这里
 
         /// <summary>区块地图高度：10 格的城每格约 70 px 宽，标注放得下；右边卡片两排比它矮。</summary>
         public const double MapHeight = 360;
 
-        readonly int _castle;
         readonly List<District> _ds;
         readonly DevPlan _plan;
         readonly Dictionary<int, Card> _cards = new Dictionary<int, Card>();
@@ -55,7 +52,7 @@ namespace Nobu14Viewer.Ui
         public TextBlock CapOf(int slot) => _cards[slot].Cap;
         public readonly List<Border> Tiles = new List<Border>();
         /// <summary>锚定的格（自己在弹窗里选的；自动规划不动它们）。</summary>
-        public HashSet<int> Anchors => SavedAnchor[_castle];
+        public HashSet<int> Anchors => _saved.Pins;
         public DevPlan.Outcome LastOutcome => _lastOutcome;
         /// <summary>计时：上次打开弹窗时搭卡片花的毫秒数（排版另算，见 ModalHost.LastLayoutMs）。</summary>
         public double LastBuildMs { get; private set; }
@@ -77,18 +74,9 @@ namespace Nobu14Viewer.Ui
             _st = st;
             var tables = st.Tables;
             _role = role;
-            _castle = c.Idx; _me = c;
+            _me = c; _saved = st.PlotPlanOf(c);
             _ds = c.Districts;
-            // 照着规划把城筑起来以后：那个地点上做过的规划接着用
-            if (c.Site == null && !Saved.ContainsKey(_castle) && st.Geo.Map.Nodes.FirstOrDefault(n => n.Castle == c.Idx) is MapNode at && Saved.TryGetValue(Store.SiteKey(at.Id), out var early))
-            {
-                int key = Store.SiteKey(at.Id); Saved[_castle] = new Dictionary<int, DevPlan.Pick>(early);
-                if (SavedAnchor.TryGetValue(key, out var pins)) SavedAnchor[_castle] = new HashSet<int>(pins);
-                if (SavedAim.TryGetValue(key, out var goal)) SavedAim[_castle] = goal;
-            }
-            Saved.TryGetValue(_castle, out var start);
-            _plan = new DevPlan(_ds, tables?.Facilities, start);
-            if (!SavedAnchor.ContainsKey(_castle)) SavedAnchor[_castle] = new HashSet<int>();
+            _plan = new DevPlan(_ds, tables?.Facilities, _saved.Picks);
             Build();
             if (!_warm && _plan.Usable)
             {
@@ -133,8 +121,10 @@ namespace Nobu14Viewer.Ui
             var dock = new DockPanel { Margin = new Thickness(0, 0, 10, 10), LastChildFill = true };
             if (_plan.Usable)
             {
-                var seg = Segment(new (string, string, Action)[] { ("现状", "查看游戏中当前的区块", () => SetMode(false)), ("规划", "为每块选择设施，计算建成后的开发值上限（不保存，不写入游戏）", () => SetMode(true)) });
+                var seg = Segment(new (string, string, Action)[] { ("现状", "查看游戏中当前的区块", () => SetMode(false)), ("规划", "为每块选择设施，计算建成后的开发值上限（自动保存，不写入游戏）", () => SetMode(true)) });
                 SegLook(Buttons["现状"], !_planMode); SegLook(Buttons["规划"], _planMode);
+                // 看现状时也看得出这座城排过规划
+                if (!_planMode && _plan.ChangedCount is int made && made > 0) Buttons["规划"].Content = $"规划 {made} 块";
                 DockPanel.SetDock(seg, Dock.Right);
                 if (!NotBuilt) dock.Children.Add(seg);
                 if (PlanMode)
@@ -367,7 +357,7 @@ namespace Nobu14Viewer.Ui
         {
             var o = _lastOutcome;
             if (Anchors.Count == _ds.Count) return "所有区块均已锚定，没有可重排的区块：请先解除锚定，或「清空规划」";
-            if (o == null) return SavedAim.ContainsKey(_castle) || _role == null ? "" : $"{(_role == "front" ? "前线" : "后方")}默认 {DevAim.Name(Aim.First)} → {DevAim.Name(Aim.Second)}";
+            if (o == null) return _saved.Aim != null || _role == null ? "" : $"{(_role == "front" ? "前线" : "后方")}默认 {DevAim.Name(Aim.First)} → {DevAim.Name(Aim.Second)}";
             if (Stale) return "优先顺序或选项已更改，点「自动规划」重新计算";
             var s = $"已是最优 · {o.Ms:0.#} ms";
             if (o.Dropped.Count > 0) s += " · 无法满足：" + string.Join("、", o.Dropped);
@@ -406,11 +396,10 @@ namespace Nobu14Viewer.Ui
         /// 自动规划用的优先顺序：自己选过的（按城记住），没选过就按定位：
         /// 前线 = 兵舍 → 商业，后方 = 商业 → 石高，没标 = 三项合计最大。
         /// </summary>
-        public DevAim Aim => (SavedAim.TryGetValue(_castle, out var a) ? a : _role == "front" ? new DevAim(District.Barrack, District.Commerce)
+        public DevAim Aim => (_saved.Aim is DevAim a ? a : _role == "front" ? new DevAim(District.Barrack, District.Commerce)
             : _role == "rear" ? new DevAim(District.Commerce, District.Koku) : DevAim.Total).WithLink(_st.PlanLink);
         /// <summary>三项里真正算数的部分（各封顶 9999；开着「兵舍不超过石高」时兵舍还不超过石高）。</summary>
         int[] Useful(int[] totals) => Aim.Useful(totals);
-        static readonly Dictionary<int, DevAim> SavedAim = new Dictionary<int, DevAim>();
 
         /// <summary>选了第一优先后，第二优先先给个常用的：兵舍 → 商业，商业 → 石高，石高 → 商业。</summary>
         static int NextOf(int first) => first == District.Barrack || first == District.Koku ? District.Commerce : first == District.Commerce ? District.Koku : DevAim.Sum;
@@ -425,7 +414,7 @@ namespace Nobu14Viewer.Ui
         }
 
         /// <summary>只换优先顺序，不动规划。</summary>
-        void SetAim(DevAim aim) { SavedAim[_castle] = aim; FillSummary(); }
+        void SetAim(DevAim aim) { _saved.Aim = aim; _st.SavePlotPlan(_me, _saved); FillSummary(); }
 
         (DevAim aim, bool gated) _lastFor;
         /// <summary>现在的规划是按别的优先顺序 / 选项排的（换回去就不算）。</summary>
@@ -434,7 +423,7 @@ namespace Nobu14Viewer.Ui
         void Auto(DevAim aim)
         {
             aim = aim.WithLink(_st.PlanLink);
-            if (!aim.Equals(Aim)) SavedAim[_castle] = aim;
+            if (!aim.Equals(Aim)) _saved.Aim = aim;
             _lastOutcome = _plan.Optimize(aim, _st.PlanGated, Anchors);
             _lastFor = (aim, _st.PlanGated);
             var now = Useful(_plan.Totals());
@@ -955,7 +944,8 @@ namespace Nobu14Viewer.Ui
         void Changed()
         {
             // 只记和现状不同的格：其余的（锚定着现状的也算）跟着游戏走，游戏里建了新设施、按 F5 后不会被当成「改动」
-            Saved[_castle] = _plan.Picks.Where(p => _plan.Changed(p.Key)).ToDictionary(p => p.Key, p => p.Value);
+            _saved.Picks = _plan.Picks.Where(p => _plan.Changed(p.Key)).ToDictionary(p => p.Key, p => p.Value);
+            _st.SavePlotPlan(_me, _saved);
             Refresh();
         }
 
