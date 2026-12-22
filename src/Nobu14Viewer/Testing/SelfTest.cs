@@ -1299,6 +1299,19 @@ namespace Nobu14Viewer
                         Check("地图筛选：本城 / 分城、前线 / 后方、部署情况能叠加，图和表是同一批城，数对得上；要看的城被筛掉时自动取消；重置后和原来一样", bad8.Count == 0 && single && gave && same8, $"{string.Join("；", bad8)} {single} {gave} {same8}");
                     }
                     {
+                        // 「势力」图层：各家写着名字、城数、兵力，相邻的不同色，没有部署、未探明这些不相干的；放大才写城名
+                        hm.SetLayer("force"); hm.Map.FitAll(); await Idle(); var realms = hm.Map.RealmsNow; var says = hm.Map.Said(); var big6 = st.Castles.Where(c => c.Force >= 0).GroupBy(c => c.Force).Where(g => g.Count() >= 3).ToList(); var bad9 = new List<string>();
+                        foreach (var g6 in big6) if (!says.Any(x => x.text == st.ForceLabel(g6.Key)) || !says.Any(x => x.text == $"{g6.Count()} 城 · {g6.Sum(c => c.Troops):N0}")) bad9.Add("没写 " + st.ForceLabel(g6.Key));
+                        if (says.Any(a => says.Any(b => a.at != b.at && System.Windows.Rect.Intersect(a.at, b.at) is var ov && !ov.IsEmpty && ov.Width > 1 && ov.Height > 1))) bad9.Add("字压着字"); if (says.Any(x => st.Castles.Any(c => c.Name == x.text) || x.text.Contains("巡察") || x.text.EndsWith("散"))) bad9.Add("写着不相干的");
+                        System.Windows.Point P6(Castle c) { var n6 = st.Geo.Map.Nodes.First(n => n.Castle == c.Idx); return new System.Windows.Point(n6.X, n6.Y); } var spot6 = st.Castles.Where(c => c.Force >= 0 && st.Geo.Map.Nodes.Any(n => n.Castle == c.Idx)).Select(c => (c, p: P6(c))).ToList(); var tone6 = realms.ToDictionary(x => x.F, x => x.Tone);
+                        foreach (var (c6, p6) in spot6) { var o6 = spot6.Where(x => x.c != c6).OrderBy(x => (x.p - p6).LengthSquared).Take(3).Where(x => x.c.Force != c6.Force && tone6[x.c.Force] == tone6[c6.Force]).ToList(); if (o6.Count > 0) bad9.Add($"{st.ForceLabel(c6.Force)} 和 {st.ForceLabel(o6[0].c.Force)} 挨着同色"); }
+                        hm.Map.Focus(st.Castles.First(c => c.Name == "山形城"), 4.5); hm.Map.Selected = null; if (!hm.Map.Said().Any(x => x.text == "山形城")) bad9.Add("放大了没写城名");
+                        // 未探明的标记指上去说得出是什么、怎么找到；点它选中要巡察的那座城
+                        hm.SetLayer("role"); foreach (var f6 in new[] { st.Finds.First(f => f.Mine != null && f.Castle.Force != st.PlayerCid), st.Finds.First(f => f.Road != null && f.Castle.Force == st.PlayerCid) }) { hm.Map.Focus(f6.Castle, 9); hm.Map.Selected = null; hm.Map.HoverAt(hm.Map.PointOf(f6)); if (hm.Tip.Now == null) bad9.Add($"{f6.Text} 指上去没有说明"); hm.Map.HoverAt(new System.Windows.Point(-900, -900)); if (hm.Tip.Now != null) bad9.Add("移开了说明还在"); }
+                        hm.Map.FitOwn(); await Idle();
+                        Check("「势力」图层：写着各家名字、城数、兵力，相邻不同色，没有不相干的标记；未探明的标记指上去有说明", bad9.Count == 0, string.Join("；", bad9.Distinct().Take(8)));
+                    }
+                    {
                         // 三十座城都有部署，挤在一起也要写得下
                         var keepPlan = st.Plan; st.Plan = st.Castles.Where(c => c.Force == st.PlayerCid).OrderByDescending(c => c.Troops).Take(30).Select((c, i) => (c, i)).ToDictionary(x => x.c.Idx, x => { var cp0 = new CastlePlan(); if (x.i < st.Squads.Count) cp0.Squads.Add(st.Squads[x.i].Id); if (x.i >= st.Squads.Count || x.i % 4 == 0) cp0.Loose.Add(-5 - x.i); return cp0; });
                         hm.Render(null); hm.SetLayer("role"); hm.Map.FitOwn(); await Idle(); var said0 = hm.Map.Said().Select(x => x.text).ToList(); int lost = st.Plan.Keys.Count(i => !said0.Contains(st.DeployTag(st.CastleByIdx(i), hr2, false).text));

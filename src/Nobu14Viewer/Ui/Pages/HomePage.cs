@@ -47,7 +47,7 @@ namespace Nobu14Viewer.Ui.Pages
         public HomePage(IShell shell) : base(shell)
         {
             Layer = new HoverMenu("图层", null, SetLayer, ("role", "前线 / 后方", "定位、部署、最大兵力", null), ("plan", "部署", "只写配队名和散将人数", null), ("troops", "最大兵力", "越亮兵力越多", null),
-                ("build", "可升级", "有几块区块能升级", null), ("force", "势力", "按势力分颜色", null), ("site", "筑城", "哪里能筑、最多几块区块", null));
+                ("build", "可升级", "有几块区块能升级", null), ("force", "势力", "各家的地盘、城数、兵力", null), ("site", "筑城", "哪里能筑、最多几块区块", null));
             MoveChip = new Parts.Chip("调动线", on => { World(); Legend(); }); MoveChip.Height = 32; MoveChip.ToolTip = "以箭头显示计划中武将的调动路线；红 = 需调动，蓝 = 调动中";
             _hidden = Tool("", NextFind); _hidden.Foreground = Kit.B("Hidden");
             // 顶上只有一行：看什么（图层）｜ 看哪里（未探明、本势力、全国）｜ 画不画调动线 ｜ 只看哪些（三个筛选）。选项都收在悬停展开的菜单里
@@ -106,7 +106,7 @@ namespace Nobu14Viewer.Ui.Pages
             Legend();
             Map.Issue = c => _r.CastleIssues.ContainsKey(c.Idx);
             Map.TagOf = c => St.DeployTag(c, _r, Map.Layer == "plan");
-            Map.Hover += ShowTip;
+            Map.Hover += ShowTip; Map.HoverClue += ShowClue; Map.ForceName = St.ForceLabel;
             Map.Pointer += Tip.Follow;
             Map.ViewMoved += PlacePin;
             Map.Cleared += Unpin;
@@ -262,9 +262,15 @@ namespace Nobu14Viewer.Ui.Pages
                 if (Map.Layer != "force") { L(Dot("Gold"), "前线" + Sum("front")); L(new Border { Width = 9, Height = 9, BorderBrush = Kit.B("RearFg"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, "后方" + Sum("rear")); if (Unset().Count > 0) L(new Border { Width = 8, Height = 8, Background = new SolidColorBrush(MapView.NoneC), VerticalAlignment = VerticalAlignment.Center }, $"未标前线 / 后方 {Unset().Count} 城"); L(new Border { Width = 8, Height = 8, Background = new SolidColorBrush(MapView.FoeC), VerticalAlignment = VerticalAlignment.Center }, "其他势力"); }
             }
             FrameworkElement Tx(string s, Color c) { var x = Kit.Txt(s, 13, "Fg", true); x.Foreground = new SolidColorBrush(c); return x; }
-            L(Tx("- -", MapView.ShortC), "捷径"); L(Tx("?", MapView.HideC), "未探明的捷径"); L(Tx("◆", MapView.GoldC), "金山"); L(Tx("◆", MapView.SilverC), "银山");
+            if (Map.Layer == "force") L(Kit.Txt("大字 = 势力", 12, "Fg"), "下面是城数 · 最大兵力合计；放大后写城名");
+            else L(Tx("- -", MapView.ShortC), "捷径");
+            if (Map.Layer == "role")
+            {
+                var dia = new Grid { Width = 15, Height = 15, VerticalAlignment = VerticalAlignment.Center }; dia.Children.Add(new Border { Width = 10, Height = 10, BorderBrush = new SolidColorBrush(MapView.SilverC), BorderThickness = new Thickness(1.2), RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform(45) }); var q = Kit.Txt("?", 9, "Fg", true); q.HorizontalAlignment = HorizontalAlignment.Center; dia.Children.Add(q);
+                L(Tx("?", MapView.HideC), "未探明的捷径"); L(dia, "未探明的金山、银山"); L(Tx("◆", MapView.GoldC), "金山"); L(Tx("◆", MapView.SilverC), "银山");
+            }
             Lines(); void Lines() { if (MoveChip.On) { L(Kit.Txt("➜", 13, "Alert", true), "需调动"); L(Kit.Txt("➜", 13, "RearFg", true), "调动中"); } }
-            if (Map.Layer != "build") L(new Border { Child = Kit.Txt("队", 10.5, "Fg"), Background = Kit.B("Bg4"), BorderBrush = Kit.B("BorderB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center }, "部署的配队和散将（红 = 有人未到位）");
+            if (Map.Layer != "build" && Map.Layer != "force") L(new Border { Child = Kit.Txt("队", 10.5, "Fg"), Background = Kit.B("Bg4"), BorderBrush = Kit.B("BorderB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center }, "部署的配队和散将（红 = 有人未到位）");
         }
 
         static Button Tool(string text, Action act) { var b = Kit.Btn(text, act, "Btn.Small"); b.Height = 32; b.Background = Kit.B("Bg2"); b.BorderBrush = Kit.B("Line"); return b; }
@@ -306,7 +312,7 @@ namespace Nobu14Viewer.Ui.Pages
         List<IGrouping<Castle, Clue>> Patrols() => St.Finds.Where(f => f.Castle != null && f.Castle.Force == St.PlayerCid).GroupBy(f => f.Castle).OrderByDescending(g => g.Count()).ToList();
         void NextFind()
         {
-            var l = Patrols(); if (l.Count == 0) return; if (Map.Layer == "plan" || Map.Layer == "site") SetLayer("role");   // 这两个图层不画「?」
+            var l = Patrols(); if (l.Count == 0) return; if (Map.Layer != "role") SetLayer("role");   // 别的图层不画「?」
             var c = l[(l.FindIndex(g => g.Key == _picked) + 1) % l.Count].Key; _picked = c; Map.Focus(c); ShowCastle(c);
         }
         /// <summary>自己的城里未标前线也没标后方的，兵多的先。</summary>
@@ -591,10 +597,17 @@ namespace Nobu14Viewer.Ui.Pages
             _tipOf = c != null && c != _picked ? c : null;
             Tip.Show(n != null && n != _site ? DrawTip(n.Name, St.SiteText(n), SiteNums(n), SiteFacts(n)) : _tipOf == null ? null : SheetOf(_tipOf));
         }
+        /// <summary>没探明的标记：是什么、怎么找到。</summary>
+        void ShowClue(Clue f)
+        {
+            if (f == null) { Tip.Show(null); return; } bool own = f.Castle.Force == St.PlayerCid;
+            Tip.Show(DrawTip(f.Mine != null ? "未探明的" + f.Mine.Name : "未探明的捷径", f.Mine != null ? "" : f.Text, new (string, string)[0],
+                new[] { own ? ("巡察 " + f.Castle.Name + " 可发现", "Live") : ($"{St.ForceLabel(f.Castle.Force)} {f.Castle.Name}一带，攻下后巡察该城可发现", "Muted") }));
+        }
         TipLayer.Sheet DrawTip(Castle c) => DrawTip(c.Name, KindText(c), Nums(c), Facts(c));
         TipLayer.Sheet DrawTip(string name, string kind, (string, string)[] nums, IEnumerable<(string text, string fg)> facts)
         {
-            var l = new List<List<TipLayer.Run>> { new List<TipLayer.Run> { new TipLayer.Run { Text = name, Size = 18, Fg = "Fg", Bold = true, Game = true }, new TipLayer.Run { Text = kind, Size = 13.5, Fg = "Muted", Gap = 8 } }, new List<TipLayer.Run>() };
+            var l = new List<List<TipLayer.Run>> { new List<TipLayer.Run> { new TipLayer.Run { Text = name, Size = 18, Fg = "Fg", Bold = true, Game = true }, new TipLayer.Run { Text = kind, Size = 13.5, Fg = "Muted", Gap = 8 } } }; if (nums.Length > 0) l.Add(new List<TipLayer.Run>());
             foreach (var (k, v) in nums) { l[1].Add(new TipLayer.Run { Text = k, Size = 13, Fg = "Dim", Gap = l[1].Count > 0 ? 14 : 0 }); l[1].Add(new TipLayer.Run { Text = v, Size = 14, Fg = "Fg", Bold = true, Num = v.All(ch => ch < 128), Gap = 5 }); }
             foreach (var (s, fg) in facts) l.Add(new List<TipLayer.Run> { new TipLayer.Run { Text = s, Size = 13.5, Fg = fg } });
             return TipLayer.Draw(l, VisualTreeHelper.GetDpi(Map).PixelsPerDip);
@@ -622,10 +635,10 @@ namespace Nobu14Viewer.Ui.Pages
         }
         /// <summary>从城池页过来：换到「筑城」图层，把这个地点移到中间并选中。</summary>
         public void GoSite(MapNode n) { if (_shut.Remove(St.HeldSites.ContainsKey(n.Id) ? "sec:held" : St.FoeSites.Contains(n.Id) ? "sec:foe" : St.LaterSites.Contains(n.Id) ? "sec:later" : "sec:now")) ShowSites(); SetLayer("site"); ShowSite(n); Map.FocusSite(n); if (n.Size > 0) SiteList.Reveal("site:" + n.Id); }
-        /// <summary>从别的页过来：把这座城移到中间并选中。「筑城」「可升级」图层上看不到兵力和部署，换回前线 / 后方；别的图层照旧。</summary>
+        /// <summary>从别的页过来：把这座城移到中间并选中。「筑城」「可升级」「势力」图层上看不到兵力和部署，换回前线 / 后方；别的图层照旧。</summary>
         public void GoCastle(Castle c)
         {
-            if (Map.Layer == "site" || Map.Layer == "build") SetLayer("role");
+            if (Map.Layer == "site" || Map.Layer == "build" || Map.Layer == "force") SetLayer("role");
             if (c.Force == St.PlayerCid && !Passes(c)) { ClearSieve(); Sift(); }   // 要看的城被筛掉了：筛选让路
             if (_shut.Remove("sec:" + (St.RoleOf(c) ?? "none"))) FillList();
             _picked = c; Map.Focus(c); ShowCastle(c); if (_tab == "castles" && List.Shown.Any(r => r.Id == c.Id)) List.Reveal(c.Id);
