@@ -119,6 +119,11 @@ namespace Nobu14Viewer.Ui
             void Fact(string k, string v, string fg = "Fg") { if (string.IsNullOrEmpty(v) || v == "—") return; line.Children.Add(Kit.Row(6, Kit.Txt(k, 12.5, "Dim"), Kit.Txt(v, 13.5, fg, false, true)).Margin(0, 0, 18, 2)); }
             if (o.Force != St.PlayerCid) Fact("势力", o.CorpsLabel);
             Fact("在", o.CastleText);
+            if (St.CastleOfOfficer(o) is Castle at)
+            {
+                var go = Btn("地图", "在地图上看 ›", () => _sh.ShowOnMap(at), "Btn.Ghost"); go.Height = 22; go.Padding = new Thickness(0); go.Margin = new Thickness(-8, 0, 18, 2);
+                line.Children.Add(go);
+            }
             if (St.DeployOf(o) is var dp && dp.castle != null) Fact("部署到", dp.castle.Name + (dp.there ? "" : "（未到位）"), dp.there ? "Live" : "Alert");
             if (!o.Held) Fact("命令", o.ActionText, "RearFg");
             if (!o.InPlay && !o.Held) Fact("登场", o.DebutText, "DirtyFg");

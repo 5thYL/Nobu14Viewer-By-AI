@@ -45,8 +45,8 @@ namespace Nobu14Viewer.Ui.Pages
 
         public HomePage(IShell shell) : base(shell)
         {
-            _layer = new Parts.Seg(SetLayer, ("role", "前线 / 后方"), ("troops", "最大兵力"), ("build", "可升级"), ("force", "势力"), ("site", "筑城"));
-            _layer["site"].ToolTip = "哪里能筑城、筑好后最多能有几块区块"; _layer.Select("role");
+            _layer = new Parts.Seg(SetLayer, ("role", "前线 / 后方"), ("plan", "部署"), ("troops", "最大兵力"), ("build", "可升级"), ("force", "势力"), ("site", "筑城"));
+            _layer["plan"].ToolTip = "只写每座城部署了哪些配队、几名散将"; _layer["site"].ToolTip = "哪里能筑城、筑好后最多能有几块区块"; _layer.Select("role");
             MoveChip = new Parts.Chip("调动线", on => { World(); Legend(); }); MoveChip.Height = 32; MoveChip.ToolTip = "以箭头显示计划中武将的调动路线；红 = 需调动，蓝 = 调动中";
             _hidden = Tool("", NextFind); _hidden.Foreground = Kit.B("Hidden");
             var over = Kit.Row(8, _layer, MoveChip, Tool("本势力", () => Map.FitOwn()), Tool("全国", () => Map.FitAll()), _hidden);
@@ -66,7 +66,6 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("troops", "兵力", 56, CellKind.Text) { Numeric = true, Tip = "最大兵力" },
                 new Col("pop", "人口", 64, CellKind.Text) { Numeric = true, Tip = "决定可扩张的区块数和领民兵人数" },
                 new Col("up", "可升级", 60, CellKind.Text) { Tip = "设施尚未满级的区块数，继续开发即可升级" },
-                new Col("depth", "距敌", 60, CellKind.Text) { SortKey = CastleListPage.DepthKey, Tip = "经陆路到最近敌城所隔的城数；接敌 = 与敌城直接相邻" },
                 new Col("plan", "部署", 84, CellKind.Plan) { SortKey = DeployPage.PlanSortKey, Tip = "部署到这座城的第一支配队，+N = 其余配队数；散 = 散将。红 = 有人未到位" },
             }) { EmptyText = "当前势力没有城池" };
             List.SectionClicked += r => { if (!_shut.Remove(r.Id)) _shut.Add(r.Id); FillList(); };
@@ -93,12 +92,11 @@ namespace Nobu14Viewer.Ui.Pages
             Drawer = new SideDrawer(_root, left, right, key, 470, Map.Spare); Map.Above.Add(right); Map.Above.Add(Drawer.Edge);
             Drawer.Starting += Map.Land; Drawer.Toggled += () => WindowPlacement.MapFolded = !Drawer.Open;
             Map.RoleOf = c => St.RoleOf(c);
-            Map.DepthOf = c => St.DepthOf(c);
             Map.ReadyOf = c => _ready.TryGetValue(c.Idx, out var n) ? n : 0;
             Map.CanUp = (c, d) => St.UpOf(c, d).Left > 0;
             Legend();
             Map.Issue = c => _r.CastleIssues.ContainsKey(c.Idx);
-            Map.TagOf = c => St.SquadTag(c, _r);
+            Map.TagOf = c => St.DeployTag(c, _r, Map.Layer == "plan");
             Map.Hover += ShowTip;
             Map.Pointer += Tip.Follow;
             Map.ViewMoved += PlacePin;
@@ -185,24 +183,27 @@ namespace Nobu14Viewer.Ui.Pages
                 L(new Border { Width = 8, Height = 8, Background = Kit.B("Dim"), VerticalAlignment = VerticalAlignment.Center }, "已有的城");
                 return;
             }
+            if (Map.Layer == "plan")
+            {
+                var mine = St.Castles.Where(c => c.Force == St.PlayerCid).ToList(); bool Has(Castle c) => St.Plan.TryGetValue(c.Idx, out var p) && !p.IsEmpty; int bare = mine.Count(c => St.RoleOf(c) == "front" && !Has(c));
+                L(Dot("Gold"), $"有部署 {mine.Count(Has)} 城"); L(new Border { Width = 8, Height = 8, BorderBrush = Kit.B("Gold"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, $"前线还没部署 {bare} 城");
+                L(Kit.Txt("散 2", 12, "Fg"), "散将人数"); L(Kit.Txt("红字", 12, "Alert"), "有人未到位"); Lines(); return;
+            }
             if (Map.Layer == "build") L(Dot("Live"), "有可升级的区块（数字 = 区块数）");
             else
             {
                 var mine = St.PlayerCid == null ? St.Castles : St.Castles.Where(c => c.Force == St.PlayerCid).ToList();
                 string Sum(string role) { var l = mine.Where(c => St.RoleOf(c) == role).ToList(); return $" {l.Count} 城" + (l.Count > 0 ? $" · 兵力 {l.Sum(c => c.Troops):N0}" : ""); }
                 if (Map.Layer != "force") { L(Dot("Gold"), "前线" + Sum("front")); L(new Border { Width = 9, Height = 9, BorderBrush = Kit.B("RearFg"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, "后方" + Sum("rear")); if (Unset().Count > 0) L(new Border { Width = 8, Height = 8, Background = new SolidColorBrush(MapView.NoneC), VerticalAlignment = VerticalAlignment.Center }, $"没标前线 / 后方 {Unset().Count} 城"); L(new Border { Width = 8, Height = 8, Background = new SolidColorBrush(MapView.FoeC), VerticalAlignment = VerticalAlignment.Center }, "其他势力"); }
-                L(new Border { Width = 11, Height = 11, CornerRadius = new CornerRadius(6), BorderBrush = Kit.B("Alert"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, $"接敌 {mine.Count(c => St.DepthOf(c) == 1)} 城（与敌城相邻）");
-                L(Dash("Alert"), "通往敌境的路");
             }
             FrameworkElement Tx(string s, Color c) { var x = Kit.Txt(s, 13, "Fg", true); x.Foreground = new SolidColorBrush(c); return x; }
             L(Tx("- -", MapView.ShortC), "捷径"); L(Tx("?", MapView.HideC), "未探明的捷径"); L(Tx("◆", MapView.GoldC), "金山"); L(Tx("◆", MapView.SilverC), "银山");
-            if (MoveChip.On) { L(Kit.Txt("➜", 13, "Alert", true), "需调动"); L(Kit.Txt("➜", 13, "RearFg", true), "调动中"); }
-            if (Map.Layer != "build") L(new Border { Child = Kit.Txt("队", 10.5, "Fg"), Background = Kit.B("Bg4"), BorderBrush = Kit.B("BorderB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center }, "部署的配队（红 = 有人未到位）");
+            Lines(); void Lines() { if (MoveChip.On) { L(Kit.Txt("➜", 13, "Alert", true), "需调动"); L(Kit.Txt("➜", 13, "RearFg", true), "调动中"); } }
+            if (Map.Layer != "build") L(new Border { Child = Kit.Txt("队", 10.5, "Fg"), Background = Kit.B("Bg4"), BorderBrush = Kit.B("BorderB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center }, "部署的配队和散将（红 = 有人未到位）");
         }
 
         static Button Tool(string text, Action act) { var b = Kit.Btn(text, act, "Btn.Small"); b.Height = 32; b.Background = Kit.B("Bg2"); b.BorderBrush = Kit.B("Line"); return b; }
         static FrameworkElement Dot(string brush) => new Border { Width = 8, Height = 8, Background = Kit.B(brush), VerticalAlignment = VerticalAlignment.Center };
-        static FrameworkElement Dash(string brush) => new Border { Width = 18, Height = 3, CornerRadius = new CornerRadius(2), Background = Kit.B(brush), VerticalAlignment = VerticalAlignment.Center };
 
         public override FrameworkElement View => _root;
         public override IEnumerable<Table> Tables { get { if (_tab == "castles") yield return List; else if (_tab == "site") yield return SiteList; } }
@@ -231,20 +232,20 @@ namespace Nobu14Viewer.Ui.Pages
             ShowSites(); Map.Finds = St.Finds;
             Map.Moves = MoveChip.On ? _moves : new List<MapView.Move>();
             long stamp = St.PlayerCid ?? -1;
-            foreach (var c in St.Castles) stamp = stamp * 31 + (St.RoleOf(c) == "front" ? 1 : St.RoleOf(c) == "rear" ? 2 : 0) * 100 + (_ready.TryGetValue(c.Idx, out var rn) ? rn : 0) + (St.SquadTag(c, _r) is var tag && tag.text.Length > 0 ? tag.GetHashCode() : 0);
+            foreach (var c in St.Castles) stamp = stamp * 31 + (St.RoleOf(c) == "front" ? 1 : St.RoleOf(c) == "rear" ? 2 : 0) * 100 + (_ready.TryGetValue(c.Idx, out var rn) ? rn : 0) + (St.DeployTag(c, _r, true) is var tag && tag.text.Length > 0 ? tag.GetHashCode() : 0);
             foreach (var m in Map.Moves) stamp = stamp * 31 + m.From.Idx * 100003L + m.To.Idx * 211L + m.N * 2 + (m.Going ? 1 : 0);
             Map.SetWorld(St.Geo, St.Castles, St.AreaForce, stamp);
         }
 
-        /// <summary>自己的城巡察能找到东西的，通敌境的捷径先。</summary>
-        List<IGrouping<Castle, Clue>> Patrols() => St.Finds.Where(f => f.Castle != null && f.Castle.Force == St.PlayerCid).GroupBy(f => f.Castle).OrderByDescending(g => g.Any(f => f.Border)).ThenByDescending(g => g.Count()).ToList();
+        /// <summary>自己的城巡察能找到东西的，东西多的先。</summary>
+        List<IGrouping<Castle, Clue>> Patrols() => St.Finds.Where(f => f.Castle != null && f.Castle.Force == St.PlayerCid).GroupBy(f => f.Castle).OrderByDescending(g => g.Count()).ToList();
         void NextFind()
         {
             var l = Patrols(); if (l.Count == 0) return;
             var c = l[(l.FindIndex(g => g.Key == _picked) + 1) % l.Count].Key; _picked = c; Map.Focus(c); ShowCastle(c);
         }
-        /// <summary>自己的城里没标前线也没标后方的，接敌的先、兵多的先。</summary>
-        List<Castle> Unset() => St.PlayerCid == null ? new List<Castle>() : St.Castles.Where(c => c.Force == St.PlayerCid && St.RoleOf(c) == null).OrderBy(c => St.DepthOf(c) == 0 ? 99 : St.DepthOf(c)).ThenByDescending(c => c.Troops).ToList();
+        /// <summary>自己的城里没标前线也没标后方的，兵多的先。</summary>
+        List<Castle> Unset() => St.PlayerCid == null ? new List<Castle>() : St.Castles.Where(c => c.Force == St.PlayerCid && St.RoleOf(c) == null).OrderByDescending(c => c.Troops).ToList();
         /// <summary>给几座城标前线 / 后方。</summary>
         internal void Mark(IEnumerable<Castle> cs, string role)
         {
@@ -253,14 +254,14 @@ namespace Nobu14Viewer.Ui.Pages
         }
         void Hint() { int hide = Patrols().Sum(g => g.Count()); _hidden.Content = $"未探明 {hide}"; _hidden.Visibility = hide > 0 ? Visibility.Visible : Visibility.Collapsed; }
 
-        /// <summary>前线 / 未标 / 后方三段；段内距敌近的在前，再按最大兵力。</summary>
+        /// <summary>前线 / 未标 / 后方三段；段内按最大兵力。</summary>
         void FillList()
         {
             var rows = new List<Row>();
             var mine = St.PlayerCid == null ? new List<Castle>() : St.Castles.Where(c => c.Force == St.PlayerCid).ToList();
             foreach (var role in new[] { "front", null, "rear" })
             {
-                var cs = mine.Where(c => St.RoleOf(c) == role).OrderBy(c => St.DepthOf(c) == 0 ? 99 : St.DepthOf(c)).ThenByDescending(c => c.Troops).ToList();
+                var cs = mine.Where(c => St.RoleOf(c) == role).OrderByDescending(c => c.Troops).ToList();
                 if (cs.Count == 0) continue;
                 string id = "sec:" + (role ?? "none"); bool shut = _shut.Contains(id);
                 var h = Row.Sec(id, (shut ? "▸ " : "▾ ") + Store.RoleText(role) + $"　{cs.Count} 城　·　最大兵力 {cs.Sum(c => c.Troops):N0}");
@@ -269,8 +270,8 @@ namespace Nobu14Viewer.Ui.Pages
                 foreach (var c in cs)
                 {
                     var (plan, bad) = CastleListPage.PlanCell(St, c, _r, true);
-                    int d = St.DepthOf(c), up = _ready.TryGetValue(c.Idx, out var n) ? n : 0;
-                    rows.Add(new Row { Id = c.Id, Tag = c, T = new[] { c.Name, c.Kind, c.Troops.ToString(), c.Population.ToString(), up > 0 ? up + " 块" : "", Store.DepthText(d), plan }, K = new[] { null, CastleListPage.KindTone(c), null, null, up > 0 ? "good" : null, d == 1 ? "bad" : null, bad } });
+                    int up = _ready.TryGetValue(c.Idx, out var n) ? n : 0;
+                    rows.Add(new Row { Id = c.Id, Tag = c, T = new[] { c.Name, c.Kind, c.Troops.ToString(), c.Population.ToString(), up > 0 ? up + " 块" : "", plan }, K = new[] { null, CastleListPage.KindTone(c), null, null, up > 0 ? "good" : null, bad } });
                 }
             }
             List.SetRows(rows);
@@ -330,9 +331,9 @@ namespace Nobu14Viewer.Ui.Pages
                 var st = new StackPanel();
                 foreach (var c in unset.Take(most))
                 {
-                    var line = Kit.Cols(Kit.Px(110), Kit.Star, Kit.Auto); int dp = St.DepthOf(c); var tag = St.SquadTag(c, _r).text;
+                    var line = Kit.Cols(Kit.Px(110), Kit.Star, Kit.Auto); var tag = St.DeployTag(c, _r, false).text;
                     line.Children.Add(Kit.Txt(c.Name, 14, "Fg", true, true).At(0, 0));
-                    line.Children.Add(Kit.Row(12, Kit.Txt(Store.DepthText(dp), 12.5, dp == 1 ? "Alert" : "Muted"), Parts.Num(c.Troops.ToString("N0"), 13, "Muted"), Kit.Txt(tag, 12.5, "Muted")).At(0, 1));
+                    line.Children.Add(Kit.Row(12, Parts.Num(c.Troops.ToString("N0"), 13, "Muted"), Kit.Txt(tag, 12.5, "Muted")).At(0, 1));
                     var seg = new Parts.Seg(k => Mark(new[] { c }, k), ("front", "前线"), ("rear", "后方")); line.Children.Add(seg.At(0, 2));
                     var row = new Border { Child = line, Padding = new Thickness(0, 3, 0, 3) }.Clickable(() => { _picked = c; Map.Focus(c); ShowCastle(c); }); st.Children.Add(row);
                 }
@@ -562,6 +563,13 @@ namespace Nobu14Viewer.Ui.Pages
         }
         /// <summary>从城池页过来：换到「筑城」图层，把这个地点移到中间并选中。</summary>
         public void GoSite(MapNode n) { if (_shut.Remove(St.HeldSites.ContainsKey(n.Id) ? "sec:held" : St.FoeSites.Contains(n.Id) ? "sec:foe" : St.LaterSites.Contains(n.Id) ? "sec:later" : "sec:now")) ShowSites(); SetLayer("site"); ShowSite(n); Map.FocusSite(n); if (n.Size > 0) SiteList.Reveal("site:" + n.Id); }
+        /// <summary>从别的页过来：把这座城移到中间并选中。「筑城」「可升级」图层上看不到兵力和部署，换回前线 / 后方；别的图层照旧。</summary>
+        public void GoCastle(Castle c)
+        {
+            if (Map.Layer == "site" || Map.Layer == "build") SetLayer("role");
+            if (_shut.Remove("sec:" + (St.RoleOf(c) ?? "none"))) FillList();
+            _picked = c; Map.Focus(c); ShowCastle(c); if (_tab == "castles" && List.Shown.Any(r => r.Id == c.Id)) List.Reveal(c.Id);
+        }
         void Unpin() { _picked = null; _site = null; Map.Selected = null; Map.Site = null; ShowCastle(null); }
         /// <summary>进这个地点的详情页，照筑好后的样子做区块规划。</summary>
         void PlanSite(MapNode n) { if (St.SiteCastle(n) is Castle c) Shell.ShowCastle(c); else Shell.Status($"{n.Name} 筑好也没有区块，没有可规划的"); }
@@ -611,9 +619,6 @@ namespace Nobu14Viewer.Ui.Pages
             if (c.Force != St.PlayerCid) yield break;
             var finds = St.FindsOf(c); if (finds.Count > 0) yield return ("巡察可发现　" + Store.FindText(finds), "Hidden");
             var ronin = St.RoninAt(c); if (ronin.Count > 0) yield return ("城内浪人　" + string.Join("、", ronin.Take(6).Select(o => o.Name)), "Gold");
-            var facing = St.Facing(c);
-            if (facing.Count > 0) yield return ("邻接敌城　" + string.Join("、", facing.Take(3).Select(x => $"{x.c.Name}（{St.ForceLabel(x.c.Force)} {x.c.Troops:N0}）")), "Alert");
-            else if (St.DepthOf(c) > 1) yield return ($"与敌城相{Store.DepthText(St.DepthOf(c))}", "Muted");
             var room = St.RoomOf(c);
             if (room.Empty > 0) yield return (room.OpenNow > 0 ? $"人口已足，可扩张 {room.OpenNow} 块" : $"扩张下一块需人口 {room.NextPop:N0}，尚缺 {room.PopGap:N0}", room.OpenNow > 0 ? "Gold" : "Muted");
             yield return (c.Districts.Count == 0 ? "没有区块，不能发展" : room.Open.Count == 0 ? "现有区块均已满级" : $"可升级 {room.Open.Count} 块　" + string.Join("、", room.Open.Take(3).Select(x => x.u.Brief(x.d))) + (room.Open.Count > 3 ? " …" : ""), room.Open.Count > 0 ? "Live" : "Dim");
@@ -630,6 +635,7 @@ namespace Nobu14Viewer.Ui.Pages
                 seg.Select(St.RoleOf(c) ?? "none");
                 st.Children.Add(Kit.Row(8, seg, Tool("部署", () => Shell.ShowDeploy(c)), Tool("城池详情", () => Shell.ShowCastle(c))).Margin(0, 9, 0, 0));
             }
+            else st.Children.Add(Kit.Row(8, Tool("城池详情", () => Shell.ShowCastle(c))).Margin(0, 9, 0, 0));
             return CardBox(st);
         }
         static Border CardBox(UIElement child) => new Border { Background = Kit.B("PopBg"), BorderBrush = Kit.B("BorderB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 11, 16, 13), Child = child };

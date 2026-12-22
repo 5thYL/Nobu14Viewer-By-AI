@@ -79,8 +79,9 @@ namespace Nobu14Viewer.Ui.Pages
             _title.Padding = new Thickness(6, 0, 6, 0); _title.Margin = new Thickness(-6, 0, 0, 0);
             _where = Small("", () => Acts.PickCastleFor(Shell, St.ActiveSquad));
             _unplace = Small("撤下", () => Acts.Unplace(Shell, St.ActiveSquad));
+            OnMap = Small("在地图上看", () => { if (St.SquadCastle(St.ActiveSquad) is int at) Shell.ShowOnMap(St.CastleByIdx(at)); });
             var head = Kit.Cols(Kit.Auto, Kit.Star, Kit.Auto);
-            head.Children.Add(Kit.Row(8, _title, _where, _unplace).At(0, 0));
+            head.Children.Add(Kit.Row(8, _title, _where, OnMap, _unplace).At(0, 0));
             head.Children.Add(Kit.Row(12, Kit.Txt("双击移出 · 回车看详情", 12.5, "Dim"), Small("当前 / 目标 专长对比", ShowTeamSkills)).At(0, 2));
             _mid.Children.Add(head.Margin(0, 0, 0, 10).At(0));
 
@@ -122,6 +123,8 @@ namespace Nobu14Viewer.Ui.Pages
             Saves = new SaveBar(shell); Saves.Dock(_root, Panel, _mid, 4, 1520);
         }
 
+        /// <summary>到地图上看这队部署的城；没部署就没有。</summary>
+        public readonly Button OnMap;
         static Button Small(string text, Action act) { var b = Kit.Btn(text, act, "Btn.Small"); b.FontSize = 13; return b; }
 
         public override FrameworkElement View => _root;
@@ -204,7 +207,7 @@ namespace Nobu14Viewer.Ui.Pages
             if (!Equals(_title.Content, s.Name)) _title.Content = s.Name;
             var where = ci.HasValue ? "部署于 " + (St.CastleByIdx(ci.Value)?.Name ?? "城#" + ci) + "  ▾" : "未部署，选一座城  ▾";
             if (!Equals(_where.Content, where)) _where.Content = where;
-            _unplace.Visibility = ci.HasValue ? Visibility.Visible : Visibility.Collapsed;
+            OnMap.Visibility = _unplace.Visibility = ci.HasValue ? Visibility.Visible : Visibility.Collapsed;
 
             string Deploy(int i)
             {

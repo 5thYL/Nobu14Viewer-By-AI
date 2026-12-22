@@ -375,12 +375,16 @@ namespace Nobu14Viewer.Core
             string by = unit ? ForceLabel(who.Force) + "的" + who.Name : HeldBy(o);
             return (o.Status == OfficerStatus.Hostage ? $"在{by}为人质" : $"被{by}俘虏") + (c == null ? "" : unit ? $"，部队属{c.Name}，{o.UnitText}" : "，囚于" + c.Name);
         }
-        /// <summary>地图上写在城名下面的：部署到这里的第一支配队，后面还有就加「+1」。bad = 这些配队里有人未到位；没有配队 = 空。</summary>
-        public (string text, bool bad) SquadTag(Castle c, Recon r)
+        /// <summary>
+        /// 地图上写的部署：配队名和散将人数，「三好 +1　散 2」。all = 配队全写出来（「部署」图层），否则只写第一支，+N = 其余几支。bad = 有人未到位。
+        /// </summary>
+        public (string text, bool bad) DeployTag(Castle c, Recon r, bool all)
         {
-            if (!Plan.TryGetValue(c.Idx, out var p)) return ("", false);
-            var l = p.Squads.Select(SquadById).Where(s => s != null).ToList(); if (l.Count == 0) return ("", false);
-            return (l[0].Name + (l.Count > 1 ? $" +{l.Count - 1}" : ""), l.Any(s => s.Deployed().Any(i => r.Planned.TryGetValue(i, out var it) && it.IsIssue)));
+            if (!Plan.TryGetValue(c.Idx, out var p) || p.IsEmpty) return ("", false);
+            var l = p.Squads.Select(SquadById).Where(s => s != null).ToList();
+            var t = l.Count == 0 ? "" : all ? string.Join("、", l.Select(s => s.Name)) : l[0].Name + (l.Count > 1 ? $" +{l.Count - 1}" : "");
+            if (p.Loose.Count > 0) t += (t.Length > 0 ? "　" : "") + "散 " + p.Loose.Count;
+            return (t, l.SelectMany(s => s.Deployed()).Concat(p.Loose).Any(i => r.Planned.TryGetValue(i, out var it) && it.IsIssue));
         }
         /// <summary>待在这座城的浪人（没有势力，自己的城里的可以登用）。</summary>
         public List<Officer> RoninAt(Castle c) => c.Officers.Select(i => ByIdx[i]).Where(o => o.Status == OfficerStatus.Ronin).ToList();

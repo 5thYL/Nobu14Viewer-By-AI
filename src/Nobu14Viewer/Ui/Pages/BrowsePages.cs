@@ -254,6 +254,8 @@ namespace Nobu14Viewer.Ui.Pages
         readonly Button _gchip;
         /// <summary>标记 / 取消标记这个武将。</summary>
         public readonly Button Mark;
+        /// <summary>到地图上看此人所在的城；不在任何城（未登场等）就没有。</summary>
+        public readonly Button OnMap;
         readonly WrapPanel _facts = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
         readonly ContentControl _goal = new ContentControl { VerticalAlignment = VerticalAlignment.Center };
         readonly ContentControl _tiles = new ContentControl();
@@ -279,7 +281,8 @@ namespace Nobu14Viewer.Ui.Pages
             DockPanel.SetDock(_goal, Dock.Right);
             row1.Children.Add(_goal);
             Mark = Kit.Btn("☆ 标记", () => { if (_cur == null) return; Shell.ToggleMark(_cur); Render(_state); }, "Btn.Small", "标记 / 取消标记（立即保存）"); Mark.VerticalAlignment = VerticalAlignment.Center;
-            var idn = Kit.Row(14, _name, Mark, _gchip);
+            OnMap = Kit.Btn("在地图上看", () => Shell.ShowOnMap(St.CastleOfOfficer(_cur)), "Btn.Small", "到地图上看此人所在的城"); OnMap.VerticalAlignment = VerticalAlignment.Center;
+            var idn = Kit.Row(14, _name, Kit.Row(6, Mark, OnMap), _gchip);
             idn.VerticalAlignment = VerticalAlignment.Center;
             var left1 = new StackPanel { Orientation = Orientation.Horizontal };
             left1.Children.Add(idn);
@@ -415,6 +418,7 @@ namespace Nobu14Viewer.Ui.Pages
             St.S.GrowthById.TryGetValue(o.Growth, out var g);
             _name.Text = o.Name;
             bool marked = St.Marked.Contains(o.Idx); Mark.Content = marked ? "★ 已标记" : "☆ 标记"; Mark.Foreground = Kit.B(marked ? "Gold" : "Fg");
+            OnMap.Visibility = St.CastleOfOfficer(o) == null ? Visibility.Collapsed : Visibility.Visible;
             _gchip.Content = (g?.Name ?? "#" + o.Growth) + "  ›";
             _tiles.Content = PageKit.Tiles(4, PageKit.StatTile("统率", o, 0), PageKit.StatTile("武勇", o, 1),
                 PageKit.StatTile("智略", o, 2), PageKit.StatTile("政治", o, 3));

@@ -6,7 +6,7 @@ using Nobu14Viewer.Data;
 namespace Nobu14Viewer.Core
 {
     /// <summary>
-    /// 从街道网算出来的位置关系：哪座城直接对着敌城、隔几座城、每个路口离哪座城最近、哪些路口能筑城。
+    /// 从街道网算出来的位置关系：每个路口离哪座城最近、哪些路口能筑城。
     /// 只用现在走得通的陆路：探明了的捷径算，未探明的和本局没有的不算，海路不算。每次刷新重算，城多了少了都跟着变。
     /// </summary>
     public sealed class Geo
@@ -14,8 +14,6 @@ namespace Nobu14Viewer.Core
         public readonly WorldMap Map;
         readonly Dictionary<int, List<(int to, int len)>> _adj = new Dictionary<int, List<(int, int)>>();
         public readonly Dictionary<int, MapNode> Node;
-        /// <summary>城 → 走陆路、中间不经过别的城就能到的城（近的在前）。</summary>
-        public readonly Dictionary<int, List<(int castle, int len)>> Next = new Dictionary<int, List<(int, int)>>();
         /// <summary>路口 → 最近的城（按路程）。</summary>
         public readonly Dictionary<int, int> Nearest = new Dictionary<int, int>();
         readonly Dictionary<int, List<int>> _all = new Dictionary<int, List<int>>();
@@ -31,29 +29,11 @@ namespace Nobu14Viewer.Core
                 if (r.Sea || r.Hidden || r.Absent) continue;
                 Link(r.A, r.B, r.Len); Link(r.B, r.A, r.Len);
             }
-            foreach (var n in Map.Nodes.Where(n => n.Castle >= 0)) Next[n.Castle] = Walk(n);
             Spread();
         }
         void Any(int a, int b) { if (!_all.TryGetValue(a, out var l)) _all[a] = l = new List<int>(); l.Add(b); }
         void Link(int a, int b, int len) { if (!_adj.TryGetValue(a, out var l)) _adj[a] = l = new List<(int, int)>(); l.Add((b, len)); }
         List<(int to, int len)> Adj(int n) => _adj.TryGetValue(n, out var l) ? l : new List<(int, int)>();
-
-        /// <summary>从一个路口走陆路、中间不经过别的城就能到的城。</summary>
-        public List<(int castle, int len)> From(MapNode n) => Walk(n);
-
-        List<(int, int)> Walk(MapNode from)
-        {
-            var best = new Dictionary<int, int>(); var q = new SortedSet<(int d, int n)> { (0, from.Id) }; var hit = new List<(int, int)>();
-            while (q.Count > 0)
-            {
-                var (d, n) = q.Min; q.Remove(q.Min);
-                if (best.ContainsKey(n)) continue;
-                best[n] = d;
-                if (n != from.Id && Node[n].Castle >= 0) { hit.Add((Node[n].Castle, d)); continue; }   // 到了一座城就停，不穿过去
-                foreach (var (to, len) in Adj(n)) if (!best.ContainsKey(to)) q.Add((d + len, to));
-            }
-            return hit;
-        }
 
         void Spread() => Spread(Nearest, n => true, (a, b) => true);
         /// <summary>从 seed 的城出发往外走，走得到的路口归先到的那座；step = 这一步能不能走。</summary>
@@ -78,21 +58,6 @@ namespace Nobu14Viewer.Core
             var by = Map.Nodes.Where(n => n.Castle >= 0 && holds(n)).ToLookup(n => n.Area); double Far(MapNode a, MapNode b) => Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2);
             foreach (var n in Map.Nodes) if (!got.ContainsKey(n.Id) && by[n.Area].OrderBy(z => Far(z, n)).FirstOrDefault() is MapNode near) got[n.Id] = near.Castle;
             return got;
-        }
-
-        /// <summary>
-        /// 每座自己的城距敌城隔几座城：1 = 接敌（与敌城相邻），2 = 中间隔着一座自己的城……走不到 = 没有这一项。
-        /// </summary>
-        public Dictionary<int, int> Depth(Func<int, bool> own)
-        {
-            var r = new Dictionary<int, int>(); var q = new Queue<int>();
-            foreach (var kv in Next) if (own(kv.Key) && kv.Value.Any(x => !own(x.castle))) { r[kv.Key] = 1; q.Enqueue(kv.Key); }
-            while (q.Count > 0)
-            {
-                int c = q.Dequeue();
-                foreach (var (to, _) in Next[c]) if (own(to) && !r.ContainsKey(to) && Next.ContainsKey(to)) { r[to] = r[c] + 1; q.Enqueue(to); }
-            }
-            return r;
         }
 
         // ---------------- 筑城 ----------------
@@ -245,8 +210,6 @@ namespace Nobu14Viewer.Core
     public sealed class Clue
     {
         public Castle Castle; public string Kind, Text; public Road Road; public Mine Mine;
-        /// <summary>捷径一头是自己、一头是其他势力：敌军走未探明的捷径不会现形，要防。</summary>
-        public bool Border;
     }
 
     public sealed partial class Store
@@ -259,15 +222,14 @@ namespace Nobu14Viewer.Core
             // 游戏的规则：东西归直线距离最近的那座城，巡察那座城就找到
             var at = Geo.Map.Nodes.Where(n => n.Castle >= 0).Select(n => (n, c: CastleByIdx(n.Castle))).Where(x => x.c != null).ToList();
             Castle Near(long x, long y) => at.Count == 0 ? null : at.OrderBy(p => (p.n.X - x) * (p.n.X - x) + (p.n.Y - y) * (p.n.Y - y)).First().c;
-            int? Who(int node) => Geo.Nearest.TryGetValue(node, out int ci) ? CastleByIdx(ci)?.Force : null;
             var l = new List<Clue>();
             foreach (var r in Geo.Map.Roads.Where(r => r.Hidden && Geo.Node.ContainsKey(r.A) && Geo.Node.ContainsKey(r.B)))
-                l.Add(new Clue { Castle = Near(r.X, r.Y), Kind = "捷径", Text = Geo.Node[r.A].Name + "–" + Geo.Node[r.B].Name, Road = r, Border = PlayerCid != null && (Who(r.A) == PlayerCid) != (Who(r.B) == PlayerCid) });
+                l.Add(new Clue { Castle = Near(r.X, r.Y), Kind = "捷径", Text = Geo.Node[r.A].Name + "–" + Geo.Node[r.B].Name, Road = r });
             foreach (var m in Geo.Map.Mines.Where(m => !m.Found)) l.Add(new Clue { Castle = Near(m.X, m.Y), Kind = "矿山", Text = m.Name, Mine = m });
             Finds = l;
         }
         /// <summary>「捷径 布部–佐世、伊秩–朝山；矿山 银山」。</summary>
-        public static string FindText(IEnumerable<Clue> l) => string.Join("；", l.GroupBy(f => f.Kind).Select(g => g.Key + " " + string.Join("、", g.Select(f => f.Text + (f.Border ? "（通往敌境）" : "")))));
+        public static string FindText(IEnumerable<Clue> l) => string.Join("；", l.GroupBy(f => f.Kind).Select(g => g.Key + " " + string.Join("、", g.Select(f => f.Text))));
 
         public Geo Geo { get; private set; } = new Geo(null);
         public Dictionary<int, int> AreaForce { get; private set; } = new Dictionary<int, int>();
@@ -280,10 +242,9 @@ namespace Nobu14Viewer.Core
         public HashSet<int> AllSites { get; private set; } = new HashSet<int>();
         /// <summary>撤掉一两座分城才能筑的地点 → 要撤的城。</summary>
         public Dictionary<int, List<Castle>> HeldSites { get; private set; } = new Dictionary<int, List<Castle>>();
-        Dictionary<int, int> _depth = new Dictionary<int, int>();
         void BuildGeo(WorldMap map)
         {
-            _room.Clear(); _siteDepth.Clear(); _siteCastle.Clear();
+            _room.Clear(); _siteCastle.Clear();
             Geo = new Geo(map);
             // 领地归谁 = 领地里那座本城归谁
             AreaForce = Geo.Map.Nodes.Where(n => n.Castle >= 0).Select(n => (n.Area, c: CastleByIdx(n.Castle))).Where(x => x.c != null && x.c.IsMain).GroupBy(x => x.Area).ToDictionary(g => g.Key, g => g.First().c.Force);
@@ -295,19 +256,7 @@ namespace Nobu14Viewer.Core
             HeldSites = PlayerCid == null ? new Dictionary<int, List<Castle>>() : Geo.HeldSites(i => CastleByIdx(i)?.Force == PlayerCid, a => AreaForce.TryGetValue(a, out var f) && f == PlayerCid, i => CastleByIdx(i)?.IsMain == false)
                 .ToDictionary(x => x.Key, x => x.Value.Select(m => CastleByIdx(Geo.Node[m].Castle)).ToList());
             BuildFinds();
-            _depth = Geo.Depth(i => PlayerCid != null && CastleByIdx(i)?.Force == PlayerCid);
             StartPeaks();
-        }
-        /// <summary>离最近的敌城隔几座城；1 = 直接接敌；0 = 走陆路到不了（隔着海）。</summary>
-        public int DepthOf(Castle c) => c != null && _depth.TryGetValue(c.Idx, out var d) ? d : 0;
-        readonly Dictionary<int, int> _siteDepth = new Dictionary<int, int>();
-        /// <summary>在这个路口筑城的话，距敌隔几座城（算法同城池）。</summary>
-        public int DepthOf(MapNode n)
-        {
-            if (_siteDepth.TryGetValue(n.Id, out var hit)) return hit;
-            var near = Geo.From(n).Select(x => CastleByIdx(x.castle)).Where(c => c != null).ToList();
-            var own = near.Where(c => c.Force == PlayerCid).Select(DepthOf).Where(d => d > 0).ToList();
-            return _siteDepth[n.Id] = near.Any(c => c.Force != PlayerCid) ? 1 : own.Count > 0 ? own.Min() + 1 : 0;
         }
         /// <summary>可筑城、筑好后有区块的路口（只有自己能筑，看别家时没有）。筑了也没有区块的不算：花 8000 金只得一座不能发展的城（实筑芝生：石高、商业、兵舍、常备兵都是 0，民兵 430）。</summary>
         public List<MapNode> SitesInScope() => PlayerCid == null || CurCorps != null && CurCorps != PlayerCid ? new List<MapNode>() : Sites.Select(i => Geo.Node[i]).Where(n => n.Size > 0).ToList();
@@ -339,10 +288,6 @@ namespace Nobu14Viewer.Core
             : LaterSites.Contains(n.Id) ? "招揽国人众后可筑" : n.Kind == MapNode.Building ? "正在筑城" : "可筑城") + (Geo.Nearest.TryGetValue(n.Id, out int ci) && CastleByIdx(ci) is Castle c ? " · 近 " + c.Name : "");
         /// <summary>和它用地重叠、只能二选一的地点（没有区块的不算：本来就不值得筑）。</summary>
         public List<MapNode> RivalsOf(MapNode n) => Geo.Rivals(n, HeldSites.ContainsKey(n.Id) ? new HashSet<int>(AllSites.Concat(HeldSites.Keys)) : AllSites).Where(m => m.Size > 0).ToList();
-        /// <summary>出门就能走到的敌城（近的在前）。</summary>
-        public List<(Castle c, int len)> Facing(Castle c) => c != null && Geo.Next.TryGetValue(c.Idx, out var l)
-            ? l.Select(x => (CastleByIdx(x.castle), x.len)).Where(x => x.Item1 != null && x.Item1.Force != c.Force).ToList() : new List<(Castle, int)>();
-        public static string DepthText(int d) => d == 0 ? "隔海" : d == 1 ? "接敌" : "隔 " + (d - 1) + " 城";
 
         public UpState UpOf(Castle c, District d) => UpState.Of(d, Tables.Facilities, Tables.Params, PlanGated,
             new HashSet<int>(c.Districts.Where(x => x.FacId >= 0 && x.FacId < Tables.Facilities.Count).Select(x => Tables.Facilities[x.FacId].Cond).Where(x => x != 0)));

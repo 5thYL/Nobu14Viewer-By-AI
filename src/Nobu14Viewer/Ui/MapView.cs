@@ -17,7 +17,7 @@ namespace Nobu14Viewer.Ui
     /// <summary>
     /// 全国地图。陆地不是画死的：由游戏里的街道网铺出来，每段路按它所在领地归谁、最近的城是前线还是后方上色，
     /// 刷新时路口、城、国人众都重读，筑了新城、收拢了国人众就跟着变。
-    /// 主要看三件事：哪些是前线（亮、大、写最大兵力）、哪些是后方（暗、小）、哪几段路直接通到敌城（红）。
+    /// 主要看三件事：哪些是前线（亮、大）、哪些是后方（暗、小）、每座城部署了谁（写在城名旁边，最大兵力在下面）。
     /// 滚轮缩放、拖动平移；悬停 / 点城；Moves 画调动箭头。
     ///
     /// 画面每一帧都按当前的位置和缩放从头画（见 Ink），没有烘好的底图，也就没有拉伸、没有等它变清楚这回事。
@@ -30,7 +30,7 @@ namespace Nobu14Viewer.Ui
         /// <summary>图上能点的一样东西：城，或（「筑城」图层）能筑城的地点，这时 C = null。</summary>
         sealed class Node
         {
-            public Castle C; public MapNode M; public Point P; public string Role; public int Depth, Ready; public HashSet<District> Ups; public (string text, bool bad) Tag = ("", false);
+            public Castle C; public MapNode M; public Point P; public string Role; public int Ready; public HashSet<District> Ups; public (string text, bool bad) Tag = ("", false);
             /// <summary>收拢国人众以后才能筑。</summary>
             public bool Later;
             /// <summary>在其他势力的领地里，攻下以后才能筑。</summary>
@@ -49,8 +49,8 @@ namespace Nobu14Viewer.Ui
         public List<Move> Moves = new List<Move>();
         public Func<Castle, string> RoleOf = c => null;
         public Func<Castle, bool> Issue = c => false;
-        /// <summary>城 → 能升级的区块数；距敌几座城（1 = 接敌）。</summary>
-        public Func<Castle, int> ReadyOf = c => 0, DepthOf = c => 0;
+        /// <summary>城 → 能升级的区块数。</summary>
+        public Func<Castle, int> ReadyOf = c => 0;
         public Func<Castle, District, bool> CanUp = (c, d) => false;
         public HashSet<int> Sites = new HashSet<int>(), LaterSites = new HashSet<int>(), FoeSites = new HashSet<int>();
         /// <summary>撤除分城后才能筑的地点 → 要撤的城在哪个路口。</summary>
@@ -286,17 +286,17 @@ namespace Nobu14Viewer.Ui
         }
 
         volatile Scene _data; Texts _uiText;
-        /// <summary>备好要画的数据：定位、距敌、能升级这些先问好，画的时候不再碰 Store。</summary>
+        /// <summary>备好要画的数据：定位、部署、能升级这些先问好，画的时候不再碰 Store。</summary>
         Scene Data()
         {
             if (_data != null) return _data;
             foreach (var n in _nodes)
             {
-                n.Role = RoleOf(n.C); n.Depth = DepthOf(n.C); n.Ready = ReadyOf(n.C); n.Tag = TagOf(n.C);
+                n.Role = RoleOf(n.C); n.Ready = ReadyOf(n.C); n.Tag = TagOf(n.C);
                 n.Ups = Player != null && n.C.Force == Player ? new HashSet<District>(n.C.Districts.Where(d => CanUp(n.C, d))) : null;
             }
             bool plan = Layer == "site";
-            _data = new Scene { Geo = _geo, Nodes = _nodes, ByIdx = _byIdx, Area = _area, Player = Player, Layer = Layer, Spots = _spots, Site = _site, Rivals = RivalsNow(), Finds = Finds, Moves = plan ? new List<Move>() : Moves, Max = _nodes.Count > 0 ? _nodes.Max(n => (double)n.C.Troops) : 1 }; Early(_data); return _data;
+            _data = new Scene { Geo = _geo, Nodes = _nodes, ByIdx = _byIdx, Area = _area, Player = Player, Layer = Layer, Spots = _spots, Site = _site, Rivals = RivalsNow(), Finds = Layer == "plan" ? new List<Clue>() : Finds, Moves = plan ? new List<Move>() : Moves, Max = _nodes.Count > 0 ? _nodes.Max(n => (double)n.C.Troops) : 1 }; Early(_data); return _data;
         }
         /// <summary>路口画在哪里：城、筑好会有区块的地点在自己的位置，别的就在路上。</summary>
         static Point Seat(MapNode n) => n.Castle >= 0 || n.Size > 0 ? new Point(n.X, n.Y) : new Point(n.RoadX, n.RoadY);
@@ -320,17 +320,17 @@ namespace Nobu14Viewer.Ui
             {
                 var pt = Brushy(); double r = pt.Radius(n) + 7;
                 dc.DrawEllipse(null, Ring, new Point(0, 0), r, r); box = new Rect(-r - 1, -r - 1, 2 * r + 2, 2 * r + 2);
-                var (name, num) = Words(n, pt); double tw = name.Width + (num != null ? num.Width + 4 : 0), th = name.Height;
-                var at = new Point(11, -th / 2); var plate = new Rect(at.X, at.Y, tw, th);
-                if (_placed.TryGetValue(n.Key, out var old))
-                {
-                    at = new Point(old.Right <= 0 ? old.Right - tw : old.Left > 0 ? old.Left : old.X + (old.Width - tw) / 2, old.Y + (old.Height - th) / 2);
-                    plate = Rect.Union(old, new Rect(at, new Size(tw, th)));
-                }
+                // 和图上同样的排法，三样都写全
+                var (name, num) = Words(n, pt); var tag = pt.TagWord(n); Size? sNum = num == null ? (Size?)null : new Size(num.Width, num.Height), sTag = tag == null ? (Size?)null : new Size(tag.W, tag.H);
+                bool had = _placed.TryGetValue(n.Key, out var old); double side = !had || old.Left > 0 ? 0 : old.Right <= 0 ? 1 : 0.5; bool first = pt.TagFirst && n.C != null;
+                var set = Painter.Set(new Size(name.Width, name.Height), first ? sTag : sNum, first ? sNum : sTag, side); double tw = set.Size.Width, th = set.Size.Height;
+                var at = had ? new Point(side == 1 ? old.Right - tw : side == 0 ? old.Left : old.X + (old.Width - tw) / 2, old.Y + (old.Height - th) / 2) : new Point(11, -set.Line / 2);
+                var plate = new Rect(at, set.Size); if (had) plate.Union(old);
                 plate.Inflate(5, 2); box.Union(Rect.Inflate(plate, 1, 1));
                 dc.DrawRoundedRectangle(Back, Edge, plate, 5, 5);
-                dc.DrawText(name, at);
-                if (num != null) dc.DrawText(num, new Point(at.X + name.Width + 4, at.Y + (th - num.Height) / 2 + 0.5));
+                dc.DrawText(name, at + (Vector)set.Name);
+                if (num != null) dc.DrawText(num, at + (Vector)(first ? set.Below : set.Beside));
+                if (tag != null) { dc.PushTransform(new TranslateTransform(at.X + (first ? set.Beside : set.Below).X, at.Y + (first ? set.Beside : set.Below).Y)); tag.Paint(dc); dc.Pop(); }
             }
             g.Freeze(); double x0 = Math.Floor(box.X), y0 = Math.Floor(box.Y);
             return _plates[n.Key] = new DirectBlit.Art(g, new Rect(x0, y0, Math.Ceiling(box.Right) - x0, Math.Ceiling(box.Bottom) - y0));
@@ -502,6 +502,8 @@ namespace Nobu14Viewer.Ui
         static readonly Brush FoeFg = A(C(0xC2, 0x94, 0x8E));
         static Color ForceColor(int force, int? player) => force == player ? Res("Gold") : force < 0 ? C(0x3A, 0x3E, 0x46) : Others[force % Others.Length];
         /// <summary>城的底色（测试用）。</summary>
+        /// <summary>图上现在写着的字和位置（测试用）。</summary>
+        internal List<(string text, Rect at)> Said() => Lay(Data(), _zoom, S, Dpi).Say.Select(x => (x.w.t.Text, new Rect(x.at, new Size(x.w.W, x.w.H)))).ToList();
         public Color LandOf(Castle c) => Brushy().Land(c);
         protected override void OnRender(DrawingContext dc) => dc.DrawRectangle(A(Ground), null, new Rect(0, 0, ActualWidth, ActualHeight));   // 底色，也让鼠标点得到
 
@@ -527,13 +529,15 @@ namespace Nobu14Viewer.Ui
             {
                 public FormattedText t; public bool Plate, Bare; DirectBlit.Art _art;
                 public double W => Math.Ceiling(t.Width) + (Plate ? 10 : 0); public double H => Math.Ceiling(t.Height) + (Plate ? 2 : 0);
+                /// <summary>小牌：底和字。</summary>
+                public void Paint(DrawingContext dc) { dc.DrawRoundedRectangle(A(C(0x22, 0x27, 0x30)), Pen(C(0x4A, 0x52, 0x5E), 1, 1), new Rect(0.5, 0.5, W - 1, H - 1), 4, 4); dc.DrawText(t, new Point(5, 1)); }
                 /// <summary>带深色描边的小图，第一次要时才画。原点在字的左上角。</summary>
                 public DirectBlit.Art Raster(double k)
                 {
                     if (_art != null) return _art;
                     if (Plate)
                     {
-                        var pv = new DrawingVisual(); using (var dc = pv.RenderOpen()) { dc.DrawRoundedRectangle(A(C(0x22, 0x27, 0x30)), Pen(C(0x4A, 0x52, 0x5E), 1, 1), new Rect(0.5, 0.5, W - 1, H - 1), 4, 4); dc.DrawText(t, new Point(5, 1)); }
+                        var pv = new DrawingVisual(); using (var dc = pv.RenderOpen()) Paint(dc);
                         return _art = new DirectBlit.Art(null, new Rect(0, 0, W, H)).Take(pv, k);
                     }
                     var v = new DrawingVisual(); var box = new Rect(-3, -3, Math.Ceiling(t.Width) + 6, Math.Ceiling(t.Height) + 6);
@@ -543,10 +547,10 @@ namespace Nobu14Viewer.Ui
             }
             static readonly Pen Halo = Pen(Ground, 0.85, 3);
             /// <summary>小牌：字垫一块圆角底，和城名分得开。原点在牌子左上角。</summary>
-            public Word Tag(string s, Brush b)
+            public Word Tag(string s, Brush b, double size = 11.5)
             {
-                var k = ("牌" + s, 0.0, b, false, false); if (_text.TryGetValue(k, out var x)) return x;
-                return _text[k] = new Word { t = Txt(s, 11, b, true), Plate = true };
+                var k = ("牌" + s, size, b, false, false); if (_text.TryGetValue(k, out var x)) return x;
+                return _text[k] = new Word { t = Txt(s, size, b, true), Plate = true };
             }
             /// <summary>标记里面的一个字：不要描边。</summary>
             public Word Bare(string s, double size, Brush b)
@@ -577,7 +581,7 @@ namespace Nobu14Viewer.Ui
             readonly Scene d; readonly Texts _text; readonly double S; public readonly double Zoom;
             public Painter(Scene data, Texts text, double zoom, double s) { d = data; _text = text; Zoom = zoom; S = s; }
             Point At(Point w) => new Point(w.X * S, w.Y * S);
-            /// <summary>看开发和筑城时，兵力、配队、接敌都不是要看的，不画。</summary>
+            /// <summary>看开发和筑城时，兵力、配队都不是要看的，不画。</summary>
             bool Calm => d.Layer == "build" || d.Layer == "site";
             bool Own(Castle c) => d.Player != null && c != null && c.Force == d.Player;
             string Role(Castle c) => d.ByIdx.TryGetValue(c.Idx, out var n) ? n.Role : null;
@@ -601,10 +605,10 @@ namespace Nobu14Viewer.Ui
             /// <summary>图上的字和各自的左上角。整张地图一起排，互相让开；names 记下每座城的名字放在哪（相对城）。</summary>
             public List<(Texts.Word w, Point at)> Words(Dictionary<int, Rect> names) { var o = new List<(Texts.Word, Point)>(); Treasure(o); Labels(names, o); return o; }
 
-            public double Radius(Node n) => n.C == null ? (n.M.Size >= 8 ? 9 : n.M.Size >= 5 ? 7.6 : n.M.Size > 0 ? 6.4 : 2) * Math.Min(1.5, 0.8 + Zoom * 0.07) : (2.0 + 4.2 * Math.Sqrt(n.C.Troops / d.Max)) * Math.Min(1.7, 0.7 + Zoom * 0.10);
+            public double Radius(Node n) => d.Layer == "plan" && n.C != null ? (n.Tag.text.Length > 0 ? 4.2 : 3) * Math.Min(1.7, 0.7 + Zoom * 0.10) : n.C == null ? (n.M.Size >= 8 ? 9 : n.M.Size >= 5 ? 7.6 : n.M.Size > 0 ? 6.4 : 2) * Math.Min(1.5, 0.8 + Zoom * 0.07) : (2.0 + 4.2 * Math.Sqrt(n.C.Troops / d.Max)) * Math.Min(1.7, 0.7 + Zoom * 0.10);
 
             /// <summary>一段路：真实走向，路面画成哪一种。</summary>
-            public struct Way { public Trace T; public bool Sea, Hidden, Shortcut, Own, Clash; }
+            public struct Way { public Trace T; public bool Sea, Hidden, Shortcut, Own; }
             /// <summary>只跟数据有关、和位置缩放无关的部分：每段路归谁、什么颜色，城按要紧程度排好。换了数据算一次。</summary>
             void Survey()
             {
@@ -618,7 +622,7 @@ namespace Nobu14Viewer.Ui
                     at++; if (r.Absent || !d.Geo.Node.TryGetValue(r.A, out var a) || !d.Geo.Node.TryGetValue(r.B, out var b)) continue;   // 本局没有的路
                     Castle ca = owner[r.A], cb = owner[r.B];
                     half[2 * at] = Pot(ca); half[2 * at + 1] = Pot(cb);
-                    ways.Add(new Way { T = r.Way, Sea = r.Sea, Hidden = r.Hidden, Shortcut = r.Shortcut, Own = Own(ca), Clash = Own(ca) != Own(cb) && ca != null && cb != null });
+                    ways.Add(new Way { T = r.Way, Sea = r.Sea, Hidden = r.Hidden, Shortcut = r.Shortcut, Own = Own(ca) });
                 }
                 d.Order = d.Nodes.OrderBy(n => Own(n.C) ? Role(n.C) == "front" ? 2 : 1 : 0).ToList(); d.Ways = ways.ToArray();   // 越要紧的越后画（压在上面）
                 d.Ground = new Soil(Terrain.Of(d.Geo.Map), paint.ToArray(), half);
@@ -676,7 +680,7 @@ namespace Nobu14Viewer.Ui
                     }
 
                 // ---- 路
-                Ink.Line other = g.Layer(Rgb(C(0x3A, 0x3F, 0x48)), 0.9, lw * k), own = g.Layer(Rgb(C(0x8A, 0x86, 0x7A)), 0.55, lw * k), clash = d.Layer != "build" ? g.Layer(Rgb(Res("Alert")), 0.85, (lw + 1) * k) : null,
+                Ink.Line other = g.Layer(Rgb(C(0x3A, 0x3F, 0x48)), 0.9, lw * k), own = g.Layer(Rgb(C(0x8A, 0x86, 0x7A)), 0.55, lw * k),
                     minor = g.Layer(Rgb(ShortC), 0.95, shortW * k), hide = g.Layer(Rgb(HideC), 0.95, hideW * k);   // 捷径：亮的短划线；未探明的：点线，中间一个「?」
                 // 城在路边：放大到看得出离开一截时，画一小段接到路上
                 void Spur(Node n, Ink.Line on) { double x = n.P.X * s, y = n.P.Y * s, rx = n.M.RoadX * s, ry = n.M.RoadY * s; if (Math.Abs(x - rx) + Math.Abs(y - ry) > 4 * k && (g.Sees(x, y, pad) || g.Sees(rx, ry, pad))) on.Add(x, y, rx, ry); }
@@ -685,7 +689,7 @@ namespace Nobu14Viewer.Ui
                 {
                     if (w.Hidden) { hide.Dash(w.T, s, 0.6 * hideW * k, 3 * hideW * k); continue; }
                     if (w.Shortcut) minor.Dash(w.T, s, 3.5 * shortW * k, 2.5 * shortW * k);
-                    if (w.Clash) clash?.Way(w.T, s); else if (!w.Shortcut) (w.Own ? own : other).Way(w.T, s);
+                    else (w.Own ? own : other).Way(w.T, s);
                 }
 
                 // ---- 路口：放大后画小点
@@ -703,7 +707,7 @@ namespace Nobu14Viewer.Ui
                 foreach (var n in d.Spots) if (g.Sees(n.P.X * s, n.P.Y * s, 24 * k)) SpotMark(g, k, n);
 
                 // ---- 矿山和未探明的东西
-                foreach (var m in d.Geo.Map.Mines) if (m.Found) g.Put(Ink.Form.Diamond, m.X * s, m.Y * s, Math.Min(4.5, 2.6 + Zoom * 0.2) * k, Rgb(m.Silver ? SilverC : GoldC), 0.6);
+                if (d.Layer != "plan") foreach (var m in d.Geo.Map.Mines) if (m.Found) g.Put(Ink.Form.Diamond, m.X * s, m.Y * s, Math.Min(4.5, 2.6 + Zoom * 0.2) * k, Rgb(m.Silver ? SilverC : GoldC), 0.6);
                 foreach (bool mine in new[] { false, true })
                     foreach (var f in d.Finds)
                     {
@@ -742,12 +746,15 @@ namespace Nobu14Viewer.Ui
                     if (n.Ready == 0) Shape(C(0x55, 0x5A, 0x63), 2.2 * m); else { Shape(Res("Live"), r + 1.5); if (Zoom > 2.2) Center(g, k, _text.Bare(n.Ready.ToString(), 10.5, A(Ground)), x, y); }
                 }
                 else if (d.Layer == "site") { Shape(own ? C(0x62, 0x67, 0x71) : Mix(FoeC, Ground, 0.4), r * 0.72); if (d.Rivals.Contains(n.M.Id)) Cross(g, k, x, y, Math.Max(6, r)); }   // 打叉 = 要撤掉它，选中的地点才能筑
+                else if (d.Layer == "plan" && own)   // 实心 = 有部署，空心 = 还没有；大小一样，不拿兵力说事
+                {
+                    var tone = front ? FrontC : rear ? RearC : NoneC;
+                    if (n.Tag.text.Length > 0) Shape(tone, r); else g.Put(n.C.IsMain ? Ink.Form.Box : Ink.Form.Disc, x, y, r * k, dark, 1, Rgb(tone), front ? 0.95 : 0.6, 1.4 * k);
+                }
                 else if (front) Shape(FrontC, r + 0.8);
                 else if (rear) g.Put(n.C.IsMain ? Ink.Form.Box : Ink.Form.Disc, x, y, Math.Max(2.2, r * 0.72) * k, dark, 1, Rgb(RearC), 0.85, 1.4 * k);
                 else if (own) Shape(NoneC, r * 0.85);
                 else Shape(d.Layer == "force" ? Mix(ForceColor(n.C.Force), C(0xC0, 0xC4, 0xCC), 0.25) : d.Layer == "build" ? C(0x4A, 0x4E, 0x56) : FoeC, r * 0.8);
-                // 接敌（与敌城相邻）：外面套一圈红
-                if (own && n.Depth == 1 && !Calm) g.Put(Ink.Form.Disc, x, y, (r + 4) * k, 0, 0, Rgb(Res("Alert")), 0.9, 1.3 * k);
             }
             void Arrow(Ink g, double k, Point a, Point b, Move m)
             {
@@ -785,7 +792,7 @@ namespace Nobu14Viewer.Ui
                     put.Add((s, go)); _marks.Add(new Rect(go.X, go.Y, w, h));
                 }
             }
-            public string Number(Node n, bool room) => n.C == null ? n.M.Size > 0 ? $"最多 {n.M.Size} 块 · {n.M.Cells} 格" : "没有区块" : d.Layer == "site" ? "" : d.Layer == "build" ? Own(n.C) && n.Ready > 0 ? n.Ready + " 块" : "" : room ? n.C.Troops.ToString("N0") : "";
+            public string Number(Node n, bool room) => n.C == null ? n.M.Size > 0 ? $"最多 {n.M.Size} 块 · {n.M.Cells} 格" : "没有区块" : d.Layer == "site" || d.Layer == "plan" ? "" : d.Layer == "build" ? Own(n.C) && n.Ready > 0 ? n.Ready + " 块" : "" : room ? n.C.Troops.ToString("N0") : "";
             public Brush NumFg(Node n)
             {
                 if (n.C == null) return Kit.B(n.M.Size >= 5 ? "Gold" : "Muted");
@@ -793,9 +800,47 @@ namespace Nobu14Viewer.Ui
                 return d.Layer == "build" ? Kit.B("Live") : r == "front" ? Kit.B("Gold") : r == "rear" ? Kit.B("RearFg") : own ? Kit.B("Muted") : d.Layer == "force" ? Kit.B("Dim") : FoeFg;
             }
 
-            /// <summary>城名 + 最大兵力：前线和要紧的先放，压住已放的就不放，放大后自然越来越全。</summary>
+            /// <summary>城名右边跟着什么、下面写什么：部署比兵力要紧，跟在城名后面，兵力放下面；专看兵力的图层反过来。</summary>
+            public bool TagFirst => d.Layer == "role" || d.Layer == "force" || d.Layer == "plan";
+            public Texts.Word TagWord(Node n, double size = 11.5) => n.C != null && n.Tag.text.Length > 0 && !Calm ? _text.Tag(n.Tag.text, Kit.B(n.Tag.bad ? "Alert" : "Fg"), size) : null;
+            /// <summary>一块标注排成的样子：城名、跟在右边的、下面一行的，各自相对左上角的位置；side = 下面那行靠左 0 / 居中 0.5 / 靠右 1。</summary>
+            public struct Block { public Size Size; public double Line; public Point Name, Beside, Below; }
+            public static Block Set(Size name, Size? beside, Size? below, double side)
+            {
+                double w1 = name.Width + (beside is Size a ? a.Width + 5 : 0), h1 = Math.Max(name.Height, beside?.Height ?? 0), w = Math.Max(w1, below?.Width ?? 0); var o = new Block { Line = h1, Size = new Size(w, h1 + (below?.Height ?? 0)) };
+                double x = (w - w1) * side; o.Name = new Point(x, (h1 - name.Height) / 2); if (beside is Size b) o.Beside = new Point(x + name.Width + 5, (h1 - b.Height) / 2); if (below is Size c) o.Below = new Point((w - c.Width) * side, h1); return o;
+            }
+            static Size? SizeOf(Texts.Word w) => w == null ? (Size?)null : w.Plate ? new Size(w.W, w.H) : new Size(w.t.Width, w.t.Height);
+            /// <summary>在城的四周由近到远给一块小牌找地方，挑压得最少的；cost = 0 就是谁也没压着。</summary>
+            static Rect Around(Point p, Texts.Word w, double q, List<Rect> used, out double cost)
+            {
+                Rect best = Rect.Empty; cost = double.MaxValue;
+                foreach (double far in new[] { 0.0, 8, 16, 26 })
+                {
+                    double o = q + far, m = p.X - w.W / 2, mid = p.Y - w.H / 2, r = p.X + o, l = p.X - o - w.W, up = p.Y - o - w.H, dn = p.Y + o;
+                    foreach (var (x, y) in new[] { (r, mid), (l, mid), (m, dn), (m, up), (r, dn), (r, up), (l, dn), (l, up) })
+                    {
+                        var z = new Rect(x, y, w.W, w.H); double c = used.Sum(u => { var i = Rect.Intersect(u, z); return i.IsEmpty ? 0 : i.Width * i.Height + 1; }); if (c < cost - 0.01) { cost = c; best = z; }
+                    }
+                    if (cost == 0) break;
+                }
+                return best;
+            }
+            /// <summary>「部署」图层：只写部署，城名和兵力都不写。必须都看得到，近处放不下就放远一点。</summary>
+            void Deploys(Dictionary<int, Rect> names, List<(Texts.Word, Point)> put)
+            {
+                var used = d.Nodes.Where(n => n.Tag.text.Length > 0).Select(n => { double q = Radius(n); var p = At(n.P); return new Rect(p.X - q, p.Y - q, 2 * q, 2 * q); }).ToList();
+                foreach (var n in d.Nodes.Where(n => n.Tag.text.Length > 0).OrderByDescending(n => n.C.Troops))
+                {
+                    var w = TagWord(n, 12.5); var p = At(n.P); var best = Around(p, w, Radius(n) + 3, used, out _);
+                    used.Add(Rect.Inflate(best, 2, 1)); names[n.Key] = new Rect(best.X - p.X, best.Y - p.Y, best.Width, best.Height); put.Add((w, best.TopLeft));
+                }
+            }
+
+            /// <summary>城名 + 部署 + 最大兵力：前线和要紧的先放，压住已放的就不放，放大后自然越来越全。</summary>
             void Labels(Dictionary<int, Rect> names, List<(Texts.Word, Point)> put)
             {
+                if (d.Layer == "plan") { Deploys(names, put); return; }
                 var ends = new HashSet<int>(d.Moves.Where(m => m.To != null).Select(m => m.To.Idx));
                 int Rank(Node n)
                 {
@@ -804,41 +849,43 @@ namespace Nobu14Viewer.Ui
                     if (ends.Contains(n.C.Idx) || n.Tag.text.Length > 0 && !Calm) return 1;
                     if (!Own(n.C)) return n.C.IsMain ? 5 : 8;
                     if (d.Layer == "build") return n.Ready > 0 ? 2 : 9;
-                    return Role(n.C) == "front" ? n.Depth == 1 ? 2 : 3 : n.C.IsMain ? 6 : 7;
+                    return Role(n.C) == "front" ? 2 : n.C.IsMain ? 6 : 7;
                 }
                 var used = new List<Rect>(_marks);
                 foreach (var n in d.Spots) if (n.M.Size > 0) { double q = Radius(n); var p = At(n.P); used.Add(new Rect(p.X - q, p.Y - q, 2 * q, 2 * q)); }   // 名字让开圆里的数字
+                var seats = d.Nodes.Select(n => At(n.P)).ToArray();
                 foreach (var (n, k) in d.Nodes.Concat(d.Spots).Select(n => (n, k: Rank(n))).OrderBy(x => x.k).ThenByDescending(x => x.n.C?.Troops ?? x.n.M.Cells))
                 {
                     if (k == 99 || k >= 7 && Zoom < (k == 7 ? 2.8 : k == 8 ? 3.4 : 4)) continue;
                     var p = At(n.P); bool spot = n.C == null; double off = spot ? Math.Max(8, Radius(n) + 3) : 11;
                     bool own = Own(n.C), front = own && Role(n.C) == "front", rear = own && Role(n.C) == "rear";
-                    var fg = spot ? Kit.B(k == 1 ? "Fg" : "Muted") : d.Layer == "site" ? Kit.B("Dim") : !own ? d.Layer == "role" || d.Layer == "troops" ? FoeFg : Kit.B("Dim") : front ? Kit.B("Fg") : rear ? Kit.B("RearFg") : Kit.B("Muted");
+                    var fg = spot ? Kit.B(k == 1 ? "Fg" : "Muted") : d.Layer == "site" ? Kit.B("Dim") : !own ? d.Layer == "role" || d.Layer == "troops" || d.Layer == "plan" ? FoeFg : Kit.B("Dim") : front ? Kit.B("Fg") : rear ? Kit.B("RearFg") : Kit.B("Muted");
                     var tc = _text.Cached(n.Name, k <= 1 ? 14 : front && !Calm ? 13.5 : 12.5, fg, k <= 1 || front && !Calm); var t = tc.t;
                     // 数字：可升级图层写几格，其余写最大兵力
                     string num = spot ? n.M.Cells.ToString() : Number(n, k <= 3 || d.Layer == "troops" || Zoom >= 3.4);
                     var uc = num.Length > 0 ? _text.Cached(num, k <= 1 ? 13.5 : 12.5, NumFg(n), front, num: true) : null; var u = uc?.t;
-                    double tw = t.Width + (u != null ? u.Width + 4 : 0), th = t.Height;
-                    // 部署到这里的配队写在城名下面；和名字一起找地方，实在放不下就只写名字
-                    var tag = n.Tag.text.Length > 0 && !Calm ? _text.Tag(n.Tag.text, Kit.B(n.Tag.bad ? "Alert" : "Fg")) : null;
-                    Rect box = Rect.Empty; var plate = Rect.Empty;
-                    foreach (bool both in tag != null ? new[] { true, false } : new[] { false })
+                    double th = t.Height; var tag = TagWord(n); bool first = TagFirst && !spot;
+                    // 和名字一起找地方；放不下先舍下面那行；还不行就舍城名、只留部署，没有部署的只留城名（专看兵力的图层，兵力不舍）
+                    Texts.Word beside = first ? tag : uc, below = first ? uc : tag; var box = Rect.Empty; var set = new Block(); var name = new Size(t.Width, t.Height);
+                    bool named = true;
+                    foreach (var (b1, b2, nm) in new[] { (beside, below, true), (beside, null, true), (null, null, !(first && tag != null)) }.Distinct())
                     {
-                        double hh = both ? tag.H + 1 : 0;
-                        foreach (var (dx, dy, side) in new[] { (off, -0.5 * th, 0.0), (-off - tw, -0.5 * th, 1.0), (-tw / 2, off - 11 + 0.6 * th, 0.5), (-tw / 2, 11 - off - 1.65 * th - hh, 0.5) })
+                        if (b1 == null && beside != null && !first) break;
+                        int least = int.MaxValue;   // 都不压字的几个位置里，挑压住别的城标最少的
+                        foreach (var (h, v, side) in new[] { (1, 0, 0.0), (-1, 0, 1.0), (0, 1, 0.5), (0, -1, 0.5) })
                         {
-                            var r = new Rect(p.X + dx, p.Y + dy, tw, th); var q = both ? new Rect(r.X + (tw - tag.W) * side, r.Bottom + 1, tag.W, tag.H) : Rect.Empty;
-                            if (used.Any(z => z.IntersectsWith(r) || both && z.IntersectsWith(q))) continue;
-                            box = r; plate = q; break;
+                            var z = Set(nm ? name : SizeOf(tag).Value, SizeOf(b1), SizeOf(b2), side); double x = h > 0 ? off : h < 0 ? -off - z.Size.Width : -z.Size.Width / 2, y = v == 0 ? -0.5 * z.Line : v > 0 ? off - 11 + 0.6 * th : 11 - off - 0.65 * th - z.Size.Height;
+                            var r = new Rect(p.X + x, p.Y + y, z.Size.Width, z.Size.Height); if (used.Any(q => q.IntersectsWith(r))) continue;
+                            int hits = 0; foreach (var c in seats) if (c.X > r.X - 4 && c.X < r.Right + 4 && c.Y > r.Y - 4 && c.Y < r.Bottom + 4) hits++; if (hits >= least) continue;
+                            least = hits; box = r; set = z; beside = b1; below = b2; named = nm; if (hits == 0) break;
                         }
                         if (!box.IsEmpty) break;
                     }
+                    if (box.IsEmpty && first && tag != null) { var z = Around(p, tag, off, used, out double cost); if (cost == 0) { box = z; named = false; beside = below = null; set = new Block(); } }
                     if (box.IsEmpty) continue;
-                    if (!plate.IsEmpty) { used.Add(Rect.Inflate(plate, 3, 1)); put.Add((tag, plate.TopLeft)); }
                     used.Add(new Rect(box.X - 3, box.Y - 1, box.Width + 6, box.Height + 2));
                     names[n.Key] = new Rect(box.X - p.X, box.Y - p.Y, box.Width, box.Height);
-                    put.Add((tc, box.TopLeft));
-                    if (uc != null) put.Add((uc, new Point(box.X + t.Width + 4, box.Y + (t.Height - u.Height) / 2 + 0.5)));
+                    put.Add((named ? tc : tag, box.TopLeft + (Vector)set.Name)); if (beside != null) put.Add((beside, box.TopLeft + (Vector)set.Beside)); if (below != null) put.Add((below, box.TopLeft + (Vector)set.Below));
                 }
             }
         }

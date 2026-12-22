@@ -706,8 +706,8 @@ namespace Nobu14Viewer
 
                 // ---------- 部署 + 对账 ----------
                 w.OnTab("deploy"); await Idle();
-                Check("部署页：城池表列为 城池/种类/兵力/距敌/计划，总宽不超过 334",
-                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/种类/兵力/距敌/计划" && dep.Cols.Sum(c => c.Width) <= 334,
+                Check("部署页：城池表列为 城池/种类/兵力/计划，总宽不超过 334",
+                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/种类/兵力/计划" && dep.Cols.Sum(c => c.Width) <= 334,
                     string.Join("/", dep.Cols.Select(c => c.Title)) + " = " + dep.Cols.Sum(c => c.Width));
                 Check("部署页：城池表没有横向滚动", dep.Scroller != null && dep.Scroller.ScrollableWidth <= 0.5,
                     dep.Scroller == null ? "no scroller" : "scrollableWidth=" + dep.Scroller.ScrollableWidth);
@@ -790,15 +790,15 @@ namespace Nobu14Viewer
                     var hp = st.Plan[home.Idx];
                     // 本城此时：配队整队到位（「队」不红），散将里有调错城的和其他势力的人（「散」那段红，段号 1）
                     Check("部署页：城池表「计划」写 n队 m散，只标红有人未到位的那组；行首色条按偏差",
-                        hr != null && hr.T[4] == hp.Squads.Count + "队 " + hp.Loose.Count + "散" && hr.K != null && hr.K[4] == "1" && hr.Stripe == "bad"
-                        && dep.Rows.Where(r => !r.IsSection).All(r => (r.T[4] == "") == (r.Stripe == null)
+                        hr != null && hr.T[3] == hp.Squads.Count + "队 " + hp.Loose.Count + "散" && hr.K != null && hr.K[3] == "1" && hr.Stripe == "bad"
+                        && dep.Rows.Where(r => !r.IsSection).All(r => (r.T[3] == "") == (r.Stripe == null)
                                                                        && (r.Stripe == "bad") == rec.CastleIssues.ContainsKey(((Castle)r.Tag).Idx)),
-                        hr == null ? "本城不在表里" : $"{hr.T[0]} 计划={hr.T[4]} K={hr.K?[4]} 条={hr.Stripe}");
+                        hr == null ? "本城不在表里" : $"{hr.T[0]} 计划={hr.T[3]} K={hr.K?[3]} 条={hr.Stripe}");
                     dpg.SetFilter("issue"); await Idle();
                     var issueRows = dep.Rows.Where(r => !r.IsSection).ToList();
                     bool issueOk = issueRows.Count == rec.CastleIssues.Keys.Count(k => issueRows.Any(r => ((Castle)r.Tag).Idx == k)) && issueRows.All(r => r.Stripe == "bad") && HomeRow() != null;
                     dpg.SetFilter("plan"); await Idle();
-                    bool planOk = dep.Rows.Where(r => !r.IsSection).All(r => r.T[4] != "") && HomeRow() != null;
+                    bool planOk = dep.Rows.Where(r => !r.IsSection).All(r => r.T[3] != "") && HomeRow() != null;
                     var homeSec = st.RoleOf(home) == "front" ? DeployPage.SecFront : st.RoleOf(home) == "rear" ? DeployPage.SecRear : DeployPage.SecNone;
                     dpg.ToggleSection(homeSec); await Idle();
                     bool shut = HomeRow() == null && dep.Rows.Any(r => r.IsSection && r.Id == homeSec && r.Section.StartsWith("▸"));
@@ -1259,8 +1259,36 @@ namespace Nobu14Viewer
                     void Tap() => hm.MoveChip.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                     int line0 = hm.Map.Moves.Count; Tap(); int line1 = hm.Map.Moves.Sum(m => m.N), want1 = hr2.Items.Count(i => (i.Kind == ReconKind.Off || i.Kind == ReconKind.Moving) && i.Plan != null && i.Actual != null && i.Plan != i.Actual); Tap();
                     Check("地图：「调动线」点了才画，再点收起，人数和对账一致", line0 == 0 && line1 == want1 && want1 > 0 && hm.Map.Moves.Count == 0, $"{line1} 人");
-                    var squadAt = st.Plan.First(p => p.Value.Squads.Count > 0); var tag0 = st.SquadTag(st.CastleByIdx(squadAt.Key), hr2);
-                    Check("地图：城名下面写部署到这里的第一支配队", tag0.text.StartsWith(st.SquadById(squadAt.Value.Squads[0]).Name) && st.Castles.Where(k => !st.Plan.ContainsKey(k.Idx)).All(k => st.SquadTag(k, hr2).text == ""), tag0.text);
+                    var squadAt = st.Plan.First(p => p.Value.Squads.Count > 0); var tagC = st.CastleByIdx(squadAt.Key); var tag0 = st.DeployTag(tagC, hr2, false); var tagAll = st.DeployTag(tagC, hr2, true);
+                    Check("地图：城名旁边写部署到这里的配队和散将人数，「部署」图层配队写全", tag0.text.StartsWith(st.SquadById(squadAt.Value.Squads[0]).Name) && squadAt.Value.Squads.All(i => tagAll.text.Contains(st.SquadById(i).Name)) && st.Plan.Where(p => p.Value.Loose.Count > 0).All(p => st.DeployTag(st.CastleByIdx(p.Key), hr2, true).text.EndsWith("散 " + p.Value.Loose.Count))
+                        && st.Castles.Where(k => !st.Plan.ContainsKey(k.Idx)).All(k => st.DeployTag(k, hr2, true).text == ""), tag0.text + " / " + tagAll.text);
+                    {
+                        // 三十座城都有部署，挤在一起也要写得下
+                        var keepPlan = st.Plan; st.Plan = st.Castles.Where(c => c.Force == st.PlayerCid).OrderByDescending(c => c.Troops).Take(30).Select((c, i) => (c, i)).ToDictionary(x => x.c.Idx, x => { var cp0 = new CastlePlan(); if (x.i < st.Squads.Count) cp0.Squads.Add(st.Squads[x.i].Id); if (x.i >= st.Squads.Count || x.i % 4 == 0) cp0.Loose.Add(-5 - x.i); return cp0; });
+                        hm.Render(null); hm.SetLayer("role"); hm.Map.FitOwn(); await Idle(); var said0 = hm.Map.Said().Select(x => x.text).ToList(); int lost = st.Plan.Keys.Count(i => !said0.Contains(st.DeployTag(st.CastleByIdx(i), hr2, false).text));
+                        Check("地图：默认图层挤的地方先舍兵力和城名，部署尽量都在", lost <= 3, $"30 城里 {lost} 城没写出来");
+                        // 凡是讲某座城、某个人在哪的页面都能去地图上看，去了选中的就是那座，返回还在原来的页
+                        {
+                            void Hit(System.Windows.Controls.Button b) => b.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                            var foeC = st.Castles.First(c => c.Force != st.PlayerCid && c.Force >= 0); var ownC = st.Castles.First(c => c.Force == st.PlayerCid); var someO = st.ByIdx.Values.First(o => o.Force == st.PlayerCid && st.CastleOfOfficer(o) != null); var bad5 = new List<string>();
+                            async Task Try(string name, Action open, Func<System.Windows.Controls.Button> b, Castle want)
+                            {
+                                open(); await Idle(); var from = w.Current; var bt = b(); if (bt == null || bt.Visibility != System.Windows.Visibility.Visible) { bad5.Add(name + "：没有按钮"); return; }
+                                Hit(bt); await Idle(); bool there = w.Current.Page == "map" && hm.Map.Selected == want.Idx && hm.Pin.Content != null; w.GoBack(); await Idle(); if (!there || !w.Current.Same(from)) bad5.Add($"{name}：到了 {hm.Map.Selected}，返回 {w.Current.Page}");
+                            }
+                            var cdp = (CastleDetailPage)w.Page("castle"); var offp = (OfficerDetailPage)w.Page("officer"); var dpp = (DeployPage)w.Page("deploy"); var tpp = (TeamPage)w.Page("team"); var sq5 = st.Squads.FirstOrDefault(x => st.SquadCastle(x) != null); var act5 = st.ActiveSquad;
+                            await Try("城池详情（自己）", () => w.ShowCastle(ownC), () => cdp.OnMap, ownC); await Try("城池详情（其他势力）", () => w.ShowCastle(foeC), () => cdp.OnMap, foeC);
+                            await Try("部署", () => w.ShowDeploy(ownC), () => dpp.OnMap, ownC); await Try("武将详情", () => w.ShowOfficer(someO), () => offp.OnMap, st.CastleOfOfficer(someO));
+                            if (sq5 != null) await Try("配队", () => w.ShowSquad(sq5), () => tpp.OnMap, st.CastleByIdx(st.SquadCastle(sq5).Value));
+                            await Try("武将侧栏", () => { w.ShowDeploy(ownC); dpp.Panel.Show(someO); }, () => dpp.Panel.Buttons.TryGetValue("地图", out var pb) ? pb : null, st.CastleOfOfficer(someO));
+                            if (act5 != null) st.ActiveSquadId = act5.Id;
+                            Check("在地图上看：城池（含其他势力）、部署、武将、武将侧栏、配队都能去，选中的是那座城，返回回到原来的页", bad5.Count == 0 && sq5 != null, string.Join("；", bad5)); w.OnTab("map"); await Idle();
+                        }
+                        hm.SetLayer("plan"); hm.Map.FitOwn(); await Idle(); var said = hm.Map.Said(); var due = st.Plan.Where(p => !p.Value.IsEmpty).Select(p => st.CastleByIdx(p.Key)).Where(c => c != null).ToList();
+                        Check("地图：「部署」图层只写部署，全缩放下每座有部署的城都写得出来、互不相压，没有城名和兵力", said.Count == due.Count && said.Select(x => x.text).OrderBy(x => x).SequenceEqual(due.Select(c => st.DeployTag(c, hr2, true).text).OrderBy(x => x)) && !said.Any(a => said.Any(b => a.at != b.at && Overlap(a.at, b.at))), $"{said.Count} / {due.Count} 城，压住 {said.Count(a => said.Any(b => a.at != b.at && Overlap(a.at, b.at)))}");
+                        bool Overlap(System.Windows.Rect a, System.Windows.Rect b) { var i = System.Windows.Rect.Intersect(a, b); return !i.IsEmpty && i.Width > 1 && i.Height > 1; }
+                        st.Plan = keepPlan; hm.Render(null); hm.SetLayer("role"); await Idle();
+                    }
                     {
                         // 没标前线 / 后方的城：顶上写几座、待办里能直接标，标完就不再提
                         var some = st.Castles.Where(k => k.Force == st.PlayerCid && st.RoleOf(k) == "front").Take(2).ToList(); bool Says(System.Windows.DependencyObject at, string s) => Descendants<System.Windows.Controls.TextBlock>(at).Any(t => t.Text.Contains(s));
@@ -1319,7 +1347,7 @@ namespace Nobu14Viewer
                     int site = st.Sites.First(); var nd = st.Geo.Node[site]; var clone = WorldMap.FromJson(wm.ToJson()); var cn = clone.Nodes.First(n => n.Id == site);
                     cn.Kind = MapNode.CastleAt; cn.Castle = 599;
                     var g3 = new Geo(clone); var (after3, _) = g3.BuildSites(i => i == 599 || st.CastleByIdx(i)?.Force == st.PlayerCid, a => st.AreaForce.TryGetValue(a, out var ff) && ff == st.PlayerCid);
-                    Check("筑城：新城筑好后地图跟着变（那个路口变成城、不再能筑，最近的城换成它）", !after3.Contains(site) && g3.Nearest[site] == 599 && g3.Next.ContainsKey(599), nd.Name);
+                    Check("筑城：新城筑好后地图跟着变（那个路口变成城、不再能筑，最近的城换成它）", !after3.Contains(site) && g3.Nearest[site] == 599, nd.Name);
                     // 正在筑：城池表里还没有它，但用地已经占住，挡住的路口和筑好以后一样
                     int Lost(int id, int kind)
                     {
@@ -1522,7 +1550,7 @@ namespace Nobu14Viewer
                     var usuki = st.Geo.Map.Nodes.First(n => n.Name == "朝日嶽"); var matsuo = st.Geo.Map.Nodes.First(n => n.Name == "豐後松尾");
                     Check("捷径：朝日嶽–豐後松尾（游戏里已探明）按能走的路算", st.Geo.Map.Roads.Any(r => r.Shortcut && !r.Hidden && !r.Absent && new[] { r.A, r.B }.Contains(usuki.Id) && new[] { r.A, r.B }.Contains(matsuo.Id)));
                     var cut = WorldMap.FromJson(wm.ToJson()); foreach (var r in cut.Roads.Where(r => r.Flag == 1)) r.Flag = 3;
-                    Check("捷径：探明了才接得上（全改成未探明，相邻的城会变少）", new Geo(cut).Next.Sum(k => k.Value.Count) < st.Geo.Next.Sum(k => k.Value.Count));
+                    { var cutN = new Geo(cut).Nearest; Check("捷径：探明了才接得上（全改成未探明，有的路口就归别的城或谁也走不到）", st.Geo.Nearest.Any(k => !cutN.TryGetValue(k.Key, out int v) || v != k.Value)); }
                     Check("矿山：金山、银山和没发现的都在，快照读回一致", st.Geo.Map.Mines.Any(m => m.Silver) && st.Geo.Map.Mines.Any(m => !m.Silver) && st.Finds.Count(f => f.Mine != null) == st.Geo.Map.Mines.Count(m => !m.Found)
                         && WorldMap.FromJson(wm.ToJson()).Mines.Select(m => (m.X, m.Y, m.Silver, m.Found)).SequenceEqual(wm.Mines.Select(m => (m.X, m.Y, m.Silver, m.Found))), $"{wm.Mines.Count} 处");
                     // 城池页：部署到这里的人（到没到都算）和在城里的人都列出来
@@ -1537,7 +1565,6 @@ namespace Nobu14Viewer
                             && tb.Rows.Where(r => r.Tag is Officer).All(r => r.T.Length == tb.Cols.Count && (st.DeployOf((Officer)r.Tag) is var dq && dq.castle != null && !dq.there ? r.T[di].EndsWith(Rows.Arrow + dq.castle.Name) : !r.T[di].Contains(Rows.Arrow)) && r.T[ai] == ((Officer)r.Tag).ActionText),
                             $"{pc.Name}：部署 {want.Count}，在城 {pc.Officers.Count(st.ByIdx.ContainsKey)}，共 {ids.Count}");
                     }
-                    Check("接敌：出门就到的敌城和「距敌」一致", mineC.All(k => (st.DepthOf(k) == 1) == (st.Facing(k).Count > 0)) && mineC.Any(k => st.DepthOf(k) == 1) && mineC.Any(k => st.DepthOf(k) > 1), $"接敌 {mineC.Count(k => st.DepthOf(k) == 1)} 城，最深隔 {mineC.Max(k => st.DepthOf(k)) - 1} 城");
                 }
                 {
                     // 开发度和升级：各格开发值合计 = 城池当前值；能升级 = 到了游戏参数里的门槛

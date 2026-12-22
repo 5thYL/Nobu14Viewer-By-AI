@@ -37,7 +37,6 @@ namespace Nobu14Viewer.Ui.Pages
                 CellsCol(60),
                 UpCol(),
                 new Col("plot", "扩张", 82, CellKind.Text) { SortKey = PlotKey, Tip = "可扩 N = 人口已足，现在可扩张 N 块；差 N = 距扩张下一块所缺的人口；空 = 已全部扩张" },
-                new Col("depth", "距敌", 68, CellKind.Text) { SortKey = DepthKey, Tip = "经陆路到最近敌城所隔的城数；接敌 = 与敌城直接相邻" },
                 CapCol("koku", "石高上限"), CapCol("com", "商业上限"), CapCol("barrack", "兵舍上限"),
                 new Col("plan", "部署计划", 94, CellKind.Plan) { SortKey = DeployPage.PlanSortKey, Tip = "部署到这座城的配队数 / 散将数，有人未到位则标红" },
                 new Col("n", "在城武将", 76) { Numeric = true },
@@ -86,7 +85,6 @@ namespace Nobu14Viewer.Ui.Pages
         static object CountKey(string s) => long.TryParse((s ?? "").Split(' ')[0], out var v) ? v : 0L;
         /// <summary>可开的在前（多的先），再按差的人口从少到多。</summary>
         public static object PlotKey(string s) => string.IsNullOrEmpty(s) ? 9999999L : s.StartsWith("可开") ? -long.Parse(s.Substring(3)) : long.Parse(s.Substring(2).Replace(",", ""));
-        public static object DepthKey(string s) => s == "接敌" ? 1L : long.TryParse(new string((s ?? "").Where(char.IsDigit).ToArray()), out var v) ? v + 1 : 999L;
 
         static string Plus(int n) => n > 0 ? "+" + n.ToString("N0") : null;
         /// <summary>「1队 2散」和要标红的段号。</summary>
@@ -95,7 +93,7 @@ namespace Nobu14Viewer.Ui.Pages
             st.Plan.TryGetValue(c.Idx, out var p);
             var parts = new List<string>(); var bad = "";
             bool Bad(IEnumerable<int> ids) => ids.Any(i => rec.Planned.TryGetValue(i, out var it) && it.IsIssue);
-            if (p != null && p.Squads.Count > 0) { if (p.Squads.Any(q => st.SquadById(q) is Squad sq && Bad(sq.Deployed()))) bad += parts.Count; parts.Add(names ? st.SquadTag(c, rec).text.Replace(" ", "") : p.Squads.Count + "队"); }
+            if (p != null && p.Squads.Count > 0) { if (p.Squads.Any(q => st.SquadById(q) is Squad sq && Bad(sq.Deployed()))) bad += parts.Count; parts.Add(names ? st.SquadById(p.Squads[0])?.Name + (p.Squads.Count > 1 ? "+" + (p.Squads.Count - 1) : "") : p.Squads.Count + "队"); }
             if (p != null && p.Loose.Count > 0) { if (Bad(p.Loose)) bad += parts.Count; parts.Add(p.Loose.Count + "散"); }
             return (string.Join(" ", parts), bad);
         }
@@ -104,27 +102,26 @@ namespace Nobu14Viewer.Ui.Pages
         {
             var role = st.RoleOf(c);
             var (plan, bad) = PlanCell(st, c, rec);
-            var room = st.RoomOf(c); int d = st.DepthOf(c);
+            var room = st.RoomOf(c);
             return new Row
             {
                 Id = c.Id, Tag = c, Role = role,
                 T = new[] { c.Name, c.Kind, c.Troops.ToString(), c.Population.ToString(), c.Districts.Count - room.Empty + "/" + c.Districts.Count, c.Cells > 0 ? c.Cells.ToString() : "", room.Open.Count > 0 ? room.Open.Count + " 块" : c.Districts.Count > 0 ? "已满级" : "",
-                            room.PlotText, Store.DepthText(d), c.KokuMax.ToString(), c.CommercialMax.ToString(), c.BarrackMax.ToString(), plan, c.NOfficers.ToString(),
+                            room.PlotText, c.KokuMax.ToString(), c.CommercialMax.ToString(), c.BarrackMax.ToString(), plan, c.NOfficers.ToString(),
                             c.Officers.Count(i => st.Marked.Contains(i) && st.ByIdx.ContainsKey(i)).ToString(), c.Loyalty.ToString(), Store.RoleText(role) },
-                K = new[] { null, KindTone(c), null, null, "plot", null, room.Open.Count > 0 ? "good" : null, room.OpenNow > 0 ? "good" : null, d == 1 ? "bad" : null, null, null, c.BarrackMax > c.KokuMax ? "over" : null, bad, null, null, null, null },
-                G = new[] { null, null, null, null, null, null, null, null, null, Plus(room.Gain[0]), Plus(room.Gain[1]), Plus(room.Gain[2]), null, null, null, null, null },
+                K = new[] { null, KindTone(c), null, null, "plot", null, room.Open.Count > 0 ? "good" : null, room.OpenNow > 0 ? "good" : null, null, null, c.BarrackMax > c.KokuMax ? "over" : null, bad, null, null, null, null },
+                G = new[] { null, null, null, null, null, null, null, null, Plus(room.Gain[0]), Plus(room.Gain[1]), Plus(room.Gain[2]), null, null, null, null, null },
             };
         }
 
-        /// <summary>可筑城的地点：和城排在一起的一行，只有区块数、格数和距敌，其余要建好才有。</summary>
+        /// <summary>可筑城的地点：和城排在一起的一行，只有区块数和格数，其余要建好才有。</summary>
         public static Row SiteRow(Store st, MapNode n)
         {
-            int d = st.DepthOf(n); var near = st.Geo.Nearest.TryGetValue(n.Id, out int ci) ? st.CastleByIdx(ci)?.Name : null;
-            var r = new Row { Id = "site:" + n.Id, Tag = n, T = Enumerable.Repeat("", 17).ToArray(), K = new string[17], G = new string[17] };
+            var near = st.Geo.Nearest.TryGetValue(n.Id, out int ci) ? st.CastleByIdx(ci)?.Name : null;
+            var r = new Row { Id = "site:" + n.Id, Tag = n, T = Enumerable.Repeat("", 16).ToArray(), K = new string[16], G = new string[16] };
             r.T[0] = n.Name; r.G[0] = near == null ? null : "近 " + near;
             r.T[1] = Unbuilt; r.K[1] = "new";
             r.T[4] = "0/" + (n.Plots?.Length ?? 0); r.K[4] = "plot"; r.T[5] = n.Cells.ToString();
-            r.T[8] = Store.DepthText(d); if (d == 1) r.K[8] = "bad";
             return r;
         }
 
@@ -139,10 +136,10 @@ namespace Nobu14Viewer.Ui.Pages
             _seg.Select(_role);
             var rec = St.Reconcile();
             var rows = all.Where(c => (_role == "all" || (St.RoleOf(c) ?? "none") == _role) && (!Up.On || St.RoomOf(c).Open.Count > 0) && (!Plot.On || St.RoomOf(c).OpenNow > 0) && (!Find.On || St.FindsOf(c).Count > 0))
-                .Select(c => (row: CastleRow(St, c, rec), role: St.RoleOf(c), depth: St.DepthOf(c), troops: c.Troops, cells: 0))
-                .Concat(sites.Where(n => (_role == "all" || _role == "none")).Select(n => (row: SiteRow(St, n), role: (string)null, depth: St.DepthOf(n), troops: 0L, cells: n.Cells)));
-            // 默认：前线在前，距敌近的在前，再按最大兵力（未建成的没有兵力，按地块总面积）
-            Table.SetRows(rows.OrderBy(x => x.role == "front" ? 0 : x.role == null ? 1 : 2).ThenBy(x => x.depth == 0 ? 99 : x.depth).ThenByDescending(x => x.troops).ThenByDescending(x => x.cells).Select(x => x.row));
+                .Select(c => (row: CastleRow(St, c, rec), role: St.RoleOf(c), troops: c.Troops, cells: 0))
+                .Concat(sites.Where(n => (_role == "all" || _role == "none")).Select(n => (row: SiteRow(St, n), role: (string)null, troops: 0L, cells: n.Cells)));
+            // 默认：前线在前，再按最大兵力（未建成的没有兵力，按地块总面积）
+            Table.SetRows(rows.OrderBy(x => x.role == "front" ? 0 : x.role == null ? 1 : 2).ThenByDescending(x => x.troops).ThenByDescending(x => x.cells).Select(x => x.row));
         }
 
         /// <summary>定位变了（这页或别的页点的）：重画，保留选中与排序。</summary>
@@ -161,7 +158,7 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>城下区块（DistrictPanel：地图 + 卡片 + 规划；测试读这里）。</summary>
         public readonly ContentControl DistrictView = new ContentControl();
         readonly Button _bFront, _bNone, _bRear;
-        /// <summary>未建成的地点：右上角换成「在地图上看」（测试也点这里）。</summary>
+        /// <summary>「在地图上看」（测试也点这里）。</summary>
         public readonly Button OnMap;
         readonly StackPanel _seg;
         public readonly Table Table;
@@ -176,7 +173,7 @@ namespace Nobu14Viewer.Ui.Pages
             var toPlan = Kit.Btn("部署计划 ›", () => { if (_cur != null) Shell.ShowDeploy(_cur); }, "Btn.Ghost");
             toPlan.FontSize = 13;
             var seg = _seg = Kit.Row(4, toPlan, _bFront, _bNone, _bRear);
-            OnMap = Kit.Btn("在地图上看", () => { if (_cur?.Site != null) Shell.ShowSite(_cur.Site); }, "Btn.Small"); OnMap.VerticalAlignment = VerticalAlignment.Center;
+            OnMap = Kit.Btn("在地图上看", () => Shell.ShowOnMap(_cur), "Btn.Small"); OnMap.VerticalAlignment = VerticalAlignment.Center;
 
             // 一张卡：第一行 城名 + 类型 + 武将人数，右边定位；分隔线；第二行六项数字一条（竖线隔开）
             var head = Kit.Cols(Kit.Star, Kit.Auto);
@@ -185,7 +182,7 @@ namespace Nobu14Viewer.Ui.Pages
             _kind.VerticalAlignment = VerticalAlignment.Center;
             head.Children.Add(Kit.Row(12, _title, _kind, _sub).At(0, 0));
             seg.VerticalAlignment = VerticalAlignment.Center;
-            head.Children.Add(seg.At(0, 1)); head.Children.Add(OnMap.At(0, 1));
+            head.Children.Add(Kit.Row(8, OnMap, seg).At(0, 1));
             var heroBody = new StackPanel();
             heroBody.Children.Add(head);
             heroBody.Children.Add(new Border { Height = 1, Background = Kit.B("Line"), Margin = new Thickness(0, 12, 0, 12) });
@@ -241,7 +238,7 @@ namespace Nobu14Viewer.Ui.Pages
         string SubText(Castle c)
         {
             int present = c.NOfficers, held = St.HeldAt(c).Count, ronin = St.RoninAt(c).Count, hidden = c.Officers.Count(i => St.ByIdx[i].Status <= OfficerStatus.Child);
-            var t = c.Force != St.PlayerCid ? St.ForceLabel(c.Force) + "　·　" : Store.DepthText(St.DepthOf(c)) is var dt && dt == "接敌" ? "接敌：" + string.Join("、", St.Facing(c).Take(3).Select(x => x.c.Name)) + "　·　" : dt == "隔海" ? "与敌城隔海　·　" : "与敌城相" + dt + "　·　";
+            var t = c.Force != St.PlayerCid ? St.ForceLabel(c.Force) + "　·　" : "";
             t += $"武将 {present} 人";
             if (ronin > 0) t += $"　·　浪人 {ronin} 人";
             if (held > 0) t += $"　·　俘虏 {held} 人";
@@ -265,7 +262,7 @@ namespace Nobu14Viewer.Ui.Pages
             _scroll.TopIfNew(c.Idx);
             _title.Text = c.Name;
             ((TextBlock)_kind.Child).Text = c.Kind;
-            bool site = c.Site != null; _seg.Visibility = Table.Visibility = site ? Visibility.Collapsed : Visibility.Visible; OnMap.Visibility = site ? Visibility.Visible : Visibility.Collapsed;
+            bool site = c.Site != null; _seg.Visibility = Table.Visibility = site ? Visibility.Collapsed : Visibility.Visible;
             if (site)
             {
                 // 未建成：没有兵、没有人，只看能长多大；完工时的三项上限在下面的规划里

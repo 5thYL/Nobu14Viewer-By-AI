@@ -41,8 +41,10 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("action", "命令", 120, CellKind.Action, TextAlignment.Left),
                 new Col("status", "状态", 84, CellKind.Status),
                 new Col("note", "说明", 240, CellKind.Muted, TextAlignment.Left) { Fill = true },
+                new Col("op", "地图", 104, CellKind.Pick) { Sortable = false, Filterable = false },
             }) { EmptyText = "没有待办：所有计划均与游戏一致\n（在「配队」页新建配队，在「部署」页将配队和散将部署到城，此处即显示核对结果）" };
             Table.Activated += r => { if (r.Tag is ReconItem it && it.O != null) Shell.ShowOfficer(it.O); };
+            Table.PickClicked += r => { if (r.Tag is ReconItem it) Shell.ShowOnMap(it.Plan ?? St.CastleOfOfficer(it.O)); };   // 要去的那座；没有计划城的看他现在在哪
             Table.Status += Shell.Status; Table.HeadTools(_pills);
             _root.Children.Add(Table.At(1));
         }
@@ -63,7 +65,7 @@ namespace Nobu14Viewer.Ui.Pages
                 rows.AddRange(items.Select(i => new Row
                 {
                     Id = (int)k + ":" + i.Idx + ":" + (i.Squad?.Id ?? "") + ":" + (i.Plan?.Idx ?? -1), Tag = i,
-                    T = new[] { i.Name, i.O?.TacticName ?? "—", i.O == null ? "—" : St.CastleOfOfficer(i.O)?.Name ?? i.O.CastleText, i.Plan?.Name ?? "—", i.OwnerText, i.O?.ActionText ?? "—", i.StatusText, PlanKit.ShortNote(i, "计划城") },
+                    T = new[] { i.Name, i.O?.TacticName ?? "—", i.O == null ? "—" : St.CastleOfOfficer(i.O)?.Name ?? i.O.CastleText, i.Plan?.Name ?? "—", i.OwnerText, i.O?.ActionText ?? "—", i.StatusText, PlanKit.ShortNote(i, "计划城"), (i.Plan ?? St.CastleOfOfficer(i.O)) == null ? "" : "在地图上看" },
                 }));
             }
             Table.SetRows(rows);
