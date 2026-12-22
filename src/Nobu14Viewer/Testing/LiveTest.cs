@@ -78,6 +78,11 @@ namespace Nobu14Viewer
                     {
                         w.OnTab(tab); await Idle();
                     }
+                    var roads = st.Geo.Map;
+                    Check("地图：路口 ≥ 1400、街道 ≥ 2000，每座城都在路口上，每块领地正好一座本城", roads.Nodes.Count >= 1400 && roads.Roads.Count >= 2000 && st.Castles.All(c => roads.Nodes.Any(n => n.Castle == c.Idx))
+                        && roads.Nodes.Where(n => n.Castle >= 0).GroupBy(n => n.Area).All(g => g.Count(n => st.CastleByIdx(n.Castle)?.IsMain == true) == 1), $"路口 {roads.Nodes.Count}　街道 {roads.Roads.Count}　能筑城 {st.Sites.Count}　收拢后能筑 {st.LaterSites.Count}");
+                    Check("区块：各格开发值合计 = 城池当前值", st.Castles.All(c => c.Districts.Where(d => d.Kind == 0).Sum(d => d.Cur) == c.Koku && c.Districts.Where(d => d.Kind == 1).Sum(d => d.Cur) == c.Commercial && c.Districts.Where(d => d.Kind == 2).Sum(d => d.Cur) == c.Barrack));
+                    Check("参数：升级门槛读到", st.Tables.Params != null, st.Tables.Params == null ? "" : $"{st.Tables.Params.Auto}% / {st.Tables.Params.Up2}% / {st.Tables.Params.Up3}%　扩张 {st.Tables.Params.Extend}　更改 {st.Tables.Params.Rezone}");
                     Check("页面：全部页签在真实数据上都能打开", true);
                     var r = st.Reconcile();
                     Check("对账：在真实数据上能跑", r != null, $"{r.Items.Count} 条，要处理 {r.Issues}");

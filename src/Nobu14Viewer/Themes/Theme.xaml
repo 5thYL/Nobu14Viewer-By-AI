@@ -8,57 +8,57 @@
            Gold  = 选中 / 主要操作 / 很高的数值（不再用在标题、计数、表头上，免得到处是重点）
            Alert = 要你处理的（朱红）；Live = 完成；Rear* = 在路上 / 后方 / 兵舍（蓝）
            Koku* / Com* / Rear* = 石高 / 商业 / 兵舍；Res* = 特产（紫） -->
-    <Color x:Key="C.Bg">#12151C</Color>
-    <SolidColorBrush x:Key="Bg" Color="#12151C"/>
-    <SolidColorBrush x:Key="Bg2" Color="#191D27"/>
-    <SolidColorBrush x:Key="Bg3" Color="#242A37"/>
-    <SolidColorBrush x:Key="Bg4" Color="#1F2430"/>
-    <SolidColorBrush x:Key="Fg" Color="#E8E5DE"/>
-    <SolidColorBrush x:Key="Gold" Color="#E9BE62"/>
-    <SolidColorBrush x:Key="Dim" Color="#727A8C"/>
-    <SolidColorBrush x:Key="Muted" Color="#A0A8B8"/>
-    <SolidColorBrush x:Key="Sel" Color="#27334A"/>
-    <SolidColorBrush x:Key="Head" Color="#1C212C"/>
-    <SolidColorBrush x:Key="HeadA" Color="#2B3650"/>
-    <SolidColorBrush x:Key="HeadLine" Color="#3B4766"/>
-    <SolidColorBrush x:Key="RearBg" Color="#1B2836"/>
-    <SolidColorBrush x:Key="RearBgA" Color="#223244"/>
-    <SolidColorBrush x:Key="RearFg" Color="#9CC3E0"/>
-    <SolidColorBrush x:Key="BorderB" Color="#363E50"/>
-    <SolidColorBrush x:Key="Line" Color="#272D3A"/>
-    <SolidColorBrush x:Key="RowLine" Color="#202531"/>
-    <SolidColorBrush x:Key="Tb" Color="#0E1117"/>
-    <SolidColorBrush x:Key="SubBg" Color="#12151C"/>
-    <SolidColorBrush x:Key="PopBg" Color="#1C212C"/>
-    <SolidColorBrush x:Key="CondFg" Color="#C4CAD6"/>
-    <SolidColorBrush x:Key="Tier3" Color="#F4CE74"/>
-    <SolidColorBrush x:Key="Tier2" Color="#E9D6A4"/>
-    <SolidColorBrush x:Key="BarTrack" Color="#2D3443"/>
-    <SolidColorBrush x:Key="Live" Color="#86C893"/>
-    <SolidColorBrush x:Key="DirtyBg" Color="#3A2718"/>
-    <SolidColorBrush x:Key="DirtyFg" Color="#F0A868"/>
-    <SolidColorBrush x:Key="DirtyLine" Color="#5E3D22"/>
-    <SolidColorBrush x:Key="Alert" Color="#F08A7E"/>
-    <SolidColorBrush x:Key="AlertBg" Color="#3B2024"/>
-    <SolidColorBrush x:Key="AlertLine" Color="#5C3036"/>
-    <SolidColorBrush x:Key="Ink" Color="#16130B"/>
-    <SolidColorBrush x:Key="ComBg" Color="#33290F"/>
-    <SolidColorBrush x:Key="ComLine" Color="#54441E"/>
+    <Color x:Key="C.Bg">#0B0C0E</Color>
+    <SolidColorBrush x:Key="Bg" Color="#0B0C0E"/>
+    <SolidColorBrush x:Key="Bg2" Color="#111316"/>
+    <SolidColorBrush x:Key="Bg3" Color="#1C1F24"/>
+    <SolidColorBrush x:Key="Bg4" Color="#16181C"/>
+    <SolidColorBrush x:Key="Fg" Color="#C9CBD0"/>
+    <SolidColorBrush x:Key="Gold" Color="#C9A157"/>
+    <SolidColorBrush x:Key="Dim" Color="#6A707B"/>
+    <SolidColorBrush x:Key="Muted" Color="#8A8F99"/>
+    <SolidColorBrush x:Key="Sel" Color="#1D2531"/>
+    <SolidColorBrush x:Key="Head" Color="#131519"/>
+    <SolidColorBrush x:Key="HeadA" Color="#232B39"/>
+    <SolidColorBrush x:Key="HeadLine" Color="#323A49"/>
+    <SolidColorBrush x:Key="RearBg" Color="#111E29"/>
+    <SolidColorBrush x:Key="RearBgA" Color="#162836"/>
+    <SolidColorBrush x:Key="RearFg" Color="#7BA3C2"/>
+    <SolidColorBrush x:Key="BorderB" Color="#2A2E35"/>
+    <SolidColorBrush x:Key="Line" Color="#1C1F24"/>
+    <SolidColorBrush x:Key="RowLine" Color="#16181C"/>
+    <SolidColorBrush x:Key="Tb" Color="#08090B"/>
+    <SolidColorBrush x:Key="SubBg" Color="#0B0C0E"/>
+    <SolidColorBrush x:Key="PopBg" Color="#131518"/>
+    <SolidColorBrush x:Key="CondFg" Color="#A6ABB5"/>
+    <SolidColorBrush x:Key="Tier3" Color="#D6B062"/>
+    <SolidColorBrush x:Key="Tier2" Color="#BDB08D"/>
+    <SolidColorBrush x:Key="BarTrack" Color="#1F2228"/>
+    <SolidColorBrush x:Key="Live" Color="#6FA77B"/>
+    <SolidColorBrush x:Key="DirtyBg" Color="#2A1C10"/>
+    <SolidColorBrush x:Key="DirtyFg" Color="#CC8C54"/>
+    <SolidColorBrush x:Key="DirtyLine" Color="#46301C"/>
+    <SolidColorBrush x:Key="Alert" Color="#D0736A"/>
+    <SolidColorBrush x:Key="AlertBg" Color="#2A1618"/>
+    <SolidColorBrush x:Key="AlertLine" Color="#452528"/>
+    <SolidColorBrush x:Key="Ink" Color="#E3C27F"/>
+    <SolidColorBrush x:Key="ComBg" Color="#241D0C"/>
+    <SolidColorBrush x:Key="ComLine" Color="#3D3218"/>
     <!-- 城下区块：类型胶囊（石高绿、商业金、兵舍蓝、未开发灰）和特产胶囊（紫） -->
-    <SolidColorBrush x:Key="KokuBg" Color="#1B2E23"/>
-    <SolidColorBrush x:Key="KokuFg" Color="#92CBA0"/>
-    <SolidColorBrush x:Key="KokuLine" Color="#2C4635"/>
-    <SolidColorBrush x:Key="RearLine" Color="#2C4357"/>
-    <SolidColorBrush x:Key="ResBg" Color="#2A2440"/>
-    <SolidColorBrush x:Key="ResFg" Color="#C6B4EE"/>
-    <SolidColorBrush x:Key="ResLine" Color="#443A6B"/>
+    <SolidColorBrush x:Key="KokuBg" Color="#12201A"/>
+    <SolidColorBrush x:Key="KokuFg" Color="#77A986"/>
+    <SolidColorBrush x:Key="KokuLine" Color="#20362A"/>
+    <SolidColorBrush x:Key="RearLine" Color="#1F3242"/>
+    <SolidColorBrush x:Key="ResBg" Color="#1C182C"/>
+    <SolidColorBrush x:Key="ResFg" Color="#A394C8"/>
+    <SolidColorBrush x:Key="ResLine" Color="#30294C"/>
     <LinearGradientBrush x:Key="HeroBg" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#202635" Offset="0"/>
-        <GradientStop Color="#191D27" Offset="0.7"/>
+        <GradientStop Color="#17191E" Offset="0"/>
+        <GradientStop Color="#111316" Offset="0.7"/>
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="BarFill" StartPoint="0,0" EndPoint="1,0">
-        <GradientStop Color="#A8843C" Offset="0"/>
-        <GradientStop Color="#E9BE62" Offset="1"/>
+        <GradientStop Color="#735D31" Offset="0"/>
+        <GradientStop Color="#D0AC5F" Offset="1"/>
     </LinearGradientBrush>
 
     <FontFamily x:Key="UiFont">Microsoft YaHei UI, Microsoft JhengHei UI, Yu Gothic UI, MS Gothic, Segoe UI</FontFamily>
@@ -98,8 +98,8 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="#2C3444"/>
-                            <Setter TargetName="b" Property="BorderBrush" Value="#465066"/>
+                            <Setter TargetName="b" Property="Background" Value="#1F2127"/>
+                            <Setter TargetName="b" Property="BorderBrush" Value="#373B45"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="b" Property="Background" Value="{StaticResource Bg4}"/>
@@ -115,8 +115,8 @@
     </Style>
 
     <Style x:Key="Btn.Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Background" Value="{StaticResource Gold}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource Gold}"/>
+        <Setter Property="Background" Value="#2E2613"/>
+        <Setter Property="BorderBrush" Value="#5C4A27"/>
         <Setter Property="Foreground" Value="{StaticResource Ink}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Template">
@@ -128,10 +128,10 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="#F2CB74"/>
+                            <Setter TargetName="b" Property="Background" Value="#3B3119"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="#C9A24E"/>
+                            <Setter TargetName="b" Property="Background" Value="#241E10"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="b" Property="Opacity" Value="0.38"/>
@@ -189,12 +189,12 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="#2C3444"/>
+                            <Setter TargetName="b" Property="Background" Value="#1F2127"/>
                             <Setter Property="Foreground" Value="{StaticResource Fg}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="b" Property="Background" Value="{StaticResource Head}"/>
-                            <Setter TargetName="b" Property="BorderBrush" Value="#7A683C"/>
+                            <Setter TargetName="b" Property="BorderBrush" Value="#54492F"/>
                             <Setter Property="Foreground" Value="{StaticResource Gold}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -210,7 +210,7 @@
     <Style x:Key="TabButton" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{StaticResource Muted}"/>
         <Setter Property="FontSize" Value="15"/>
-        <Setter Property="Padding" Value="14,0"/>
+        <Setter Property="Padding" Value="12,0"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Template">
@@ -218,7 +218,7 @@
                 <ControlTemplate TargetType="RadioButton">
                     <Grid Background="Transparent">
                         <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
-                        <Border x:Name="u" Height="3" Margin="12,0" VerticalAlignment="Bottom" CornerRadius="3,3,0,0"
+                        <Border x:Name="u" Height="3" Margin="10,0" VerticalAlignment="Bottom" CornerRadius="3,3,0,0"
                                 Background="{StaticResource Gold}" Visibility="Hidden"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -241,13 +241,13 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
-                    <Border x:Name="t" CornerRadius="4" Background="#434C60"/>
+                    <Border x:Name="t" CornerRadius="4" Background="#343841"/>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="t" Property="Background" Value="#56617A"/>
+                            <Setter TargetName="t" Property="Background" Value="#434853"/>
                         </Trigger>
                         <Trigger Property="IsDragging" Value="True">
-                            <Setter TargetName="t" Property="Background" Value="#68748F"/>
+                            <Setter TargetName="t" Property="Background" Value="#505661"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -355,7 +355,7 @@
         <Setter Property="Foreground" Value="{StaticResource Fg}"/>
         <Setter Property="BorderBrush" Value="{StaticResource BorderB}"/>
         <Setter Property="CaretBrush" Value="{StaticResource Gold}"/>
-        <Setter Property="SelectionBrush" Value="#6A5A30"/>
+        <Setter Property="SelectionBrush" Value="#493F26"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Height" Value="34"/>
         <Setter Property="Padding" Value="8,0"/>
@@ -403,11 +403,11 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="#2C3444"/>
-                            <Setter TargetName="b" Property="BorderBrush" Value="#465066"/>
+                            <Setter TargetName="b" Property="Background" Value="#1F2127"/>
+                            <Setter TargetName="b" Property="BorderBrush" Value="#373B45"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="b" Property="BorderBrush" Value="#7A683C"/>
+                            <Setter TargetName="b" Property="BorderBrush" Value="#54492F"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -724,7 +724,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="b" Background="Transparent" BorderBrush="#4A5368" BorderThickness="1.5" CornerRadius="5">
+                    <Border x:Name="b" Background="Transparent" BorderBrush="#3A3D47" BorderThickness="1.5" CornerRadius="5">
                         <Path x:Name="ck" Data="M3.5,8.5 L6.8,11.5 12.5,4.8" Stroke="{StaticResource Head}" StrokeThickness="2"
                               StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="16" Height="16"
                               Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,0" Visibility="Hidden"/>
@@ -794,7 +794,7 @@
         <Setter Property="Content" Value="后方"/>
         <Style.Triggers>
             <DataTrigger Binding="{Binding Role}" Value="rear">
-                <Setter Property="Background" Value="#223244"/>
+                <Setter Property="Background" Value="#1A1F25"/>
                 <Setter Property="Foreground" Value="{StaticResource RearFg}"/>
             </DataTrigger>
         </Style.Triggers>
@@ -817,8 +817,8 @@
         <Setter Property="Content" Value="目标"/>
         <Setter Property="ToolTip" Value="加入目标阵容（亮着时点 = 移出目标）"/>
         <Style.Triggers>
-            <DataTrigger Binding="{Binding Role}" Value="lu-t"><Setter Property="Background" Value="#2B3142"/><Setter Property="Foreground" Value="#D8C48E"/></DataTrigger>
-            <DataTrigger Binding="{Binding Role}" Value="lu-ct"><Setter Property="Background" Value="#2B3142"/><Setter Property="Foreground" Value="#D8C48E"/></DataTrigger>
+            <DataTrigger Binding="{Binding Role}" Value="lu-t"><Setter Property="Background" Value="#1E2026"/><Setter Property="Foreground" Value="#C1AF7E"/></DataTrigger>
+            <DataTrigger Binding="{Binding Role}" Value="lu-ct"><Setter Property="Background" Value="#1E2026"/><Setter Property="Foreground" Value="#C1AF7E"/></DataTrigger>
         </Style.Triggers>
     </Style>
     <Style x:Key="Lu.Bench" TargetType="Button" BasedOn="{StaticResource SegBtn}">
@@ -827,7 +827,7 @@
         <Setter Property="Content" Value="候补"/>
         <Setter Property="ToolTip" Value="加入候补（亮着时点 = 移出候补）"/>
         <Style.Triggers>
-            <DataTrigger Binding="{Binding Role}" Value="lu-b"><Setter Property="Background" Value="#1B2A3A"/><Setter Property="Foreground" Value="#9CC3E0"/></DataTrigger>
+            <DataTrigger Binding="{Binding Role}" Value="lu-b"><Setter Property="Background" Value="#151A20"/><Setter Property="Foreground" Value="#85ABC8"/></DataTrigger>
         </Style.Triggers>
     </Style>
 
@@ -835,7 +835,7 @@
     <Style x:Key="PickBtn" TargetType="Button" BasedOn="{StaticResource SegBtn}">
         <Setter Property="Tag" Value="pick"/>
         <Setter Property="Padding" Value="8,0"/>
-        <Setter Property="Background" Value="#202634"/>
+        <Setter Property="Background" Value="#17191D"/>
         <Setter Property="BorderBrush" Value="{StaticResource BorderB}"/>
         <Style.Triggers>
             <DataTrigger Binding="{Binding Role}" Value="pick-on">
@@ -850,8 +850,8 @@
         <Setter Property="CornerRadius" Value="5"/>
         <Setter Property="Padding" Value="7,1"/>
         <Setter Property="HorizontalAlignment" Value="Left"/>
-        <Setter Property="Background" Value="#2A3040"/>
-        <Setter Property="TextElement.Foreground" Value="#D8C48E"/>
+        <Setter Property="Background" Value="#1D1F25"/>
+        <Setter Property="TextElement.Foreground" Value="#C1AF7E"/>
     </Style>
 
     <!-- 「回到顶部」圆按钮（BackToTop）：浮在长列表右下角 -->
@@ -865,7 +865,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="BorderBrush" Value="#7A683C"/>
+                            <Setter TargetName="b" Property="BorderBrush" Value="#54492F"/>
                             <Setter TargetName="b" Property="Background" Value="{StaticResource Head}"/>
                             <Setter TargetName="a" Property="Stroke" Value="{StaticResource Gold}"/>
                         </Trigger>

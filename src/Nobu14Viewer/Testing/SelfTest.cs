@@ -41,7 +41,7 @@ namespace Nobu14Viewer
                 Check("存档：解析后原样写回与原文件逐字节一致", J(Json.Parse(original)).Replace("\n", "\r\n") == original);
 
                 // ---------- 排序 ----------
-                Check("启动：第一页是总览", w.Current.Page == "home");
+                Check("启动：第一页是地图", w.Current.Page == "map");
                 w.OnTab("list"); await Idle();
                 var list = ((OfficerListPage)w.Page("list")).Table;
                 {
@@ -685,8 +685,8 @@ namespace Nobu14Viewer
 
                 // ---------- 部署 + 对账 ----------
                 w.OnTab("deploy"); await Idle();
-                Check("部署页：城池表列为 城池/人口/兵力/计划，总宽不超过 294（不比原来宽）",
-                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/人口/兵力/计划" && dep.Cols.Sum(c => c.Width) <= 294,
+                Check("部署页：城池表列为 城池/离敌/兵力/计划，总宽不超过 294（不比原来宽）",
+                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/离敌/兵力/计划" && dep.Cols.Sum(c => c.Width) <= 294,
                     string.Join("/", dep.Cols.Select(c => c.Title)) + " = " + dep.Cols.Sum(c => c.Width));
                 Check("部署页：城池表没有横向滚动", dep.Scroller != null && dep.Scroller.ScrollableWidth <= 0.5,
                     dep.Scroller == null ? "no scroller" : "scrollableWidth=" + dep.Scroller.ScrollableWidth);
@@ -1155,6 +1155,39 @@ namespace Nobu14Viewer
                     Check("总览：窗口变大小后地图重新对准，自己的城都在画面里", cut == 0, $"{cut} 座在画面外");
                 }
                 {
+                    // 地图数据：路口、街道、领地、筑城。301 是 2026-12-21 在游戏「築城」画面里逐个对过的可选路口数，跟着测试快照走
+                    var wm = st.Geo.Map;
+                    Check("地图：每座城都在路口上；每块领地正好一座本城", st.Castles.All(k => wm.Nodes.Any(n => n.Castle == k.Idx)) && wm.Nodes.Where(n => n.Castle >= 0).GroupBy(n => n.Area).All(g2 => g2.Count(n => st.CastleByIdx(n.Castle)?.IsMain == true) == 1), $"路口 {wm.Nodes.Count}　街道 {wm.Roads.Count}");
+                    Check("筑城：能筑的路口和游戏的「築城」画面一致（301 个），收拢国人众后能筑的另列", st.Sites.Count == 301 && st.LaterSites.Count == 51 && st.Sites.All(i => st.Geo.Node[i].Kind == MapNode.Empty) && st.LaterSites.All(i => st.Geo.Node[i].Kind == MapNode.Village), $"{st.Sites.Count} / {st.LaterSites.Count}");
+                    // 筑了新城：把一个能筑的路口改成城，它自己和用地重叠的路口都不再能筑
+                    int site = st.Sites.First(); var nd = st.Geo.Node[site]; var clone = WorldMap.FromJson(wm.ToJson()); var cn = clone.Nodes.First(n => n.Id == site);
+                    cn.Kind = MapNode.CastleAt; cn.Castle = 599;
+                    var g3 = new Geo(clone); var (after3, _) = g3.BuildSites(i => i == 599 || st.CastleByIdx(i)?.Force == st.PlayerCid, a => st.AreaForce.TryGetValue(a, out var ff) && ff == st.PlayerCid);
+                    Check("筑城：新城筑好后地图跟着变（那个路口变成城、不再能筑，最近的城换成它）", !after3.Contains(site) && g3.Nearest[site] == 599 && g3.Next.ContainsKey(599), nd.Name);
+                    // 收拢国人众：村庄变成空路口
+                    int vil = st.LaterSites.First(); clone = WorldMap.FromJson(wm.ToJson()); clone.Nodes.First(n => n.Id == vil).Kind = MapNode.Empty;
+                    var (after4, _) = new Geo(clone).BuildSites(i => st.CastleByIdx(i)?.Force == st.PlayerCid, a => st.AreaForce.TryGetValue(a, out var ff) && ff == st.PlayerCid);
+                    Check("筑城：收拢国人众后，村庄那个路口变成能筑", after4.Contains(vil), st.Geo.Node[vil].Name);
+                    var mineC = st.Castles.Where(k => k.Force == st.PlayerCid).ToList();
+                    Check("接敌：出门就到的敌城和「离敌」一致", mineC.All(k => (st.DepthOf(k) == 1) == (st.Facing(k).Count > 0)) && mineC.Any(k => st.DepthOf(k) == 1) && mineC.Any(k => st.DepthOf(k) > 1), $"接敌 {mineC.Count(k => st.DepthOf(k) == 1)} 城，最深隔 {mineC.Max(k => st.DepthOf(k)) - 1} 城");
+                }
+                {
+                    // 开发度和升级：各格开发值合计 = 城池当前值；能升级 = 到了游戏参数里的门槛
+                    var pr = st.Tables.Params;
+                    Check("参数：升级门槛读自游戏（35 / 60 / 85）", pr != null && pr.Auto == 35 && pr.Up2 == 60 && pr.Up3 == 85 && Core.DevPlan.ExtendCost == pr.Extend && Core.DevPlan.RezoneCost == pr.Rezone);
+                    Check("区块：各格开发值合计 = 城池当前值", st.Castles.All(k => k.Districts.Where(d => d.Kind == 0).Sum(d => d.Cur) == k.Koku && k.Districts.Where(d => d.Kind == 1).Sum(d => d.Cur) == k.Commercial && k.Districts.Where(d => d.Kind == 2).Sum(d => d.Cur) == k.Barrack));
+                    var ups = st.Castles.SelectMany(k => k.Districts.Select(d => (d, u: st.UpOf(k, d)))).Where(x => x.d.Kind >= 0).ToList();
+                    Check("升级：能升的都到了门槛、没在建、有下一级；没到的都不算", ups.All(x => x.u.Ready == (x.d.Building == "" && x.u.Next.Count > 0 && x.u.Level > 0 && 100L * x.d.Cur >= (long)pr.NeedFor(x.u.Level + 1) * x.d.Cap)) && ups.Any(x => x.u.Ready) && ups.Any(x => x.u.Top),
+                        $"能升 {ups.Count(x => x.u.Ready)}　在建 {ups.Count(x => x.u.Building)}　到顶 {ups.Count(x => x.u.Top)}");
+                    // 门槛跟着参数走：改了 param 判断就变
+                    var strict = new GameParams { Auto = 35, Up2 = 100, Up3 = 100, Extend = 3000, Rezone = 3000 };
+                    Check("升级：门槛跟着游戏参数变", st.Castles.SelectMany(k => k.Districts).Count(d => Core.UpState.Of(d, st.Tables.Facilities, strict, true).Ready) < ups.Count(x => x.u.Ready));
+                    // 正在往上建的格，开发度都过了门槛（反过来验证 60 / 85）
+                    var fc = st.Tables.Facilities;
+                    var doing = st.Castles.SelectMany(k => k.Districts).Where(d => d.Building != "" && d.FacId >= 0).Select(d => (d, to: fc.FirstOrDefault(f => f.Name == d.Building))).Where(x => x.to != null && x.to.Pre == x.d.FacId).ToList();
+                    Check("升级：游戏里正在升级的格都过了门槛", doing.Count > 0 && doing.All(x => 100L * x.d.Cur >= (long)pr.NeedFor(x.to.Tier) * x.d.Cap), $"{doing.Count} 格");
+                }
+                {
                     // 全局搜索：原文 / 拼音首字母都找得到，回车就到
                     var all = Find.All(w).ToList();
                     FindItem Best(string q) => all.OrderByDescending(x => x.Score(q)).First();
@@ -1214,7 +1247,7 @@ namespace Nobu14Viewer
                     var nav = new List<(string key, Action go)>
                     {
                         ("list", () => w.OnTab("list")), ("allgrowth", () => w.OnTab("allgrowth")), ("allskill", () => w.OnTab("allskill")), ("allcastles", () => w.OnTab("castles")),
-                        ("alltactic", () => w.OnTab("alltactic")), ("train", () => w.OnTab("train")), ("team", () => w.OnTab("team")), ("deploy", () => w.OnTab("deploy")), ("dispatch", () => w.OnTab("dispatch")),
+                        ("alltactic", () => w.OnTab("alltactic")), ("map", () => w.OnTab("map")), ("train", () => w.OnTab("train")), ("team", () => w.OnTab("team")), ("deploy", () => w.OnTab("deploy")), ("dispatch", () => w.OnTab("dispatch")),
                         ("officer", () => w.ShowOfficer(probe)), ("growth", () => w.ShowGrowthType(probe.Growth)),
                         ("skill", () => w.ShowSkill(st.S.Skills.OrderByDescending(k => st.CorpsMembers().Count(x => st.S.GrowthById.TryGetValue(x.Growth, out var gg) && gg.Skills.Any(v => v.skill == k.Id))).First().Id)),
                         ("castle", () => w.ShowCastle(st.Castles.OrderByDescending(c => c.Officers.Count).First())),

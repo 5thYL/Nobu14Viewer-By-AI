@@ -322,18 +322,56 @@ namespace Nobu14Viewer.Data
         /// 设施和特产都是「城郭」表（FacilityVtRva，步长 0x11C，75 条，名字在 +4）的序号：0–64 设施、65 整備中、66–74 特产。
         /// +0x132 u16 = 格数；+0x148 u32 位域，每 5 位一项：石高 / 商业 / 兵舍基础适性、三种设施加成（只有已开发的格存）、最高两位 = 已开发 3 / 未开发 1。
         /// 上限 = 3 × 格数 × (基础适性 + 设施加成 + 1)，全部 961 个已开发区块逐个对上（修改器「区画信息」只标了 +0x130 / +0x132，没解释）。
-        /// 区块的当前值（游戏悬停显示的「商業 B 595/1032」的 595）不在记录里，应是显示时算的，没读。
+        /// 当前值（悬停显示的「商業 B 595/1032」的 595）= 这格名下各小格的开发值相加：小格表在城池记录 +CellOff 起，步长 16，
+        /// 首 dword 是 vtable，+4 / +6 u16 = 坐标 ÷ 16，+8 u8 = 开发值，+0xA u8 = 类型；+0x130 u16 = 这格的第一小格、+0x132 = 小格数。
+        /// 2026-12-21 验证：267 座城三项当前值全部等于各格合计。
         /// </summary>
         const long DistrictVtRva = 0xB45148, FacilityVtRva = 0xB4561C;
-        const int DistrictOff = 0x211C, DistrictStep = 0x14C, DistrictSlots = 10, FacilityStep = 0x11C, FacilityMax = 200;
+        const int DistrictOff = 0x211C, DistrictStep = 0x14C, DistrictSlots = 10, CellOff = 0x11C, CellStep = 16, FacilityStep = 0x11C, FacilityMax = 200;
         const long PolicyMgrAbs = 0x42B5E08, GDivNumAbs = 0xCACE84, GDivDenAbs = 0xCACE8C, GStandAbs = 0xCACFCC;
+        // ---- 地图：路口和街道 ----
+        /// <summary>路口：步长 0x40，+4 名字（Big5）、+0x28 / +0x2C 坐标、+0x30 城池 / 村庄指针、+0x34 类型（0 空、3 城、15 国人众村庄）。</summary>
+        const long NodeVtRva = 0xB16A40;
+        const int NodeStep = 0x40, NodeMax = 1500;
+        /// <summary>路口的寻路表：RVA 处是个数、下一个是表头；步长 0x44，+6 u8 类型（3、4 = 海上）、+0x40 路口编号。</summary>
+        const long GraphCountRva = 0xCA000C, GraphHeadRva = 0xCA0010;
+        const int GraphStep = 0x44;
+        /// <summary>每个路口的城下用地：管理对象指针 + SiteOff 处是一棵 std::map（路口编号 → 记录），记录 +0x41C 起四个 int = 左上右下。</summary>
+        const long SiteMgrRva = 0xCD5E98, SiteOff = 0x3A88 + 0xA27F54;
+        Dictionary<int, int[]> _sites;
+        Dictionary<int, int[]> Sites()
+        {
+            if (_sites != null) return _sites;   // 固定数据，读一次就够
+            var r = new Dictionary<int, int[]>();
+            long mgr = _pm.U32(_base + SiteMgrRva), head = mgr == 0 ? 0 : _pm.U32(mgr + SiteOff);
+            if (!UserPtr(head)) return r;
+            var st = new Stack<long>(); st.Push(_pm.U32(head + 4));
+            while (st.Count > 0 && r.Count < 5000)
+            {
+                long p = st.Pop();
+                if (!UserPtr(p)) continue;
+                var d = _pm.Read(p, 0x440);
+                if (d == null || d.Length < 0x440 || d[0xD] != 0) continue;   // +0xD = 空节点标记
+                r[(int)U32(d, 0x10)] = Enumerable.Range(0, 4).Select(k => (int)U32(d, 0x14 + 0x41C + k * 4)).ToArray();
+                st.Push(U32(d, 0)); st.Push(U32(d, 8));
+            }
+            return _sites = r;
+        }
+        /// <summary>街道：步长 0x20，+0xC / +0x10 两端路口、+0x14 路程、+0x18 等级、+0x1C 标志、+0x1D 地形（3、4 = 海路）。</summary>
+        const long RoadVtRva = 0xB16ABC;
+        const int RoadStep = 0x20, RoadMax = 3000;
+        /// <summary>
+        /// param_pk.n14 载入后的位置：设施自动建成 / 升二级 / 升三级要的开发度（文件里连着的「35 60 85」），扩张 / 更改区块的资金
+        /// （「3000 30 3000 500 100 8000」，后面依次是修复、开发、筑城，和说明书的价钱一致）。
+        /// </summary>
+        static readonly long[] ParamRva = { 0xC6C8F4, 0xC6C8FC, 0xC6C904, 0xC6C140, 0xC6C148 };
         // ---- 国人众 ----
         const int KStep = 0x324, KCount = 200, KOffHead = 0x200, KOffName = 0x2FC, KForceToTable = 0x576DC;
         // ---- 命令 ----
         const long CommandLabelRva = 0xC95DE8;
 
         readonly ProcessMemory _pm;
-        long _base, _start = -1, _forceTable = -1, _tacticTable = -1, _castleTable = -1, _kokujinTable = -1, _skillTable = -1, _growthTable = -1, _condTable = -1, _facTable = -1;
+        long _base, _start = -1, _forceTable = -1, _tacticTable = -1, _castleTable = -1, _kokujinTable = -1, _skillTable = -1, _growthTable = -1, _condTable = -1, _facTable = -1, _nodeTable = -1, _roadTable = -1;
         GameTables _tables;
         readonly Dictionary<long, string> _castleName = new Dictionary<long, string>();
         /// <summary>首次定位各表花的时间（毫秒），供在线自测报告；沿用已定位的表时不再增加。</summary>
@@ -388,6 +426,7 @@ namespace Nobu14Viewer.Data
                 var rec = _pm.Read(_start, Step);
                 if (rec == null || rec.Length < Step || !StatsValid(rec) || !TextCodec.Decode(rec, 0x00, 11).StartsWith(OfficerAnchor)) return false;
                 if (_castleTable >= 0 && _pm.U32(_castleTable) != (uint)(_base + CastleVtRva)) return false;
+                if (_nodeTable > 0 && _pm.U32(_nodeTable) != (uint)(_base + NodeVtRva) || _roadTable > 0 && _pm.U32(_roadTable) != (uint)(_base + RoadVtRva)) return false;
                 if (_facTable > 0 && _pm.U32(_facTable) != (uint)(_base + FacilityVtRva)) return false;
                 if (_forceTable >= 0 && _forceTable != 0 && _pm.U32(_forceTable) != (uint)(_base + ForceVtRva)) return false;
                 _castleName.Clear();
@@ -412,7 +451,7 @@ namespace Nobu14Viewer.Data
         {
             if (_hits == null)
             {
-                var vts = new[] { SkillVtRva, GrowthVtRva, CondVtRva, TacticVtRva, ForceVtRva, CastleVtRva, FacilityVtRva }.Select(r => (uint)(_base + r)).ToArray();
+                var vts = new[] { SkillVtRva, GrowthVtRva, CondVtRva, TacticVtRva, ForceVtRva, CastleVtRva, FacilityVtRva, NodeVtRva, RoadVtRva }.Select(r => (uint)(_base + r)).ToArray();
                 Timed("扫描内存", () => { _hits = _pm.ScanDwords(vts, Dword(OfficerAnchor), Dword(KokujinAnchor)); return 0; });
             }
             return _hits.TryGetValue(sig, out var l) ? l : new List<long>();
@@ -552,7 +591,56 @@ namespace Nobu14Viewer.Data
                 t.Tactics.Add(x);
             }
             t.Facilities.AddRange(FacilityTable());
+            t.Params = Params();
             return _tables = t;
+        }
+
+        GameParams Params()
+        {
+            var v = ParamRva.Select(r => (int)_pm.U32(_base + r)).ToArray();
+            var p = new GameParams { Auto = v[0], Up2 = v[1], Up3 = v[2], Extend = v[3], Rezone = v[4] };
+            return p.Sane ? p : null;
+        }
+
+        public WorldMap Map()
+        {
+            var w = new WorldMap();
+            if (_nodeTable < 0) _nodeTable = Timed("路口", () => FindTable(NodeVtRva, 1000, NodeStep));
+            if (_roadTable < 0) _roadTable = Timed("街道", () => FindTable(RoadVtRva, 1000, RoadStep));
+            long ct = CastleTable();
+            if (_nodeTable <= 0 || _roadTable <= 0) return w;
+            uint nv = (uint)(_base + NodeVtRva), rv = (uint)(_base + RoadVtRva);
+            var d = _pm.Read(_nodeTable, NodeMax * NodeStep);
+            for (int i = 0, o = 0; d != null && o + NodeStep <= d.Length && U32(d, o) == nv; i++, o += NodeStep)
+            {
+                var n = new MapNode { Id = i, Name = TextCodec.Decode(d, o + 4, 12), X = (int)U32(d, o + 0x28), Y = (int)U32(d, o + 0x2C), Kind = (int)U32(d, o + 0x34) };
+                if (n.X == 0 && n.Y == 0) continue;   // 没用的槽位
+                long p = U32(d, o + 0x30);
+                if (n.Kind == MapNode.CastleAt && p >= ct && (p - ct) % CastleStep == 0) n.Castle = (int)((p - ct) / CastleStep);
+                w.Nodes.Add(n);
+            }
+            // 领地：路口 +0x24 指向它，换成从 0 起的编号；海上的路口、预设用地各查一张表
+            var areas = new Dictionary<uint, int>();
+            var sites = Sites();
+            var sea = new HashSet<int>();
+            int gn = (int)Math.Min(5000u, _pm.U32(_base + GraphCountRva));
+            var gd = _pm.Read(_pm.U32(_base + GraphHeadRva), gn * GraphStep);
+            for (int o = 0; gd != null && o + GraphStep <= gd.Length; o += GraphStep) if (gd[o + 6] >= 3 && gd[o + 6] <= 4) sea.Add((int)U32(gd, o + 0x40));
+            foreach (var n in w.Nodes)
+            {
+                uint ap = U32(d, n.Id * NodeStep + 0x24);
+                if (!areas.TryGetValue(ap, out n.Area)) areas[ap] = n.Area = areas.Count;
+                n.Sea = sea.Contains(n.Id);
+                if (sites.TryGetValue(n.Id, out var site)) n.Site = site;
+            }
+            var r = _pm.Read(_roadTable, RoadMax * RoadStep);
+            for (int o = 0; r != null && o + RoadStep <= r.Length && U32(r, o) == rv; o += RoadStep)
+            {
+                long a = U32(r, o + 0xC) - _nodeTable, b = U32(r, o + 0x10) - _nodeTable;
+                if (a < 0 || b < 0 || a % NodeStep != 0 || b % NodeStep != 0 || a / NodeStep >= NodeMax || b / NodeStep >= NodeMax) continue;
+                w.Roads.Add(new Road { A = (int)(a / NodeStep), B = (int)(b / NodeStep), Len = (int)U32(r, o + 0x14), Type = (int)U32(r, o + 0x18), Flag = r[o + 0x1C], Terrain = r[o + 0x1D] });
+            }
+            return w;
         }
 
         int ForceIdxOf(long ptr)
@@ -863,6 +951,9 @@ namespace Nobu14Viewer.Data
                     int cap = U16(d, o + 0x124 + t * 2);
                     if (cap != 0) { x.Kind = t; x.Cap = cap; break; }
                 }
+                int c0 = CellOff + U16(d, o + 0x130) * CellStep;
+                if (x.Kind >= 0 && c0 + x.Cells * CellStep <= DistrictOff)
+                    for (int t = 0; t < x.Cells; t++) x.Cur += d[c0 + t * CellStep + 8];
                 masks[k] = U16(d, o + 0x134);
                 int npt = Math.Min((int)U16(d, o + 0x136), (0x124 - 0x24) / 8);
                 for (int t = 0; t < npt; t++) x.Poly.Add(((int)U32(d, o + 0x24 + t * 8), (int)U32(d, o + 0x28 + t * 8)));

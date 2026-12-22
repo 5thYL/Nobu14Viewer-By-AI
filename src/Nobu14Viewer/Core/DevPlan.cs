@@ -183,8 +183,8 @@ namespace Nobu14Viewer.Core
         // 费用最多 10 格 × 6,000，全加起来也不到最低一档开发值的 1 点（1,000,000）
         const long NegPoint = 250_000, ChangePoint = 1;
 
-        /// <summary>扩张（未开发 → 开发）或更改类型的费用。</summary>
-        public const int RezoneCost = 3000;
+        /// <summary>扩张（未开发 → 开发）、更改类型的费用。连上游戏后换成游戏参数里的值。</summary>
+        public static int ExtendCost = 3000, RezoneCost = 3000;
 
         /// <summary>f 的升级线，从第一级到 f（工匠館 → 教會 → 大聖堂）。</summary>
         public List<RawFacility> Chain(RawFacility f)
@@ -206,7 +206,7 @@ namespace Nobu14Viewer.Core
         public int CostOf(District d, Pick p)
         {
             if (p.Kind < 0 || p.Equals(Current(d))) return 0;
-            return (p.Kind == d.Kind ? 0 : RezoneCost) + Chain(Fac(p.Fac)).Skip(StepsDone(d, p)).Sum(x => x.Cost);
+            return (p.Kind == d.Kind ? 0 : d.Kind < 0 ? ExtendCost : RezoneCost) + Chain(Fac(p.Fac)).Skip(StepsDone(d, p)).Sum(x => x.Cost);
         }
 
         /// <summary>整个规划要花多少。</summary>

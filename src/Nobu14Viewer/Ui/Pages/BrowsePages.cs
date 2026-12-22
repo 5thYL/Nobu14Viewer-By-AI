@@ -64,12 +64,10 @@ namespace Nobu14Viewer.Ui.Pages
             return skills && q.Length > 1 && st.S.GrowthById.TryGetValue(o.Growth, out var g) && g.Skills.Any(x => Hit(q, st.S.SkillName(x.skill)));
         }
 
-        /// <summary>资料三页共用的页头操作：专长 / 成长类型 / 战法 切换 + 搜索。</summary>
+        /// <summary>专长 / 成长类型 / 战法三页的页头操作：搜索。</summary>
         public static StackPanel RefBar(IShell sh, string key, Action<string> search)
         {
-            var seg = new Parts.Seg(k => { if (k != key) sh.Navigate(new PageState(k, k)); }, ("allskill", "专长"), ("allgrowth", "成长类型"), ("alltactic", "战法"));
-            seg.Select(key);
-            return Kit.Row(10, seg, Parts.Search("搜索", 200, search));
+            return Kit.Row(10, Parts.Search("搜索", 220, search));
         }
 
         /// <summary>副栏里紧跟面包屑的一串（计数、标签…），见 PageBase.HeadBar。列表页不再单占一行大标题。</summary>
@@ -117,7 +115,7 @@ namespace Nobu14Viewer.Ui.Pages
             if (grow > 0 && !Officer.ShowCurrent)
             {
                 var gt = Kit.Txt("+" + grow, 14, "Gold", true);
-                gt.Foreground = new SolidColorBrush(grow >= Officer.MaxGrow ? Color.FromRgb(0x7F, 0xC0, 0x7A) : Color.FromRgb(0xC8, 0xA8, 0x60));
+                gt.Foreground = new SolidColorBrush(grow >= Officer.MaxGrow ? Color.FromRgb(0x7A, 0xAE, 0x76) : Color.FromRgb(0xB4, 0x9C, 0x64));
                 gt.VerticalAlignment = VerticalAlignment.Bottom;
                 gt.Margin = new Thickness(0, 0, 0, 4);
                 gt.ToolTip = $"成长 +{grow}（经验 {o.Exp[k]} / 2000）　基准 {o.Base(k)} → 当前 {o.Now(k)}";
@@ -243,7 +241,7 @@ namespace Nobu14Viewer.Ui.Pages
         public static Button Chip(Action click, string tip)
         {
             var b = Kit.Btn("", click, "Btn.Small", tip);
-            b.Background = Kit.B("Head"); b.BorderBrush = new SolidColorBrush(Color.FromRgb(0x5A, 0x4A, 0x28)); b.Foreground = Kit.B("Gold");
+            b.Background = Kit.B("Head"); b.BorderBrush = new SolidColorBrush(Color.FromRgb(0x3E, 0x34, 0x1F)); b.Foreground = Kit.B("Gold");
             return b;
         }
 

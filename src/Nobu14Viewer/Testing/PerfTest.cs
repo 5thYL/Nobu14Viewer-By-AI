@@ -96,7 +96,7 @@ namespace Nobu14Viewer
                     if (!ok) bad++;
                     sb.AppendLine($"  {name}：第一次 {first:0.0}　中位 {mid:0.0}　最大 {ms[ms.Count - 1]:0.0} ms　{(ok ? "✓" : "✗")}");
                 }
-                foreach (var (key, label) in new[] { ("home", "总览"), ("alltactic", "战法"), ("allgrowth", "成长类型"), ("allskill", "专长"), ("castles", "城池"), ("train", "培养"), ("team", "配队"), ("deploy", "部署"), ("dispatch", "调度") })
+                foreach (var (key, label) in new[] { ("map", "地图"), ("home", "调度"), ("alltactic", "战法"), ("allgrowth", "成长类型"), ("allskill", "专长"), ("castles", "城池"), ("train", "培养"), ("team", "配队"), ("deploy", "部署"), ("dispatch", "完整对账") })
                     await Op("页签 · " + label, () => w.OnTab(key), () => w.OnTab("list"));
                 await Op("页签 · 武将", () => w.OnTab("list"), () => w.OnTab("allskill"));
                 var o1 = st.CorpsMembers().OrderByDescending(x => x.Lead + x.Valor + x.Intel + x.Politics).First();
@@ -113,7 +113,7 @@ namespace Nobu14Viewer
                 await Op("搜索 · 每打一个字", () => ((Palette)w.Modal.Card).Box.Text = new[] { "s", "sy", "石", "zhao", "军", "松永", "x" }[kq++ % 7]);
                 w.Modal.Close();
                 w.OnTab("home"); await Idle();
-                { var mv = ((HomePage)w.Page("home")).Map; int z = 0; await Op("总览 · 地图重画（全国）", () => { if (z++ % 2 == 0) mv.FitAll(); else mv.FitOwn(); }); }
+                { var mv = ((HomePage)w.Page("home")).Map; int z = 0; await Op("地图重画（全国 / 本家）", () => { if (z++ % 2 == 0) mv.FitAll(); else mv.FitOwn(); }); }
 
                 w.ShowCastle(cs); await Idle();
                 DistrictPanel P() => (DistrictPanel)((CastleDetailPage)w.Page("castle")).DistrictView.Content;

@@ -5,37 +5,47 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using Nobu14Viewer.Core;
 using Nobu14Viewer.Data;
 
 namespace Nobu14Viewer.Ui
 {
     /// <summary>
-    /// 势力地图。城的位置 = 它城下区块边界点的平均（区块坐标就是游戏大地图坐标，不用另存位置）。
-    /// 领地 = 每座城的泰森多边形，再用固定半径裁一圈，没有城的海面自然留空，连起来就是列岛的样子；同势力相邻的格之间不画线。
+    /// 全国地图。陆地不是画死的：由游戏里的街道网铺出来，每段路按它所在领地归谁、最近的城是前线还是后方上色，
+    /// 刷新时路口、城、国人众都重读，筑了新城、收拢了国人众就跟着变。
+    /// 主要看三件事：哪些是前线（亮、大、写最大兵力）、哪些是后方（暗、小）、哪几段路直接通到敌城（红）。
     /// 滚轮缩放、拖动平移；悬停 / 点城；Moves 画调动箭头。
     /// </summary>
     public sealed class MapView : FrameworkElement
     {
-        /// <summary>陆地那几层（海岸、领地、城区、边界）只在视野 / 数据变了时重画；悬停、选中只画上面的薄层。</summary>
-        DrawingGroup _land; (double, double, double, string) _landKey; Point _landCenter;
         /// <summary>一条调动：从哪座城到哪座城、几个人。Going = 已经在路上（蓝），否则还要你去调（朱红）。</summary>
         public sealed class Move { public Castle From, To; public int N; public bool Going; }
-
-        sealed class Node { public Castle C; public Point P; public Point[] Cell; public int[] Owner; public Geometry G; }
+        sealed class Node { public Castle C; public MapNode M; public Point P; }
 
         readonly List<Node> _nodes = new List<Node>();
         readonly Dictionary<int, Node> _byIdx = new Dictionary<int, Node>();
+        Geo _geo = new Geo(null);
+        Dictionary<int, int> _area = new Dictionary<int, int>();
         public List<Move> Moves = new List<Move>();
         public Func<Castle, string> RoleOf = c => null;
         public Func<Castle, bool> Issue = c => false;
+        /// <summary>城 → 能升级的区块数；离敌几座城（1 = 接敌）。</summary>
+        public Func<Castle, int> ReadyOf = c => 0, DepthOf = c => 0;
+        public Func<Castle, District, bool> CanUp = (c, d) => false;
+        public HashSet<int> Sites = new HashSet<int>(), LaterSites = new HashSet<int>();
         public int? Player;
-        /// <summary>force 势力 / role 定位 / troops 兵力。</summary>
-        public string Layer = "force";
+        /// <summary>role 前线 / 后方；troops 最大兵力；build 可升级；force 势力。</summary>
+        public string Layer = "role";
+        /// <summary>画出能筑城的路口。</summary>
+        public bool ShowSites;
+
         double _zoom = 1; Point _center; bool _fitted;
         /// <summary>自己拖过、缩放过或跳到了某座城：不再自动对准。_all = 现在停在「全国」。</summary>
         bool _touched, _all;
         Node _hot; int? _sel;
         Point? _drag; Point _dragCenter; bool _moved;
+        /// <summary>陆地和路只在缩放 / 数据变了时重画；平移整层挪过去，悬停、选中只画上面的薄层。</summary>
+        DrawingGroup _land; (double, double, double, string, bool) _landKey; Point _landCenter;
 
         public event Action<Castle> Hover, Picked, Opened;
         public int? Selected { get => _sel; set { if (_sel != value) { _sel = value; InvalidateVisual(); } } }
@@ -47,61 +57,28 @@ namespace Nobu14Viewer.Ui
             SizeChanged += (s, e) => { if (_all) FitAll(); else if (!_touched) FitOwn(); };   // 没自己拖过 / 缩放过，窗口变大小就重新对准
         }
 
-        const double Reach = 21500;   // 一座城的领地最多伸多远（相邻城中位距离约 10,000）
-
-        public void SetCastles(IEnumerable<Castle> castles)
+        long _stamp; object _list;
+        /// <summary>换数据。stamp = 影响上色的东西（定位、能升级）的指纹，和上次一样、数据也没重读就不重画。</summary>
+        public void SetWorld(Geo geo, List<Castle> castles, Dictionary<int, int> areaForce, long stamp)
         {
-            var list = castles.Select(c => (c, pts: c.Districts.SelectMany(d => d.Poly).ToList())).Where(x => x.pts.Count > 0)
-                .Select(x => (x.c, p: new Point(x.pts.Average(q => (double)q.x), x.pts.Average(q => (double)q.y)))).ToList();
-            bool same = list.Count == _nodes.Count && list.Zip(_nodes, (a, b) => a.c.Idx == b.C.Idx && (a.p - b.P).Length < 1).All(x => x);
-            if (same) { for (int i = 0; i < list.Count; i++) _nodes[i].C = list[i].c; }
-            else
-            {
-                _nodes.Clear(); _byIdx.Clear();
-                foreach (var (c, p) in list) { var n = new Node { C = c, P = p }; _nodes.Add(n); _byIdx[c.Idx] = n; }
-                foreach (var n in _nodes) Cut(n);
-            }
-            _hot = null; _land = null;
+            if (ReferenceEquals(geo, _geo) && ReferenceEquals(castles, _list) && stamp == _stamp && _nodes.Count > 0) return;
+            _stamp = stamp; _list = castles;
+            _geo = geo; _area = areaForce;
+            var at = geo.Map.Nodes.Where(n => n.Castle >= 0).GroupBy(n => n.Castle).ToDictionary(g => g.Key, g => g.First());
+            _nodes.Clear(); _byIdx.Clear();
+            foreach (var c in castles)
+                if (at.TryGetValue(c.Idx, out var m)) { var n = new Node { C = c, M = m, P = new Point(m.X, m.Y) }; _nodes.Add(n); _byIdx[c.Idx] = n; }
+            _hot = null; Redraw();
             if (!_fitted) FitOwn();
-            InvalidateVisual();
         }
-
-        /// <summary>泰森多边形：从半径 Reach 的正多边形开始，用和每个近邻的中垂线切。Owner[i] = 第 i 条边是和谁切出来的（-1 = 外圈）。</summary>
-        void Cut(Node n)
-        {
-            // 外圈不是正圆：按城的序号加几道起伏，连起来像海岸线，而不是一枚枚硬币
-            const int K = 72;
-            double f1 = n.C.Idx * 2.399, f2 = n.C.Idx * 1.117, f3 = n.C.Idx * 3.77;
-            double Rad(double a) => Reach * (0.80 + 0.085 * Math.Sin(3 * a + f1) + 0.055 * Math.Sin(5 * a + f2) + 0.035 * Math.Sin(11 * a + f3));
-            var poly = Enumerable.Range(0, K).Select(i => i * 2 * Math.PI / K).Select(a => (p: new Point(n.P.X + Rad(a) * Math.Cos(a), n.P.Y + Rad(a) * Math.Sin(a)), o: -1)).ToList();
-            for (int m = 0; m < _nodes.Count; m++)
-            {
-                var q = _nodes[m];
-                if (q == n || (q.P - n.P).Length > 2 * Reach) continue;
-                var mid = new Point((n.P.X + q.P.X) / 2, (n.P.Y + q.P.Y) / 2); var dir = q.P - n.P;
-                double Side(Point p) => (p.X - mid.X) * dir.X + (p.Y - mid.Y) * dir.Y;
-                var outp = new List<(Point p, int o)>();
-                for (int i = 0; i < poly.Count; i++)
-                {
-                    var a = poly[i]; var b = poly[(i + 1) % poly.Count];
-                    double sa = Side(a.p), sb = Side(b.p);
-                    if (sa <= 0) outp.Add(a);
-                    if (sa <= 0 != sb <= 0)
-                    {
-                        double t = sa / (sa - sb); var x = a.p + (b.p - a.p) * t;
-                        outp.Add((x, sa <= 0 ? m : a.o));   // 出去的点起，这条边归 m；回来的点起，接着走原来那条边
-                    }
-                }
-                poly = outp;
-                if (poly.Count < 3) break;
-            }
-            n.Cell = poly.Select(x => x.p).ToArray(); n.Owner = poly.Select(x => x.o).ToArray();
-        }
+        /// <summary>数据或图层变了：整张重画。</summary>
+        public void Redraw() { _land = null; InvalidateVisual(); }
 
         // ---------------- 视图 ----------------
         double Base => Math.Min(ActualWidth / 760000, ActualHeight / 420000);
         double S => Base * _zoom;
         Point At(Point w) => new Point(ActualWidth / 2 + (w.X - _center.X) * S, ActualHeight / 2 + (w.Y - _center.Y) * S);
+        Point At(MapNode n) => At(new Point(n.X, n.Y));
         Point World(Point s) => new Point(_center.X + (s.X - ActualWidth / 2) / S, _center.Y + (s.Y - ActualHeight / 2) / S);
 
         void Fit(List<Node> ns, double pad)
@@ -117,14 +94,22 @@ namespace Nobu14Viewer.Ui
         {
             _touched = _all = false;
             var own = _nodes.Where(n => Player != null && n.C.Force == Player).ToList();
-            Fit(own.Count > 0 ? own : _nodes, 22000);
+            Fit(own.Count > 0 ? own : _nodes, 18000);
         }
-        public void FitAll() { _touched = _all = true; Fit(_nodes, 24000); }
+        public void FitAll() { _touched = _all = true; Fit(_nodes, 20000); }
         public void Focus(Castle c, double zoom = 5)
         {
             if (c == null || !_byIdx.TryGetValue(c.Idx, out var n)) return;
             _touched = true; _all = false;
             _center = n.P; _zoom = Math.Max(_zoom, zoom); _fitted = true; Selected = c.Idx; InvalidateVisual();
+        }
+        /// <summary>选中一座城；在画面外才挪过去，不改缩放。</summary>
+        public void Reveal(Castle c)
+        {
+            if (c == null || !_byIdx.TryGetValue(c.Idx, out var n)) return;
+            var p = At(n.P);
+            if (p.X < 40 || p.Y < 60 || p.X > ActualWidth - 40 || p.Y > ActualHeight - 40) { _touched = true; _all = false; _center = n.P; }
+            _sel = c.Idx; InvalidateVisual();
         }
         /// <summary>屏幕上某座城的位置（测试用）。</summary>
         public Point PointOf(Castle c) => _byIdx.TryGetValue(c.Idx, out var n) ? At(n.P) : new Point(-1, -1);
@@ -133,7 +118,7 @@ namespace Nobu14Viewer.Ui
         {
             Node best = null; double bd = double.MaxValue; var w = World(s);
             foreach (var n in _nodes) { double d = (n.P - w).Length; if (d < bd) { bd = d; best = n; } }
-            return bd <= Reach && bd * S <= 60 ? best : null;
+            return bd * S <= Math.Max(18, Math.Min(60, 5000 * S)) ? best : null;
         }
         public Castle HitCastle(Point s) => Hit(s)?.C;
 
@@ -175,141 +160,165 @@ namespace Nobu14Viewer.Ui
         public void Pick(Castle c) { Selected = c.Idx; Picked?.Invoke(c); }
         protected override void OnMouseLeave(MouseEventArgs e) { if (_hot != null && _drag == null) { _hot = null; Hover?.Invoke(null); InvalidateVisual(); } }
 
-        // ---------------- 画 ----------------
-        // 别家的领地：低饱和、亮度相近的一组色，按势力序号取；自己 = 金
-        static readonly Color[] Others = { C(0x4E, 0x6B, 0x8C), C(0x6B, 0x5A, 0x86), C(0x4C, 0x7A, 0x70), C(0x86, 0x5C, 0x66), C(0x66, 0x74, 0x4E), C(0x56, 0x62, 0x9A), C(0x7C, 0x6A, 0x50), C(0x4A, 0x74, 0x86), C(0x7A, 0x58, 0x7C), C(0x5C, 0x78, 0x5C) };
+        // ---------------- 颜色 ----------------
+        // 别家：低饱和、偏暗的一组，按势力序号取
+        static readonly Color[] Others = { C(0x3E, 0x55, 0x70), C(0x55, 0x48, 0x6B), C(0x3D, 0x62, 0x5A), C(0x6B, 0x4A, 0x52), C(0x52, 0x5D, 0x3F), C(0x45, 0x4F, 0x7B), C(0x63, 0x55, 0x40), C(0x3B, 0x5D, 0x6B), C(0x62, 0x47, 0x63), C(0x4A, 0x60, 0x4A) };
+        static readonly Color Ground = C(0x0B, 0x0C, 0x0E), Soil = C(0x17, 0x19, 0x1D);
         static Color C(int r, int g, int b) => Color.FromRgb((byte)r, (byte)g, (byte)b);
         static Color Res(string k) => ((SolidColorBrush)Kit.B(k)).Color;
-        static Brush A(Color c, double a) { var b = new SolidColorBrush(Color.FromArgb((byte)(a * 255), c.R, c.G, c.B)); b.Freeze(); return b; }
-        static Pen Pen(Color c, double a, double w) { var p = new Pen(A(c, a), w) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }; p.Freeze(); return p; }
-        public Color ForceColor(int force) => force == Player ? Res("Gold") : force == 0 ? C(0x4A, 0x50, 0x5C) : Others[force % Others.Length];
-
-        Color Fill(Castle c, double maxTroops, out double a)
+        static Color Mix(Color a, Color b, double t) => C((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
+        static Brush A(Color c, double a = 1) { var b = new SolidColorBrush(Color.FromArgb((byte)(a * 255), c.R, c.G, c.B)); b.Freeze(); return b; }
+        static Pen Pen(Color c, double a, double w, bool dash = false)
         {
-            bool own = c.Force == Player;
-            if (Layer == "role" && own)
-            {
-                var r = RoleOf(c); a = r == null ? 0.16 : 0.42;
-                return r == "front" ? Res("Gold") : r == "rear" ? Res("RearFg") : Res("Muted");
-            }
-            if (Layer == "troops") { a = 0.10 + 0.60 * Math.Pow(Math.Min(1, c.Troops / maxTroops), 0.8); return own ? Res("Gold") : ForceColor(c.Force); }
-            a = own ? 0.30 : Layer == "role" ? 0.16 : 0.34;
-            return ForceColor(c.Force);
+            var p = new Pen(A(c, a), w) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
+            if (dash) p.DashStyle = new DashStyle(new[] { 1.0, 4.0 }, 0);
+            p.Freeze(); return p;
+        }
+        public Color ForceColor(int force) => force == Player ? Res("Gold") : force == 0 ? C(0x3A, 0x3E, 0x46) : Others[force % Others.Length];
+        static Color FrontC => Res("Gold"); static Color RearC => Res("RearFg");
+
+        bool Own(Castle c) => Player != null && c != null && c.Force == Player;
+        /// <summary>一座城周围地面的颜色。</summary>
+        Color Land(Castle c, double max)
+        {
+            if (c == null) return Soil;
+            bool own = Own(c);
+            if (Layer == "force") return Mix(Soil, ForceColor(c.Force), own ? 0.27 : 0.5);
+            if (Layer == "troops") return Mix(Soil, own ? FrontC : ForceColor(c.Force), 0.04 + 0.60 * Math.Pow(Math.Min(1, c.Troops / max), 0.9));
+            if (Layer == "build") return own && ReadyOf(c) > 0 ? Mix(Soil, Res("Live"), Math.Min(0.6, 0.22 + 0.1 * ReadyOf(c))) : Mix(Soil, C(0x60, 0x66, 0x70), own ? 0.18 : 0.04);
+            if (!own) return Mix(Soil, ForceColor(c.Force), 0.34);
+            var r = RoleOf(c);
+            return r == "front" ? Mix(Soil, FrontC, 0.27) : r == "rear" ? Mix(Soil, RearC, 0.16) : Mix(Soil, C(0x80, 0x84, 0x8C), 0.16);
         }
 
         protected override void OnRender(DrawingContext dc)
         {
             double W = ActualWidth, H = ActualHeight;
-            var sea = new LinearGradientBrush(Color.FromRgb(0x10, 0x15, 0x20), Color.FromRgb(0x0C, 0x10, 0x18), 90); sea.Freeze();
-            dc.DrawRoundedRectangle(sea, null, new Rect(0, 0, W, H), 12, 12);
+            dc.DrawRoundedRectangle(A(Ground), null, new Rect(0, 0, W, H), 12, 12);
             if (_nodes.Count == 0) return;
             double max = _nodes.Max(n => (double)n.C.Troops);
-
-            var key = (_zoom, W, H, Layer);   // 平移不重画，整层挪过去就行
+            var key = (_zoom, W, H, Layer, ShowSites);
             if (_land == null || !_landKey.Equals(key))
             {
                 _land = new DrawingGroup(); _landKey = key; _landCenter = _center;
-                using (var d = _land.Open()) Land(d, max);
+                using (var d = _land.Open()) Paint(d, max);
                 _land.Freeze();
             }
             dc.PushClip(new RectangleGeometry(new Rect(0, 0, W, H), 12, 12));
             var shift = new TranslateTransform((_landCenter.X - _center.X) * S, (_landCenter.Y - _center.Y) * S); shift.Freeze();
-            dc.PushTransform(shift);
-            dc.DrawDrawing(_land);
-            foreach (var n in _nodes)
-                if (n == _hot || n.C.Idx == _sel) dc.DrawGeometry(A(Res("Fg"), n == _hot ? 0.13 : 0.09), Pen(Res("Fg"), 0.55, 1.3), n.G);
-            dc.Pop(); dc.Pop();
+            dc.PushTransform(shift); dc.DrawDrawing(_land); dc.Pop();
 
-            // 调动箭头
             foreach (var m in Moves.OrderBy(x => x.Going ? 0 : 1))
                 if (m.From != null && m.To != null && _byIdx.TryGetValue(m.From.Idx, out var a) && _byIdx.TryGetValue(m.To.Idx, out var b) && a != b) Arrow(dc, At(a.P), At(b.P), m);
 
-            // 城
-            foreach (var n in _nodes)
+            // 城：越要紧的越后画（压在上面）
+            foreach (var n in _nodes.OrderBy(n => Own(n.C) ? RoleOf(n.C) == "front" ? 2 : 1 : 0))
             {
                 var p = At(n.P);
                 if (p.X < -20 || p.Y < -20 || p.X > W + 20 || p.Y > H + 20) continue;
-                bool own = n.C.Force == Player; double r = (n.C.IsMain ? 4.2 : 2.6) * Math.Min(1.5, 0.75 + _zoom * 0.09);
-                var fill = own ? Issue(n.C) ? Res("Alert") : RoleOf(n.C) == "rear" ? Res("RearFg") : Res("Fg") : ForceColor(n.C.Force);
-                if (n.C.IsMain) dc.DrawRectangle(A(fill, own ? 1 : 0.9), Pen(Res("Bg"), 0.9, 1.4), new Rect(p.X - r, p.Y - r, 2 * r, 2 * r));
-                else dc.DrawEllipse(A(fill, own ? 1 : 0.8), Pen(Res("Bg"), 0.9, 1.2), p, r, r);
-                if (n.C.Idx == _sel || n == _hot) dc.DrawEllipse(null, Pen(Res("Gold"), 1, 2), p, r + 5, r + 5);
+                CastleMark(dc, n, p, max);
             }
             Labels(dc, W, H);
+            dc.Pop();
         }
 
-        void Land(DrawingContext dc, double max)
+        void CastleMark(DrawingContext dc, Node n, Point p, double max)
         {
-            var pts = _nodes.Select(n => n.Cell.Select(At).ToArray()).ToArray();
-            // 边：海岸 / 各势力边界 / 势力内部，各拼成一个图形一次画完
-            var coast = new StreamGeometry(); var inner = new StreamGeometry(); var edges = new Dictionary<int, StreamGeometry>(); var open = new Dictionary<int, StreamGeometryContext>();
-            using (var cc = coast.Open()) using (var ic = inner.Open())
+            bool own = Own(n.C), front = own && RoleOf(n.C) == "front", rear = own && RoleOf(n.C) == "rear";
+            double k = Math.Min(1.7, 0.7 + _zoom * 0.10), r = (2.0 + 4.2 * Math.Sqrt(n.C.Troops / max)) * k;
+            var rim = Pen(Ground, 0.95, 1.6);
+            void Shape(Brush f, Pen pen, double rr) { if (n.C.IsMain) dc.DrawRectangle(f, pen, new Rect(p.X - rr, p.Y - rr, 2 * rr, 2 * rr)); else dc.DrawEllipse(f, pen, p, rr, rr); }
+            if (Layer == "build" && own)
             {
-                for (int k = 0; k < _nodes.Count; k++)
-                {
-                    var n = _nodes[k]; var p = pts[k];
-                    if (!open.TryGetValue(n.C.Force, out var ec)) { var g = new StreamGeometry(); edges[n.C.Force] = g; open[n.C.Force] = ec = g.Open(); }
-                    void Runs(Func<int, bool> take, StreamGeometryContext to)
-                    {
-                        bool on = false;
-                        for (int i = 0; i < p.Length; i++)
-                        {
-                            if (!take(n.Owner[i])) { on = false; continue; }
-                            if (!on) to.BeginFigure(p[i], false, false);
-                            to.LineTo(p[(i + 1) % p.Length], true, true);
-                            on = true;
-                        }
-                    }
-                    Runs(o => o < 0, cc);
-                    Runs(o => o >= 0 && _nodes[o].C.Force == n.C.Force, ic);
-                    Runs(o => o < 0 || _nodes[o].C.Force != n.C.Force, ec);
-                }
-                foreach (var x in open.Values) x.Close();
-            }
-            coast.Freeze(); inner.Freeze(); foreach (var g in edges.Values) g.Freeze();
-
-            // 近岸浅水：由宽到窄叠三道
-            var shore = C(0x5A, 0x86, 0xA8); double z = Math.Min(1.6, 0.6 + _zoom * 0.12);
-            foreach (var (w, a) in new[] { (30.0, 0.045), (17.0, 0.06), (7.0, 0.10) }) dc.DrawGeometry(null, Pen(shore, a, w * z), coast);
-
-            double town = 6000 * S;   // 一座城的城区在屏幕上大约多宽
-            for (int k = 0; k < _nodes.Count; k++)
-            {
-                var n = _nodes[k];
-                var g = new StreamGeometry();
-                using (var c = g.Open()) { c.BeginFigure(pts[k][0], true, true); c.PolyLineTo(pts[k].Skip(1).ToList(), true, true); }
-                g.Freeze(); n.G = g;
-                var col = Fill(n.C, max, out double a);
-                dc.DrawGeometry(A(Res("Bg2"), 1), null, g);   // 先垫一层陆地底色，浅水不透上来
-                dc.DrawGeometry(A(col, a), null, g);
-                // 城区：游戏里真实的区块形状。远看是一片亮斑，放大后按 石高 / 商业 / 兵舍 上色
-                if (town < 7) continue;
-                if (town < 64)
-                {
-                    var tg = new StreamGeometry();
-                    using (var c = tg.Open()) foreach (var d in n.C.Districts) Poly(c, d);
-                    tg.Freeze();
-                    dc.DrawGeometry(A(col, Math.Min(0.5, a * 0.75 + 0.06)), null, tg);
-                }
+                int u = ReadyOf(n.C);
+                if (u == 0) Shape(A(C(0x55, 0x5A, 0x63)), rim, 2.2 * k);
                 else
+                {
+                    Shape(A(Res("Live")), rim, r + 1.5);
+                    if (_zoom > 2.2) { var t = Txt(u.ToString(), 10.5, A(Ground), true); dc.DrawText(t, new Point(p.X - t.Width / 2, p.Y - t.Height / 2)); }
+                }
+            }
+            else if (front) Shape(A(FrontC), rim, r + 0.8);
+            else if (rear) Shape(A(Ground), Pen(RearC, 0.85, 1.4), Math.Max(2.2, r * 0.72));
+            else if (own) Shape(A(C(0xA6, 0xAB, 0xB5)), rim, r * 0.85);
+            else Shape(A(Mix(ForceColor(n.C.Force), C(0xC0, 0xC4, 0xCC), 0.25)), rim, r * 0.8);
+            // 出门就是敌城：外面套一圈红
+            if (own && DepthOf(n.C) == 1 && Layer != "build") dc.DrawEllipse(null, Pen(Res("Alert"), 0.9, 1.3), p, r + 4, r + 4);
+            if (n.C.Idx == _sel || n == _hot) dc.DrawEllipse(null, Pen(Res("Fg"), 1, 1.8), p, r + 7, r + 7);
+        }
+
+        void Paint(DrawingContext dc, double max)
+        {
+            // 每段路归两头各自最近的城；领地是谁的，用游戏里的归属
+            Castle Of(MapNode n)
+            {
+                if (_geo.Nearest.TryGetValue(n.Id, out int ci) && _byIdx.TryGetValue(ci, out var x) && (!_area.TryGetValue(n.Area, out int f) || f == x.C.Force)) return x.C;
+                return _area.TryGetValue(n.Area, out int af) ? _nodes.Where(z => z.M.Area == n.Area && z.C.Force == af).Select(z => z.C).FirstOrDefault() : null;
+            }
+            var owner = _geo.Map.Nodes.ToDictionary(n => n.Id, Of);
+            double wide = Math.Max(9, Math.Min(84, 9500 * S));   // 路两边铺开的地面
+            var soil = new StreamGeometry(); var by = new Dictionary<Color, StreamGeometry>(); var open = new Dictionary<Color, StreamGeometryContext>();
+            var own = new StreamGeometry(); var other = new StreamGeometry(); var minor = new StreamGeometry(); var sea = new StreamGeometry(); var clash = new StreamGeometry();
+            void Line(StreamGeometryContext g, Point a, Point b) { g.BeginFigure(a, false, false); g.LineTo(b, true, true); }
+            using (var sg = soil.Open()) using (var o1 = own.Open()) using (var o2 = other.Open()) using (var o3 = minor.Open()) using (var o4 = sea.Open()) using (var o5 = clash.Open())
+            {
+                foreach (var r in _geo.Map.Roads)
+                {
+                    if (!_geo.Node.TryGetValue(r.A, out var a) || !_geo.Node.TryGetValue(r.B, out var b)) continue;
+                    Point pa = At(a), pb = At(b);
+                    if (r.Sea) { Line(o4, pa, pb); continue; }
+                    Line(sg, pa, pb);
+                    Castle ca = owner[r.A], cb = owner[r.B];
+                    var mid = new Point((pa.X + pb.X) / 2, (pa.Y + pb.Y) / 2);
+                    foreach (var (c, from) in new[] { (ca, pa), (cb, pb) })
+                    {
+                        var col = Land(c, max);
+                        if (!open.TryGetValue(col, out var g)) { var geo = new StreamGeometry(); by[col] = geo; open[col] = g = geo.Open(); }
+                        Line(g, from, mid);
+                    }
+                    if (r.Minor) Line(o3, pa, pb);
+                    else if (Own(ca) != Own(cb) && ca != null && cb != null) Line(o5, pa, pb);
+                    else Line(Own(ca) ? o1 : o2, pa, pb);
+                }
+                foreach (var g in open.Values) g.Close();
+            }
+            foreach (var g in by.Values.Concat(new[] { soil, own, other, minor, sea, clash })) g.Freeze();
+            dc.DrawGeometry(null, Pen(C(0x26, 0x2B, 0x33), 1, wide + 3), soil);   // 海岸：一圈细边
+            // 暗的先铺，亮的盖在上面，前线最清楚
+            foreach (var kv in by.OrderBy(k => k.Key.R + k.Key.G + k.Key.B)) dc.DrawGeometry(null, Pen(kv.Key, 1, wide), kv.Value);
+            dc.DrawGeometry(null, Pen(C(0x2B, 0x3D, 0x4E), 0.55, 1, dash: true), sea);
+
+            // 城下的区块：放得够大才画，按 石高 / 商业 / 兵舍 上色；能升级的描亮边
+            double town = 6000 * S;
+            if (town >= 44)
+                foreach (var n in _nodes)
                     foreach (var d in n.C.Districts)
                     {
+                        if (d.Poly.Count < 3) continue;
                         var dg = new StreamGeometry();
-                        using (var c = dg.Open()) Poly(c, d);
+                        using (var c = dg.Open()) { c.BeginFigure(At(new Point(d.Poly[0].x, d.Poly[0].y)), true, true); c.PolyLineTo(d.Poly.Skip(1).Select(q => At(new Point(q.x, q.y))).ToList(), true, true); }
                         dg.Freeze();
                         var dk = Res(d.Kind == District.Koku ? "KokuFg" : d.Kind == District.Commerce ? "Gold" : d.Kind == District.Barrack ? "RearFg" : "Dim");
-                        dc.DrawGeometry(A(dk, d.Kind < 0 ? 0.18 : 0.42), Pen(Res("Bg"), 0.8, 1.2), dg);
+                        bool up = Own(n.C) && CanUp(n.C, d);
+                        dc.DrawGeometry(A(Mix(Soil, dk, d.Kind < 0 ? 0.12 : 0.36)), up ? Pen(Res("Live"), 1, 1.8) : Pen(Ground, 0.9, 1.2), dg);
                     }
+
+            double lw = Math.Min(2.4, 0.7 + _zoom * 0.13);
+            dc.DrawGeometry(null, Pen(C(0x3A, 0x3F, 0x48), 0.9, lw), other);
+            dc.DrawGeometry(null, Pen(C(0x3A, 0x3F, 0x48), 0.8, lw, dash: true), minor);
+            dc.DrawGeometry(null, Pen(C(0x8A, 0x86, 0x7A), 0.55, lw), own);
+            if (Layer != "build") dc.DrawGeometry(null, Pen(Res("Alert"), 0.85, lw + 1), clash);
+
+            // 路口：放大后画小点；打开「可筑城」时画出能筑的（白）和收拢国人众后能筑的（空心）
+            double nr = Math.Min(5.5, 1.6 + _zoom * 0.42);
+            foreach (var n in _geo.Map.Nodes)
+            {
+                if (n.Castle >= 0 || n.Sea) continue;
+                var p = At(n);
+                if (ShowSites && Sites.Contains(n.Id)) dc.DrawEllipse(A(C(0xD8, 0xDA, 0xDF)), Pen(Ground, 0.9, 1.2), p, nr, nr);
+                else if (ShowSites && LaterSites.Contains(n.Id)) dc.DrawEllipse(A(Ground), Pen(C(0xB9, 0x9B, 0xD6), 1, 1.5), p, nr, nr);
+                else if (_zoom >= 4) dc.DrawEllipse(A(n.Kind == MapNode.Village ? C(0x7E, 0x6A, 0x96) : C(0x55, 0x5A, 0x63)), null, p, nr * 0.55, nr * 0.55);
             }
-            dc.DrawGeometry(null, Pen(Res("Bg"), 0.55, 1), inner);
-            foreach (var kv in edges.OrderBy(x => x.Key == Player))
-                dc.DrawGeometry(null, Pen(ForceColor(kv.Key), kv.Key == Player ? 0.8 : 0.5, kv.Key == Player ? 1.6 : 1.1), kv.Value);
-        }
-        void Poly(StreamGeometryContext c, District d)
-        {
-            if (d.Poly.Count < 3) return;
-            c.BeginFigure(At(new Point(d.Poly[0].x, d.Poly[0].y)), true, true);
-            c.PolyLineTo(d.Poly.Skip(1).Select(q => At(new Point(q.x, q.y))).ToList(), true, true);
         }
 
         void Arrow(DrawingContext dc, Point a, Point b, Move m)
@@ -322,45 +331,73 @@ namespace Nobu14Viewer.Ui
             var g = new StreamGeometry();
             using (var c = g.Open()) { c.BeginFigure(a, false, false); c.QuadraticBezierTo(ctl, b, true, true); }
             g.Freeze();
-            double w = 1.4 + Math.Min(3, m.N * 0.55);
-            dc.DrawGeometry(null, Pen(Res("Bg"), 0.55, w + 2.5), g);
+            double w = 1.2 + Math.Min(2.6, m.N * 0.5);
+            dc.DrawGeometry(null, Pen(Ground, 0.6, w + 2.5), g);
             dc.DrawGeometry(null, Pen(col, 0.95, w), g);
             var t = b - ctl; t.Normalize(); var q = new Vector(-t.Y, t.X); double hd = 5 + w;
             var head = new StreamGeometry();
             using (var c = head.Open()) { c.BeginFigure(b + t * 4, true, true); c.LineTo(b - t * hd + q * hd * 0.62, true, true); c.LineTo(b - t * hd - q * hd * 0.62, true, true); }
             head.Freeze();
-            dc.DrawGeometry(A(col, 1), null, head);
+            dc.DrawGeometry(A(col), null, head);
         }
 
-        FormattedText Txt(string s, double size, Brush b, bool bold) => new FormattedText(s, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            new Typeface(Kit.GameFont, FontStyles.Normal, bold ? FontWeights.SemiBold : FontWeights.Normal, FontStretches.Normal), size, b, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        FormattedText Txt(string s, double size, Brush b, bool bold, bool num = false) => new FormattedText(s, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface(num ? Parts.NumFont : Kit.GameFont, FontStyles.Normal, bold ? FontWeights.SemiBold : FontWeights.Normal, FontStretches.Normal), size, b, VisualTreeHelper.GetDpi(this).PixelsPerDip);
 
-        /// <summary>城名：要紧的先放（选中、箭头两端、有问题的、自己的本城），压住已放的就不放，放大后自然越来越全。</summary>
+        // 城名反复画（悬停、平移每帧都画）：排好的字和描边的轮廓留着用
+        readonly Dictionary<(string, double, Brush, bool, bool), (FormattedText t, Geometry g)> _text = new Dictionary<(string, double, Brush, bool, bool), (FormattedText, Geometry)>();
+        (FormattedText t, Geometry g) Cached(string s, double size, Brush b, bool bold, bool num = false)
+        {
+            var k = (s, size, b, bold, num);
+            if (_text.TryGetValue(k, out var x)) return x;
+            if (_text.Count > 3000) _text.Clear();
+            var t = Txt(s, size, b, bold, num); var g = t.BuildGeometry(new Point(0, 0)); g.Freeze();
+            return _text[k] = (t, g);
+        }
+        static void Draw(DrawingContext dc, (FormattedText t, Geometry g) x, Pen halo, Point at)
+        {
+            var m = new TranslateTransform(at.X, at.Y); m.Freeze();
+            dc.PushTransform(m); dc.DrawGeometry(null, halo, x.g); dc.Pop();
+            dc.DrawText(x.t, at);
+        }
+
+        /// <summary>城名 + 最大兵力：前线和要紧的先放，压住已放的就不放，放大后自然越来越全。</summary>
         void Labels(DrawingContext dc, double W, double H)
         {
-            var ends = new HashSet<int>(Moves.Where(m => m.To != null).Select(m => m.To.Idx)); var from = new HashSet<int>(Moves.Where(m => m.From != null).Select(m => m.From.Idx));
-            int Rank(Node n) => n == _hot || n.C.Idx == _sel ? 0 : ends.Contains(n.C.Idx) ? 1 : Issue(n.C) ? 2 : from.Contains(n.C.Idx) ? 3 : n.C.Force == Player ? (n.C.IsMain ? 4 : 6) : n.C.IsMain ? 5 : 7;
-            var used = new List<Rect>();
-            foreach (var n in _nodes.OrderBy(Rank).ThenByDescending(n => n.C.Troops))
+            var ends = new HashSet<int>(Moves.Where(m => m.To != null).Select(m => m.To.Idx));
+            int Rank(Node n)
             {
-                int k = Rank(n);
-                if (k >= 6 && _zoom < (k == 6 ? 2.6 : 3.4)) continue;
+                if (n == _hot || n.C.Idx == _sel) return 0;
+                if (ends.Contains(n.C.Idx)) return 1;
+                if (!Own(n.C)) return n.C.IsMain ? 5 : 8;
+                if (Layer == "build") return ReadyOf(n.C) > 0 ? 2 : 9;
+                return RoleOf(n.C) == "front" ? DepthOf(n.C) == 1 ? 2 : 3 : n.C.IsMain ? 6 : 7;
+            }
+            var used = new List<Rect>();
+            var halo = Pen(Ground, 0.85, 3);
+            foreach (var (n, k) in _nodes.Select(n => (n, k: Rank(n))).OrderBy(x => x.k).ThenByDescending(x => x.n.C.Troops))
+            {
+                if (k >= 7 && _zoom < (k == 7 ? 2.8 : k == 8 ? 3.4 : 4)) continue;
                 var p = At(n.P);
                 if (p.X < 0 || p.Y < 0 || p.X > W || p.Y > H) continue;
-                var t = Txt(n.C.Name, k <= 1 ? 13 : 11.5, k == 0 ? Kit.B("Gold") : k <= 3 || n.C.Force == Player ? Kit.B("Fg") : Kit.B("Muted"), k <= 1);
+                bool own = Own(n.C), front = own && RoleOf(n.C) == "front", rear = own && RoleOf(n.C) == "rear";
+                var fg = k == 0 ? Kit.B("Fg") : !own ? Kit.B("Dim") : front ? Kit.B("Fg") : rear ? Kit.B("Muted") : Kit.B("Muted");
+                var tc = Cached(n.C.Name, k <= 1 ? 13 : front ? 12 : 11, fg, k <= 1 || front); var t = tc.t;
+                // 数字：可升级图层写几格，其余写最大兵力
+                string num = Layer == "build" ? own && ReadyOf(n.C) > 0 ? ReadyOf(n.C) + " 格" : "" : k <= 3 || Layer == "troops" || _zoom >= 3.4 ? n.C.Troops.ToString("N0") : "";
+                (FormattedText t, Geometry g)? uc = num.Length > 0 ? Cached(num, k <= 1 ? 13 : 11.5, Layer == "build" ? Kit.B("Live") : front ? Kit.B("Gold") : Kit.B("Dim"), front, num: true) : ((FormattedText, Geometry)?)null; var u = uc?.t;
+                double tw = t.Width + (u != null ? u.Width + 4 : 0), th = t.Height;
                 Rect box = Rect.Empty;
-                foreach (var (dx, dy) in new[] { (9.0, -0.5), (-9 - t.Width, -0.5), (-t.Width / 2, 0.55), (-t.Width / 2, -1.6) })
+                foreach (var (dx, dy) in new[] { (11.0, -0.5), (-11 - tw, -0.5), (-tw / 2, 0.6), (-tw / 2, -1.65) })
                 {
-                    var r = new Rect(p.X + dx, p.Y + dy * t.Height, t.Width, t.Height);
-                    if (r.Left < 2 || r.Right > W - 2 || r.Top < 2 || r.Bottom > H - 2 || used.Any(u => u.IntersectsWith(r))) continue;
+                    var r = new Rect(p.X + dx, p.Y + dy * th, tw, th);
+                    if (r.Left < 2 || r.Right > W - 2 || r.Top < 2 || r.Bottom > H - 2 || used.Any(z => z.IntersectsWith(r))) continue;
                     box = r; break;
                 }
                 if (box.IsEmpty) continue;
                 used.Add(new Rect(box.X - 3, box.Y - 1, box.Width + 6, box.Height + 2));
-                // 描一圈底色，压在领地和箭头上也看得清
-                var geo = t.BuildGeometry(box.TopLeft);
-                dc.DrawGeometry(null, Pen(Color.FromRgb(0x0C, 0x10, 0x18), 0.8, 3), geo);
-                dc.DrawText(t, box.TopLeft);
+                Draw(dc, tc, halo, box.TopLeft);
+                if (uc != null) Draw(dc, uc.Value, halo, new Point(box.X + t.Width + 4, box.Y + (t.Height - u.Height) / 2 + 0.5));
             }
         }
     }

@@ -11,9 +11,10 @@ using Nobu14Viewer.Data;
 namespace Nobu14Viewer.Ui.Pages
 {
     /// <summary>
-    /// 总览：现在的局面 + 现在该做什么。
-    /// 左边势力地图（真实位置，调动画成箭头）；右边待办，按「去哪座城、从哪叫谁」归好，照着在游戏里点就行。
-    /// 悬停待办 = 地图上亮出那座城；点 = 地图移过去；点地图上的城 = 左下角出这座城的卡片，能直接改定位、去部署。
+    /// 两个页共用一张地图：
+    /// 「地图」= 摸清局面。默认看前线 / 后方，右边是前线、未标、后方各有哪些城，按离敌远近排，写最大兵力、排了谁、能不能升级。
+    /// 「调度」= 照单执行和维护。地图画调动箭头，右边是要叫谁去哪、哪些区块能升级、谁快练成了。
+    /// 点地图上的城 = 左下角出这座城的卡片，能直接改定位、去部署。
     /// </summary>
     public sealed class HomePage : PageBase
     {
@@ -22,32 +23,78 @@ namespace Nobu14Viewer.Ui.Pages
         readonly StackPanel _todo = new StackPanel(), _kpi = new StackPanel { Orientation = Orientation.Horizontal };
         readonly ContentControl _castle = new ContentControl { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(14), Focusable = false };
         readonly Parts.Seg _layer;
+        readonly bool _report;
+        /// <summary>地图页右边的城池表（前线 / 未标 / 后方分段）。</summary>
+        public readonly Table List;
+        public readonly Parts.Chip SiteChip;
+        readonly StackPanel _key = new StackPanel { Orientation = Orientation.Horizontal };
         Recon _r = new Recon();
         Castle _picked;
         /// <summary>待办卡片（测试用）：目的城 → 要来的人。</summary>
         public readonly Dictionary<int, List<ReconItem>> Cards = new Dictionary<int, List<ReconItem>>();
 
-        public HomePage(IShell shell) : base(shell)
+        public HomePage(IShell shell, bool report) : base(shell)
         {
-            _layer = new Parts.Seg(k => { Map.Layer = k; _layer.Select(k); Map.InvalidateVisual(); }, ("force", "势力"), ("role", "前线 / 后方"), ("troops", "兵力"));
-            _layer.Select("force");
-            var over = Kit.Row(8, _layer, Tool("本家", () => Map.FitOwn()), Tool("全国", () => Map.FitAll()));
-            over.HorizontalAlignment = HorizontalAlignment.Left; over.VerticalAlignment = VerticalAlignment.Top; over.Margin = new Thickness(14);
-            var legend = Kit.Row(6, Dot("Alert"), Kit.Txt("有人没到位", 12, "Muted"), Dot("RearFg").Margin(12, 0, 0, 0), Kit.Txt("后方", 12, "Muted"), Dash("Alert").Margin(12, 0, 0, 0), Kit.Txt("要你去调", 12, "Muted"), Dash("RearFg").Margin(12, 0, 0, 0), Kit.Txt("在路上", 12, "Muted"), Kit.Txt("滚轮缩放 · 拖动平移 · 双击进城", 12, "Dim").Margin(16, 0, 0, 0));
-            var key = new Border { Child = legend, Background = Kit.B("Bg2"), BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 6, 12, 7), Opacity = 0.92,
-                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(14), IsHitTestVisible = false };
+            _report = report;
+            _layer = new Parts.Seg(SetLayer, ("role", "前线 / 后方"), ("troops", "最大兵力"), ("build", "能升级的"), ("force", "势力"));
+            _layer.Select("role");
+            SiteChip = new Parts.Chip("可筑城的路口", on => { Map.ShowSites = on; Map.Redraw(); Legend(); });
+            SiteChip.Height = 32;
+            var over = Kit.Row(8, _layer, SiteChip, Tool("本家", () => Map.FitOwn()), Tool("全国", () => Map.FitAll()));
+            over.HorizontalAlignment = HorizontalAlignment.Left; over.VerticalAlignment = VerticalAlignment.Top; over.Margin = new Thickness(12);
+            var key = new Border { Child = _key, Background = Kit.B("Bg2"), BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 5, 12, 6), Opacity = 0.94,
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12), IsHitTestVisible = false };
             var left = new Grid();
             left.Children.Add(Map); left.Children.Add(over); left.Children.Add(key);
             left.SizeChanged += (s, e) => key.Visibility = left.ActualWidth >= 880 ? Visibility.Visible : Visibility.Collapsed;   // 窄了会和左下角的城卡片叠在一起
              left.Children.Add(_castle);
             _root.Children.Add(left.At(0, 0));
-            _root.Children.Add(new ScrollViewer { Content = _todo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Margin = new Thickness(0, 0, -12, 0) }.At(0, 2));
+            List = new Table(new List<Col>
+            {
+                new Col("name", "城池", 104, CellKind.Name, TextAlignment.Left) { Fill = true },
+                new Col("troops", "最大兵力", 82, CellKind.Text) { Numeric = true },
+                new Col("depth", "离敌", 74, CellKind.Text) { SortKey = CastleListPage.DepthKey, Tip = "走陆路隔几座城到敌城；接敌 = 出门就是敌城" },
+                new Col("plan", "部署", 86, CellKind.Plan) { SortKey = DeployPage.PlanSortKey },
+                new Col("up", "能升级", 70, CellKind.Text) { Tip = "开发度够、现在就能升级设施的区块数" },
+            }) { EmptyText = "当前势力没有城池" };
+            List.SectionClicked += r => { if (!_shut.Remove(r.Id)) _shut.Add(r.Id); FillList(); };
+            List.SelectionChanged += r => { if (r?.Tag is Castle k && k != _picked) { _picked = k; Map.Reveal(k); ShowCastle(k); } };
+            List.Activated += r => { if (r.Tag is Castle k) Shell.ShowCastle(k); };
+            List.Status += Shell.Status;
+            if (!report) _root.Children.Add(List.At(0, 2));
+            else _root.Children.Add(new ScrollViewer { Content = _todo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Margin = new Thickness(0, 0, -12, 0) }.At(0, 2));
             _todo.Margin = new Thickness(0, 0, 14, 0);
             Map.RoleOf = c => St.RoleOf(c);
+            Map.DepthOf = c => St.DepthOf(c);
+            Map.ReadyOf = c => _ready.TryGetValue(c.Idx, out var n) ? n : 0;
+            Map.CanUp = (c, d) => St.UpOf(c, d).Ready;
+            Legend();
             Map.Issue = c => _r.CastleIssues.ContainsKey(c.Idx);
             Map.Hover += c => ShowCastle(c ?? _picked);
-            Map.Picked += c => { _picked = c; ShowCastle(c); };
+            Map.Picked += c => { _picked = c; ShowCastle(c); if (!_report && List.Shown.Any(r => r.Id == c.Id)) List.Reveal(c.Id); };
             Map.Opened += c => Shell.ShowCastle(c);
+        }
+
+        readonly HashSet<string> _shut = new HashSet<string>();
+        Dictionary<int, int> _ready = new Dictionary<int, int>();
+        public void SetLayer(string k) { Map.Layer = k; _layer.Select(k); Map.Redraw(); Legend(); }
+        void Legend()
+        {
+            _key.Children.Clear();
+            void L(FrameworkElement mark, string text) { mark.Margin = new Thickness(_key.Children.Count == 0 ? 0 : 14, 0, 6, 0); _key.Children.Add(mark); _key.Children.Add(Kit.Txt(text, 12, "Muted")); }
+            if (Map.Layer == "build") L(Dot("Live"), "有区块能升级（数字 = 几格）");
+            else
+            {
+                if (Map.Layer != "force") { L(Dot("Gold"), "前线"); L(new Border { Width = 9, Height = 9, BorderBrush = Kit.B("RearFg"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, "后方"); }
+                L(new Border { Width = 11, Height = 11, CornerRadius = new CornerRadius(6), BorderBrush = Kit.B("Alert"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, "出门就是敌城");
+                if (!_report) L(Dash("Alert"), "通敌的路");
+            }
+            if (_report) { L(Dash("Alert"), "要你去调"); L(Dash("RearFg"), "在路上"); }
+            if (Map.ShowSites)
+            {
+                L(new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(5), Background = Kit.B("Fg"), VerticalAlignment = VerticalAlignment.Center }, $"现在能筑城 {St.Sites.Count}");
+                L(new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(5), BorderBrush = Kit.B("ResFg"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, $"收拢国人众后能筑 {St.LaterSites.Count}");
+            }
         }
 
         static Button Tool(string text, Action act) { var b = Kit.Btn(text, act, "Btn.Small"); b.Height = 32; b.Background = Kit.B("Bg2"); b.BorderBrush = Kit.B("Line"); return b; }
@@ -56,20 +103,27 @@ namespace Nobu14Viewer.Ui.Pages
 
         public override FrameworkElement View => _root;
         public override FrameworkElement HeadBar => _kpi;
+        public override IEnumerable<Table> Tables { get { if (!_report) yield return List; } }
+        public override void FocusMain() { if (!_report) List.FocusSelectedOrList(); }
         /// <summary>右栏滚动区（截图用）。</summary>
         public ScrollViewer Side => (ScrollViewer)_todo.Parent;
 
         public override void Render(PageState s)
         {
             _r = St.Reconcile();
+            _ready = St.Castles.Where(c => c.Force == St.PlayerCid).Select(c => (c.Idx, n: St.Ready(c).Count)).Where(x => x.n > 0).ToDictionary(x => x.Idx, x => x.n);
             Kpi();
             Map.Player = St.PlayerCid;
-            Map.SetCastles(St.Castles);
+            Map.Sites = St.Sites; Map.LaterSites = St.LaterSites;
+            long stamp = St.PlayerCid ?? -1;
+            foreach (var c in St.Castles) stamp = stamp * 31 + (St.RoleOf(c) == "front" ? 1 : St.RoleOf(c) == "rear" ? 2 : 0) * 100 + (_ready.TryGetValue(c.Idx, out var rn) ? rn : 0);
+            Map.SetWorld(St.Geo, St.Castles, St.AreaForce, stamp);
             var moves = _r.Items.Where(i => (i.Kind == ReconKind.Off || i.Kind == ReconKind.Moving) && i.Plan != null && i.Actual != null && i.Plan != i.Actual).ToList();
-            Map.Moves = moves.GroupBy(i => (i.Actual, i.Plan, go: i.Kind == ReconKind.Moving)).Select(g => new MapView.Move { From = g.Key.Actual, To = g.Key.Plan, Going = g.Key.go, N = g.Count() }).ToList();
+            if (_report) Map.Moves = moves.GroupBy(i => (i.Actual, i.Plan, go: i.Kind == ReconKind.Moving)).Select(g => new MapView.Move { From = g.Key.Actual, To = g.Key.Plan, Going = g.Key.go, N = g.Count() }).ToList();
             if (_picked != null) _picked = St.CastleById(_picked.Id);
             ShowCastle(_picked);
-            Todo();
+            if (_report) Todo(); else FillList();
+            Legend();
             Map.InvalidateVisual();
         }
 
@@ -83,10 +137,41 @@ namespace Nobu14Viewer.Ui.Pages
             }
             var mine = St.PlayerCid == null ? St.Castles : St.Castles.Where(c => c.Force == St.PlayerCid).ToList();
             var offs = St.Offs.Where(o => (St.PlayerCid == null || o.Force == St.PlayerCid) && o.DebutText == "是").ToList();
-            var goals = offs.Select(St.GoalOf).Where(g => g != null).ToList();
-            K("城", mine.Count.ToString()); K("前线", mine.Count(c => St.RoleOf(c) == "front").ToString()); K("兵力", mine.Sum(c => c.Troops).ToString("N0"));
-            K("武将", offs.Count.ToString()); K("已标记", offs.Count(o => St.Marked.Contains(o.Idx)).ToString());
-            if (goals.Count > 0) K("练成", $"{goals.Count(g => g.Ok)}/{goals.Count}", "Live");
+            if (_report)
+            {
+                var goals = offs.Select(St.GoalOf).Where(g => g != null).ToList();
+                K("要处理", _r.Issues.ToString(), _r.Issues > 0 ? "Alert" : "Live"); K("能升级的区块", _ready.Values.Sum().ToString(), "Live");
+                if (goals.Count > 0) K("练成", $"{goals.Count(g => g.Ok)}/{goals.Count}");
+                return;
+            }
+            var front = mine.Where(c => St.RoleOf(c) == "front").ToList(); var rear = mine.Where(c => St.RoleOf(c) == "rear").ToList();
+            K("前线", front.Count + " 城", "Gold"); K("最大兵力", front.Sum(c => c.Troops).ToString("N0"), "Gold");
+            K("后方", rear.Count + " 城", "RearFg"); K("最大兵力", rear.Sum(c => c.Troops).ToString("N0"), "RearFg");
+            K("接敌", mine.Count(c => St.DepthOf(c) == 1) + " 城", "Alert"); K("武将", offs.Count.ToString());
+        }
+
+        /// <summary>前线 / 未标 / 后方三段；段内离敌近的在前，再按最大兵力。</summary>
+        void FillList()
+        {
+            var rows = new List<Row>();
+            var mine = St.PlayerCid == null ? new List<Castle>() : St.Castles.Where(c => c.Force == St.PlayerCid).ToList();
+            foreach (var role in new[] { "front", null, "rear" })
+            {
+                var cs = mine.Where(c => St.RoleOf(c) == role).OrderBy(c => St.DepthOf(c) == 0 ? 99 : St.DepthOf(c)).ThenByDescending(c => c.Troops).ToList();
+                if (cs.Count == 0) continue;
+                string id = "sec:" + (role ?? "none"); bool shut = _shut.Contains(id);
+                var h = Row.Sec(id, (shut ? "▸ " : "▾ ") + Store.RoleText(role) + $"　{cs.Count} 城　·　最大兵力 {cs.Sum(c => c.Troops):N0}");
+                h.Style = role ?? "plain"; rows.Add(h);
+                if (shut) continue;
+                foreach (var c in cs)
+                {
+                    var (plan, bad) = CastleListPage.PlanCell(St, c, _r);
+                    int d = St.DepthOf(c), up = _ready.TryGetValue(c.Idx, out var n) ? n : 0;
+                    rows.Add(new Row { Id = c.Id, Tag = c, T = new[] { c.Name, c.Troops.ToString(), Store.DepthText(d), plan, up > 0 ? up + " 格" : "" }, K = new[] { null, null, d == 1 ? "bad" : null, bad, up > 0 ? "good" : null } });
+                }
+            }
+            List.SetRows(rows);
+            if (_picked != null && List.Shown.Any(r => r.Id == _picked.Id)) List.Select(_picked.Id);
         }
 
         // ================= 待办 =================
@@ -167,6 +252,7 @@ namespace Nobu14Viewer.Ui.Pages
                 foreach (var i in going) w.Children.Add(Kit.Row(5, Name(i.O), Kit.Txt("→ " + i.Plan?.Name, 12.5, "RearFg", false, true)).Margin(0, 1, 18, 3));
                 _todo.Children.Add(Card(w, null));
             }
+            Upgrades();
             Training();
             Idle();
         }
@@ -177,6 +263,25 @@ namespace Nobu14Viewer.Ui.Pages
             g.Children.Add(a.At(0, 0)); g.Children.Add(b.At(0, 1));
             g.Margin = new Thickness(0, 2, 0, 2);
             return g;
+        }
+
+        /// <summary>能升级的区块：按城列，写哪一格、升几级、多少钱。</summary>
+        void Upgrades()
+        {
+            var cs = St.Castles.Where(c => _ready.ContainsKey(c.Idx)).OrderByDescending(c => St.RoleOf(c) == "front").ThenByDescending(c => c.Troops).ToList();
+            if (cs.Count == 0) return;
+            Head("区块能升级", $"{_ready.Values.Sum()} 格 · {cs.Count} 座城", "Live", () => Shell.Navigate(new PageState("castles", "allcastles")), "全部城池 ›");
+            var st = new StackPanel();
+            foreach (var c in cs.Take(10))
+            {
+                var line = Kit.Cols(Kit.Px(104), Kit.Star);
+                var nm = Kit.Txt(c.Name, 14, St.RoleOf(c) == "front" ? "Gold" : "Fg", false, true);
+                line.Children.Add(nm.At(0, 0));
+                line.Children.Add(Kit.Txt(string.Join("　", St.Ready(c).Select(x => x.u.Choices(x.d))), 12.5, "Muted").At(0, 1));
+                var row = new Border { Child = line, Padding = new Thickness(0, 3, 0, 3) }.Clickable(() => Shell.ShowCastle(c));
+                st.Children.Add(row);
+            }
+            _todo.Children.Add(Card(st, null));
         }
 
         void Training()
@@ -239,15 +344,19 @@ namespace Nobu14Viewer.Ui.Pages
         void ShowCastle(Castle c)
         {
             if (c == null) { _castle.Content = null; return; }
-            var st = new StackPanel { MinWidth = 300 };
+            var st = new StackPanel { MinWidth = 300, MaxWidth = 340 };
             bool own = c.Force == St.PlayerCid;
             var h = Kit.Cols(Kit.Star, Kit.Auto);
             h.Children.Add(Kit.Row(8, Kit.Txt(c.Name, 18, "Fg", true, true), Kit.Txt(c.Kind + (own ? "" : " · " + St.ForceLabel(c.Force)), 12.5, "Muted")).At(0, 0));
             st.Children.Add(h);
             var nums = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 0) };
-            foreach (var (k, v) in new[] { ("兵力", c.Troops.ToString("N0")), ("人口", c.Population.ToString("N0")), ("武将", c.NOfficers.ToString()), ("民忠", c.Loyalty.ToString()) })
+            foreach (var (k, v) in new[] { ("最大兵力", c.Troops.ToString("N0")), ("武将", c.NOfficers.ToString()), ("人口", c.Population.ToString("N0")) })
                 nums.Children.Add(Kit.Row(5, Kit.Txt(k, 12, "Dim"), Parts.Num(v, 14, "Fg", true)).Margin(0, 0, 16, 0));
             st.Children.Add(nums);
+            var facing = St.Facing(c);
+            if (own && facing.Count > 0) st.Children.Add(Kit.Txt("对着　" + string.Join("、", facing.Take(3).Select(x => $"{x.c.Name}（{St.ForceLabel(x.c.Force)} {x.c.Troops:N0}）")), 12.5, "Alert").Wrap().Margin(0, 5, 0, 0));
+            else if (own && St.DepthOf(c) > 1) st.Children.Add(Kit.Txt($"离敌城{Store.DepthText(St.DepthOf(c)).Replace(" ", "")}", 12.5, "Muted").Margin(0, 5, 0, 0));
+            if (own && St.Ready(c) is var up && up.Count > 0) st.Children.Add(Kit.Txt("能升级　" + string.Join("、", up.Select(x => $"{x.d.Facility}→{UpState.Han(x.u.Level + 1)}级")), 12.5, "Live").Wrap().Margin(0, 5, 0, 0));
             if (own)
             {
                 St.Plan.TryGetValue(c.Idx, out var p);

@@ -25,6 +25,7 @@ namespace Nobu14Viewer.Core
         public PlayerForce GamePlayer;
         public int CurrentYear;
         public GameTables Tables;
+        public WorldMap Map;
     }
 
     /// <summary>
@@ -116,7 +117,9 @@ namespace Nobu14Viewer.Core
             PlayerForce pf = null;
             try { pf = src.FindPlayerForce(); } catch { }
             var tables = src.Tables();
-            return new Snapshot { Source = src, Offs = offs, Castles = castles, ForceNames = names, GamePlayer = pf, CurrentYear = src.CurrentYear, Tables = tables };
+            WorldMap map;
+            try { map = src.Map(); } catch { map = new WorldMap(); }
+            return new Snapshot { Source = src, Offs = offs, Castles = castles, ForceNames = names, GamePlayer = pf, CurrentYear = src.CurrentYear, Tables = tables, Map = map };
         }
 
         /// <summary>UI 线程：提交刷新结果并重算派生值。</summary>
@@ -128,6 +131,7 @@ namespace Nobu14Viewer.Core
             {
                 Tables = snap.Tables ?? GameTables.Empty;
                 S = new StaticData(Tables);
+                if (Tables.Params != null) { DevPlan.ExtendCost = Tables.Params.Extend; DevPlan.RezoneCost = Tables.Params.Rezone; }
             }
             Offs = snap.Offs;
             ForceNames = snap.ForceNames;
@@ -179,6 +183,7 @@ namespace Nobu14Viewer.Core
                 c.Officers = byPtr.TryGetValue(c.Addr, out var l) ? l : new List<int>();
                 c.NOfficers = c.Officers.Count(i => ByIdx.TryGetValue(i, out var o) && o.DebutText == "是");
             }
+            BuildGeo(snap.Map);
         }
 
         int? SavedPlayerCid()
@@ -303,11 +308,13 @@ namespace Nobu14Viewer.Core
                 PersistField("player_cid", null);
                 PlayerCid = null; PlayerSrc = null;
                 if (_gamePlayer != null) { PlayerCid = _gamePlayer.Idx; PlayerSrc = "game"; }
+                BuildGeo(Geo.Map);
                 RebuildCorps(resetSelection: false);
                 return "已取消「我的势力」指定，改回自动识别";
             }
             PersistField("player_cid", (long)cid.Value);
             PlayerCid = cid; PlayerSrc = "saved";
+            BuildGeo(Geo.Map);
             RebuildCorps(resetSelection: false);
             return "已记住「我的势力」，下次启动沿用";
         }

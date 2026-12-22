@@ -20,6 +20,9 @@ namespace Nobu14Viewer.Data
         /// <summary>「城郭」表：下标 = 序号（区块的 FacId / ResId 指这里）。0–8 城、9–50 区块设施、51–64 其它、65 整備中、66–74 特产。</summary>
         public readonly List<RawFacility> Facilities = new List<RawFacility>();
 
+        /// <summary>游戏参数；没读到 = null。</summary>
+        public GameParams Params;
+
         public static readonly GameTables Empty = new GameTables();
         public bool IsEmpty => Skills.Count == 0 && Growths.Count == 0 && Tactics.Count == 0 && Conditions.Count == 0;
 
@@ -65,6 +68,7 @@ namespace Nobu14Viewer.Data
                 j["desc"] = f.Desc;
                 return (object)j;
             }).ToList();
+            if (Params != null) root["params"] = Params.ToJson();
             return root;
         }
 
@@ -73,6 +77,7 @@ namespace Nobu14Viewer.Data
             var t = new GameTables();
             if (root == null) return t;
             int I(object v) => (int)Json.ToLong(v);
+            t.Params = GameParams.FromJson(root.Obj("params"));
             foreach (JObj s in root.Arr("skills") ?? new List<object>())
                 t.Skills.Add(new RawSkill
                 {

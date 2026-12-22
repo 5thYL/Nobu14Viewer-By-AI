@@ -432,6 +432,7 @@ namespace Nobu14Viewer.Ui
                 {
                     if (string.IsNullOrEmpty(s)) return;
                     FontFamily f2 = fam; double sz = size; FontWeight wt = FontWeights.Normal; Brush b = done ? Live : fg;
+                    if (_kind == CellKind.Text && r.K != null && _index < r.K.Length && r.K[_index] == "good") { Pill(dc, s, Conv(StatusFg, "就位"), Conv(StatusBg, "就位"), W, H); return; }
                     if (_kind == CellKind.Text && r.K != null && _index < r.K.Length && r.K[_index] == "bad")
                     {
                         Pill(dc, s, StatusConv.BadFg, StatusConv.BadBg, W, H);   // 平时是普通文字，要处理时才画红胶囊
@@ -519,9 +520,10 @@ namespace Nobu14Viewer.Ui
         static Brush RearFg => _rearFg ?? (_rearFg = R("RearFg"));
         static Brush BorderB => _borderB ?? (_borderB = R("BorderB"));
         static Brush Head => _head ?? (_head = R("Head"));
-        static readonly Brush SegGroupBg = Frozen(Color.FromRgb(0x15, 0x19, 0x22)), MarkLine = Frozen(Color.FromRgb(0x4A, 0x53, 0x68)),
-            RearBg = Frozen(Color.FromRgb(0x22, 0x32, 0x44)), TgtBg = Frozen(Color.FromRgb(0x2B, 0x31, 0x42)), TgtFg = Frozen(Color.FromRgb(0xD8, 0xC4, 0x8E)),
-            BenchBg = Frozen(Color.FromRgb(0x1B, 0x2A, 0x3A)), PickBg = Frozen(Color.FromRgb(0x24, 0x2B, 0x3B));
+        static readonly Brush MarkOn = Frozen(Color.FromRgb(0x8A, 0x70, 0x3E));
+        static readonly Brush SegGroupBg = Frozen(Color.FromRgb(0x0F, 0x10, 0x13)), MarkLine = Frozen(Color.FromRgb(0x3A, 0x3D, 0x47)),
+            RearBg = Frozen(Color.FromRgb(0x1A, 0x1F, 0x25)), TgtBg = Frozen(Color.FromRgb(0x1E, 0x20, 0x26)), TgtFg = Frozen(Color.FromRgb(0xC1, 0xAF, 0x7E)),
+            BenchBg = Frozen(Color.FromRgb(0x15, 0x1A, 0x20)), PickBg = Frozen(Color.FromRgb(0x1A, 0x1C, 0x21));
         static readonly Pen MarkPen = MakePen(MarkLine, 1.5);
         static Pen MakePen(Brush b, double w) { if (b == null) return null; var p = new Pen(b, w); p.Freeze(); return p; }
         static Pen _goldPen15, _groupPen, _checkPen;
@@ -602,7 +604,7 @@ namespace Nobu14Viewer.Ui
             {
                 var g = _segs[0];
                 var box = new Rect(g.Box.X + 0.75, g.Box.Y + 0.75, 18.5, 18.5);   // 1.5 粗边框画在框内
-                if (g.On) dc.DrawRoundedRectangle(Gold, GoldPen15, box, 4.25, 4.25);
+                if (g.On) dc.DrawRoundedRectangle(MarkOn, null, box, 4.25, 4.25);
                 else dc.DrawRoundedRectangle(Brushes.Transparent, HoverSeg() == 0 ? GoldPen15 : MarkPen, box, 4.25, 4.25);
                 if (g.On)
                 {

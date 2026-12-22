@@ -77,6 +77,8 @@ namespace Nobu14Viewer.Data
         public int Kind = Undeveloped;
         /// <summary>这一格给城池加的上限（石高 / 商业 / 兵舍其中之一）；各格合计 = 城池对应的上限。</summary>
         public int Cap;
+        /// <summary>现在开发到多少（各小格的开发值相加；同类各格合计 = 城池的当前值）。</summary>
+        public int Cur;
         /// <summary>已建设施、正在建的设施、特产（游戏原文）；没有 = ""。</summary>
         public string Facility = "", Building = "", Resource = "";
         /// <summary>相连的区块格号（游戏里悬停区块时画的连线）。</summary>

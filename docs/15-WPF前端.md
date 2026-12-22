@@ -19,7 +19,8 @@ Infra/    Json.cs（保序 JObj；写出缩进 1、非 ASCII 原样，解析后�
 Data/     Models.cs（Officer / Castle / GrowthType…；Officer 带成长经验与 Base/Grow/Now/Shown）
           IGameSource：LiveGame.cs（读运行中的 NOBU14PK.exe）/ GameSource.cs（快照 JSON 的读取与导出）
           GameTables.cs（专长 / 成长类型 / 专长条件 / 战法原始表）· StaticData.cs（由原始表生成显示文字、条件码 NeedOf/Progress）· UserData.cs（存档路径、读写、CRLF）
-Core/     Store.cs（一次刷新的全部数据 + 标记 / 城池角色）
+Core/     Geo.cs（街道网：接敌、可筑城；UpState 区块升级）
+          Store.cs（一次刷新的全部数据 + 标记 / 城池角色）
           Plan.cs（配队 Squad、部署 CastlePlan、对账 Reconcile）· Training.cs（培养目标 Goal）
 Ui/       Table.cs（虚拟化表格：多列排序、表头筛选、分段、拖动换选、行对象复用）
           RowView.cs（整行自绘：所有格子种类，含状态胶囊、等级徽标、成长小字、进度条和行内按钮）
@@ -27,10 +28,10 @@ Ui/       Table.cs（虚拟化表格：多列排序、表头筛选、分段、�
           Kit.cs（布局/控件小工具、InfoCard、Reserve、各表的标准列）· FilterPopup.cs · Dialogs.cs
           Parts.cs（页内搜索框、分段按钮 Seg、开关 Chip、进度条、FoldSide、提示条 Toast）
           Palette.cs（全局搜索 / 挑选窗，FindItem.Score 决定排序）· Acts.cs（进出配队、上城等编制操作，规则和提示只此一份）
-          MapView.cs（总览的全国地图）· OfficerPanel.cs（右侧武将面板，武将 / 配队 / 部署三页共用）
-          Pages/：PageBase · HomePage（总览）· OfficerListPage（武将列表、战法）· BrowsePages（武将 / 成长类型 / 专长详情与列表）
+          MapView.cs（全国地图）· OfficerPanel.cs（右侧武将面板，武将 / 配队 / 部署三页共用）
+          Pages/：PageBase · HomePage（地图、调度两页共用）· OfficerListPage（武将列表、战法）· BrowsePages（武将 / 成长类型 / 专长详情与列表）
                   CastlePages · TrainPage · TeamPage（含 TeamSkillsDialog）· DeployPage · DispatchPage（完整对账）· PlanKit
-MainWindow.cs  导航（Nav = 顶栏 7 项，Tabs = 页面）、历史、刷新、撤销、提示条、窗口内模态层
+MainWindow.cs  导航（Nav = 顶栏 10 项，Tabs = 页面）、历史、刷新、撤销、提示条、窗口内模态层
 App.cs         入口、命令行、截图模式
 Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导出对比数据）· PerfTest.cs（帧预算压测）
 ```
@@ -46,10 +47,15 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 - **没有保存按钮**：每次改动立即存档，`Ctrl+Z` 撤销。提示条只在「刚做的这件事」写了存档时才给「撤销」（`Store.JustChanged`），
   否则会撤掉更早的别的改动。
 - **撤销**（`Store.Remember / Undo`）：每步只记动过的键原来的值，撤销只还原这些键，文件里别的内容不动；60 ms 内连着写的算一步，最多 60 步。
-- **总览地图**：城的位置 = 各区块多边形顶点的平均（游戏大地图坐标），领地 = 泰森多边形，外圈按城序号加起伏（只是示意，不是游戏数据）。
-  陆地画进 `DrawingGroup` 缓存，平移只挪不重画，悬停 / 选中只画上面一层；一座城的城区在屏幕上宽过 64 px 就按区块类型分色。
+- **什么算重点**（3.1，按这个游戏怎么玩定的）：城看**最大兵力**，不看当前兵数（回兵很快）；区块看**能不能升级**，不看开发值本身；
+  前线 / 后方是一等信息，地图、列表、部署都先按它分。
+- **页签按流程排**：摸清全貌（地图 / 武将 / 城池 / 专长 / 成长 / 战法）｜培养｜配队 / 部署｜调度。
+- **地图**（`MapView`）由街道网铺出来（`Store.Geo` ← `IGameSource.Map()`，每次刷新重读），不存任何坐标或边界：每段路铺一条宽带当地面，
+  两半各按最近的城上色，归属用游戏里的领地。`Geo` 还算接敌（`Next` / `Depth`，只走陆路）和能筑城的路口（`BuildSites`，规则见 docs/02）。
+  地面和路画进 `DrawingGroup` 缓存，平移只挪不重画；数据和定位没变，切页签也不重画；城名的字和描边按内容缓存。
+- **升级判断**（`UpState.Of`）：门槛读自 `GameTables.Params`，没读到就不判断，不写死。
 - **右侧武将面板**重建一次约 10 ms，按住拖动换选时用 `ShowSoon`（停 70 ms 才画），旁边的表照样逐帧跟。
-- **窄窗口**：`Parts.FoldSide` 收起右侧面板，先保证主表和操作列放得下；顶栏先缩搜索框，再缩势力框。窗口最窄 1100。
+- **窄窗口**：`Parts.FoldSide` 收起右侧面板，先保证主表和操作列放得下；顶栏先缩搜索框，再缩势力框。窗口最窄 1240。
 - 搜索 / 挑选窗钉在靠上的位置（`ModalHost.Show(typing: true)`），结果多少只往下伸缩，输入框不跳。
 
 ## 连接与刷新

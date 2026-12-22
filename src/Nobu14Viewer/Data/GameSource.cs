@@ -20,6 +20,8 @@ namespace Nobu14Viewer.Data
         PlayerForce FindPlayerForce();
         /// <summary>专长 / 成长类型 / 战法三张静态表（游戏原文，不做换算）。</summary>
         GameTables Tables();
+        /// <summary>路口和街道（每次刷新都重读）。</summary>
+        WorldMap Map();
     }
 
     /// <summary>离线快照（JSON）：读用构造函数，写用 Export（--export、--livetest 用）；两边字段一一对应。</summary>
@@ -96,7 +98,7 @@ namespace Nobu14Viewer.Data
                 foreach (JObj q in c.Arr("districts") ?? new List<object>())
                     x.Districts.Add(new District
                     {
-                        Slot = q.Int("slot"), Kind = q.Int("kind"), Cap = q.Int("cap"),
+                        Slot = q.Int("slot"), Kind = q.Int("kind"), Cap = q.Int("cap"), Cur = q.Int("cur"),
                         Facility = q.Str("facility"), Building = q.Str("building"), Resource = q.Str("resource"),
                         FacId = q.Int("fac_id", -1), ResId = q.Int("res_id", -1), Cells = q.Int("cells"),
                         Apt = Three(q.Arr("apt")), Inc = Three(q.Arr("inc")),
@@ -119,6 +121,7 @@ namespace Nobu14Viewer.Data
         }
 
         GameTables _tables;
+        public WorldMap Map() => WorldMap.FromJson(_snap.Obj("map"));
         public GameTables Tables() => _tables ?? (_tables = GameTables.FromJson(_snap.Obj("tables")));
 
         public void Dispose() { }
@@ -165,7 +168,7 @@ namespace Nobu14Viewer.Data
                 j["districts"] = c.Districts.Select(x =>
                 {
                     var q = new JObj();
-                    q["slot"] = L(x.Slot); q["kind"] = L(x.Kind); q["cap"] = L(x.Cap);
+                    q["slot"] = L(x.Slot); q["kind"] = L(x.Kind); q["cap"] = L(x.Cap); q["cur"] = L(x.Cur);
                     q["facility"] = x.Facility; q["building"] = x.Building; q["resource"] = x.Resource;
                     q["fac_id"] = L(x.FacId); q["res_id"] = L(x.ResId); q["cells"] = L(x.Cells);
                     q["apt"] = x.Apt.Select(v => (object)L(v)).ToList(); q["inc"] = x.Inc.Select(v => (object)L(v)).ToList();
@@ -184,6 +187,7 @@ namespace Nobu14Viewer.Data
             var pf = st.Source?.FindPlayerForce();
             if (pf != null) { var p = new JObj(); p["idx"] = L(pf.Idx); p["name"] = pf.Name; root["player_force"] = p; }
             else root["player_force"] = null;
+            root["map"] = st.Geo.Map.ToJson();
             root["tables"] = st.Tables.ToJson();
             File.WriteAllText(path, Json.Write(root, 1), new UTF8Encoding(false));
         }

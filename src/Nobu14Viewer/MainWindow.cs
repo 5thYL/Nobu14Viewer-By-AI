@@ -30,13 +30,16 @@ namespace Nobu14Viewer
         // 一个导航项可以管几个页签（tab），各页签记住自己上次停在哪。
         static readonly (string key, string label, string[] tabs)[] Nav =
         {
-            ("home", "总览", new[] { "home", "dispatch" }), ("list", "武将", new[] { "list" }), ("castles", "城池", new[] { "castles" }),
-            ("team", "配队", new[] { "team" }), ("deploy", "部署", new[] { "deploy" }), ("train", "培养", new[] { "train" }),
-            ("allskill", "资料", new[] { "allskill", "allgrowth", "alltactic" }),
+            // 按做事的顺序排：摸清全貌 → 定培养目标 → 配队、部署 → 照单调度
+            ("map", "地图", new[] { "map" }), ("list", "武将", new[] { "list" }), ("castles", "城池", new[] { "castles" }), ("allskill", "专长", new[] { "allskill" }),
+            ("allgrowth", "成长", new[] { "allgrowth" }), ("alltactic", "战法", new[] { "alltactic" }),
+            ("train", "培养", new[] { "train" }),
+            ("team", "配队", new[] { "team" }), ("deploy", "部署", new[] { "deploy" }),
+            ("home", "调度", new[] { "home", "dispatch" }),
         };
         static readonly (string key, string label, string root)[] Tabs =
         {
-            ("home", "总览", "home"), ("dispatch", "对账", "dispatch"), ("list", "武将", "list"), ("castles", "城池", "allcastles"),
+            ("map", "地图", "map"), ("home", "调度", "home"), ("dispatch", "完整对账", "dispatch"), ("list", "武将", "list"), ("castles", "城池", "allcastles"),
             ("team", "配队", "team"), ("deploy", "部署", "deploy"), ("train", "培养", "train"),
             ("allskill", "专长", "allskill"), ("allgrowth", "成长类型", "allgrowth"), ("alltactic", "战法", "alltactic"),
         };
@@ -81,7 +84,7 @@ namespace Nobu14Viewer
             var stat = new[] { "lead", "valor", "intel", "politics" };
             foreach (var t in _pages.Values.SelectMany(p => p.Tables)) t.DropFilters(stat);
             Reload();
-            Status(current ? "属性显示：当前（原四维 + 成长）" : "属性显示：基准（原四维，小字是成长）");
+            Status(current ? "四维：含成长（和游戏「成长」页一致）" : "四维：原值，旁边小字是成长");
         }
         readonly Button _refresh, _back;
         /// <summary>页头：标题（详情页前面带来处）+ 页面自己的计数 + 右边的操作。</summary>
@@ -119,7 +122,7 @@ namespace Nobu14Viewer
             Foreground = Kit.B("Fg");
             FontFamily = Kit.UiFont;
             FontSize = 14;
-            MinWidth = 1100; MinHeight = 600;
+            MinWidth = 1240; MinHeight = 600;
             UseLayoutRounding = true;
             SnapsToDevicePixels = true;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
@@ -139,10 +142,12 @@ namespace Nobu14Viewer
             foreach (var (key, label, _) in Nav)
             {
                 var k = key;
-                var rb = new RadioButton { Content = label, GroupName = "tabs", Style = (Style)FindResource("TabButton"), ToolTip = $"{label}（Ctrl+{n}）" };
+                var rb = new RadioButton { Content = label, GroupName = "tabs", Style = (Style)FindResource("TabButton"), ToolTip = $"{label}（Ctrl+{n % 10}）" };
                 AutomationProperties.SetName(rb, label);
                 rb.Click += (s, e) => OnNav(k);
                 _tabBtns[key] = rb;
+                if (key == "train" || key == "team" || key == "home")   // 每个阶段之间隔一道
+                    tabs.Children.Add(new Border { Width = 1, Height = 16, Background = Kit.B("BorderB"), Margin = new Thickness(7, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center });
                 tabs.Children.Add(rb);
                 n++;
             }
@@ -163,8 +168,8 @@ namespace Nobu14Viewer
             _star.ToolTip = "把当前势力设为「我的势力」，下次启动沿用（再点一次取消）";
             AutomationProperties.SetName(_star, "设为我的势力");
             _star.Click += (s, e) => { Status(Store.TogglePlayerCorps()); SyncCorps(); Reload(); };
-            _statBase = SegBtn("基准", "属性显示原四维，旁边小字是成长（排序按原四维）");
-            _statNow = SegBtn("当前", "属性显示原四维 + 成长（和游戏「成长」页一致）");
+            _statBase = SegBtn("原值", "四维显示原值，旁边小字是成长（排序按原值）");
+            _statNow = SegBtn("含成长", "四维显示原值 + 成长（和游戏「成长」页一致）");
             _statBase.Click += (s, e) => SetStatMode(false);
             _statNow.Click += (s, e) => SetStatMode(true);
             var seg = new Border
@@ -173,8 +178,10 @@ namespace Nobu14Viewer
                 Padding = new Thickness(2), Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
                 Child = Kit.Row(2, _statBase, _statNow),
             };
+            var statLabel = Kit.Txt("四维", 13, "Muted").Margin(16, 0, 7, 0);
+            seg.Margin = new Thickness(0);
             SyncStatMode();
-            top.Children.Add(Kit.Row(0, _star, seg).At(0, 5));
+            top.Children.Add(Kit.Row(0, _star, statLabel, seg).At(0, 5));
             _refresh = new Button { Margin = new Thickness(8, 0, 16, 0), ToolTip = "重新读取游戏（F5）" };
             _refresh.Padding = new Thickness(8, 0, 8, 0);
             _refresh.Content = Kit.Row(0, new Path
@@ -188,16 +195,17 @@ namespace Nobu14Viewer
             top.Children.Add(_refresh.At(0, 6));
             // 窗口窄了先让搜索框，再让势力框，按钮一个都不能挤出去
             double corpsW = double.NaN;
-            top.SizeChanged += (s, e) =>
+            var topBar = new Border { Background = Kit.B("Tb"), BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(0, 0, 0, 1), Height = 58, Child = top };
+            topBar.SizeChanged += (s, e) =>
             {
-                double room = top.ActualWidth - 1090;
+                double room = topBar.ActualWidth - 1296;
                 find.Width = room >= 250 ? 250 : room >= 130 ? 130 : 42;
                 findText.Text = room >= 250 ? "搜武将、城、专长、战法…" : "搜索";
                 findText.Visibility = findKey.Visibility = room >= 130 ? Visibility.Visible : Visibility.Collapsed;
                 if (double.IsNaN(corpsW)) corpsW = _corps.Width;
                 _corps.Width = room >= 42 ? corpsW : 150;
+                statLabel.Visibility = room >= 0 ? Visibility.Visible : Visibility.Collapsed;
             };
-            var topBar = new Border { Background = Kit.B("Tb"), BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(0, 0, 0, 1), Height = 58, Child = top };
 
             // ================= 页头：返回 + 标题 + 计数 + 操作 =================
             var sub = Kit.Cols(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto);
@@ -250,7 +258,8 @@ namespace Nobu14Viewer
             PreviewKeyDown += (s, e) => { if (Modal.IsOpen && !(e.Key == Key.System && e.SystemKey == Key.F4)) { if (e.Key == Key.Escape) { Modal.Close(); e.Handled = true; } else if (!Modal.Typing) e.Handled = true; } };
 
             // ================= 页面 =================
-            _pages["home"] = new HomePage(this);
+            _pages["map"] = new HomePage(this, false);
+            _pages["home"] = new HomePage(this, true);
             _pages["alltactic"] = new TacticListPage(this);
             _pages["list"] = new OfficerListPage(this);
             _pages["officer"] = new OfficerDetailPage(this);
@@ -273,15 +282,15 @@ namespace Nobu14Viewer
             for (int i = 0; i < Nav.Length; i++)
             {
                 var key = Nav[i].key;
-                InputBindings.Add(new KeyBinding(new Cmd(() => OnNav(key)), Key.D1 + i, ModifierKeys.Control));
-                InputBindings.Add(new KeyBinding(new Cmd(() => OnNav(key)), Key.NumPad1 + i, ModifierKeys.Control));
+                InputBindings.Add(new KeyBinding(new Cmd(() => OnNav(key)), i == 9 ? Key.D0 : Key.D1 + i, ModifierKeys.Control));
+                InputBindings.Add(new KeyBinding(new Cmd(() => OnNav(key)), i == 9 ? Key.NumPad0 : Key.NumPad1 + i, ModifierKeys.Control));
             }
             MouseUp += (s, e) => { if (e.ChangedButton == MouseButton.XButton1) { GoBack(); e.Handled = true; } };
 
             _corps.IsEnabled = _star.IsEnabled = false;
             ShowEmpty("正在连接游戏…", "正在查找 NOBU14PK.exe 并定位内存里的数据（只读，不会修改游戏）。通常不到 1 秒。", loading: true);
-            _cur = new PageState("home", "home");
-            _tabState["home"] = _cur;
+            _cur = new PageState("map", "map");
+            _tabState["map"] = _cur;
             SyncChrome();
             Loaded += async (s, e) => { _ = Dispatcher.BeginInvoke(new Action(FilterPopup.Prewarm), System.Windows.Threading.DispatcherPriority.ApplicationIdle); await RefreshAsync(); if (AfterFirstRefresh != null) await AfterFirstRefresh(); };
             Closing += OnClosing;
@@ -700,7 +709,7 @@ namespace Nobu14Viewer
         {
             if (Store.Source == null) return;
             int n = Store.Reconcile().Issues;
-            _tabBtns["home"].Content = n > 0 ? $"总览 {n}" : "总览";
+            _tabBtns["home"].Content = n > 0 ? $"调度 {n}" : "调度";
         }
 
         public void RolesChanged()

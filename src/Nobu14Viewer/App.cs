@@ -106,10 +106,13 @@ namespace Nobu14Viewer
             }
             try
             {
-                await Snap("00_home");
+                await Snap("00_map");
+                { var mp0 = (HomePage)w.Page("map"); foreach (var (ly, nm0) in new[] { ("troops", "00f_map_troops"), ("build", "00g_map_build"), ("force", "00h_map_force") }) { mp0.SetLayer(ly); await Snap(nm0); } mp0.SetLayer("role");
+                  mp0.SiteChip.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); mp0.Map.Focus(st.Castles.First(x => x.Name == "本山城"), 5); mp0.Map.Pick(st.Castles.First(x => x.Name == "白地城")); await Snap("00i_map_sites"); }
+                w.OnTab("home"); await Snap("00_home");
                 w.Pick("搜武将、城、专长、战法、配队、成长类型…", Find.All(w)); await Task.Delay(300);
                 ((Palette)w.Modal.Card).Box.Text = "song"; await Snap("00b_search"); w.Modal.Close();
-                { var mp = ((HomePage)w.Page("home")).Map; mp.FitAll(); await Snap("00c_home_all"); var zc = st.Castles.First(x => x.Name == "石山御坊"); mp.Focus(zc, 9); mp.Pick(zc); await Snap("00d_home_zoom"); mp.Layer = "troops"; mp.FitOwn(); await Snap("00e_home_troops"); mp.Layer = "force"; }
+                { var mp = ((HomePage)w.Page("home")).Map; mp.FitAll(); await Snap("00c_home_all"); var zc = st.Castles.First(x => x.Name == "石山御坊"); mp.Focus(zc, 9); mp.Pick(zc); await Snap("00d_home_zoom"); mp.FitOwn(); }
                 w.OnTab("list"); await Snap("01_list");
                 var o = st.CorpsMembers().OrderByDescending(x => x.Lead + x.Valor + x.Intel + x.Politics).FirstOrDefault();
                 if (o != null)

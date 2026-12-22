@@ -42,8 +42,8 @@ namespace Nobu14Viewer.Ui.Pages
             CastleTable = new Table(new List<Col>
             {
                 new Col("name", "城池", 102, CellKind.Name, TextAlignment.Left) { Fill = true, Indent = 6, Tip = "行首色条：红 = 有人没到位，绿 = 全部到位，没有 = 没做计划" },
-                new Col("pop", "人口", 60, CellKind.Text) { Numeric = true },
-                new Col("troops", "兵力", 52, CellKind.Text) { Numeric = true },
+                new Col("depth", "离敌", 60, CellKind.Text) { SortKey = CastleListPage.DepthKey, Tip = "走陆路隔几座城到敌城；接敌 = 出门就是敌城" },
+                new Col("troops", "兵力", 52, CellKind.Text) { Numeric = true, Tip = "最大兵力" },
                 new Col("plan", "计划", 80, CellKind.Plan) { Tip = "部署到这座城的配队数 / 散将数（哪组有人没到位，那组标红）", SortKey = PlanSortKey },
             }) { DragSelect = true };
             CastleTable.SectionClicked += r => ToggleSection(r.Id);
@@ -175,8 +175,8 @@ namespace Nobu14Viewer.Ui.Pages
                 {
                     Id = c.Id, Tag = c,
                     Stripe = parts.Count == 0 ? null : _r.CastleIssues.ContainsKey(c.Idx) ? "bad" : "ok",
-                    T = new[] { c.Name, c.Population.ToString(), c.Troops.ToString(), string.Join(" ", parts) },
-                    K = bad == "" ? null : new[] { null, null, null, bad },
+                    T = new[] { c.Name, Store.DepthText(St.DepthOf(c)), c.Troops.ToString(), string.Join(" ", parts) },
+                    K = new[] { null, null, null, bad == "" ? null : bad },
                 };
             }
             bool Pass(Castle c) => PageKit.Hit(_q, c.Name) && (_filter == "plan" ? St.Plan.TryGetValue(c.Idx, out var p1) && !p1.IsEmpty
@@ -185,7 +185,7 @@ namespace Nobu14Viewer.Ui.Pages
             var rows = new List<Row>();
             foreach (var (role, sec) in new[] { ("front", SecFront), ((string)null, SecNone), ("rear", SecRear) })
             {
-                var cs = list.Where(c => St.RoleOf(c) == role && Pass(c)).ToList();
+                var cs = list.Where(c => St.RoleOf(c) == role && Pass(c)).OrderBy(c => St.DepthOf(c) == 0 ? 99 : St.DepthOf(c)).ThenByDescending(c => c.Troops).ToList();
                 if (cs.Count == 0) continue;
                 int bad = cs.Count(c => _r.CastleIssues.ContainsKey(c.Idx));
                 bool shut = _collapsed.Contains(sec);
@@ -275,7 +275,7 @@ namespace Nobu14Viewer.Ui.Pages
             if (CastleTable.Dragging) Panel.ShowSoon(who); else Panel.Show(who);
             int issues = _r.CastleIssues.TryGetValue(c.Idx, out var n) ? n : 0;
             int extra = _r.Items.Count(i => i.Kind == ReconKind.Extra && i.Plan?.Idx == c.Idx);
-            _summary.Text = $"兵力 {c.Troops:N0}　·　在城武将 {c.NOfficers} 人　·　计划 {plannedN} 人" + (issues > 0 ? $"，{issues} 人没到位" : plannedN > 0 ? "，都到位了" : "")
+            _summary.Text = $"最大兵力 {c.Troops:N0}　·　{(St.DepthOf(c) == 1 ? "接敌：" + string.Join("、", St.Facing(c).Take(3).Select(x => x.c.Name)) : "离敌" + Store.DepthText(St.DepthOf(c)).Replace(" ", ""))}　·　在城武将 {c.NOfficers} 人　·　计划 {plannedN} 人" + (issues > 0 ? $"，{issues} 人没到位" : plannedN > 0 ? "，都到位了" : "")
                             + (extra > 0 ? $"　·　计划外 {extra} 人" : "");
         }
 

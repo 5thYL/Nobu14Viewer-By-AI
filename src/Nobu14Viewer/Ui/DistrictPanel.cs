@@ -61,10 +61,11 @@ namespace Nobu14Viewer.Ui
         /// <summary>按钮（测试按名字找）：现状、规划、四个自动目标、两个开关、一:X / 二:X（优先顺序）、自动规划、另一种取舍、清空规划、恢复现状、全部解除；弹窗里 设为不开发、恢复这格、解除锚定、上一格、下一格、关闭。</summary>
         public readonly Dictionary<string, Button> Buttons = new Dictionary<string, Button>();
 
+        readonly Castle _me;
         sealed class Card
         {
             public Border Box;
-            public ContentControl Kind, Pin;
+            public ContentControl Kind, Pin, Prog;
             public TextBlock Cap, Delta, Fac, Was, Apt;
         }
 
@@ -73,7 +74,7 @@ namespace Nobu14Viewer.Ui
             _st = st;
             var tables = st.Tables;
             _role = role;
-            _castle = c.Idx;
+            _castle = c.Idx; _me = c;
             _ds = c.Districts;
             Saved.TryGetValue(_castle, out var start);
             _plan = new DevPlan(_ds, tables?.Facilities, start);
@@ -151,6 +152,8 @@ namespace Nobu14Viewer.Ui
                 head.Children.Add(Kit.Txt("特产", 13, "Muted").Margin(0, 1, 6, 0));
                 foreach (var r in res.Distinct()) head.Children.Add(ResPill("◆ " + r + (res.Count(x => x == r) > 1 ? " ×" + res.Count(x => x == r) : "")).Margin(0, 0, 4, 0));
             }
+            int ready = _planMode ? 0 : _ds.Count(x => Up(x).Ready);
+            if (ready > 0) head.Children.Add(Kit.Pill($"{ready} 格能升级", "KokuBg", "Live", "KokuLine").Margin(14, 1, 0, 0));
             dock.Children.Add(head);
             return dock;
         }
@@ -495,6 +498,8 @@ namespace Nobu14Viewer.Ui
             st.Children.Add(facRow);
             c.Apt = Kit.Txt("", 12, "Muted").Margin(0, 7, 0, 0);
             st.Children.Add(c.Apt);
+            c.Prog = new ContentControl { Focusable = false, Margin = new Thickness(0, 7, 0, 1) };
+            st.Children.Add(c.Prog);
             st.Children.Add(Kit.Txt(d.Links.Count == 0 ? "不连其它区块" : "相连 " + string.Join(" · ", d.Links.Select(j => j + 1)), 12, "Dim").Margin(0, 3, 0, 0));
             c.Box = new Border
             {
@@ -968,10 +973,32 @@ namespace Nobu14Viewer.Ui
                     c.Was.Text = "";
                     c.Apt.Text = d.Cells <= 0 ? "" : d.Kind < 0 ? BaseAptText(d) : $"{d.Cells} 格 · 适性 {d.Apt[d.Kind]}" + Plus(d.Inc[d.Kind]);
                 }
+                c.Prog.Content = PlanMode ? null : Progress(d);
+                c.Prog.Visibility = c.Prog.Content == null ? Visibility.Collapsed : Visibility.Visible;
                 c.Was.Visibility = c.Was.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             }
             if (PlanMode) { FillSummary(); _map.InvalidateVisual(); }
             Highlight();
+        }
+
+        UpState Up(District d) => _st.UpOf(_me, d);
+
+        /// <summary>开发度细条 + 两道门槛 + 一句「能不能升级」。门槛读自游戏参数。</summary>
+        FrameworkElement Progress(District d)
+        {
+            if (d.Kind < 0 || d.Cap <= 0) return null;
+            var u = Up(d); var p = _st.Tables.Params;
+            var g = Kit.Cols(Kit.Auto, Kit.Star);
+            g.Children.Add(Kit.Txt(u.Text.Length > 0 ? u.Text : "", 12, u.Ready ? "Live" : u.Building ? "DirtyFg" : "Muted", u.Ready).At(0, 0));
+            g.Children.Add(new TextBlock { Text = u.Percent + "%", FontFamily = Parts.NumFont, FontSize = 12.5, Foreground = Kit.B(u.Ready ? "Live" : "Dim"), HorizontalAlignment = HorizontalAlignment.Right }.At(0, 1));
+            var bar = new Grid { Height = 5, Margin = new Thickness(0, 3, 0, 0) };
+            bar.Children.Add(new Border { Height = 3, CornerRadius = new CornerRadius(1.5), Background = Kit.B("BarTrack") });
+            var fill = new Border { Height = 3, CornerRadius = new CornerRadius(1.5), Background = Kit.B(u.Ready ? "Live" : "Dim"), HorizontalAlignment = HorizontalAlignment.Left };
+            bar.Children.Add(fill);
+            var ticks = p == null ? new Border[0] : new[] { p.Up2, p.Up3 }.Select(v => new Border { Width = 1.5, Background = Kit.B("Muted"), HorizontalAlignment = HorizontalAlignment.Left, Tag = v }).ToArray();
+            foreach (var k in ticks) bar.Children.Add(k);
+            bar.SizeChanged += (s, e) => { fill.Width = bar.ActualWidth * Math.Min(100, u.Percent) / 100; foreach (var k in ticks) k.Margin = new Thickness(bar.ActualWidth * (int)k.Tag / 100, 0, 0, 0); };
+            return new StackPanel { Children = { g, bar } };
         }
 
         static string Plus(int inc) => inc > 0 ? " · 设施加成 +" + inc : "";
@@ -994,7 +1021,7 @@ namespace Nobu14Viewer.Ui
                 bool sel = PlanMode && kv.Key == _sel;
                 bool on = hot != null && (kv.Key == hot.Slot || hot.Links.Contains(kv.Key));
                 bool changed = PlanMode && _plan.Changed(kv.Key);
-                kv.Value.Box.BorderBrush = Kit.B(on || sel ? "Gold" : changed ? "DirtyLine" : "Line");
+                kv.Value.Box.BorderBrush = Kit.B(on || sel ? "Gold" : changed ? "DirtyLine" : !PlanMode && Up(_ds.First(x => x.Slot == kv.Key)).Ready ? "Live" : "Line");
                 kv.Value.Box.Background = sel ? Kit.B("HeadA") : hot != null && kv.Key == hot.Slot ? Kit.B("Head") : _idle;
             }
             if (_map != null) _map.Hot = _hot;
