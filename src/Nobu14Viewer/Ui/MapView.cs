@@ -167,13 +167,13 @@ namespace Nobu14Viewer.Ui
         /// <summary>排好的字和小图。界面线程用，后台也会趁空先备一些：用的时候锁 Shared。</summary>
         static readonly object Shared = new object(); static Texts _words;
         /// <summary>一个缩放下全部的字放在哪：坐标以世界原点为 (0, 0)，单位和窗口一样（没乘 DPI）。</summary>
-        sealed class Laid { public List<(Texts.Word w, Point at)> Say; public Dictionary<int, Rect> Names = new Dictionary<int, Rect>(); }
+        sealed class Laid { public List<(Texts.Word w, Point at)> Say; public List<(Point a, Point b)> Leads = new List<(Point, Point)>(); public Dictionary<int, Rect> Names = new Dictionary<int, Rect>(); }
         /// <summary>排字：永远按整张地图排，只跟缩放有关，和窗口停在哪没关系，拖动时名字不会换地方，也不会忽隐忽现。排过的留着。</summary>
         static Laid Lay(Scene world, double zoom, double s, double k)
         {
             if (_words?.Dpi != k) _words = new Texts(k);
             var key = (zoom, s, _words); if (world.Lay.TryGetValue(key, out var hit)) return hit; if (world.Lay.Count > 60) world.Lay.Clear();
-            var o = new Laid(); o.Say = new Painter(world, _words, zoom, s).Words(o.Names); return world.Lay[key] = o;
+            var o = new Laid(); var by = new Painter(world, _words, zoom, s) { Leads = o.Leads }; o.Say = by.Words(o.Names); return world.Lay[key] = o;
         }
         /// <summary>放大以后才会露面的字，趁空闲先画成小图，第一次放大也不用等。</summary>
         void Early(Scene world)
@@ -364,7 +364,11 @@ namespace Nobu14Viewer.Ui
         void Fit(List<Node> ns, double pad)
         {
             if (ns.Count == 0 || ActualWidth < 50 || ActualHeight < 50) return;
-            double x0 = ns.Min(n => n.P.X) - pad, x1 = ns.Max(n => n.P.X) + pad, y0 = ns.Min(n => n.P.Y) - pad, y1 = ns.Max(n => n.P.Y) + pad;
+            Fit(ns.Min(n => n.P.X), ns.Max(n => n.P.X), ns.Min(n => n.P.Y), ns.Max(n => n.P.Y), pad);
+        }
+        void Fit(double x0, double x1, double y0, double y1, double pad)
+        {
+            if (ActualWidth < 50 || ActualHeight < 50) return; x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
             Unhover(); _center = new Point((x0 + x1) / 2, (y0 + y1) / 2);
             _zoom = Math.Max(0.6, Math.Min(14, Math.Min(ActualWidth / (x1 - x0), ActualHeight / (y1 - y0)) / Base));
             _fitted = true; Moved();
@@ -373,7 +377,12 @@ namespace Nobu14Viewer.Ui
         {
             _touched = _all = false; var own = _nodes.Where(n => Player != null && n.C.Force == Player).ToList(); Fit(own.Count > 0 ? own : _nodes, 18000);
         }
-        public void FitAll() { _touched = _all = true; Fit(_nodes, 20000); }
+        public void FitAll()
+        {
+            // 照海岸线算，不照城：最东边的城离海还有一段，照城算会切掉一条
+            _touched = _all = true; var p = _geo?.Map.Borders.Where(b => b.P != null).SelectMany(b => b.P.Select((v, i) => (v, x: i % 2 == 0))).ToList(); if (p == null || p.Count == 0) { Fit(_nodes, 20000); return; }
+            Fit(p.Where(q => q.x).Min(q => q.v), p.Where(q => q.x).Max(q => q.v), p.Where(q => !q.x).Min(q => q.v), p.Where(q => !q.x).Max(q => q.v), 8000);
+        }
         public void Focus(Castle c, double zoom = 5)
         {
             if (c == null || !_byIdx.TryGetValue(c.Idx, out var n)) return;
@@ -399,6 +408,8 @@ namespace Nobu14Viewer.Ui
             return r;
         }
         public Point PointOf(MapNode n) => At(Seat(n));
+        /// <summary>陆地在窗口里占的框（测试用）。</summary>
+        internal Rect Land0() { var r = Rect.Empty; foreach (var b in _geo.Map.Borders) if (b.P != null) for (int i = 0; i + 1 < b.P.Length; i += 2) r.Union(At(new Point(b.P[i], b.P[i + 1]))); return r; }
         /// <summary>选中一座城；在画面外才挪过去，不改缩放。</summary>
         public void Reveal(Castle c)
         {
@@ -603,6 +614,13 @@ namespace Nobu14Viewer.Ui
             }
 
             /// <summary>图上的字和各自的左上角。整张地图一起排，互相让开；names 记下每座城的名字放在哪（相对城）。</summary>
+            public List<(Point a, Point b)> Leads;
+            /// <summary>牌子离城标超过几个像素就拉线，免得看成旁边那座城的。</summary>
+            void Lead(Node n, Rect z)
+            {
+                var p = At(n.P); var b = new Point(Math.Max(z.Left, Math.Min(z.Right, p.X)), Math.Max(z.Top, Math.Min(z.Bottom, p.Y))); var v = b - p; double r = Radius(n);
+                if (v.Length > r + 7) Leads?.Add((p + v * (r / v.Length), b));
+            }
             public List<(Texts.Word w, Point at)> Words(Dictionary<int, Rect> names) { var o = new List<(Texts.Word, Point)>(); Treasure(o); Labels(names, o); return o; }
 
             public double Radius(Node n) => d.Layer == "plan" && n.C != null ? (n.Tag.text.Length > 0 ? 4.2 : 3) * Math.Min(1.7, 0.7 + Zoom * 0.10) : n.C == null ? (n.M.Size >= 8 ? 9 : n.M.Size >= 5 ? 7.6 : n.M.Size > 0 ? 6.4 : 2) * Math.Min(1.5, 0.8 + Zoom * 0.07) : (2.0 + 4.2 * Math.Sqrt(n.C.Troops / d.Max)) * Math.Min(1.7, 0.7 + Zoom * 0.10);
@@ -644,7 +662,7 @@ namespace Nobu14Viewer.Ui
                 }
 
                 // ---- 城下的区块：放得够大才画，按 石高 / 商业 / 兵舍 上色；能升级的描亮边
-                if (6000 * S >= 44)
+                if (6000 * S >= 44 && d.Layer != "plan")
                 {
                     var town = new List<(District q, bool up)>();
                     foreach (var n in d.Nodes)
@@ -687,7 +705,7 @@ namespace Nobu14Viewer.Ui
                 foreach (var n in d.Nodes) Spur(n, Own(n.C) ? own : other); foreach (var n in d.Spots) Spur(n, other);
                 foreach (var w in seen)
                 {
-                    if (w.Hidden) { hide.Dash(w.T, s, 0.6 * hideW * k, 3 * hideW * k); continue; }
+                    if (w.Hidden) { if (d.Layer != "plan") hide.Dash(w.T, s, 0.6 * hideW * k, 3 * hideW * k); continue; }
                     if (w.Shortcut) minor.Dash(w.T, s, 3.5 * shortW * k, 2.5 * shortW * k);
                     else (w.Own ? own : other).Way(w.T, s);
                 }
@@ -697,7 +715,7 @@ namespace Nobu14Viewer.Ui
                 if (Zoom >= 4)
                     foreach (var n in d.Geo.Map.Nodes)
                     {
-                        double x = n.RoadX * s, y = n.RoadY * s; if (n.Castle >= 0 || n.Sea || !g.Sees(x, y, 12 * k)) continue;
+                        double x = n.RoadX * s, y = n.RoadY * s; if (n.Castle >= 0 || n.Sea || d.Layer == "plan" && n.Kind == MapNode.Village || !g.Sees(x, y, 12 * k)) continue;
                         g.Put(Ink.Form.Disc, x, y, nr * 0.55, n.Kind == MapNode.Village ? Rgb(C(0x7E, 0x6A, 0x96)) : Rgb(C(0x55, 0x5A, 0x63)), 1);
                     }
 
@@ -705,6 +723,9 @@ namespace Nobu14Viewer.Ui
                     foreach (var m in d.Moves) if (m.Going == going && m.From != null && m.To != null && d.ByIdx.TryGetValue(m.From.Idx, out var a) && d.ByIdx.TryGetValue(m.To.Idx, out var b) && a != b) Arrow(g, k, At(a.P), At(b.P), m);
                 foreach (var n in d.Order) if (g.Sees(n.P.X * s, n.P.Y * s, 24 * k)) CastleMark(g, k, n);
                 foreach (var n in d.Spots) if (g.Sees(n.P.X * s, n.P.Y * s, 24 * k)) SpotMark(g, k, n);
+
+                // ---- 牌子放得远的，拉一根细线连回它的城
+                if (laid.Leads.Count > 0) { var lead = g.Layer(Rgb(C(0xD8, 0xD2, 0xC0)), 0.75, 1.1 * k); foreach (var (a, b) in laid.Leads) lead.Add(a.X * k, a.Y * k, b.X * k, b.Y * k); }
 
                 // ---- 矿山和未探明的东西
                 if (d.Layer != "plan") foreach (var m in d.Geo.Map.Mines) if (m.Found) g.Put(Ink.Form.Diamond, m.X * s, m.Y * s, Math.Min(4.5, 2.6 + Zoom * 0.2) * k, Rgb(m.Silver ? SilverC : GoldC), 0.6);
@@ -833,7 +854,7 @@ namespace Nobu14Viewer.Ui
                 foreach (var n in d.Nodes.Where(n => n.Tag.text.Length > 0).OrderByDescending(n => n.C.Troops))
                 {
                     var w = TagWord(n, 12.5); var p = At(n.P); var best = Around(p, w, Radius(n) + 3, used, out _);
-                    used.Add(Rect.Inflate(best, 2, 1)); names[n.Key] = new Rect(best.X - p.X, best.Y - p.Y, best.Width, best.Height); put.Add((w, best.TopLeft));
+                    used.Add(Rect.Inflate(best, 2, 1)); Lead(n, best); names[n.Key] = new Rect(best.X - p.X, best.Y - p.Y, best.Width, best.Height); put.Add((w, best.TopLeft));
                 }
             }
 
@@ -883,6 +904,7 @@ namespace Nobu14Viewer.Ui
                     }
                     if (box.IsEmpty && first && tag != null) { var z = Around(p, tag, off, used, out double cost); if (cost == 0) { box = z; named = false; beside = below = null; set = new Block(); } }
                     if (box.IsEmpty) continue;
+                    if (!named) Lead(n, box);
                     used.Add(new Rect(box.X - 3, box.Y - 1, box.Width + 6, box.Height + 2));
                     names[n.Key] = new Rect(box.X - p.X, box.Y - p.Y, box.Width, box.Height);
                     put.Add((named ? tc : tag, box.TopLeft + (Vector)set.Name)); if (beside != null) put.Add((beside, box.TopLeft + (Vector)set.Beside)); if (below != null) put.Add((below, box.TopLeft + (Vector)set.Below));

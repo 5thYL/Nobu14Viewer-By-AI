@@ -18,7 +18,7 @@ namespace Nobu14Viewer.Ui.Pages
     /// </summary>
     public sealed class TeamPage : PageBase
     {
-        readonly Grid _root = Kit.Cols(Kit.Px(262), Kit.Px(10), Kit.Star, Kit.Px(10), Kit.Px(356));
+        readonly Grid _root = Kit.Cols(Kit.Px(264), Kit.Px(10), Kit.Star, Kit.Px(10), Kit.Px(356));
         public readonly Table SquadTable;
         /// <summary>本队三段（当前 / 目标 / 候补）。</summary>
         public readonly Table Lineups;
@@ -142,14 +142,14 @@ namespace Nobu14Viewer.Ui.Pages
             foreach (var x in l)
                 switch (x.Key)
                 {
-                    case "name": x.Width = 96; break;
-                    case "growth": x.Width = 128; break;
-                    case "tactic": x.Width = 84; break;
-                    case "castle": x.Width = 96; break;   // 城名最长 5 字
-                    default: x.Width = 60; break;
+                    case "name": x.Width = 109; break;
+                    case "growth": x.Width = 126; break;
+                    case "tactic": x.Width = 78; break;
+                    case "castle": x.Width = 94; break;   // 城名最长 5 字
+                    default: x.Width = 56; break;
                 }
-            l.Add(new Col("plan", "编制", 106, CellKind.Muted, TextAlignment.Left) { Fill = true });
-            l.Add(new Col("lu", "编入", 130, CellKind.Lineup) { Sortable = false, Filterable = false });
+            l.Add(new Col("plan", "编制", 116, CellKind.Muted, TextAlignment.Left) { Fill = true });
+            l.Add(new Col("lu", "编入", 126, CellKind.Lineup) { Sortable = false, Filterable = false });
             return l;
         }
 
@@ -212,7 +212,7 @@ namespace Nobu14Viewer.Ui.Pages
             string Deploy(int i)
             {
                 if (ci == null || !_r.Planned.TryGetValue(i, out var it)) return "";
-                var n = PlanKit.ShortNote(it, "计划城");
+                var n = PlanKit.TinyNote(it, "计划城"); if (it.Kind == ReconKind.Missing && n.Length > 0) return n;   // 写得出原因就只写原因
                 return it.StatusText + (n.Length > 0 ? "，" + n : "");
             }
             string Trained(Officer o) => St.GoalOf(o)?.Ok == true ? "done" : null;

@@ -706,8 +706,8 @@ namespace Nobu14Viewer
 
                 // ---------- 部署 + 对账 ----------
                 w.OnTab("deploy"); await Idle();
-                Check("部署页：城池表列为 城池/种类/兵力/计划，总宽不超过 334",
-                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/种类/兵力/计划" && dep.Cols.Sum(c => c.Width) <= 334,
+                Check("部署页：城池表列为 城池/种类/兵力/计划，总宽不超过 320",
+                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/种类/兵力/计划" && dep.Cols.Sum(c => c.Width) <= 320,
                     string.Join("/", dep.Cols.Select(c => c.Title)) + " = " + dep.Cols.Sum(c => c.Width));
                 Check("部署页：城池表没有横向滚动", dep.Scroller != null && dep.Scroller.ScrollableWidth <= 0.5,
                     dep.Scroller == null ? "no scroller" : "scrollableWidth=" + dep.Scroller.ScrollableWidth);
@@ -761,7 +761,7 @@ namespace Nobu14Viewer
                 var foreign = st.Offs.First(x => st.PlayerCid != null && x.Force >= 0 && x.Force != st.PlayerCid && x.InPlay);
                 st.PlanOf(home.Idx).Loose.Add(foreign.Idx);
                 rec = st.Reconcile();
-                Check("对账：别的势力的人 → 无法调动", rec.Planned[foreign.Idx].Kind == ReconKind.Missing && rec.Planned[foreign.Idx].Note.Contains("现属"));
+                Check("对账：别的势力的人 → 调不动", rec.Planned[foreign.Idx].Kind == ReconKind.Missing && rec.Planned[foreign.Idx].Note.Contains("现属"));
 
                 st.PlanOf(other.Idx).Loose.Add(sq.Current[0]);
                 rec = st.Reconcile();
@@ -780,7 +780,7 @@ namespace Nobu14Viewer
                 Check("对账：已部署配队的候补也要到位（在别处 → 需调动）", rec.Planned.TryGetValue(far.Idx, out var fb) && fb.Kind == ReconKind.Off && fb.Squad == sq);
                 sq.Bench.Remove(far.Idx);
                 rec = st.Reconcile();
-                Check("对账：城的偏差计数 = 需调动 + 无法调动（计划外不算）", rec.CastleIssues[home.Idx] == 2 && rec.Issues == rec.Items.Count(i => i.Kind == ReconKind.Off || i.Kind == ReconKind.Missing || i.Kind == ReconKind.Conflict));
+                Check("对账：城的偏差计数 = 需调动 + 调不动（计划外不算）", rec.CastleIssues[home.Idx] == 2 && rec.Issues == rec.Items.Count(i => i.Kind == ReconKind.Off || i.Kind == ReconKind.Missing || i.Kind == ReconKind.Conflict));
                 {
                     // 城池表「计划」= 「n队 m散」，哪组有人未到位那段标红；行首色条 红 = 有偏差，绿 = 全部到位，没计划不画
                     var dpg = (DeployPage)w.Page("deploy");
@@ -1235,14 +1235,14 @@ namespace Nobu14Viewer
                     bool opened = w.Current.Page == "deploy" && dpp.Active?.Idx == tc.Idx;
                     var ar = dpp.PlanTable.Rows.First(r => !r.IsSection && st.CheckLoose(((Officer)r.Tag).Idx, tc.Idx) == null);
                     var ao = (Officer)ar.Tag;
-                    bool word = ar.T.Last() == "加入计划";
+                    bool word = ar.T.Last() == "加入";
                     await Task.Delay(80);
                     dpp.OnOp(ar); await Idle();
                     bool inPlan = st.PlanOf(tc.Idx).Loose.Contains(ao.Idx) && DiskObj().Obj("deploy_plan").Has(tc.Idx.ToString());
                     var lr2 = dpp.PlanTable.Rows.First(r => r.Id == "l" + ao.Idx);
                     var op2 = lr2.T.Last();   // 表格会借用行对象，先抄下来
                     dpp.OnOp(lr2); await Idle();
-                    Check("部署页：打开指定的城；行尾「加入计划」/「移出」立即生效并存档，右侧面板跟着", opened && word && inPlan && op2 == "移出" && !st.PlanOf(tc.Idx).Loose.Contains(ao.Idx) && dpp.Panel.Current != null,
+                    Check("部署页：打开指定的城；行尾「加入」/「移出」立即生效并存档，右侧面板跟着", opened && word && inPlan && op2 == "移出" && !st.PlanOf(tc.Idx).Loose.Contains(ao.Idx) && dpp.Panel.Current != null,
                         $"{tc.Name} · {ao.Name} · {opened} {word} {inPlan}");
                 }
                 {
@@ -1260,7 +1260,7 @@ namespace Nobu14Viewer
                     int line0 = hm.Map.Moves.Count; Tap(); int line1 = hm.Map.Moves.Sum(m => m.N), want1 = hr2.Items.Count(i => (i.Kind == ReconKind.Off || i.Kind == ReconKind.Moving) && i.Plan != null && i.Actual != null && i.Plan != i.Actual); Tap();
                     Check("地图：「调动线」点了才画，再点收起，人数和对账一致", line0 == 0 && line1 == want1 && want1 > 0 && hm.Map.Moves.Count == 0, $"{line1} 人");
                     var squadAt = st.Plan.First(p => p.Value.Squads.Count > 0); var tagC = st.CastleByIdx(squadAt.Key); var tag0 = st.DeployTag(tagC, hr2, false); var tagAll = st.DeployTag(tagC, hr2, true);
-                    Check("地图：城名旁边写部署到这里的配队和散将人数，「部署」图层配队写全", tag0.text.StartsWith(st.SquadById(squadAt.Value.Squads[0]).Name) && squadAt.Value.Squads.All(i => tagAll.text.Contains(st.SquadById(i).Name)) && st.Plan.Where(p => p.Value.Loose.Count > 0).All(p => st.DeployTag(st.CastleByIdx(p.Key), hr2, true).text.EndsWith("散 " + p.Value.Loose.Count))
+                    Check("地图：城名旁边写部署到这里的配队和散将人数，「部署」图层配队写全", tag0.text.StartsWith(st.SquadById(squadAt.Value.Squads[0]).Name) && squadAt.Value.Squads.All(i => tagAll.text.Contains(st.SquadById(i).Name)) && st.Plan.Where(p => p.Value.Loose.Count > 0).All(p => st.DeployTag(st.CastleByIdx(p.Key), hr2, true).text.EndsWith(p.Value.Loose.Count + "散"))
                         && st.Castles.Where(k => !st.Plan.ContainsKey(k.Idx)).All(k => st.DeployTag(k, hr2, true).text == ""), tag0.text + " / " + tagAll.text);
                     {
                         // 三十座城都有部署，挤在一起也要写得下
@@ -1287,6 +1287,14 @@ namespace Nobu14Viewer
                         hm.SetLayer("plan"); hm.Map.FitOwn(); await Idle(); var said = hm.Map.Said(); var due = st.Plan.Where(p => !p.Value.IsEmpty).Select(p => st.CastleByIdx(p.Key)).Where(c => c != null).ToList();
                         Check("地图：「部署」图层只写部署，全缩放下每座有部署的城都写得出来、互不相压，没有城名和兵力", said.Count == due.Count && said.Select(x => x.text).OrderBy(x => x).SequenceEqual(due.Select(c => st.DeployTag(c, hr2, true).text).OrderBy(x => x)) && !said.Any(a => said.Any(b => a.at != b.at && Overlap(a.at, b.at))), $"{said.Count} / {due.Count} 城，压住 {said.Count(a => said.Any(b => a.at != b.at && Overlap(a.at, b.at)))}");
                         bool Overlap(System.Windows.Rect a, System.Windows.Rect b) { var i = System.Windows.Rect.Intersect(a, b); return !i.IsEmpty && i.Width > 1 && i.Height > 1; }
+                        {
+                            // 部署图层只有部署：没探明的东西一律不画；要看「未探明」就换到画它的图层；全国 = 整片陆地都在；卡片不盖按钮
+                            var near9 = st.Castles.First(c => c.Name == "三刀屋城"); hm.Map.Focus(near9, 9); hm.Map.Selected = null; int Pink(string layer) { hm.SetLayer(layer); int want = MapView.HideC.R << 16 | MapView.HideC.G << 8 | MapView.HideC.B; return hm.Map.Shot(true).px.Count(v => ((int)v & 0xFFFFFF) == want); } int pinkR = Pink("role"), pinkP = Pink("plan"); bool bare = pinkR > 20 && pinkP == 0;
+                            Descendants<System.Windows.Controls.Button>(hm.View).First(x => (x.Content as string)?.StartsWith("未探明") == true).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Idle(); string went = hm.Map.Layer;
+                            hm.Map.FitAll(); var land9 = hm.Map.Land0(); bool whole = new System.Windows.Rect(0, 0, hm.Map.ActualWidth, hm.Map.ActualHeight).Contains(land9);
+                            double h9 = w.Height, mh9 = w.MinHeight; w.MinHeight = 0; w.Height = 600; await Idle(); hm.Map.FitOwn(); var high = new List<string>(); foreach (var k7 in st.Castles.Where(x => x.Force == st.PlayerCid).Take(40)) { hm.GoCastle(k7); hm.Map.FitOwn(); w.UpdateLayout(); if (hm.Pin.IsVisible && hm.Map.PinAt.Y < 50) high.Add(k7.Name); } hm.Map.Selected = null; w.MinHeight = mh9; w.Height = h9; await Idle();
+                            Check("地图：部署图层不画未探明；点「未探明」换到画它的图层；「全国」整片陆地都在；窗口矮时卡片也不盖按钮", bare && went == "role" && whole && high.Count == 0, $"粉色 {pinkR}/{pinkP} {went} {land9} 盖住 {string.Join("、", high)}");
+                        }
                         st.Plan = keepPlan; hm.Render(null); hm.SetLayer("role"); await Idle();
                     }
                     {
@@ -1703,6 +1711,30 @@ namespace Nobu14Viewer
                     Check("战法列：有空间的武将表都带（专长详情能练成的武将、调动明细、培养进度也加上）", noTactic.Count == 0, string.Join("，", noTactic));
                     Check("全部表格：名称都写得全，不缩字", cut.Count == 0, string.Join("；", cut));
                     Check("全部表格：列总宽都在表宽以内（1580×900 不出横向滚动）", bad.Count == 0, (bad.Count > 0 ? string.Join("，", bad) + "；" : "") + "余宽 " + string.Join(" · ", widths));
+                    {
+                        // 种类、状态、人名、城名这些短词省掉一个字就认不出来：正常和最小的窗口下都要写全，连屏幕外的行一起查
+                        var lost9 = new List<string>(); double w9 = w.Width, m9 = w.MinWidth; w.MinWidth = m9 - 16;   // 真窗口的边框要占 16
+                        var cp9 = (CastleListPage)w.Page("allcastles"); void Flip() => cp9.Build.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                        foreach (double wide in new[] { w9 - 16, m9 - 16 })
+                        {
+                            w.Width = wide; w.OnTab("castles"); Flip();
+                            void Note(string where, IEnumerable<Table> ts) { int ti = 0; foreach (var t in ts) { ti++; if (t.List.ActualWidth > 0) lost9.AddRange(t.CutWords().Select(x => $"{wide:0} {where}#{ti} {x}")); } }
+                            foreach (var (key, go) in nav) { go(); await Idle(); Note(key, w.Page(key).Tables); if (w.Page(key) is DeployPage d9) Note("部署城池", new[] { d9.CastleTable }); if (w.Page(key) is TeamPage t9) Note("配队列表", new[] { t9.SquadTable }); }
+                            foreach (var c9 in st.Plan.Where(x => !x.Value.IsEmpty).Select(x => st.CastleByIdx(x.Key)).Where(x => x != null).Take(12).ToList()) { w.ShowDeploy(c9); await Idle(); Note("部署 " + c9.Name, w.Page("deploy").Tables); }
+                            foreach (var s9 in st.Squads.Take(12).ToList()) { w.ShowSquad(s9); await Idle(); Note("配队 " + s9.Name, w.Page("team").Tables); }
+                            foreach (var k9 in st.S.Skills.Where((x, i) => i % 9 == 0).ToList()) { w.ShowSkill(k9.Id); await Idle(); Note("专长 " + st.S.SkillName(k9.Id), w.Page("skill").Tables); }
+                            foreach (var c9 in new[] { "石山御坊", "岸和田城", "吉田郡山城" }.Select(x => st.Castles.FirstOrDefault(c => c.Name == x)).Where(x => x != null)) { w.ShowCastle(c9); await Idle(); Note("城池 " + c9.Name, w.Page("castle").Tables); }
+                            // 规划的操作按钮不能被切在外面
+                            {
+                                var home9 = st.Castles.First(c => c.Name == "岸和田城"); w.ShowCastle(home9); await Idle(); var pan9 = Descendants<DistrictPanel>(w).First(x => x.IsVisible || x.ActualWidth > 0); pan9.Buttons["规划"].RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Idle();
+                                foreach (var b9 in new[] { "自动规划", "恢复现状", "清空规划" }) { var btn = pan9.Buttons[b9]; double right = btn.TranslatePoint(new System.Windows.Point(btn.ActualWidth, 0), pan9).X; if (right > pan9.ActualWidth + 0.5) lost9.Add($"{wide:0} 规划「{b9}」在右边界外 {right - pan9.ActualWidth:0}"); }
+                                pan9.Buttons["现状"].RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                            }
+                            w.OnTab("castles"); Flip();
+                        }
+                        w.MinWidth = m9; w.Width = w9; await Idle();
+                        Check("全部表格：种类、状态、人名这类短词，正常和最小窗口下都写得全；规划的按钮都在", lost9.Count == 0, lost9.Count + " 处：" + string.Join("；", lost9.Take(40)));
+                    }
                     // 每张表 × 看自己 / 看全部势力 × 带不带没登场的：都不许出横向滚动条（出了就会把最右边的操作列挤出去）
                     var corps0 = st.CurCorps; var over = new List<string>(); var tight = new List<string>(); int looked = 0; var lp = (OfficerListPage)w.Page("list");
                     foreach (var (who, all, absent) in new[] { ("自己", false, false), ("自己+没登场", false, true), ("全部势力", true, false), ("全部势力+没登场", true, true) })

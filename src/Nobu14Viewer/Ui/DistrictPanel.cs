@@ -107,6 +107,8 @@ namespace Nobu14Viewer.Ui
             }
             _map.HotChanged += h => { _hot = h; Highlight(); };
             var grid = new UniformGrid { Columns = 5, VerticalAlignment = VerticalAlignment.Top };
+            // 一行最多五张；窗口窄就少排几张，一张至少 150，字才放得下
+            grid.SizeChanged += (s, e) => { int per = Math.Max(2, Math.Min(5, (int)(grid.ActualWidth / 150))); if (grid.Columns != per) grid.Columns = per; };
             foreach (var d in _ds) grid.Children.Add(MakeCard(d));
             var body = Kit.Cols(Kit.Auto, Kit.Star);
             body.Children.Add(_map.At(0, 0));
@@ -230,7 +232,7 @@ namespace Nobu14Viewer.Ui
         {
             foreach (var gone in new[] { "其他方案", "全部解除" }) Buttons.Remove(gone);   // 这几个不一定有，按这次画的算
             int[] now = DevPlan.CurrentTotals(_ds), plan = _plan.Totals();
-            var g = Kit.Cols(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto);
+            var g = Kit.Cols(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto); g.RowDefinitions.Add(new RowDefinition()); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             int[] usePlan = Useful(plan), useNow = Useful(now);
             for (int k = 0; k < 3; k++) g.Children.Add(Kpi(k, plan[k], now[k], usePlan[k], usePlan[k] - useNow[k]).At(0, k));
 
@@ -301,6 +303,12 @@ namespace Nobu14Viewer.Ui
             t2.Children.Add(reset);
             auto.Children.Add(t2);
             g.Children.Add(auto.At(0, 5));
+            // 窗口窄、一行放不下：操作这一块挪到下一行，不然「自动规划」会被切在外面
+            g.SizeChanged += (s, e) =>
+            {
+                bool low = g.Children.Cast<UIElement>().Sum(x => x.DesiredSize.Width) + 12 > g.ActualWidth; if (low == (Grid.GetRow(auto) == 1)) return;
+                Grid.SetRow(auto, low ? 1 : 0); Grid.SetColumn(auto, low ? 0 : 5); Grid.SetColumnSpan(auto, low ? 6 : 1); auto.Margin = new Thickness(0, low ? 12 : 0, 0, 0);
+            };
 
             // 第二行：锚定的格（自己在弹窗里选的，自动规划不动它们）+ 上次自动规划的结果
             var row2 = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 12, 0, 0) };
@@ -504,11 +512,11 @@ namespace Nobu14Viewer.Ui
             c.Fac = Kit.Txt("", 14, "Fg", true, true);
             facRow.Children.Add(c.Fac);
             st.Children.Add(facRow);
-            c.Apt = Kit.Txt("", 12, "Muted").Margin(0, 7, 0, 0);
+            c.Apt = Kit.Txt("", 12, "Muted").Wrap().Margin(0, 7, 0, 0);
             st.Children.Add(c.Apt);
             c.Prog = new ContentControl { Focusable = false, Margin = new Thickness(0, 7, 0, 1) };
             st.Children.Add(c.Prog);
-            st.Children.Add(Kit.Txt(d.Links.Count == 0 ? "不连其它区块" : "相连 " + string.Join(" · ", d.Links.Select(j => j + 1)), 12, "Dim").Margin(0, 3, 0, 0));
+            st.Children.Add(Kit.Txt(d.Links.Count == 0 ? "不连其它区块" : "相连 " + string.Join(" · ", d.Links.Select(j => j + 1)), 12, "Dim").Wrap().Margin(0, 3, 0, 0));
             c.Box = new Border
             {
                 Padding = new Thickness(10, 7, 10, 8), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 10, 10),
@@ -997,8 +1005,8 @@ namespace Nobu14Viewer.Ui
         {
             if (d.Kind < 0 || d.Cap <= 0) return null;
             var u = Up(d); var p = _st.Tables.Params;
-            var g = Kit.Cols(Kit.Auto, Kit.Star);
-            g.Children.Add(Kit.Txt(u.Text.Length > 0 ? u.Text : "", 12, u.Top ? "Dim" : u.Building ? "DirtyFg" : "Live", u.Left > 0 && !u.Building).At(0, 0));
+            var g = Kit.Cols(Kit.Star, Kit.Auto);
+            g.Children.Add(Kit.Txt(u.Text, 12, u.Top ? "Dim" : u.Building ? "DirtyFg" : "Live", u.Left > 0 && !u.Building).Wrap().Margin(0, 0, 6, 0).At(0, 0));
             g.Children.Add(new TextBlock { Text = u.Percent + "%", FontFamily = Parts.NumFont, FontSize = 13, Foreground = Kit.B(u.Left > 0 ? "Fg" : "Dim"), HorizontalAlignment = HorizontalAlignment.Right }.At(0, 1));
             var bar = new Grid { Height = 5, Margin = new Thickness(0, 3, 0, 0) };
             bar.Children.Add(new Border { Height = 3, CornerRadius = new CornerRadius(1.5), Background = Kit.B("BarTrack") });
@@ -1008,11 +1016,11 @@ namespace Nobu14Viewer.Ui
             foreach (var k in ticks) bar.Children.Add(k);
             bar.SizeChanged += (s, e) => { fill.Width = bar.ActualWidth * Math.Min(100, u.Percent) / 100; foreach (var k in ticks) k.Margin = new Thickness(bar.ActualWidth * (int)k.Tag / 100, 0, 0, 0); };
             var body = new StackPanel { Children = { g, bar } };
-            if (u.Left > 0) body.Children.Add(Kit.Txt($"可升级 {u.Left} 级，可到 " + string.Join(" / ", u.Best.Select(f => f.Name)), 12, "Muted").Margin(0, 3, 0, 0));
+            if (u.Left > 0) body.Children.Add(Kit.Txt("可到 " + string.Join(" / ", u.Best.Select(f => f.Name)), 12, "Muted").Wrap().Margin(0, 3, 0, 0));
             return body;
         }
 
-        static string Plus(int inc) => inc > 0 ? " · 设施加成 +" + inc : "";
+        static string Plus(int inc) => inc > 0 ? "+" + inc : "";
 
         /// <summary>未开发的格：基础适性最高的类型（并列都写），「适合 商业」。</summary>
         static string BestFit(District d)
@@ -1021,7 +1029,7 @@ namespace Nobu14Viewer.Ui
             int m = d.Apt.Take(3).Max();
             return "适合 " + string.Join(" / ", Enumerable.Range(0, 3).Where(k => d.Apt[k] == m).Select(District.KindName));
         }
-        static string BaseAptText(District d) => d.Cells <= 0 ? "" : $"{d.Cells} 格 · 适性 石{d.Apt[0]} 商{d.Apt[1]} 兵{d.Apt[2]}";
+        static string BaseAptText(District d) => d.Cells <= 0 ? "" : $"{d.Cells} 格 · 适性 石{d.Apt[0]}\u00A0商{d.Apt[1]}\u00A0兵{d.Apt[2]}";
 
         /// <summary>卡片边框：悬停的格和它相连的 = 金；弹窗正在编辑的 = 金边深金底；改过的 = 橙边。</summary>
         void Highlight()

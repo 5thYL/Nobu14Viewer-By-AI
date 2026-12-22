@@ -16,7 +16,7 @@ namespace Nobu14Viewer.Ui.Pages
     /// </summary>
     public sealed class DeployPage : PageBase
     {
-        readonly Grid _root = Kit.Cols(Kit.Px(336), Kit.Px(12), Kit.Star, Kit.Px(12), Kit.Px(335));
+        readonly Grid _root = Kit.Cols(Kit.Px(322), Kit.Px(12), Kit.Star, Kit.Px(12), Kit.Px(335));
         public readonly Table CastleTable, PlanTable;
         public readonly OfficerPanel Panel;
         public readonly SaveBar Saves;
@@ -39,14 +39,14 @@ namespace Nobu14Viewer.Ui.Pages
             var left = Kit.Rows(Kit.Auto, Kit.Star);
             _seg = new Parts.Seg(SetFilter, ("all", "全部"), ("plan", "有计划"), ("issue", "未到位")) { HorizontalAlignment = HorizontalAlignment.Left };
             foreach (var k in new[] { "all", "plan", "issue" }) _seg[k].Padding = new Thickness(8, 0, 8, 0);
-            _find = Parts.Search("搜索", 96, q => { _q = q; if (St.Source != null) RefreshCastles(); }); System.Windows.Automation.AutomationProperties.SetName(_find, "搜索城池"); _find.HorizontalAlignment = HorizontalAlignment.Right;
+            _find = Parts.Search("搜索", 86, q => { _q = q; if (St.Source != null) RefreshCastles(); }); System.Windows.Automation.AutomationProperties.SetName(_find, "搜索城池"); _find.HorizontalAlignment = HorizontalAlignment.Right;
             var bar = new Grid(); bar.Children.Add(_seg); bar.Children.Add(_find); left.Children.Add(bar.Margin(0, 0, 0, 10).At(0));
             CastleTable = new Table(new List<Col>
             {
                 new Col("name", "城池", 104, CellKind.Name, TextAlignment.Left) { Fill = true, Indent = 6, Tip = "行首色条：红 = 有人未到位，绿 = 全部到位，无色条 = 无计划" },
                 new Col("kind", "种类", 47, CellKind.Text),
                 new Col("troops", "兵力", 60, CellKind.Text) { Numeric = true, Tip = "最大兵力" },
-                new Col("plan", "计划", 92, CellKind.Plan) { Tip = "部署到这座城的配队数 / 散将数（有人未到位的组，该组标红）", SortKey = PlanSortKey },
+                new Col("plan", "计划", 78, CellKind.Plan) { Tip = "部署到这座城的配队数 / 散将数（有人未到位的组，该组标红）", SortKey = PlanSortKey },
             }) { DragSelect = true };
             CastleTable.SectionClicked += r => ToggleSection(r.Id);
             _frame = new PageKit.FrameRefresh(RefreshRight);
@@ -89,11 +89,11 @@ namespace Nobu14Viewer.Ui.Pages
                 }
             cols.Insert(cols.FindIndex(x => x.Key == "action"), new Col("note", "编制", 70, CellKind.Muted, TextAlignment.Left) { Fill = true });
             cols.Add(new Col("status", "状态", 74, CellKind.Status));
-            cols.Add(new Col("op", "操作", 88, CellKind.Pick) { Sortable = false, Filterable = false });
+            cols.Add(new Col("op", "操作", 64, CellKind.Pick) { Sortable = false, Filterable = false });
             PlanTable = new Table(cols) { EmptyText = "此城尚无计划\n用右上的「＋ 配队」「＋ 散将」加人" };
             PlanTable.PickClicked += OnOp;
             // 双击 = 行尾按钮那件事（散将移出、不在计划内的加入）；撤整个配队牵涉一队人，要双击它的标题
-            PlanTable.Activated += r => { if (r.Id[0] == 'q') Shell.Status("要撤下整个配队，双击它的标题，或点行尾的「撤下配队」"); else OnOp(r); };
+            PlanTable.Activated += r => { if (r.Id[0] == 'q') Shell.Status("要撤下整个配队，双击它的标题，或点行尾的「撤全队」"); else OnOp(r); };
             PlanTable.SectionActivated += r => { if (r.Id[0] == 'q' && St.SquadById(r.Id.Substring(1)) is Squad s) Acts.Unplace(Shell, s); };
             PlanTable.EnterPressed += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             PlanTable.SelectionChanged += r => { if (r?.Tag is Officer o) { _selIdx = o.Idx; Panel.Show(o); } };
@@ -144,6 +144,7 @@ namespace Nobu14Viewer.Ui.Pages
             {
                 if (part.EndsWith("队") && long.TryParse(part.TrimEnd('队'), out var n)) q = n;
                 else if (part.EndsWith("散") && long.TryParse(part.TrimEnd('散'), out var m)) l = m;
+                else if (part.Length > 0) q = 1 + (part.LastIndexOf('+') is int at && at > 0 && long.TryParse(part.Substring(at + 1), out var more) ? more : 0);   // 写的是队名：「三好」「三好+1」
             }
             return q * 1000 + l;
         }
@@ -251,8 +252,8 @@ namespace Nobu14Viewer.Ui.Pages
                     foreach (var idx in s.Deployed())
                     {
                         _r.Planned.TryGetValue(idx, out var it);
-                        var note = PlanKit.ShortNote(it);
-                        rows.Add(R($"q{sid}:{idx}", O(idx), idx, it?.StatusText ?? "", (s.Current.Contains(idx) ? "当前" : "候补") + (note.Length > 0 ? "，" + note : ""), "撤下配队"));
+                        var note = PlanKit.TinyNote(it);
+                        rows.Add(R($"q{sid}:{idx}", O(idx), idx, it?.StatusText ?? "", it?.Kind == ReconKind.Missing && note.Length > 0 ? note : (s.Current.Contains(idx) ? "当前" : "候补") + (note.Length > 0 ? "　" + note : "")   /* 来不了的只写原因 */, "撤全队"));
                         plannedN++;
                     }
                 }
@@ -262,7 +263,7 @@ namespace Nobu14Viewer.Ui.Pages
                     foreach (var idx in p.Loose)
                     {
                         _r.Planned.TryGetValue(idx, out var it);
-                        rows.Add(R("l" + idx, O(idx), idx, it?.StatusText ?? "", PlanKit.ShortNote(it), "移出"));
+                        rows.Add(R("l" + idx, O(idx), idx, it?.StatusText ?? "", PlanKit.TinyNote(it), "移出"));
                         plannedN++;
                     }
                 }
@@ -273,7 +274,7 @@ namespace Nobu14Viewer.Ui.Pages
                 if (extras.Count > 0)
                 {
                     rows.Add(Row.Sec("hx", $"现属此城，不在计划内　{extras.Count} 人"));
-                    rows.AddRange(extras.Select(i => R("x" + i.Idx, i.O, i.Idx, i.StatusText, PlanKit.ShortNote(i), "加入计划")));
+                    rows.AddRange(extras.Select(i => R("x" + i.Idx, i.O, i.Idx, i.StatusText, PlanKit.TinyNote(i), "加入")));
                 }
             }
             else
@@ -282,7 +283,7 @@ namespace Nobu14Viewer.Ui.Pages
                 if (here.Count > 0)
                 {
                     rows.Add(Row.Sec("ha", $"现属此城　{here.Count} 人"));
-                    rows.AddRange(here.Select(o => R("a" + o.Idx, o, o.Idx, "", "", "加入计划")));
+                    rows.AddRange(here.Select(o => R("a" + o.Idx, o, o.Idx, "", "", "加入")));
                 }
             }
             PlanTable.SetRows(rows);
@@ -295,7 +296,7 @@ namespace Nobu14Viewer.Ui.Pages
                             + (extra > 0 ? $"　·　计划外 {extra} 人" : "");
         }
 
-        /// <summary>行尾按钮：撤下配队 / 移出散将 / 加入计划。</summary>
+        /// <summary>行尾按钮：撤全队 / 移出散将 / 加入计划。</summary>
         public void OnOp(Row r)
         {
             var c = Active;

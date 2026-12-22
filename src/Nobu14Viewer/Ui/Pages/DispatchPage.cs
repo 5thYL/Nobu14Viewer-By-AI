@@ -24,7 +24,7 @@ namespace Nobu14Viewer.Ui.Pages
         {
             (ReconKind.Conflict, "冲突：同一人被计划在两处 / 在多个当前阵容 / 既在当前阵容又是散将"),
             (ReconKind.Off, "需调动"),
-            (ReconKind.Missing, "无法调动：被俘、未元服、已不在本局，或归属其他势力"),
+            (ReconKind.Missing, "调不动：被俘、未元服、已不在本局，或归属其他势力"),
             (ReconKind.Moving, "调动中"),
             (ReconKind.Extra, "计划外（仅提示）：身在有计划的城，但不在该城计划内"),
             (ReconKind.Ok, "已到位"),

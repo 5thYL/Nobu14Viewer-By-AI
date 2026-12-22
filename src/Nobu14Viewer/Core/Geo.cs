@@ -138,7 +138,7 @@ namespace Nobu14Viewer.Core
         /// <summary>下一级能建的设施；沿着升级线最后能到的设施。</summary>
         public List<RawFacility> Next = new List<RawFacility>(), Best = new List<RawFacility>();
         public int Cost => Next.Count > 0 ? Next.Min(f => f.Cost) : 0;
-        public string Text => Building ? Left > 0 ? "建设中，完成后仍可升级" : "建设中，完成后满级" : Top ? "已满级" : Ready ? $"开发度已足，可升{Han(Level + 1)}级"
+        public string Text => Building ? Left > 0 ? "建设中，之后还能升" : "建设中，完成后满级" : Top ? "已满级" : Ready ? $"可升{Han(Level + 1)}级"
             : Need > 0 ? $"再开发 {Gap:N0} → {(Level == 0 ? "自动建" : "")}{Han(Level + 1)}级" : "";
         /// <summary>「商·市 差 26 → 二级」。</summary>
         public string Brief(District d) => "石商兵".Substring(Math.Max(0, d.Kind), 1) + " " + (d.Facility.Length > 0 ? d.Facility : "空") + (Building ? " 建设中" : Ready ? " 可升" + Han(Level + 1) + "级" : $" 差 {Gap:N0}→{Han(Level + 1)}级");
@@ -270,7 +270,7 @@ namespace Nobu14Viewer.Core
             if (n == null || n.Size == 0) return null;
             if (_siteCastle.TryGetValue(n.Id, out var hit)) return hit;
             var p = Tables.Params; var first = new[] { District.Commerce, District.Barrack, District.Koku };
-            var c = new Castle { Id = "site:" + n.Id, Idx = -1000 - n.Id, Name = n.Name, Kind = "未建成", Force = PlayerCid ?? -1, Population = p?.NewPop ?? 0, Site = n };
+            var c = new Castle { Id = "site:" + n.Id, Idx = -1000 - n.Id, Name = n.Name, Kind = "未建", Force = PlayerCid ?? -1, Population = p?.NewPop ?? 0, Site = n };
             for (int i = 0; i < n.Size; i++)
             {
                 var d = new District { Slot = i, Cells = n.Plots[i], Kind = i < 3 ? first[i] : District.Undeveloped };

@@ -240,20 +240,19 @@ namespace Nobu14Viewer.Core
             if (PlayerCid.HasValue && groups.ContainsKey(PlayerCid.Value))
             {
                 var ms = groups[PlayerCid.Value];
-                string tag = PlayerSrc == "saved" ? "我的势力" : "玩家";
-                list.Add(new CorpsItem { Key = PlayerCid, Label = $"{tag} · {FLabel(PlayerCid.Value)}（{ms.Count} 人）", Count = ms.Count });
+                list.Add(new CorpsItem { Key = PlayerCid, Label = $"{FLabel(PlayerCid.Value)}　{ms.Count} 人", Count = ms.Count });
             }
             foreach (var kv in groups.OrderByDescending(x => x.Value.Count))
             {
                 if (kv.Key == PlayerCid) continue;
                 if (list.Count >= 41) break;
-                list.Add(new CorpsItem { Key = kv.Key, Label = $"{FLabel(kv.Key)}（{kv.Value.Count} 人）", Count = kv.Value.Count });
+                list.Add(new CorpsItem { Key = kv.Key, Label = $"{FLabel(kv.Key)}　{kv.Value.Count} 人", Count = kv.Value.Count });
             }
             int nNone = NoForceMembers().Count;
             int nAll = groups.Values.Sum(v => v.Count) + nNone;
-            var all = new CorpsItem { Key = null, Label = $"全部势力（{nAll} 人）", Count = nAll };
+            var all = new CorpsItem { Key = null, Label = $"全部势力　{nAll} 人", Count = nAll };
             if (PlayerCid == null) list.Insert(0, all); else list.Add(all);
-            list.Add(new CorpsItem { Key = -1, Label = $"无势力（{nNone} 人）", Count = nNone });
+            list.Add(new CorpsItem { Key = -1, Label = $"无势力　{nNone} 人", Count = nNone });
             CorpsList = list;
             if (resetSelection || !list.Any(x => x.Key == CurCorps)) CurCorps = list[0].Key;
         }

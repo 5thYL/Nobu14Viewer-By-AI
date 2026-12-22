@@ -39,9 +39,9 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("plot", "扩张", 82, CellKind.Text) { SortKey = PlotKey, Tip = "可扩 N = 人口已足，现在可扩张 N 块；差 N = 距扩张下一块所缺的人口；空 = 已全部扩张" },
                 CapCol("koku", "石高上限"), CapCol("com", "商业上限"), CapCol("barrack", "兵舍上限"),
                 new Col("plan", "部署计划", 94, CellKind.Plan) { SortKey = DeployPage.PlanSortKey, Tip = "部署到这座城的配队数 / 散将数，有人未到位则标红" },
-                new Col("n", "在城武将", 76) { Numeric = true },
-                Rows.C("marked", "已标记", 66, num: true),     // 城里已标记（要培养 / 要用）的武将数
-                new Col("loyal", "民忠", 60) { Numeric = true, Tip = "领民兵 = 人口 × 民忠 …，民忠低则招募不满" },
+                new Col("n", "在城武将", 76) { Numeric = true, Shed = 3 },
+                new Col("marked", "已标记", 66) { Numeric = true, Shed = 2 },     // 城里已标记（要培养 / 要用）的武将数
+                new Col("loyal", "民忠", 60) { Numeric = true, Shed = 1, Tip = "领民兵 = 人口 × 民忠 …，民忠低则招募不满" },
                 Rows.C("role", "定位", 184, CellKind.Role),   // 操作类按钮列统一放最后
             }) { EmptyText = "没有符合的城池" };
             Table.Activated += r => { if (r.Tag is Castle c) Shell.ShowCastle(c); else if (r.Tag is MapNode n) Shell.ShowCastle(St.SiteCastle(n)); };
@@ -50,7 +50,7 @@ namespace Nobu14Viewer.Ui.Pages
             {
                 int castles = Table.Shown.Count(r => r.Tag is Castle), sites = Table.Shown.Count(r => r.Tag is MapNode);
                 // 「全部 121」已经写在旁边了，筛出来的和它不一样时才写
-                bool part = Table.Rows.Count != Table.Shown.Count || Up.On || Plot.On || Find.On || Build.On; _count.Text = part ? $"{castles} 座" + (Build.On ? $"　未建成 {sites}" : "") : "";
+                bool part = Table.Rows.Count != Table.Shown.Count || Up.On || Plot.On || Find.On || Build.On; _count.Text = part ? $"{castles} 座" + (Build.On ? $"　未建 {sites}" : "") : "";
             };
             Table.RoleClicked += (r, role) =>
             {
@@ -63,7 +63,7 @@ namespace Nobu14Viewer.Ui.Pages
             Table.Status += Shell.Status;
             _seg = new Parts.Seg(k => { _role = k; Render(null); }, ("all", "全部"), ("front", "前线"), ("none", "未标"), ("rear", "后方"));
             Up = new Parts.Chip("可升级", _ => Render(null)); Plot = new Parts.Chip("可扩张", _ => Render(null)); Find = new Parts.Chip("巡察可发现", _ => Render(null));
-            Build = new Parts.Chip("可筑城", _ => Render(null)) { ToolTip = "把可筑城的地点也列进表里（种类 = 未建成），区块一栏是筑好后最多有几块。没有区块的地点不列：筑好也不能发展，只有几百民兵。双击到地图上看位置" };
+            Build = new Parts.Chip("可筑城", _ => Render(null)) { ToolTip = "把可筑城的地点也列进表里（种类 = 未建），区块一栏是筑好后最多有几块。没有区块的地点不列：筑好也不能发展，只有几百民兵。双击到地图上看位置" };
             _left = Kit.Row(14, _seg, Kit.Row(10, Up, Plot, Find, Build), _count);
             _root.Children.Add(Table.At(1));
         }
@@ -81,7 +81,7 @@ namespace Nobu14Viewer.Ui.Pages
         public static object SizeKey(string s) { var p = (s ?? "").Split('/'); return p.Length == 2 && long.TryParse(p[0], out var a) && long.TryParse(p[1], out var b) ? b * 100 + a : -1L; }
         /// <summary>本城金色，分城灰，未建成蓝。</summary>
         public static string KindTone(Castle c) => c.IsMain ? "main" : "dim";
-        public const string Unbuilt = "未建成";
+        public const string Unbuilt = "未建";
         static object CountKey(string s) => long.TryParse((s ?? "").Split(' ')[0], out var v) ? v : 0L;
         /// <summary>可开的在前（多的先），再按差的人口从少到多。</summary>
         public static object PlotKey(string s) => string.IsNullOrEmpty(s) ? 9999999L : s.StartsWith("可开") ? -long.Parse(s.Substring(3)) : long.Parse(s.Substring(2).Replace(",", ""));
@@ -306,7 +306,7 @@ namespace Nobu14Viewer.Ui.Pages
                 var r = Rows.Officer(St, o, "o" + o.Idx, true);
                 _rec.Planned.TryGetValue(o.Idx, out var it);
                 // 名字 四维 成长 战法 所属城 编制 命令 状态 标记；俘虏、别家的人在编制前写是哪家的，去不了的写原因
-                string who = o.Held || o.Force != c.Force ? o.CorpsLabel + "　" : "", why = it != null && (it.Kind == ReconKind.Missing || it.Kind == ReconKind.Conflict) ? "（" + it.Note + "）" : ""; var plan = Rows.PlanCell(St, o); int to = plan.LastIndexOf(Rows.Arrow, System.StringComparison.Ordinal);
+                string who = o.Held || o.Force != c.Force ? o.CorpsLabel + "　" : "", why = it != null && (it.Kind == ReconKind.Missing && who.Length == 0 || it.Kind == ReconKind.Conflict) ? "（" + PlanKit.TinyNote(it) + "）" : ""; var plan = Rows.PlanCell(St, o); int to = plan.LastIndexOf(Rows.Arrow, System.StringComparison.Ordinal);
                 plan = who + (to < 0 ? plan + why : plan.Substring(0, to) + why + plan.Substring(to));
                 r.T = r.T.Take(7).Concat(new[] { o.CastleText, plan, o.ActionText, it?.StatusText ?? "", r.T[r.T.Length - 1] }).ToArray();
                 r.G = Rows.Grows(o, r.T.Length, 1);

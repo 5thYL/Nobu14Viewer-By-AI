@@ -151,7 +151,10 @@ namespace Nobu14Viewer.Ui.Pages
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 var st = new StackPanel { Margin = new Thickness(i == 0 ? 0 : 20, 0, 8, 0) };
                 st.Children.Add(Kit.Txt(items[i].label, 12, "Muted"));
-                st.Children.Add(Parts.Num(items[i].value, 23, items[i].brush, true).Margin(0, 2, 0, 0));
+                // 「3,132  → 5,775」：现在的大，能到的小一号；窄窗口也写得全
+                int to = items[i].value.IndexOf("  → ", StringComparison.Ordinal); var num = Parts.Num(to < 0 ? items[i].value : items[i].value.Substring(0, to), 23, items[i].brush, true);
+                if (to >= 0) num.Inlines.Add(new System.Windows.Documents.Run(" → " + items[i].value.Substring(to + 4)) { FontSize = 15, FontWeight = FontWeights.Normal });
+                st.Children.Add(num.Margin(0, 2, 0, 0));
                 g.Children.Add(new Border
                 {
                     BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(i == 0 ? 0 : 1, 0, 0, 0), Child = st,
@@ -680,15 +683,15 @@ namespace Nobu14Viewer.Ui.Pages
                 Rows.C("lead", "统率", 66, CellKind.Stat, num: true), Rows.C("valor", "武勇", 66, CellKind.Stat, num: true),
                 Rows.C("intel", "智略", 66, CellKind.Stat, num: true), Rows.C("politics", "政治", 66, CellKind.Stat, num: true),
                 Rows.C("growth", "成长类型", 126), Rows.C("tactic", "战法", 88),
-                Rows.C("cond", "条件", 96, CellKind.Cond, TextAlignment.Left),
+                new Col("cond", "条件", 96, CellKind.Cond, TextAlignment.Left) { Shed = 1 },
                 new Col("prog", "进度", 104, CellKind.Status) { SortKey = t => t.StartsWith("已") ? (object)0L : long.TryParse(new string(t.Where(char.IsDigit).ToArray()), out var v) ? (object)v : t },
                 // 条件拆成四维「已有成长点 / 需要」分列（同武将详情专长表）：金 = 尚缺，绿 = 够了，不要求的那维留空
                 new Col("n0", "统＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
                 new Col("n1", "武＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
                 new Col("n2", "智＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
                 new Col("n3", "政＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
-                Rows.Debut(St, 64), Rows.C("corps", "势力", 80, a: TextAlignment.Left), Rows.Home(), Rows.Plan(150),
-                Rows.C("action", "命令", 112, CellKind.Action, TextAlignment.Left),
+                new Col("service", "登场", 64) { SortKey = s => St.DebutSortKey(s), Shed = 4 }, Rows.C("corps", "势力", 80, a: TextAlignment.Left), new Col("castle", "所属城", 96, CellKind.Text, TextAlignment.Left) { Shed = 3 }, Rows.Plan(190, 170),
+                new Col("action", "命令", 112, CellKind.Action, TextAlignment.Left) { Shed = 2 },
                 Rows.C("mark", "标记", 58, CellKind.Mark),
             }) { EmptyText = "当前势力无人可练成此专长", FitAll = true };
             Members.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };

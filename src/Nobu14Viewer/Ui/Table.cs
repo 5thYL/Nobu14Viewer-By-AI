@@ -38,6 +38,10 @@ namespace Nobu14Viewer.Ui
         public double Indent;
         /// <summary>表头悬停时在标题下多说一句（单字表头用来解释含义），可为 null。</summary>
         public string Tip;
+        /// <summary>窗口太窄、连短词都写不全时可以整列收起的次序（1 最先），0 = 不收。宽起来自己回来。</summary>
+        public int Shed;
+        /// <summary>长句子列最少留多宽。</summary>
+        public double Least = 80;
         /// <summary>自定义排序键（返回 long 或 string）。</summary>
         public Func<string, object> SortKey;
 
@@ -268,7 +272,7 @@ namespace Nobu14Viewer.Ui
                 var gc = new GridViewColumn { Header = vm, Width = c.Width };   // 格子由 RowView 按列定义自绘，不用 CellTemplate
                 var minW = Math.Min(50, c.Width);   // 窄列的初始宽度本来就可以 <50
                 DependencyPropertyDescriptor.FromProperty(GridViewColumn.WidthProperty, typeof(GridViewColumn))
-                    .AddValueChanged(gc, (s, e) => { if (gc.Width < minW && !_hidden.Contains(c.Key)) gc.Width = minW; else { if (!_fitting && !c.Fill) { _own[c.Key] = gc.Width; FitFill(); } InvalidateRowViews(); } });
+                    .AddValueChanged(gc, (s, e) => { if (gc.Width < minW && !_hidden.Contains(c.Key) && !_shed.Contains(c.Key)) gc.Width = minW; else { if (!_fitting && !c.Fill) { _own[c.Key] = gc.Width; FitFill(); } InvalidateRowViews(); } });
                 _view.Columns.Add(gc);
             }
             List.View = _view;
@@ -362,20 +366,29 @@ namespace Nobu14Viewer.Ui
 
         /// <summary>
         /// 分列宽：放得下就按定好的宽度，剩下的给 Fill 列。放不下（多出一列、窗口窄）就自己收，不出横向滚动条、不把右边的操作列挤出去：
-        /// 先收每列比内容宽出来的空隙；还不够，再收文字列（末尾省略）；勾选、按钮这类列不动。
+        /// 先收每列比内容宽出来的空隙；还不够，收长句子（末尾省略）；实在不行才动短词。勾选、按钮这类列不动。
+        /// 短词 = 整列最长的也就六七个字（种类、状态、人名、城名）：省掉一个字就认不出来，定的宽度不够也自动放宽到写得下。
         /// </summary>
         void FitFill()
         {
             if (_fitting || _follower || List.ActualWidth <= 0) return;
             int n = _view.Columns.Count, fi = Cols.FindIndex(c => c.Fill); var w = new double[n]; double have = List.ActualWidth - 6;
             for (int i = 0; i < n; i++) w[i] = _hidden.Contains(Cols[i].Key) ? 0 : _own.TryGetValue(Cols[i].Key, out var o) ? (double.IsNaN(o) ? _view.Columns[i].ActualWidth : o) : Cols[i].Width;
-            double over = w.Sum() - have; Squeezed = false;
             if (_needAt != have) { _needAt = have; _need = null; }
-            if (_need == null || _stale) { var old = _need; _need = Cols.Select((c, i) => Math.Max(NeedOf(c, i), old == null ? 0 : old[i])).ToArray(); _stale = false; }
-            var full = _need;
+            if (_need == null || _stale) { var old = _need; var was = old == null ? null : _cells; _cells = Cols.Select((c, i) => Math.Max(CellsOf(c, i), was == null ? 0 : was[i])).ToArray(); _need = Cols.Select((c, i) => Math.Max(NeedOf(c, i), old == null ? 0 : old[i])).ToArray(); _stale = false; }
+            var full = _need; bool Short(int i) => _cells[i] > 0 && _cells[i] <= ShortWidth;
+            // 至少要多宽：短词列写得下最长的那格；别的列按定好的宽度。表头（可能带小标题和人数）不算进来，免得把整列撑开
+            var need = full.Select((x, i) => Math.Max(Short(i) ? _cells[i] : 0, Math.Min(x, Cols[i].Width))).ToArray();
+            for (int i = 0; i < n; i++) if (w[i] > 0 && !_own.ContainsKey(Cols[i].Key)) w[i] = Math.Max(w[i], need[i]);
+            _shed.Clear();
+            foreach (int i in Enumerable.Range(0, n).Where(i => Cols[i].Shed > 0 && w[i] > 0).OrderBy(i => Cols[i].Shed))
+            {
+                if (Enumerable.Range(0, n).Sum(j => w[j] <= 0 ? 0 : _own.ContainsKey(Cols[j].Key) ? w[j] : Short(j) ? need[j] : Bends(Cols[j]) ? Math.Min(Cols[j].Least, need[j]) : w[j]) <= have) break;
+                _shed.Add(Cols[i].Key); w[i] = 0;
+            }
+            double over = w.Sum() - have; Squeezed = false;
             if (over > 0)
             {
-                var need = full.Select((x, i) => Math.Min(x, Cols[i].Width)).ToArray();
                 void Take(Func<int, double> floor)
                 {
                     var room = Enumerable.Range(0, n).Select(i => w[i] <= 0 || _own.ContainsKey(Cols[i].Key) ? 0 : Math.Max(0, w[i] - Math.Max(floor(i), Math.Min(50, Cols[i].Width)))).ToArray();
@@ -383,7 +396,8 @@ namespace Nobu14Viewer.Ui
                     for (int i = 0; i < n; i++) w[i] -= room[i] * k; over -= all * k;
                 }
                 Take(i => need[i]);
-                if (over > 0.5) { Squeezed = true; Take(i => Bends(Cols[i]) ? 50 : w[i]); }
+                if (over > 0.5) { Squeezed = true; Take(i => Bends(Cols[i]) && !Short(i) ? Cols[i].Least : w[i]); }
+                if (over > 0.5) Take(i => Bends(Cols[i]) ? 50 : w[i]);
             }
             else if (fi >= 0 && w[fi] > 0)
             {
@@ -410,21 +424,46 @@ namespace Nobu14Viewer.Ui
                 foreach (var r in _shown) if (!r.IsSection && r.T != null && i < r.T.Length && Need(r.T[i]) > have + 0.5) { yield return $"{c.Title} {have:0} < {Need(r.T[i]):0} {r.T[i]}"; break; }
             }
         }
+        const double ShortWidth = 126;   // 七个字
+        double[] _cells;
+        /// <summary>短词写不全的（测试用），看全部行，不只是露在外面的。</summary>
+        internal IEnumerable<string> CutWords()
+        {
+            for (int i = 0; i < Cols.Count; i++)
+            {
+                if (_hidden.Contains(Cols[i].Key) || _shed.Contains(Cols[i].Key) || _cells != null && _cells[i] > ShortWidth) continue; double have = _view.Columns[i].Width; Row worst = null; double most = have + 0.5;
+                foreach (var r in _rows) if (!r.IsSection && CellNeed(Cols[i], r, i) is double y && y <= ShortWidth && y > most) { most = y; worst = r; }
+                if (worst != null) yield return $"{Cols[i].Title} {have:0} < {most:0} {worst.T[i]}";
+            }
+        }
         /// <summary>内容是文字、可以收的列。</summary>
-        static bool Bends(Col c) => c.Kind == CellKind.Text || c.Kind == CellKind.Name || c.Kind == CellKind.Muted || c.Kind == CellKind.Cond || c.Kind == CellKind.Stat || c.Kind == CellKind.Action || c.Kind == CellKind.Status;
+        static bool Bends(Col c) => c.Kind == CellKind.Text || c.Kind == CellKind.Trainee || c.Kind == CellKind.Name || c.Kind == CellKind.Muted || c.Kind == CellKind.Cond || c.Kind == CellKind.Stat || c.Kind == CellKind.Action || c.Kind == CellKind.Status;
         /// <summary>按字数估：汉字一个字宽，其余大约半个。</summary>
         static double Wide(string s, double em) { double x = 0; if (s != null) foreach (var ch in s) x += ch >= 0x2E80 ? em : em * 0.58; return x; }
+        /// <summary>这一格写全要多宽（字号和内边距同 RowView 的画法）；不是文字的格 = 0。</summary>
+        static double CellNeed(Col c, Row r, int i)
+        {
+            if (r.T == null || i >= r.T.Length || string.IsNullOrEmpty(r.T[i])) return 0; string s = r.T[i], g = r.G != null && i < r.G.Length ? r.G[i] : null, k = r.K != null && i < r.K.Length ? r.K[i] : null;
+            switch (c.Kind)
+            {
+                case CellKind.Plan: return s.Split(' ').Sum(p => Wide(p, 13) + 11) + 9 + c.Indent;
+                case CellKind.Status: return Wide(s, 13) + 28.5;
+                case CellKind.Action: return s == "—" ? 0 : Wide(s, 13) + 26.5;
+                case CellKind.Muted: case CellKind.Cond: case CellKind.Squad: return Wide(s, 14) + 12.5 + (s.Contains(Ui.Rows.Arrow) ? 7 : 0) + c.Indent;
+                case CellKind.Text when k == "good" || k == "bad": return Wide(s, 13) + 28.5 + c.Indent;
+                case CellKind.Text when c.Numeric && s.All(char.IsDigit): return s.Length * 9.3 + (s.Length - 1) / 3 * 4.5 + 12.5 + c.Indent + (string.IsNullOrEmpty(g) ? 0 : Wide(g, 11.5) + 4);
+                case CellKind.Trainee: return Wide(s, 16) + 12.5 + c.Indent;
+                case CellKind.Name: return Wide(s, 16) + 12.5 + c.Indent + (string.IsNullOrEmpty(g) ? 0 : Wide(g, 13) + 8);
+                case CellKind.Stat: return string.IsNullOrEmpty(g) ? 44 : 56;   // 画法固定：值 28、间隔 3、成长 24
+                default: return Bends(c) ? Wide(s, 16) + 12.5 + c.Indent + (string.IsNullOrEmpty(g) ? 0 : Wide(g, 11.5) + 4) : 0;
+            }
+        }
+        double CellsOf(Col c, int i) { double x = 0; foreach (var r in _rows) if (!r.IsSection) { double y = CellNeed(c, r, i); if (y > x) x = y; } return x; }
         double NeedOf(Col c, int i)
         {
-            if (!Bends(c)) return c.Width;
-            double x = Wide(_heads[c.Key].Title, 13.5) + Wide(_heads[c.Key].Note, 13.5) + 18 + (_heads[c.Key].Badge?.Length > 0 ? 20 : 0) + (_heads[c.Key].Filtered ? 14 : 0);
-            foreach (var r in _rows)
-            {
-                if (r.IsSection || r.T == null || i >= r.T.Length) continue;
-                double y = Wide(r.T[i], 16) + 16 + c.Indent + (r.G != null && i < r.G.Length && !string.IsNullOrEmpty(r.G[i]) ? Wide(r.G[i], 11.5) + 3 : 0) + (c.Kind == CellKind.Action || c.Kind == CellKind.Status || r.K != null && i < r.K.Length && !string.IsNullOrEmpty(r.K[i]) ? 12 : 0);
-                if (y > x) x = y;
-            }
-            return Math.Ceiling(x);
+            if (!Bends(c) && c.Kind != CellKind.Plan) return c.Width;
+            double x = Wide(_heads[c.Key].Title, 13.5) + Wide(_heads[c.Key].Note, 13.5) + 22 + (_heads[c.Key].Badge?.Length > 0 ? 20 : 0) + (_heads[c.Key].Filtered ? 14 : 0);
+            return Math.Ceiling(Math.Max(x, _cells[i]));
         }
 
         // ========================= 模板 =========================
@@ -537,7 +576,7 @@ namespace Nobu14Viewer.Ui
             if (on) _hidden.Remove(key); else _hidden.Add(key);
             FitFill(); if (_follower || List.ActualWidth <= 0) { _fitting = true; _view.Columns[i].Width = on ? Cols[i].Width : 0; _fitting = false; }
         }
-        readonly HashSet<string> _hidden = new HashSet<string>();
+        readonly HashSet<string> _hidden = new HashSet<string>(), _shed = new HashSet<string>();
         /// <summary>现在看得见的列（测试用）。</summary>
         public IEnumerable<string> VisibleCols => Cols.Where(c => !_hidden.Contains(c.Key)).Select(c => c.Key);
 
@@ -1202,7 +1241,7 @@ namespace Nobu14Viewer.Ui
             if (s.StartsWith("无此专长")) return 2;
             if (s == "默认目标") return 4;
             if (s.StartsWith("调动中")) return 1;
-            if (s.StartsWith("需调动") || s.StartsWith("无法调动") || s.StartsWith("失去") || s.StartsWith("冲突") || s.StartsWith("缺 ")) return 2;
+            if (s.StartsWith("需调动") || s.StartsWith("调不动") || s.StartsWith("失去") || s.StartsWith("冲突") || s.StartsWith("缺 ")) return 2;
             if (s.StartsWith("计划外")) return 3;
             if (s.StartsWith("待")) return 4;
             return 5;

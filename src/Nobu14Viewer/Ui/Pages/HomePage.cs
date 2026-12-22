@@ -187,7 +187,7 @@ namespace Nobu14Viewer.Ui.Pages
             {
                 var mine = St.Castles.Where(c => c.Force == St.PlayerCid).ToList(); bool Has(Castle c) => St.Plan.TryGetValue(c.Idx, out var p) && !p.IsEmpty; int bare = mine.Count(c => St.RoleOf(c) == "front" && !Has(c));
                 L(Dot("Gold"), $"有部署 {mine.Count(Has)} 城"); L(new Border { Width = 8, Height = 8, BorderBrush = Kit.B("Gold"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, $"前线还没部署 {bare} 城");
-                L(Kit.Txt("散 2", 12, "Fg"), "散将人数"); L(Kit.Txt("红字", 12, "Alert"), "有人未到位"); Lines(); return;
+                L(Kit.Txt("金", 12, "Gold"), "前线"); L(Kit.Txt("蓝", 12, "RearFg"), "后方"); L(Kit.Txt("2散", 12, "Fg"), "散将 2 人"); L(Kit.Txt("红字", 12, "Alert"), "有人未到位"); Lines(); return;
             }
             if (Map.Layer == "build") L(Dot("Live"), "有可升级的区块（数字 = 区块数）");
             else
@@ -241,7 +241,7 @@ namespace Nobu14Viewer.Ui.Pages
         List<IGrouping<Castle, Clue>> Patrols() => St.Finds.Where(f => f.Castle != null && f.Castle.Force == St.PlayerCid).GroupBy(f => f.Castle).OrderByDescending(g => g.Count()).ToList();
         void NextFind()
         {
-            var l = Patrols(); if (l.Count == 0) return;
+            var l = Patrols(); if (l.Count == 0) return; if (Map.Layer == "plan" || Map.Layer == "site") SetLayer("role");   // 这两个图层不画「?」
             var c = l[(l.FindIndex(g => g.Key == _picked) + 1) % l.Count].Key; _picked = c; Map.Focus(c); ShowCastle(c);
         }
         /// <summary>自己的城里没标前线也没标后方的，兵多的先。</summary>
@@ -559,7 +559,9 @@ namespace Nobu14Viewer.Ui.Pages
                     if (at is Point q) { Map.PinTo(true, new Point(Math.Round(q.X), Math.Round(q.Y))); return; }
                 }
             }
-            Map.PinTo(see, new Point(Math.Round(Math.Max(6, Math.Min(W - w - 6, p.X + 14))), Math.Round(p.Y + 20 + h <= H - 6 ? p.Y + 20 : Math.Max(6, p.Y - 20 - h))));
+            // 上下都放不下（窗口矮）就放左右，按钮那一排始终露着
+            const double top = 52; if (see && p.Y + 20 + h > H - 6 && p.Y - 20 - h < top && (p.X + 24 + w <= W - 6 || p.X - 24 - w >= 6)) { Map.PinTo(true, new Point(Math.Round(p.X - 24 - w >= 6 && p.X + 24 + w > W - 6 ? p.X - 24 - w : p.X + 24), Math.Round(Math.Max(top, Math.Min(H - h - 6, p.Y - h / 2))))); return; }
+            Map.PinTo(see, new Point(Math.Round(Math.Max(6, Math.Min(W - w - 6, p.X + 14))), Math.Round(p.Y + 20 + h <= H - 6 ? p.Y + 20 : Math.Max(top, p.Y - 20 - h))));
         }
         /// <summary>从城池页过来：换到「筑城」图层，把这个地点移到中间并选中。</summary>
         public void GoSite(MapNode n) { if (_shut.Remove(St.HeldSites.ContainsKey(n.Id) ? "sec:held" : St.FoeSites.Contains(n.Id) ? "sec:foe" : St.LaterSites.Contains(n.Id) ? "sec:later" : "sec:now")) ShowSites(); SetLayer("site"); ShowSite(n); Map.FocusSite(n); if (n.Size > 0) SiteList.Reveal("site:" + n.Id); }
@@ -621,10 +623,10 @@ namespace Nobu14Viewer.Ui.Pages
             var ronin = St.RoninAt(c); if (ronin.Count > 0) yield return ("城内浪人　" + string.Join("、", ronin.Take(6).Select(o => o.Name)), "Gold");
             var room = St.RoomOf(c);
             if (room.Empty > 0) yield return (room.OpenNow > 0 ? $"人口已足，可扩张 {room.OpenNow} 块" : $"扩张下一块需人口 {room.NextPop:N0}，尚缺 {room.PopGap:N0}", room.OpenNow > 0 ? "Gold" : "Muted");
-            yield return (c.Districts.Count == 0 ? "没有区块，不能发展" : room.Open.Count == 0 ? "现有区块均已满级" : $"可升级 {room.Open.Count} 块　" + string.Join("、", room.Open.Take(3).Select(x => x.u.Brief(x.d))) + (room.Open.Count > 3 ? " …" : ""), room.Open.Count > 0 ? "Live" : "Dim");
+            yield return (c.Districts.Count == 0 ? "没有区块，不能发展" : room.Open.Count == 0 ? "现有区块均已满级" : $"可升级 {room.Open.Count} 块　" + string.Join("、", room.Open.Select(x => x.u.Brief(x.d)).GroupBy(x => x).Take(3).Select(g => g.Key + (g.Count() > 1 ? " ×" + g.Count() : ""))) + (room.Open.Select(x => x.u.Brief(x.d)).Distinct().Count() > 3 ? " …" : ""), room.Open.Count > 0 ? "Live" : "Dim");
             St.Plan.TryGetValue(c.Idx, out var p); int miss = _r.CastleIssues.TryGetValue(c.Idx, out var mi) ? mi : 0;
             if (p != null && !p.IsEmpty)
-                yield return ("部署　" + string.Join("、", p.Squads.Select(i => St.SquadById(i)?.Name).Where(x => x != null)) + (p.Loose.Count > 0 ? (p.Squads.Count > 0 ? " · " : "") + $"散将 {p.Loose.Count}" : "") + (miss > 0 ? $"　{miss} 人未到位" : "　全部到位"), miss > 0 ? "Alert" : "Muted");
+                yield return ("部署　" + string.Join("、", p.Squads.Select(i => St.SquadById(i)?.Name).Where(x => x != null)) + (p.Loose.Count > 0 ? (p.Squads.Count > 0 ? " · " : "") + $"散将 {p.Loose.Count} 人" : "") + (miss > 0 ? $"　{miss} 人未到位" : "　全部到位"), miss > 0 ? "Alert" : "Muted");
         }
         FrameworkElement CastleCard(Castle c)
         {

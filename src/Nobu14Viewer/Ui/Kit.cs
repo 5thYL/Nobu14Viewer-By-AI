@@ -202,7 +202,7 @@ namespace Nobu14Viewer.Ui
 
         public static Col Home(double w = 96) => new Col("castle", "所属城", w, CellKind.Text, TextAlignment.Left);
         /// <summary>编制：在哪个配队的哪一段、是不是散将。计划里他该在的城和「所属城」一样时不重复写；没到位、也没在去的路上才写「→ 城」，标红。</summary>
-        public static Col Plan(double w = 190) => new Col("plan", "编制", w, CellKind.Muted, TextAlignment.Left) { Fill = true, Tip = "所在的配队和阵容；红色「→ 城」= 部署在那座城，但人没到位、也没在去的路上" };
+        public static Col Plan(double w = 190, double least = 120) => new Col("plan", "编制", w, CellKind.Muted, TextAlignment.Left) { Fill = true, Least = least, Tip = "所在的配队和阵容；红色「→ 城」= 部署在那座城，但人没到位、也没在去的路上" };
         public const string Arrow = " → ";
         public static string PlanCell(Store st, Officer o) { var (c, there) = st.DeployOf(o); return st.PlanText(o) + (c != null && !there ? Arrow + c.Name : ""); }
         /// <summary>登场、势力整列都一样就收起来，不占宽度。</summary>

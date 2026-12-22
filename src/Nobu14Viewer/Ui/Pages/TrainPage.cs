@@ -77,11 +77,11 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("n2", "智＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
                 new Col("n3", "政＋", 62, CellKind.Need) { SortKey = x => (object)SkillBoard.Deficit(x) },
                 new Col("goal", "目标专长", 96, CellKind.Text, TextAlignment.Left),
-                new Col("src", "来源", 68, CellKind.Muted),
+                new Col("src", "来源", 68, CellKind.Muted) { Shed = 2 },
                 // 「进度」列去掉：差几点看四维列、练成没有看分段；练不了的（类型里没有这个专长）写在尚缺经验里
                 new Col("exp", "尚缺经验", 96) { Numeric = true },
-                Rows.Home(), Rows.Plan(132),
-                new Col("action", "命令", 116, CellKind.Action, TextAlignment.Left),
+                new Col("castle", "所属城", 96, CellKind.Text, TextAlignment.Left) { Shed = 3 }, Rows.Plan(132),
+                new Col("action", "命令", 116, CellKind.Action, TextAlignment.Left) { Shed = 1 },
                 new Col("op", "操作", 96, CellKind.Pick) { Sortable = false, Filterable = false },   // 不培养 / 恢复默认
             }) { EmptyText = "在左侧选择成长类型，再在上方双击专长设定默认目标\n（只有已标记的武将参与培养）" };
             Members.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
