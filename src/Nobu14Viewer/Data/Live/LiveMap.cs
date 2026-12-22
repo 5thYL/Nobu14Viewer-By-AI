@@ -14,6 +14,8 @@ namespace Nobu14Viewer.Data
         /// 小格在记录 +0x404（同样按容量算），每格 6 字节，前两个 u16 = 位置 ÷ 16。</summary>
         const int SiteMgrRva = 0xCD5E98, SiteOff = 0x3A88 + 0xA27F54, PlotsOff = 0x410, PlotStep = 48, PCellsOff = 0x404, PCellStep = 6, PCellHalf = 150;
         /// <summary>地图上的设施（矿山在里面）在总管理对象里的 Slot；金山在设施表里的序号（下一个是银山）；格子换成地图坐标的乘数 / 除数。</summary>
+        /// <summary>领地在总管理对象里的 Slot（指针表，76 块）；领地的边：RVA 处是指针，指向 i32 段数，每段 = 领地甲、领地乙（等于领地总数 = 海）、线的条数，每条线 = 点数 + 点（i32 x、i32 y、float 粗细）。</summary>
+        const int AreaSlot = 0x110, BorderRva = 0x1701504;
         const int SpotSlot = 0x80, MineGold = 56, SpotMulRva = 0xC6C210, SpotDivRva = 0xC69A58;
         Dictionary<int, (int[] rect, int[] plots, int[] links, int[][] shapes)> _sites;
 
@@ -30,14 +32,15 @@ namespace Nobu14Viewer.Data
             int gn = (int)Math.Min(5000u, _pm.U32(_base + GraphRva));
             var g = new GameTable(0, gn, GraphStride, _pm.Read(_pm.U32(_base + GraphRva + 4), gn * GraphStride));
             for (int i = 0; i < gn; i++) if (g[i].U8(6) == 3 || g[i].U8(6) == 4) sea.Add(g[i].I32(0x40));
-            var areas = new Dictionary<uint, int>();   // 领地指针 → 从 0 起的编号
+            var areas = new Dictionary<uint, int>();   // 领地指针 → 第几块
+            long aLo = _pm.U32(_world + AreaSlot), aHi = _pm.U32(_world + AreaSlot + 4); for (long p = aLo; aLo != 0 && p < aHi && p - aLo < 4 * 1000; p += 4) areas[_pm.U32(p)] = areas.Count;
             for (int i = 0; i < t.Count; i++)
             {
                 var r = t[i];
                 var n = new MapNode { Id = i, Name = r.Text(4, 12), X = r.I32(0x28), Y = r.I32(0x2C), Kind = r.I32(0x34), Sea = sea.Contains(i) };
                 if (n.X == 0 && n.Y == 0) continue;   // 没用的槽位
                 if (n.Kind == MapNode.CastleAt) n.Castle = castles.IndexOf(r.U32(0x30));
-                if (!areas.TryGetValue(r.U32(0x24), out n.Area)) areas[r.U32(0x24)] = n.Area = areas.Count;
+                n.Area = areas.TryGetValue(r.U32(0x24), out int area) ? area : -1;
                 if (sites.TryGetValue(i, out var site)) (n.Site, n.Plots, n.Links, n.Shapes) = site;
                 w.Nodes.Add(n);
             }
@@ -46,8 +49,29 @@ namespace Nobu14Viewer.Data
                 var r = roads[i]; int a = t.IndexOf(r.U32(0x0C)), b = t.IndexOf(r.U32(0x10));
                 if (a >= 0 && b >= 0) w.Roads.Add(new Road { A = a, B = b, Len = r.I32(0x14), Type = r.I32(0x18), Flag = r.U8(0x1C), Terrain = r.U8(0x1D), X = r.I32(4), Y = r.I32(8) });
             }
-            w.Mines = Mines();
+            w.Mines = Mines(); w.Borders = Borders(areas.Count);
             return w;
+        }
+
+        List<AreaLine> _borders;
+        /// <summary>领地的边，固定数据，读一次就够。数不对就当没有，不拿错的画。</summary>
+        List<AreaLine> Borders(int areas)
+        {
+            if (_borders != null) return _borders;
+            long at = _pm.U32(_base + BorderRva); int n = at == 0 ? 0 : (int)_pm.U32(at); at += 4; var l = new List<AreaLine>(); if (n <= 0 || n > 2000) return l;
+            for (int i = 0; i < n; i++)
+            {
+                var head = _pm.Rec(at, 12); at += 12; if (!head.Ok) return new List<AreaLine>();
+                int a = head.I32(0), b = head.I32(4), lines = head.I32(8); if (a < 0 || a >= areas || b < 0 || b > areas || lines < 1 || lines > 100) return new List<AreaLine>();
+                for (; lines > 0; lines--)
+                {
+                    int m = (int)_pm.U32(at); at += 4; if (m < 2 || m > 20000) return new List<AreaLine>();
+                    var r = _pm.Rec(at, m * 12); at += m * 12; if (!r.Ok) return new List<AreaLine>();
+                    var p = new int[m * 2]; for (int k = 0; k < m; k++) { p[2 * k] = r.I32(k * 12); p[2 * k + 1] = r.I32(k * 12 + 4); }
+                    l.Add(new AreaLine { A = a, B = b == areas ? -1 : b, P = p });
+                }
+            }
+            return _borders = l;
         }
 
         /// <summary>金山、银山：+4 设施类型、+0x10 / +0x12 位置、+0x20 状态（1 没发现、2 已发现、255 这一局没有）。</summary>

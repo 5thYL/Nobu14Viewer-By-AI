@@ -10,7 +10,7 @@ namespace Nobu14Viewer.Ui
     ///
     /// WPF 的软件渲染把什么都当成任意形状的路径，一幅要几十毫秒。地图上其实只有几样东西：地面、粗细一致的线、圆、方、菱形、
     /// 区块的多边形、现成的字。前几样都能直接算出「像素中心离它多远」，覆盖多少就是多少：中间整段填满，只有边上一两个像素要算。
-    /// 地面的形状事先算好了（Terrain）：每个格点离海岸多远、最近的是哪条路。按 8×8 的小格画，先看整格是不是都在陆地里、都是一种颜色，
+    /// 地面的形状事先算好了（Terrain）：每个格点离海岸多远、在哪块领地、离领地的边多远、领地里最近的是哪条路。按 8×8 的小格画，先看整格是不是都在陆地里、都是一种颜色，
     /// 是就整格填满；只有海岸和分界上的小格才逐个像素算。
     ///
     /// 用法：Begin → 按从下到上的次序往里加 → 每帧 Look 说看哪一块 → Draw。加进去的是「要画什么」，只跟缩放有关，平移时不用重新列；像素每帧都从头画。画布横切成条，各线程各画一条，互不相干，结果和一条画完逐点相同。
@@ -76,9 +76,9 @@ namespace Nobu14Viewer.Ui
             if (_nLines == _lines.Count) _lines.Add(new Line()); var l = _lines[_nLines]; Mark(Kind.Lines, _nLines++);
             l.N = 0; l.Rgb = rgb | 0xFF000000u; l.A = (int)Math.Round(a * 256); l.R = (float)(width / 2); return l;
         }
-        /// <summary>地面：scale = 世界一个单位多少像素；最外面一圈 rim 粗的海岸。</summary>
-        public void Land(Soil soil, double scale, uint coast, double rim) { _soil = soil; _scale = (float)scale; _coast = coast | 0xFF000000u; _rim = (float)rim; Mark(Kind.Land, 0); }
-        Soil _soil; float _scale; uint _coast; float _rim;
+        /// <summary>地面：scale = 世界一个单位多少像素；最外面一圈 rim 粗的海岸；领地的边画成 width 粗的线，a = 不透明度。</summary>
+        public void Land(Soil soil, double scale, uint coast, double rim, uint line, double a, double width) { _soil = soil; _scale = (float)scale; _coast = coast | 0xFF000000u; _rim = (float)rim; _lineRgb = line | 0xFF000000u; _lineA = (float)(a * 256); _lineR = (float)(width / 2); Mark(Kind.Land, 0); }
+        Soil _soil; float _scale; uint _coast, _lineRgb; float _rim, _lineA, _lineR;
         /// <summary>圆、方、菱形，r = 半径（方是半边长）；rim = 描边粗细，骑在边上。</summary>
         public void Put(Form kind, double x, double y, double r, uint fill, double fa, uint edge = 0, double ea = 0, double rim = 0)
         {
@@ -132,12 +132,12 @@ namespace Nobu14Viewer.Ui
         const int Tile = 8;
         /// <summary>
         /// 画地面。「离海岸多远」每走一步最多变一步，所以小格中心离海岸比半条对角线远，整格就都在陆地里（或都在海里）。
-        /// 分界上的像素：四角格点最近的路颜色不一样，就拿这几段路真的量一遍，谁近归谁，正好压在分界上的按盖住多少混。
+        /// 领地的边和海岸一样从格点上插值。领地里两种颜色的分界：四角格点最近的路颜色不一样，就拿这几段路真的量一遍，谁近归谁，正好压在分界上的按盖住多少混。
         /// </summary>
         void Land(uint* o, int w, int y0, int y1)
         {
             var t = _soil.T; if (t.W == 0) return; int tw = t.W, th = t.H; float k = 1 / (_scale * Terrain.Cell), ox = -t.X0 / Terrain.Cell - 0.5f, oy = -t.Y0 / Terrain.Cell - 0.5f, px = _scale * Terrain.Cell; const float half = Tile / 2f, diag = (Tile - 1) * 0.70711f + 0.6f; float inPx = 1 / Terrain.Cell * px; var whose = _soil.Of;
-            fixed (float* shore = t.Shore) fixed (int* near = t.Near) fixed (int* of = _soil.Of) fixed (uint* paint = _soil.Paint) fixed (int* block = _soil.Block)
+            fixed (float* shore = t.Shore) fixed (float* edge = t.Edge) fixed (int* area = t.Area) fixed (int* near = t.Near) fixed (int* of = _soil.Of) fixed (uint* paint = _soil.Paint) fixed (int* block = _soil.Block)
                 for (int ty = y0; ty < y1; ty += Tile)
                     for (int tx = X0; tx < X1; tx += Tile)
                     {
@@ -147,6 +147,13 @@ namespace Nobu14Viewer.Ui
                         // 这一格碰到的几块是不是一种颜色
                         float l = (tx + 0.5f) * k + ox, u = (ty + 0.5f) * k + oy; int bx0 = Clip((int)l / Soil.Size, _soil.Bw), bx1 = Clip((int)((xe - 0.5f) * k + ox) / Soil.Size, _soil.Bw), by0 = Clip((int)u / Soil.Size, _soil.Bh), by1 = Clip((int)((ye - 0.5f) * k + oy) / Soil.Size, _soil.Bh), one = Soil.Empty;
                         for (int by = by0; by <= by1 && one != Soil.Mixed; by++) for (int bx = bx0; bx <= bx1; bx++) { int c = block[by * _soil.Bw + bx]; if (c == Soil.Empty) continue; if (one == Soil.Empty) one = c; else if (one != c) { one = Soil.Mixed; break; } }
+                        if (one == Soil.Mixed && px >= 1.5f)
+                        {
+                            // 放大以后一块比小格大得多：只看这一小格碰到的几个格点，同色、离边够远就还是整格填
+                            int gx0 = Clip((int)l, tw), gx1 = Clip((int)((xe - 0.5f) * k + ox) + 1, tw), gy0 = Clip((int)u, th), gy1 = Clip((int)((ye - 0.5f) * k + oy) + 1, th), c = of[near[gy0 * tw + gx0]], m = area[gy0 * tw + gx0]; float clear = (_lineR + 0.5f) / inPx; bool same = true;
+                            for (int j = gy0; j <= gy1 && same; j++) for (int i = j * tw + gx0, e = j * tw + gx1; i <= e; i++) if (area[i] != m || edge[i] <= clear || of[near[i]] != c) { same = false; break; }
+                            if (same) one = c;
+                        }
                         uint flat = one >= 0 ? paint[one] : 0;
                         for (int y = ty; y < ye; y++)
                         {
@@ -159,13 +166,21 @@ namespace Nobu14Viewer.Ui
                                 uint col = flat;
                                 if (one < 0)
                                 {
-                                    int s0 = near[at], s1 = near[at + 1], s2 = near[at + tw], s3 = near[at + tw + 1], c0 = of[s0]; col = paint[c0];
-                                    if (of[s1] != c0 || of[s2] != c0 || of[s3] != c0)
+                                    int k0 = area[at], k1 = area[at + 1], k2 = area[at + tw], k3 = area[at + tw + 1], me = k0; float w0 = (1 - a) * (1 - b), w1 = a * (1 - b), w2 = (1 - a) * b, w3 = a * b, e0 = edge[at] * w0, e1 = edge[at + 1] * w1, e2 = edge[at + tw] * w2, e3 = edge[at + tw + 1] * w3, gap = e0 + e1 + e2 + e3;
+                                    if (k1 != k0 || k2 != k0 || k3 != k0)
                                     {
-                                        float wx = (x + 0.5f) / _scale, wy = (y + 0.5f) / _scale, d1 = t.Away(s0, wx, wy, out float ux, out float uy), d2 = float.MaxValue, vx = 0, vy = 0; int c1 = c0, c2 = c0;
-                                        void Try(int s) { int c = whose[s]; float e = t.Away(s, wx, wy, out float ex, out float ey); if (c == c1) { if (e < d1) { d1 = e; ux = ex; uy = ey; } } else if (e < d1) { d2 = d1; c2 = c1; vx = ux; vy = uy; d1 = e; c1 = c; ux = ex; uy = ey; } else if (e < d2) { d2 = e; c2 = c; vx = ex; vy = ey; } }
-                                        Try(s1); Try(s2); Try(s3); col = paint[c1]; if (c2 != c1) { ux -= vx; uy -= vy; float gap = (d2 - d1) * _scale / Math.Max(1e-4f, (float)Math.Sqrt(ux * ux + uy * uy)); if (gap < 0.5f) col = Mix(col, paint[c2], (uint)((0.5f - gap) * 256)); }   // 离分界多远 = 远近之差 ÷ 差得有多快
+                                        // 四角不在同一块领地：每块领地看「离边多远」，自己的格点算正、别人的算负，插值后最大的就是这一点所在的
+                                        float all = gap, top = float.MinValue, next = float.MinValue; void Of(int c) { if (c == me && top > float.MinValue) return; float s = 2 * ((c == k0 ? e0 : 0) + (c == k1 ? e1 : 0) + (c == k2 ? e2 : 0) + (c == k3 ? e3 : 0)) - all; if (s > top) { next = top; top = s; me = c; } else if (s > next) next = s; }
+                                        Of(k0); if (k1 != k0) Of(k1); if (k2 != k0 && k2 != k1) Of(k2); if (k3 != k0 && k3 != k1 && k3 != k2) Of(k3); gap = (top - next) / 2;
                                     }
+                                    int s0 = near[at], s1 = near[at + 1], s2 = near[at + tw], s3 = near[at + tw + 1], c0 = me == k0 ? of[s0] : me == k1 ? of[s1] : me == k2 ? of[s2] : of[s3]; col = paint[c0];
+                                    if (me == k0 && of[s0] != c0 || me == k1 && of[s1] != c0 || me == k2 && of[s2] != c0 || me == k3 && of[s3] != c0)
+                                    {
+                                        float wx = (x + 0.5f) / _scale, wy = (y + 0.5f) / _scale, d1 = float.MaxValue, d2 = float.MaxValue, ux = 0, uy = 0, vx = 0, vy = 0; int c1 = -1, c2 = -1;
+                                        void Try(int s) { int c = whose[s]; float e = t.Away(s, wx, wy, out float ex, out float ey); if (c == c1) { if (e < d1) { d1 = e; ux = ex; uy = ey; } } else if (e < d1) { d2 = d1; c2 = c1; vx = ux; vy = uy; d1 = e; c1 = c; ux = ex; uy = ey; } else if (e < d2) { d2 = e; c2 = c; vx = ex; vy = ey; } }
+                                        if (me == k0) Try(s0); if (me == k1) Try(s1); if (me == k2) Try(s2); if (me == k3) Try(s3); col = paint[c1]; if (c2 >= 0) { ux -= vx; uy -= vy; float mid2 = (d2 - d1) * _scale / Math.Max(1e-4f, (float)Math.Sqrt(ux * ux + uy * uy)); if (mid2 < 0.5f) col = Mix(col, paint[c2], (uint)((0.5f - mid2) * 256)); }   // 离分界多远 = 远近之差 ÷ 差得有多快
+                                    }
+                                    gap = _lineR + 0.5f - gap * inPx; if (gap > 0) col = Mix(col, _lineRgb, (uint)((gap < 1 ? gap : 1) * _lineA));
                                 }
                                 p[x] = d >= 0.5f ? col : Mix(p[x], col, (uint)((d + 0.5f) * 256));
                             }

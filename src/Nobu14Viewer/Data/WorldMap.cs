@@ -14,7 +14,7 @@ namespace Nobu14Viewer.Data
         /// <summary>城池序号；不是城 = -1。</summary>
         public int Castle = -1;
         public string Name = "";
-        /// <summary>属于哪块领地（每块领地有且只有一座本城，本城归谁领地就归谁；游戏地图上的蓝线就是领地的边）。</summary>
+        /// <summary>属于哪块领地（每块领地有且只有一座本城，本城归谁领地就归谁）；编号和 AreaLine 里的一致。</summary>
         public int Area = -1;
         public bool Sea;
         /// <summary>游戏给这个路口预先划好的城下用地（左、上、右、下）；null = 没有。</summary>
@@ -47,6 +47,15 @@ namespace Nobu14Viewer.Data
         public bool Absent => (Flag & 0x10) != 0;
         /// <summary>有，但还未探明：巡察离它最近的城能找到，在旁边筑城也会找到。</summary>
         public bool Hidden => !Absent && (Flag & 2) != 0;
+    }
+
+    /// <summary>一段领地的边：游戏地图上的蓝线，靠海的就是海岸。首尾相接围成一块块领地。佐渡、天草、小豆岛、能島游戏没画边。</summary>
+    public sealed class AreaLine
+    {
+        /// <summary>两边各是哪块领地；另一边是海时 B = -1。</summary>
+        public int A, B;
+        /// <summary>折线，地图坐标，x y 交替。</summary>
+        public int[] P;
     }
 
     /// <summary>金山 / 银山。本局没有的不列。</summary>
@@ -94,6 +103,7 @@ namespace Nobu14Viewer.Data
         public List<MapNode> Nodes = new List<MapNode>();
         public List<Road> Roads = new List<Road>();
         public List<Mine> Mines = new List<Mine>();
+        public List<AreaLine> Borders = new List<AreaLine>();
 
         // 快照里一条一行字符串，免得几千条把文件撑大
         public JObj ToJson()
@@ -102,6 +112,7 @@ namespace Nobu14Viewer.Data
             j["nodes"] = Nodes.Select(n => (object)$"{n.Id},{n.X},{n.Y},{n.Kind},{n.Castle},{n.Area},{(n.Sea ? 1 : 0)},{(n.Site == null ? "" : string.Join(" ", n.Site))},{(n.Plots == null ? "" : string.Join(" ", n.Plots))},{(n.Links == null || n.Castle >= 0 ? "" : string.Join(" ", n.Links))},{(n.Shapes == null || n.Castle >= 0 ? "" : string.Join(";", n.Shapes.Select(q => string.Join(" ", q.Select((v, i) => (v - (i % 2 == 0 ? n.X : n.Y)) / 16)))))},{n.Name}").ToList();
             j["roads"] = Roads.Select(r => (object)$"{r.A},{r.B},{r.Len},{r.Type},{r.Flag},{r.Terrain},{r.X},{r.Y}").ToList();
             j["mines"] = Mines.Select(m => (object)$"{m.X},{m.Y},{(m.Silver ? 1 : 0)},{(m.Found ? 1 : 0)}").ToList();
+            j["borders"] = Borders.Select(b => (object)$"{b.A},{b.B},{string.Join(",", b.P)}").ToList();
             return j;
         }
         public static WorldMap FromJson(JObj j)
@@ -126,6 +137,7 @@ namespace Nobu14Viewer.Data
                 var p = s.Split(',').Select(int.Parse).ToArray();
                 if (p.Length == 4) w.Mines.Add(new Mine { X = p[0], Y = p[1], Silver = p[2] == 1, Found = p[3] == 1 });
             }
+            foreach (var s in (j.Arr("borders") ?? new List<object>()).OfType<string>()) { var p = s.Split(',').Select(int.Parse).ToArray(); w.Borders.Add(new AreaLine { A = p[0], B = p[1], P = p.Skip(2).ToArray() }); }
             return w;
         }
     }

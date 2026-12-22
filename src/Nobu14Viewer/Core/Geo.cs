@@ -55,16 +55,29 @@ namespace Nobu14Viewer.Core
             return hit;
         }
 
-        void Spread()
+        void Spread() => Spread(Nearest, n => true, (a, b) => true);
+        /// <summary>从 seed 的城出发往外走，走得到的路口归先到的那座；step = 这一步能不能走。</summary>
+        void Spread(Dictionary<int, int> got, Func<MapNode, bool> seed, Func<int, int, bool> step)
         {
-            var q = new SortedSet<(int d, int n, int c)>(Map.Nodes.Where(n => n.Castle >= 0).Select(n => (0, n.Id, n.Castle)));
+            var q = new SortedSet<(int d, int n, int c)>(Map.Nodes.Where(n => n.Castle >= 0 && seed(n)).Select(n => (0, n.Id, n.Castle)));
             while (q.Count > 0)
             {
                 var (d, n, c) = q.Min; q.Remove(q.Min);
-                if (Nearest.ContainsKey(n)) continue;
-                Nearest[n] = c;
-                foreach (var (to, len) in Adj(n)) if (!Nearest.ContainsKey(to)) q.Add((d + len, to, c));
+                if (got.ContainsKey(n)) continue;
+                got[n] = c;
+                foreach (var (to, len) in Adj(n)) if (!got.ContainsKey(to) && step(n, to)) q.Add((d + len, to, c));
             }
+        }
+
+        /// <summary>
+        /// 领地里的地归领地里的哪座城：只在同一块领地里走，先到的那座；领地里走不到的归直线最近的一座。holds = 这座城算不算数（被别家占去的分城不算，那块地仍归领地的主人）。
+        /// </summary>
+        public Dictionary<int, int> Holder(Func<MapNode, bool> holds)
+        {
+            var got = new Dictionary<int, int>(); Spread(got, holds, (a, b) => Node[a].Area == Node[b].Area);
+            var by = Map.Nodes.Where(n => n.Castle >= 0 && holds(n)).ToLookup(n => n.Area); double Far(MapNode a, MapNode b) => Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2);
+            foreach (var n in Map.Nodes) if (!got.ContainsKey(n.Id) && by[n.Area].OrderBy(z => Far(z, n)).FirstOrDefault() is MapNode near) got[n.Id] = near.Castle;
+            return got;
         }
 
         /// <summary>

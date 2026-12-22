@@ -292,7 +292,7 @@ namespace Nobu14Viewer.Ui
                 n.Ups = Player != null && n.C.Force == Player ? new HashSet<District>(n.C.Districts.Where(d => CanUp(n.C, d))) : null;
             }
             bool plan = Layer == "site";
-            _data = new Scene { Renew = Sync ? (Action)null : Redraw, Geo = _geo, Nodes = _nodes, ByIdx = _byIdx, Area = _area, Player = Player, Layer = Layer, Spots = _spots, Site = _site, Rivals = RivalsNow(), Finds = Finds, Moves = plan ? new List<Move>() : Moves, Max = _nodes.Count > 0 ? _nodes.Max(n => (double)n.C.Troops) : 1 }; Early(_data); return _data;
+            _data = new Scene { Geo = _geo, Nodes = _nodes, ByIdx = _byIdx, Area = _area, Player = Player, Layer = Layer, Spots = _spots, Site = _site, Rivals = RivalsNow(), Finds = Finds, Moves = plan ? new List<Move>() : Moves, Max = _nodes.Count > 0 ? _nodes.Max(n => (double)n.C.Troops) : 1 }; Early(_data); return _data;
         }
         void Spots()
         {
@@ -503,7 +503,7 @@ namespace Nobu14Viewer.Ui
         {
             public Geo Geo; public List<Node> Nodes; public Dictionary<int, Node> ByIdx; public Dictionary<int, int> Area; public int? Player; public string Layer; public MapNode Site; public HashSet<int> Rivals; public List<Node> Spots;
             public List<Clue> Finds; public List<Move> Moves; public double Max; public readonly Dictionary<(double, double, Texts), Laid> Lay = new Dictionary<(double, double, Texts), Laid>();
-            public Painter.Way[] Ways; public Soil Ground; public Action Renew; public List<Node> Order;
+            public Painter.Way[] Ways; public Soil Ground; public List<Node> Order;
         }
         /// <summary>排好的字和画好的小图，留着反复用。界面线程和后台线程各有一份。</summary>
         sealed class Texts
@@ -600,12 +600,8 @@ namespace Nobu14Viewer.Ui
             /// <summary>只跟数据有关、和位置缩放无关的部分：每段路归谁、什么颜色，城按要紧程度排好。换了数据算一次。</summary>
             void Survey()
             {
-                // 每段路归两头各自最近的城；领地是谁的，用游戏里的归属
-                Castle Of(MapNode n)
-                {
-                    if (d.Geo.Nearest.TryGetValue(n.Id, out int ci) && d.ByIdx.TryGetValue(ci, out var x) && (!d.Area.TryGetValue(n.Area, out int f) || f == x.C.Force)) return x.C;
-                    return d.Area.TryGetValue(n.Area, out int af) ? d.Nodes.Where(z => z.M.Area == n.Area && z.C.Force == af).Select(z => z.C).FirstOrDefault() : null;
-                }
+                // 每个路口归自己领地里最近的城；领地是谁的，用游戏里的归属
+                var hold = d.Geo.Holder(n => d.ByIdx.TryGetValue(n.Castle, out var x) && (!d.Area.TryGetValue(n.Area, out int f) || f == x.C.Force)); Castle Of(MapNode n) => hold.TryGetValue(n.Id, out int ci) ? d.ByIdx[ci].C : null;
                 var owner = d.Geo.Map.Nodes.ToDictionary(n => n.Id, Of); var land = d.Nodes.ToDictionary(n => n.C, n => Rgb(Land(n.C))); uint none = Rgb(Soil); uint Of2(Castle c) => c == null ? none : land.TryGetValue(c, out var v) ? v : Rgb(Land(c));
                 var paint = new List<uint>(); var no = new Dictionary<uint, int>(); int Pot(Castle c) { uint v = Of2(c); if (!no.TryGetValue(v, out int i)) { no[v] = i = paint.Count; paint.Add(v); } return i; } var half = new int[d.Geo.Map.Roads.Count * 2 + d.Geo.Map.Nodes.Count]; for (int i = 0; i < d.Geo.Map.Nodes.Count; i++) half[2 * d.Geo.Map.Roads.Count + i] = Pot(owner[d.Geo.Map.Nodes[i].Id]); int at = -1;
                 var ways = new List<Way>();
@@ -617,8 +613,7 @@ namespace Nobu14Viewer.Ui
                     ways.Add(new Way { Ax = a.X, Ay = a.Y, Mx = r.X, My = r.Y, Bx = b.X, By = b.Y, Sea = r.Sea, Hidden = r.Hidden, Shortcut = r.Shortcut, Own = Own(ca), Clash = Own(ca) != Own(cb) && ca != null && cb != null });
                 }
                 d.Order = d.Nodes.OrderBy(n => Own(n.C) ? Role(n.C) == "front" ? 2 : 1 : 0).ToList(); d.Ways = ways.ToArray();   // 越要紧的越后画（压在上面）
-                var towns = d.Nodes.SelectMany(n => n.C.Districts).Where(q => q.Poly.Count >= 3).Select(q => q.Poly.SelectMany(z => new[] { (float)z.x, (float)z.y }).ToArray()).ToList();
-                d.Ground = new Soil(Terrain.Of(d.Geo.Map, towns, d.Renew), paint.ToArray(), half);
+                d.Ground = new Soil(Terrain.Of(d.Geo.Map), paint.ToArray(), half);
             }
 
             /// <summary>从下到上列出窗口里要画的东西。k = 每单位多少像素。</summary>
@@ -628,7 +623,7 @@ namespace Nobu14Viewer.Ui
                 double s = S * k;
                 double lw = Math.Min(2.4, 0.7 + Zoom * 0.13), shortW = Math.Max(1.1, lw * 0.75), hideW = Math.Max(1.3, lw * 0.8);
                 // ---- 地面，再列出看得见的路：路是弯的，过中间那一点画一段二次曲线
-                g.Land(d.Ground, s, Rgb(C(0x26, 0x2B, 0x33)), 1.5 * k); var sea = g.Layer(Rgb(C(0x2B, 0x3D, 0x4E)), 0.55, k);
+                g.Land(d.Ground, s, Rgb(C(0x26, 0x2B, 0x33)), 1.5 * k, Rgb(Ground), 0.6, Math.Min(2, 0.9 + Zoom * 0.1) * k); var sea = g.Layer(Rgb(C(0x2B, 0x3D, 0x4E)), 0.55, k);
                 var seen = new List<(Way w, double ax, double ay, double kx, double ky, double bx, double by)>(256); double pad = 6 * k;
                 foreach (var w in d.Ways)
                 {
