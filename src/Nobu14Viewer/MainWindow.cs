@@ -763,6 +763,8 @@ namespace Nobu14Viewer
     {
         static string FilePath => AppFiles.PathOf(AppFiles.WindowFile);
         public static bool Disabled;
+        /// <summary>地图右侧收起着（和窗口大小一样，只是摆法，不进用户数据）。</summary>
+        public static bool MapFolded;
 
         public static void Restore(Window w)
         {
@@ -783,6 +785,7 @@ namespace Nobu14Viewer
                 {
                     w.Left = l; w.Top = t; w.Width = wd; w.Height = ht;
                 }
+                MapFolded = o.Bool("map_folded");
                 if (o.Bool("maximized")) w.WindowState = WindowState.Maximized;
             }
             catch { }
@@ -796,7 +799,7 @@ namespace Nobu14Viewer
                 var r = w.WindowState == WindowState.Normal ? new Rect(w.Left, w.Top, w.Width, w.Height) : w.RestoreBounds;
                 var o = new JObj();
                 o["left"] = (long)r.Left; o["top"] = (long)r.Top; o["width"] = (long)r.Width; o["height"] = (long)r.Height;
-                o["maximized"] = w.WindowState == WindowState.Maximized;
+                o["maximized"] = w.WindowState == WindowState.Maximized; o["map_folded"] = MapFolded;
                 File.WriteAllText(FilePath, Json.Write(o), new UTF8Encoding(false));
             }
             catch { }

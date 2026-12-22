@@ -266,6 +266,7 @@ namespace Nobu14Viewer
                 lt.Apply(); await Snap("14_list_filtered");
                 lt.Filters.Clear(); lt.Apply();
                 w.SetStatMode(false);
+                w.OnTab("map"); ((HomePage)w.Page("map")).SetLayer("role"); ((HomePage)w.Page("map")).Map.FitOwn(); ((HomePage)w.Page("map")).ShowPanel(false); await Snap("20b_home_folded");
                 w.OnTab("map"); ((HomePage)w.Page("map")).ShowSide("todo"); w.UpdateLayout(); ((HomePage)w.Page("map")).Side.ScrollToEnd(); await Snap("20_home_side");
                 File.WriteAllText(Path.Combine(dir, "status.txt"), "OK\r\n" + w.StatusText, new UTF8Encoding(true));
             }

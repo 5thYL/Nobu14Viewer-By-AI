@@ -1194,6 +1194,15 @@ namespace Nobu14Viewer
                     var squadAt = st.Plan.First(p => p.Value.Squads.Count > 0); var tag0 = st.SquadTag(st.CastleByIdx(squadAt.Key), hr2);
                     Check("地图：城名下面写部署到这里的第一支配队", tag0.text.StartsWith(st.SquadById(squadAt.Value.Squads[0]).Name) && st.Castles.Where(k => !st.Plan.ContainsKey(k.Idx)).All(k => st.SquadTag(k, hr2).text == ""), tag0.text);
                     hm.ShowSide("castles");
+                    {
+                        // 右侧收起：地图占满整页，看着的城留在原位、比例不变；点页签展开到那一页；再展开回到原样
+                        var see = st.Castles.First(k => k.Force == st.PlayerCid); hm.Map.Focus(see); await Idle(); var p0 = hm.Map.PointOf(see); double w0 = hm.Map.ActualWidth, gap0 = 0; var mate = st.Castles.First(k => k != see); gap0 = (hm.Map.PointOf(mate) - p0).Length;
+                        void Fold() => hm.FoldBtn.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                        Fold(); await Idle(); var p1 = hm.Map.PointOf(see); bool wide = hm.Folded && Math.Abs(hm.Map.ActualWidth - w0 - 484) < 2 && (p1 - p0).Length < 1.5 && Math.Abs((hm.Map.PointOf(mate) - p1).Length - gap0) < 1.5 && !hm.List.IsVisible;
+                        hm.ShowSide("todo"); await Idle(); bool open = !hm.Folded && Math.Abs(hm.Map.ActualWidth - w0) < 1 && (hm.Map.PointOf(see) - p0).Length < 1.5 && hm.Side.IsVisible;
+                        Check("地图：右侧能收起，看着的地方不动、不缩放；点页签展开到那一页", wide && open, $"{w0:0} → {w0 + 484:0}，{p0:0} / {p1:0}");
+                        hm.ShowSide("castles");
+                    }
                     hm.Map.FitOwn();
                     double hm0 = w.Height; w.Height = 700; await Idle();
                     var cut = st.Castles.Where(k => k.Force == st.PlayerCid && k.Districts.Count > 0).Count(k => { var q = hm.Map.PointOf(k); return q.X < 0 || q.Y < 0 || q.X > hm.Map.ActualWidth || q.Y > hm.Map.ActualHeight; });

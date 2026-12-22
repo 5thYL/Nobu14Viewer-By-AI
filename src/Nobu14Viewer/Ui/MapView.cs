@@ -89,7 +89,7 @@ namespace Nobu14Viewer.Ui
             RenderOptions.SetBitmapScalingMode(_near, BitmapScalingMode.NearestNeighbor);
             _settle.Tick += (s, e) => { _settle.Stop(); Land(); };
             IsVisibleChanged += (s, e) => { if (IsVisible) Frame(); else Close(); };
-            SizeChanged += (s, e) => { Close(); if (_all) FitAll(); else if (!_touched) FitOwn(); else Moved(); Corners(); };   // 没自己拖过 / 缩放过，窗口变大小就重新对准
+            SizeChanged += (s, e) => { Close(); bool hold = _hold; _hold = false; if (_all) FitAll(); else if (!_touched) FitOwn(); else { if (hold) Pinned(e.PreviousSize); Moved(); } Corners(); };   // 没自己拖过 / 缩放过，窗口变大小就重新对准
         }
 
         long _stamp; object _list;
@@ -118,6 +118,15 @@ namespace Nobu14Viewer.Ui
 
         /// <summary>数据或图层变了。</summary>
         public void Redraw() { _data = null; _plates.Clear(); _hot = null; Spots(); Top(); Frame(); }
+        bool _hold;
+        /// <summary>接下来那次宽度变化是右边的面板收起 / 展开：看着的地方留在原位、不变大小，只是右边多露或少露一截。</summary>
+        public void HoldLeft() => _hold = true;
+        void Pinned(Size was)
+        {
+            if (was.Width < 50 || was.Height < 50) return;
+            double old = Math.Min(was.Width / 760000, was.Height / 420000) * _zoom;
+            _zoom = old / Base; _center = new Point(_center.X + (ActualWidth - was.Width) / 2 / old, _center.Y + (ActualHeight - was.Height) / 2 / old);
+        }
         void Moved() { if (!IsVisible) return; Frame(); ViewMoved?.Invoke(); }
 
         // ---------------- 画整幅地图 ----------------

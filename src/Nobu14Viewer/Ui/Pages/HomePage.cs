@@ -32,6 +32,11 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>「筑城」：能筑出区块的地点。</summary>
         public readonly Table SiteList;
         public readonly Parts.Chip MoveChip;
+        /// <summary>右边整块和它的页签头。收起后页签头浮到地图右上角，点哪个就展开到哪个。</summary>
+        readonly Grid _right, _head = Kit.Cols(Kit.Auto, Kit.Star, Kit.Auto), _mapBox = new Grid();
+        /// <summary>收起 / 展开右边（测试也点这里）。</summary>
+        public readonly Button FoldBtn; readonly System.Windows.Shapes.Path _arrow;
+        public bool Folded { get; private set; }
         readonly Parts.Seg _side; string _tab = "castles", _before = "castles"; bool _onTodo => _tab == "todo";
         List<MapView.Move> _moves = new List<MapView.Move>();
         readonly WrapPanel _key = new WrapPanel();
@@ -50,7 +55,7 @@ namespace Nobu14Viewer.Ui.Pages
             over.HorizontalAlignment = HorizontalAlignment.Left; over.VerticalAlignment = VerticalAlignment.Top; over.Margin = new Thickness(12);
             var key = new Border { Child = _key, Background = Kit.B("Bg2"), BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 5, 12, 6),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12), IsHitTestVisible = false };
-            var left = new Grid();
+            var left = _mapBox;
             left.Children.Add(Map); left.Children.Add(over); left.Children.Add(key);
             var float0 = new Grid { ClipToBounds = true }; float0.Children.Add(Pin); float0.Children.Add(Tip); left.Children.Add(float0);
             Map.Tip = Tip; Map.Pin = Pin; Map.Above.Add(key); Map.Above.AddRange(over.Children.OfType<FrameworkElement>());
@@ -84,7 +89,10 @@ namespace Nobu14Viewer.Ui.Pages
             SiteList.Activated += r => { if (r.Tag is MapNode n) PlanSite(n); };
             SiteList.Status += Shell.Status;
             _side = new Parts.Seg(ShowSide, ("castles", "城池"), ("todo", "待办"), ("site", "筑城")) { HorizontalAlignment = HorizontalAlignment.Left };
-            var right = Kit.Rows(Kit.Auto, Kit.Px(10), Kit.Star); right.Children.Add(_side.At(0, 0)); right.Children.Add(List.At(2, 0)); right.Children.Add(SiteList.At(2, 0)); _root.Children.Add(right.At(0, 2));
+            _arrow = new System.Windows.Shapes.Path { Stroke = Kit.B("Fg"), StrokeThickness = 1.6, Width = 16, Height = 16, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round };
+            FoldBtn = Tool("", () => ShowPanel(Folded)); FoldBtn.Width = 32; FoldBtn.Padding = new Thickness(0); FoldBtn.Content = _arrow;
+            _head.Children.Add(_side.At(0, 0)); _head.Children.Add(FoldBtn.At(0, 2)); Map.Above.Add(_head);
+            var right = _right = Kit.Rows(Kit.Auto, Kit.Px(10), Kit.Star); right.Children.Add(_head.At(0, 0)); right.Children.Add(List.At(2, 0)); right.Children.Add(SiteList.At(2, 0)); _root.Children.Add(right.At(0, 2));
             right.Children.Add(new ScrollViewer { Content = _todo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Margin = new Thickness(0, 0, -12, 0) }.At(2, 0));
             _todo.Margin = new Thickness(0, 0, 14, 0);
             Map.RoleOf = c => St.RoleOf(c);
@@ -103,17 +111,33 @@ namespace Nobu14Viewer.Ui.Pages
             Map.SitePicked += n => { ShowSite(n); if (_tab == "site" && n.Size > 0) SiteList.Reveal("site:" + n.Id); };
             Map.Opened += c => Shell.ShowCastle(c); Map.SiteOpened += PlanSite;
             St.PeaksReady += () => { if (_tab == "site") FillSites(); if (_site != null) ShowSite(_site); };
-            ShowSide("castles");
+            ShowSide("castles"); ShowPanel(!WindowPlacement.MapFolded);
         }
         /// <summary>右边看城池、待办还是筑城。点「筑城」时地图也换到筑城图层。</summary>
         public void ShowSide(string k)
         {
+            if (Folded) ShowPanel(true);
             if (k == "site" && Map.Layer != "site") { SetLayer("site"); return; }
             Side0(k);
         }
+        /// <summary>展开 / 收起右边。收起后地图占满整页，页签还在右上角。下次打开沿用。</summary>
+        public void ShowPanel(bool on)
+        {
+            _arrow.Data = Geometry.Parse(on ? "M4,3 L9,8 4,13 M9,3 L14,8 9,13" : "M7,3 L2,8 7,13 M12,3 L7,8 12,13"); FoldBtn.ToolTip = on ? "收起右侧，地图占满" : "展开右侧";
+            System.Windows.Automation.AutomationProperties.SetName(FoldBtn, on ? "收起右侧" : "展开右侧");
+            if (on == !Folded) return;
+            Folded = WindowPlacement.MapFolded = !on; Map.HoldLeft();
+            (on ? _mapBox : _right).Children.Remove(_head); (on ? _right : _mapBox).Children.Add(_head);
+            _head.HorizontalAlignment = on ? HorizontalAlignment.Stretch : HorizontalAlignment.Right; _head.VerticalAlignment = on ? VerticalAlignment.Stretch : VerticalAlignment.Top;
+            _head.Margin = on ? new Thickness(0) : new Thickness(12); _head.ColumnDefinitions[1].Width = on ? Kit.Star : Kit.Px(8);
+            _right.Visibility = on ? Visibility.Visible : Visibility.Collapsed; _root.ColumnDefinitions[1].Width = on ? Kit.Px(14) : Kit.Px(0); _root.ColumnDefinitions[2].Width = on ? Kit.Px(470) : Kit.Px(0);
+            _side.Select(on ? _tab : null);
+            if (!on || St.Source == null) return;
+            FillSide(); if (_tab == "castles" && _picked != null && List.Shown.Any(r => r.Id == _picked.Id)) List.Reveal(_picked.Id); else if (_tab == "site" && _site?.Size > 0) SiteList.Reveal("site:" + _site.Id);
+        }
         void Side0(string k)
         {
-            _tab = k; _side.Select(k); if (k != "site") _before = k;
+            _tab = k; _side.Select(Folded ? null : k); if (k != "site") _before = k;
             List.Visibility = k == "castles" ? Visibility.Visible : Visibility.Collapsed; Side.Visibility = k == "todo" ? Visibility.Visible : Visibility.Collapsed; SiteList.Visibility = k == "site" ? Visibility.Visible : Visibility.Collapsed;
             if (St.Source != null) FillSide();
         }
@@ -196,7 +220,7 @@ namespace Nobu14Viewer.Ui.Pages
         public override FrameworkElement View => _root;
         public override FrameworkElement HeadBar => _kpi;
         public override IEnumerable<Table> Tables { get { if (_tab == "castles") yield return List; else if (_tab == "site") yield return SiteList; } }
-        public override void FocusMain() { if (!_onTodo) (_tab == "site" ? SiteList : List).FocusSelectedOrList(); }
+        public override void FocusMain() { if (!_onTodo && !Folded) (_tab == "site" ? SiteList : List).FocusSelectedOrList(); }
         /// <summary>右栏滚动区（截图用）。</summary>
         public ScrollViewer Side => (ScrollViewer)_todo.Parent;
 
