@@ -4,6 +4,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 
 namespace Nobu14Viewer.Ui
@@ -96,14 +97,13 @@ namespace Nobu14Viewer.Ui
         }
     }
 
-    /// <summary>抽屉的边。平时只有中间一个小把手；鼠标移上来整条亮起，把手跟着鼠标上下走。</summary>
+    /// <summary>抽屉的边。整条都能点、能拖，看得见的只有正中一小截灰色短杠；鼠标移上来短杠变亮，弯成箭头，指向面板要滑去的那边。</summary>
     public sealed class EdgeStrip : Button
     {
-        const double KnobH = 52;
-        readonly Rectangle _line = new Rectangle { Width = 2, RadiusX = 1, RadiusY = 1, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 0, 0, 0), Visibility = Visibility.Hidden };
-        readonly Border _knob = new Border { Width = 12, Height = KnobH, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(1, 0, 0, 0) };
-        readonly Path _arrow = new Path { StrokeThickness = 1.6, Width = 6, Height = 10, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        readonly TranslateTransform _y = new TranslateTransform();
+        const double Mid = SideDrawer.Gap / 2, Half = 13, Bend = 2.5;   // 短杠在缝的正中
+        readonly Path _bar = new Path { StrokeThickness = 3, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, Width = SideDrawer.Gap, Height = 2 * Half + 4, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+        readonly PathFigure _line = new PathFigure { IsFilled = false }; readonly LineSegment _tip = new LineSegment(), _end = new LineSegment();
+        bool _open = true, _lit;
         bool _pulled, _mute; double _downX, _lastX, _speed; int _lastAt;
         /// <summary>开始拖；离按下的地方多远；松手时的速度（像素 / 毫秒，往右为正）。</summary>
         public event Action Grab; public event Action<double> Pull, Drop;
@@ -111,43 +111,40 @@ namespace Nobu14Viewer.Ui
         public EdgeStrip()
         {
             Style = (Style)Application.Current.Resources["EdgeStrip"]; Focusable = false; Background = Kit.B("Bg");
-            _line.Fill = Kit.B("Gold"); _knob.Child = _arrow; _knob.RenderTransform = _y;
-            var g = new Grid(); g.Children.Add(_line); g.Children.Add(_knob); Content = g;
-            SizeChanged += (s, e) => { if (!IsMouseOver) Rest(); };
+            _line.Segments.Add(_tip); _line.Segments.Add(_end); var g = new PathGeometry(); g.Figures.Add(_line); _bar.Data = g; Content = _bar;
             Look(false);
         }
         public void Point(bool open)
         {
-            _arrow.Data = Geometry.Parse(open ? "M1,1 L5,5 1,9" : "M5,1 L1,5 5,9");
+            _open = open; Shape();
             AutomationProperties.SetName(this, open ? "收起右侧" : "展开右侧");
         }
-        void Look(bool on)
+        void Look(bool on) { _lit = on; _bar.Stroke = Kit.B(on ? "Fg" : "Muted"); _bar.Opacity = on ? 0.8 : 0.5; Shape(); }
+        /// <summary>平时是直的，鼠标在上面时弯成箭头。</summary>
+        void Shape()
         {
-            _line.Visibility = on ? Visibility.Visible : Visibility.Hidden;
-            _knob.Background = Kit.B(on ? "HeadA" : "Bg4"); _knob.BorderBrush = Kit.B(on ? "Gold" : "BorderB"); _arrow.Stroke = Kit.B(on ? "Gold" : "Muted");
+            double b = !_lit ? 0 : _open ? Bend : -Bend, y = 2; Point A(double x, double at) => new Point(Mid + x, y + at);
+            void To(Animatable o, DependencyProperty q, Point v) { if (SideDrawer.Still) { o.BeginAnimation(q, null); o.SetValue(q, v); } else o.BeginAnimation(q, new PointAnimation(v, new Duration(TimeSpan.FromMilliseconds(120)))); }
+            To(_line, PathFigure.StartPointProperty, A(-b, 0)); To(_tip, LineSegment.PointProperty, A(b, Half)); To(_end, LineSegment.PointProperty, A(-b, 2 * Half));
         }
-        /// <summary>鼠标停在这个高度的样子（截图用）；负数 = 移开了。</summary>
-        internal void Lit(double y) { Look(y >= 0); if (y >= 0) Follow(y); else Rest(); }
-        void Rest() => _y.Y = Math.Round((ActualHeight - KnobH) / 2);
-        void Follow(double y) => _y.Y = Math.Round(Math.Max(0, Math.Min(ActualHeight - KnobH, y - KnobH / 2)));
-        /// <summary>把手中间在多高（测试用）。</summary>
-        internal double KnobAt => _y.Y + KnobH / 2;
+        /// <summary>鼠标在不在上面的样子（截图用）。</summary>
+        internal void Lit(bool on) => Look(on);
 
-        protected override void OnMouseEnter(MouseEventArgs e) { base.OnMouseEnter(e); Look(true); Follow(e.GetPosition(this).Y); }
-        protected override void OnMouseLeave(MouseEventArgs e) { base.OnMouseLeave(e); if (IsMouseCaptured) return; Look(false); Rest(); }
+        protected override void OnMouseEnter(MouseEventArgs e) { base.OnMouseEnter(e); Look(true); }
+        protected override void OnMouseLeave(MouseEventArgs e) { base.OnMouseLeave(e); if (IsMouseCaptured) return; Look(false); }
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e) { Press(e.GetPosition((IInputElement)Parent).X, e.Timestamp); base.OnMouseLeftButtonDown(e); }
         protected override void OnMouseMove(MouseEventArgs e)
         {
-            base.OnMouseMove(e); Follow(e.GetPosition(this).Y);
+            base.OnMouseMove(e);
             if (IsMouseCaptured && e.LeftButton == MouseButtonState.Pressed) Move(e.GetPosition((IInputElement)Parent).X, e.Timestamp);
         }
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
         {
             // 拖过了就不再算一次点击；先记下来，放开鼠标时 WPF 会先收走捕获
             bool was = _pulled; _pulled = false; _mute = was; base.OnMouseLeftButtonUp(e); _mute = false; _pulled = was; Release(e.Timestamp);
-            if (!IsMouseOver) { Look(false); Rest(); }
+            if (!IsMouseOver) Look(false);
         }
-        protected override void OnLostMouseCapture(MouseEventArgs e) { base.OnLostMouseCapture(e); if (_pulled) { _pulled = false; Drop?.Invoke(0); } if (!IsMouseOver) { Look(false); Rest(); } }
+        protected override void OnLostMouseCapture(MouseEventArgs e) { base.OnLostMouseCapture(e); if (_pulled) { _pulled = false; Drop?.Invoke(0); } if (!IsMouseOver) Look(false); }
 
         internal void Press(double x, int at) { _downX = _lastX = x; _lastAt = at; _pulled = false; _speed = 0; }
         internal void Move(double x, int at)

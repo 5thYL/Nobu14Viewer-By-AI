@@ -268,8 +268,8 @@ namespace Nobu14Viewer
                 w.SetStatMode(false);
                 w.OnTab("map"); ((HomePage)w.Page("map")).SetLayer("role"); ((HomePage)w.Page("map")).Map.FitOwn(); ((HomePage)w.Page("map")).Drawer.Go(false); await Snap("20b_home_folded");
                 {
-                    var dr = ((HomePage)w.Page("map")).Drawer; dr.Go(true); dr.Edge.Lit(180); await Snap("20c_home_edge");   // 鼠标停在分界上
-                    dr.Hold(250); await Snap("20d_home_slide"); dr.Go(true); dr.Edge.Lit(-1);   // 拖到一半
+                    var dr = ((HomePage)w.Page("map")).Drawer; dr.Go(true); dr.Edge.Lit(true); await Snap("20c_home_edge");   // 鼠标停在分界上
+                    dr.Hold(250); await Snap("20d_home_slide"); dr.Go(true); dr.Edge.Lit(false);   // 拖到一半
                 }
                 w.OnTab("map"); ((HomePage)w.Page("map")).ShowSide("todo"); w.UpdateLayout(); ((HomePage)w.Page("map")).Side.ScrollToEnd(); await Snap("20_home_side");
                 File.WriteAllText(Path.Combine(dir, "status.txt"), "OK\r\n" + w.StatusText, new UTF8Encoding(true));
