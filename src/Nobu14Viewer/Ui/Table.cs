@@ -380,7 +380,9 @@ namespace Nobu14Viewer.Ui
                 w[fi] += have - w.Sum();
             }
             _fitting = true;
-            for (int i = 0; i < n; i++) if (Math.Abs(_view.Columns[i].Width - w[i]) > 0.5) _view.Columns[i].Width = w[i];
+            // 每列取整，零头归 Fill 列：总宽正好，不会一列差一点、加起来超出去
+            for (int i = 0; i < n; i++) if (i != fi && !_own.ContainsKey(Cols[i].Key)) w[i] = Math.Floor(w[i] + 0.01); if (fi >= 0 && w[fi] > 0 && over <= 0.5) w[fi] = Math.Max(w[fi], Math.Floor(have - w.Where((_, i) => i != fi).Sum()));
+            for (int i = 0; i < n; i++) if (!(Math.Abs(_view.Columns[i].Width - w[i]) < 0.01)) _view.Columns[i].Width = w[i];
             _fitting = false;
         }
         /// <summary>内容是文字、可以收的列。</summary>
@@ -870,6 +872,8 @@ namespace Nobu14Viewer.Ui
             }
         }
 
+        /// <summary>等同于双击一行 / 双击分段标题 / 选中后按回车（测试用）。</summary>
+        internal void DoubleClick(Row r) => Activated?.Invoke(r); internal void DoubleClickSection(Row r) => SectionActivated?.Invoke(r); internal void PressEnter(Row r) { if (EnterPressed != null) EnterPressed(r); else Activated?.Invoke(r); }
         void OnRowDouble(object sender, MouseButtonEventArgs e)
         {
             if (e.ChangedButton != MouseButton.Left) return;

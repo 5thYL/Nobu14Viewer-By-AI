@@ -1151,18 +1151,38 @@ namespace Nobu14Viewer
                     Check("撤销：没写存档的操作不给「撤销」", !wrong && !DiskObj().Has("zz_probe"));
                 {
                     w.OnTab("team"); await Idle();
-                    // 可编入的武将里点标记 = 取消标记：那行消失，选中下一个；本队的人取消标记后还在队里
-                    var teamP = (TeamPage)w.Page("team"); var file1 = Disk(); var pool = teamP.Pool.Shown.ToList(); int mc = teamP.Pool.ColIndex("mark");
-                    var gone = (Officer)pool[1].Tag; var nextId = pool[2].Id; teamP.Unmark(pool[1]); await Idle(); bool dropped = !st.Marked.Contains(gone.Idx) && !new Store().Marked.Contains(gone.Idx) && teamP.Pool.Shown.Count == pool.Count - 1 && teamP.Pool.Selected?.Id == nextId;
+                    // 「移除标记」：下表那行消失，选中下一个；本队的人移除标记后还在队里。不为它占一列
+                    var teamP = (TeamPage)w.Page("team"); var file1 = Disk(); var pool = teamP.Pool.Shown.ToList();
+                    void Press() => teamP.UnmarkBtn.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                    var gone = (Officer)pool[1].Tag; var nextId = pool[2].Id; teamP.Pool.Select(pool[1].Id); Press(); await Idle(); bool dropped = !st.Marked.Contains(gone.Idx) && !new Store().Marked.Contains(gone.Idx) && teamP.Pool.Shown.Count == pool.Count - 1 && teamP.Pool.Selected?.Id == nextId;
                     w.UndoLast(); await Idle(); bool undone = teamP.Pool.Shown.Count == pool.Count && Disk() == file1;
-                    var mate = teamP.Lineups.Shown.First(r => r.Tag is Officer); var who = (Officer)mate.Tag; bool on0 = st.Marked.Contains(who.Idx); teamP.Unmark(mate); await Idle();
-                    bool stays = st.ActiveSquad.All().Contains(who.Idx) && teamP.Lineups.Shown.First(r => r.Tag == who).Marked == !on0; w.UndoLast(); await Idle();
-                    Check("配队页：能直接移除标记，那行消失、接着选中下一个；本队的人不会因此离队；能撤销", mc >= 0 && dropped && undone && stays && Disk() == file1, $"{gone.Name} / {who.Name}");
+                    var mate = teamP.Lineups.Shown.First(r => r.Tag is Officer x && st.Marked.Contains(x.Idx)); var who = (Officer)mate.Tag; teamP.Lineups.Select(mate.Id); Press(); await Idle();
+                    bool stays = st.ActiveSquad.All().Contains(who.Idx) && !st.Marked.Contains(who.Idx) && !teamP.UnmarkBtn.IsEnabled; w.UndoLast(); await Idle();
+                    Check("配队页：「移除标记」按钮，那行消失、接着选中下一个；本队的人不会因此离队；能撤销；不占一列", teamP.Pool.ColIndex("mark") < 0 && dropped && undone && stays && Disk() == file1, $"{gone.Name} / {who.Name}");
+                    // 旧版的习惯：下表双击 = 编入选定的那段，上表双击 = 移出，回车 = 详情；选哪段，下表就按哪段变暗沉底
+                    bool ways = true; string seen = "";
+                    foreach (var dest in new[] { "current", "target", "bench" })
+                    {
+                        teamP.SetDest(dest); await Idle(); var strike = st.TeamStrike(dest); var shown = teamP.Pool.Shown.ToList();
+                        bool dims = shown.All(r => (r.Style ?? "").StartsWith("dim") == strike.Contains(((Officer)r.Tag).Idx)) && shown.SkipWhile(r => !(r.Style ?? "").StartsWith("dim")).All(r => r.Style.StartsWith("dim")); seen += $" {dest} 变暗 {shown.Count(r => (r.Style ?? "").StartsWith("dim"))}";
+                        var one = shown.First(r => !(r.Style ?? "").StartsWith("dim")); var oo2 = (Officer)one.Tag; teamP.Pool.DoubleClick(one); await Idle(); bool joined = st.ActiveSquad.Lineup(dest).Contains(oo2.Idx) && new Store().ActiveSquad.Lineup(dest).Contains(oo2.Idx);
+                        var lr2 = teamP.Lineups.Shown.First(r => r.Tag == oo2); bool stay2 = w.Current.Page == "team"; teamP.Lineups.DoubleClick(lr2); await Idle(); ways &= dims && joined && stay2 && !st.ActiveSquad.All().Contains(oo2.Idx) && teamP.Pool.Shown.Any(r => r.Tag == oo2) && w.Current.Page == "team";
+                    }
+                    var ent = teamP.Pool.Shown.First(); teamP.Pool.PressEnter(ent); await Idle(); bool det = w.Current.Page == "officer" && w.Current.Officer == ent.Tag; w.GoBack(); await Idle();
+                    Check("配队页：双击编入选定的一段 / 移出，回车看详情；下表按选定的一段变暗沉底", ways && det && Disk() == file1, seen.Trim());
                 }
                 }
                 {
                     // 部署页：行尾按钮 + 武将面板 + 从别处直接打开某座城
                     var dpp = (DeployPage)w.Page("deploy");
+                    {
+                        // 双击：不在计划内的加入，散将移出，配队标题 = 撤下整队；回车看详情
+                        var dc = st.Castles.First(k => k.Force == st.PlayerCid && k.Officers.Any(i => st.ByIdx[i].InPlay && st.ByIdx[i].Force == k.Force && st.LooseCastle(i) == null && st.CheckLoose(i, k.Idx) == null)); var f2 = Disk(); w.OnTab("deploy"); await Idle(); dpp.Activate(dc); dpp.Render(null); await Idle();
+                        var rowA = dpp.PlanTable.Shown.FirstOrDefault(r => (r.Id[0] == 'a' || r.Id[0] == 'x') && st.CheckLoose(((Officer)r.Tag).Idx, dc.Idx) == null); bool d1 = false, d2 = false, d3 = true, d4 = false; string how = dc.Name;
+                        if (rowA != null) { var offA = (Officer)rowA.Tag; dpp.PlanTable.DoubleClick(rowA); await Idle(); d1 = st.LooseCastle(offA.Idx) == dc.Idx; var lr3 = dpp.PlanTable.Shown.First(r => r.Id == "l" + offA.Idx); dpp.PlanTable.PressEnter(lr3); await Idle(); d4 = w.Current.Page == "officer"; w.GoBack(); await Idle(); dpp.PlanTable.DoubleClick(dpp.PlanTable.Shown.First(r => r.Id == "l" + offA.Idx)); await Idle(); d2 = st.LooseCastle(offA.Idx) == null; how += " " + offA.Name; }
+                        var ds = st.Squads.FirstOrDefault(q => st.SquadCastle(q) != null); if (ds != null) { dpp.Activate(st.CastleByIdx(st.SquadCastle(ds).Value)); dpp.Render(null); await Idle(); dpp.PlanTable.DoubleClickSection(dpp.PlanTable.Shown.First(r => r.Id == "q" + ds.Id)); await Idle(); d3 = st.SquadCastle(ds) == null; w.UndoLast(); await Idle(); d3 &= st.SquadCastle(st.SquadById(ds.Id)) != null; how += " " + ds.Name; }
+                        Check("部署页：双击加入 / 移出 / 撤下整队，回车看详情", d1 && d2 && d3 && d4, $"{how} {d1} {d2} {d3} {d4}");
+                    }
                     var tc = st.CastlesInScope().First(k => (!st.Plan.TryGetValue(k.Idx, out var kp) || kp.IsEmpty) && k.Officers.Any(i => st.ByIdx.TryGetValue(i, out var ko) && ko.InPlay && st.CheckLoose(i, k.Idx) == null));
                     w.ShowDeploy(tc); await Idle();
                     bool opened = w.Current.Page == "deploy" && dpp.Active?.Idx == tc.Idx;

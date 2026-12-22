@@ -13,7 +13,8 @@ namespace Nobu14Viewer.Ui.Pages
     // ============================== 配队 ==============================
     /// <summary>
     /// 配队：左 配队列表 · 中 本队的人（当前 / 目标 / 候补三段）+ 可编入的武将（已标记武将）· 右 武将面板。
-    /// 每行的「当前 / 目标 / 候补」直接放人、再点移出；部署到哪座城也在这里定。改动立即保存，Ctrl+Z 撤销。
+    /// 下表双击 = 编入「双击编入」选的那一段，上表双击 = 移出，回车 = 看详情；每行的「当前 / 目标 / 候补」也能直接放人、再点移出。
+    /// 选了哪一段，下表就按那一段判断谁已经被占用（变暗沉底，见 Store.TeamStrike）。部署到哪座城也在这里定。改动立即保存，Ctrl+Z 撤销。
     /// </summary>
     public sealed class TeamPage : PageBase
     {
@@ -26,6 +27,10 @@ namespace Nobu14Viewer.Ui.Pages
         public readonly OfficerPanel Panel;
         readonly TextBlock _squadCount = Kit.Txt("", 13.5, "Muted"), _poolCount = Kit.Txt("", 13, "Muted");
         readonly Button _title, _where, _unplace;
+        /// <summary>双击下表的人编入哪一段：current / target / bench。</summary>
+        readonly Parts.Seg _destSeg; string _dest = "bench";
+        /// <summary>移除选中的人的标记。下表全是已标记的人，不值得为它占一列。</summary>
+        public readonly Button UnmarkBtn;
         /// <summary>拖动换配队时右侧每帧刷新一次（按最新的配队），见 PageKit.FrameRefresh。</summary>
         readonly PageKit.FrameRefresh _frame;
         /// <summary>拖动换配队期间缓存的已标记武将行（键 = 武将序号），松手 / 任何别的刷新即作废。</summary>
@@ -75,16 +80,16 @@ namespace Nobu14Viewer.Ui.Pages
             _unplace = Small("撤下", () => Acts.Unplace(Shell, St.ActiveSquad));
             var head = Kit.Cols(Kit.Auto, Kit.Star, Kit.Auto);
             head.Children.Add(Kit.Row(8, _title, _where, _unplace).At(0, 0));
-            head.Children.Add(Small("当前 / 目标 专长对比", ShowTeamSkills).At(0, 2));
+            head.Children.Add(Kit.Row(12, Kit.Txt("双击移出 · 回车看详情", 12.5, "Dim"), Small("当前 / 目标 专长对比", ShowTeamSkills)).At(0, 2));
             _mid.Children.Add(head.Margin(0, 0, 0, 10).At(0));
 
-            Lineups = new Table(TeamCols(St)) { EmptyText = "本队尚无武将：在下方点「当前 / 目标 / 候补」编入" };
+            Lineups = new Table(TeamCols(St)) { EmptyText = "本队尚无武将：在下方双击武将编入，或点行尾的「当前 / 目标 / 候补」" };
             Lineups.List.VerticalAlignment = VerticalAlignment.Top;
             Lineups.VerticalAlignment = VerticalAlignment.Top;
             Lineups.SectionClicked += r => ToggleSection(r.Id);
-            Lineups.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
+            Lineups.Activated += r => { if (r.Tag is Officer o) { _selIdx = null; Acts.Leave(Shell, St.ActiveSquad, r.Id[0] == 't' ? "target" : r.Id[0] == 'b' ? "bench" : "current", o); } };
+            Lineups.EnterPressed += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Lineups.LineupClicked += ClickLineup;
-            Lineups.MarkClicked += Unmark;
             Lineups.SelectionChanged += r => Picked(Pool, r);
             Lineups.Applied += FitLineups;
             Lineups.Status += Shell.Status;
@@ -93,16 +98,18 @@ namespace Nobu14Viewer.Ui.Pages
             Free = new Parts.Chip("未编队", _ => RefreshRight());
             Ready = new Parts.Chip("已练成", _ => RefreshRight());
             var poolHead = Kit.Cols(Kit.Star, Kit.Auto);
-            poolHead.Children.Add(Kit.Row(10, Kit.H3("可编入的武将"), _poolCount).At(0, 0));
-            poolHead.Children.Add(Kit.Row(8, Free, Ready, Parts.Search("名字 / 战法 / 成长 / 城", 178, q => { _q = q; RefreshRight(); })).At(0, 1));
+            _destSeg = new Parts.Seg(SetDest, ("current", "当前"), ("target", "目标"), ("bench", "候补")); _destSeg.Select(_dest);
+            UnmarkBtn = Small("移除标记", () => Unmark(Pool.Selected ?? Lineups.Selected));
+            poolHead.Children.Add(Kit.Row(10, Kit.H3("可编入的武将"), _poolCount, Kit.Txt("双击编入", 12.5, "Muted").Margin(6, 0, -4, 0), _destSeg).At(0, 0));
+            poolHead.Children.Add(Kit.Row(8, UnmarkBtn, Free, Ready, Parts.Search("名字 / 战法 / 成长 / 城", 168, q => { _q = q; RefreshRight(); })).At(0, 1));
             _mid.Children.Add(poolHead.Margin(0, 16, 0, 8).At(2));
             Pool = new Table(TeamCols(St)) { KeepScroll = true };
             Pool.HeaderHidden = true;
             Pool.Follow(Lineups);
             Pool.GroupKey = r => r.Style != null && r.Style.StartsWith("dim") ? 1 : 0;
-            Pool.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
+            Pool.Activated += r => { if (r.Tag is Officer o) JoinTo(_dest, o); };
+            Pool.EnterPressed += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Pool.LineupClicked += ClickLineup;
-            Pool.MarkClicked += Unmark;
             Pool.SelectionChanged += r => Picked(Lineups, r);
             Pool.Status += Shell.Status;
             _mid.Children.Add(Pool.At(3));
@@ -134,14 +141,13 @@ namespace Nobu14Viewer.Ui.Pages
                 switch (x.Key)
                 {
                     case "name": x.Width = 96; break;
-                    case "growth": x.Width = 98; break;
+                    case "growth": x.Width = 126; break;
                     case "tactic": x.Width = 84; break;
                     case "castle": x.Width = 90; x.Title = "所在城"; x.Fill = false; break;   // 城名最长 5 字
                     default: x.Width = 62; break;
                 }
             l.Add(new Col("plan", "编制 / 状态", 106, CellKind.Muted, TextAlignment.Left) { Fill = true });
             l.Add(new Col("lu", "编入", 130, CellKind.Lineup) { Sortable = false, Filterable = false });
-            l.Add(Rows.C("mark", "标记", 50, CellKind.Mark));
             return l;
         }
 
@@ -150,8 +156,7 @@ namespace Nobu14Viewer.Ui.Pages
             var r = Rows.Officer(St, o, id, false);
             // 0 名 1-4 四维 5 成长 6 战法 7 登场 8 势力 9 城 10 部署到 11 命令
             var t = r.T.Where((_, k) => k <= 6 || k == 9).ToList();
-            bool m = St.Marked.Contains(o.Idx); r.HasMark = true; r.Marked = m;
-            t.Add(plan ?? ""); t.Add(""); t.Add(m ? Marks.On : Marks.Off);
+            t.Add(plan ?? ""); t.Add("");
             var s = St.ActiveSquad;
             bool cu = s.Current.Contains(o.Idx), tg = s.Target.Contains(o.Idx), be = s.Bench.Contains(o.Idx);
             r.Role = be ? "lu-b" : cu && tg ? "lu-ct" : cu ? "lu-c" : tg ? "lu-t" : null;
@@ -228,7 +233,7 @@ namespace Nobu14Viewer.Ui.Pages
             // 已标记武将的行和选中哪个配队无关（不在本队的人，三段按钮都不亮），拖动换配队期间只建一次，之后每帧只是挑人
             if (!SquadTable.Dragging) _poolRows = null;
             else if (_poolRows == null) _poolRows = new Dictionary<int, Row>();
-            var used = St.TeamStrike("bench");
+            var used = St.TeamStrike(_dest);
             Row PoolRow(Officer o)
             {
                 if (_poolRows != null && _poolRows.TryGetValue(o.Idx, out var hit)) return hit.Copy();   // 表格会借用行对象，缓存里留原件
@@ -251,7 +256,11 @@ namespace Nobu14Viewer.Ui.Pages
             var sel = _selIdx ?? s.Current.Concat(s.Bench).Concat(s.Target).Select(i => (int?)i).FirstOrDefault();
             var who = sel.HasValue && St.ByIdx.TryGetValue(sel.Value, out var so) ? so : null;
             if (SquadTable.Dragging) Panel.ShowSoon(who); else Panel.Show(who);
+            CanUnmark();
         }
+        void CanUnmark() => UnmarkBtn.IsEnabled = (Pool.Selected ?? Lineups.Selected)?.Tag is Officer o && St.Marked.Contains(o.Idx);
+        /// <summary>选双击编入哪一段；下表谁变暗、谁算「未编队」跟着变。</summary>
+        public void SetDest(string d) { _dest = d; _destSeg.Select(d); RefreshRight(); }
 
         /// <summary>名字下面的培养进度细条 + 悬停说明（各表共用）。没有目标 = 不画。</summary>
         public static void Train(Store st, Row r, Officer o)
@@ -311,12 +320,12 @@ namespace Nobu14Viewer.Ui.Pages
             return g == null || !g.Reachable ? "待替换" : g.Ok ? "已练成，可编入当前" : $"{st.S.SkillName(g.Skill)} 差 {g.Points} 点";
         }
 
-        /// <summary>点标记那格。下表只列已标记的，取消后那行就没了：改选下一个，可以接着点。</summary>
+        /// <summary>移除标记。下表只列已标记的，取消后那行就没了：改选下一个，可以接着点。</summary>
         public void Unmark(Row r)
         {
-            if (!(r?.Tag is Officer o)) return;
+            if (!(r?.Tag is Officer o) || !St.Marked.Contains(o.Idx)) return;
             var l = Pool.Shown.ToList(); int at = l.FindIndex(x => ReferenceEquals(x.Tag, o));
-            if (at >= 0 && St.Marked.Contains(o.Idx)) _selIdx = ((at + 1 < l.Count ? l[at + 1] : at > 0 ? l[at - 1] : null)?.Tag as Officer)?.Idx;
+            if (at >= 0) _selIdx = ((at + 1 < l.Count ? l[at + 1] : at > 0 ? l[at - 1] : null)?.Tag as Officer)?.Idx;
             Shell.ToggleMark(o);
             if (at >= 0 && _selIdx is int next) Pool.Select("p" + next, scroll: false);
         }
@@ -326,7 +335,7 @@ namespace Nobu14Viewer.Ui.Pages
             if (!(r?.Tag is Officer o)) return;
             if (other.Selected != null) other.List.SelectedItem = null;
             _selIdx = o.Idx;
-            Panel.Show(o);
+            Panel.Show(o); CanUnmark();
         }
 
         void ShowTeamSkills()
@@ -347,8 +356,13 @@ namespace Nobu14Viewer.Ui.Pages
             var s = St.ActiveSquad;
             _selIdx = o.Idx;
             if (s.Lineup(dest).Contains(o.Idx)) { Acts.Leave(Shell, s, dest, o); return; }
-            _collapsed.Remove(SecOf(dest));
-            if (Acts.Join(Shell, s, dest, o)) Lineups.Reveal(Prefix(dest) + o.Idx);
+            JoinTo(dest, o);
+        }
+        /// <summary>编入选中的配队的某一段，并在上表里选中他。</summary>
+        void JoinTo(string dest, Officer o)
+        {
+            _selIdx = o.Idx; _collapsed.Remove(SecOf(dest));
+            if (Acts.Join(Shell, St.ActiveSquad, dest, o)) Lineups.Reveal(Prefix(dest) + o.Idx);
         }
 
         void Changed(string msg) { St.TeamDirty = true; Acts.Commit(Shell, msg); }

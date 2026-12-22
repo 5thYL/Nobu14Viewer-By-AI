@@ -68,7 +68,7 @@ namespace Nobu14Viewer.Ui.Pages
             var add2 = Kit.Btn("＋ 散将", () => { if (Active != null) Acts.PickLooseTo(Shell, Active); }, "Btn.Small");
             var open = Kit.Btn("城池详情 ›", () => Shell.ShowCastle(Active), "Btn.Ghost");
             add1.Height = add2.Height = open.Height = 30; add1.FontSize = 13; open.FontSize = 13;
-            _tools = Kit.Row(8, open, add2, add1);
+            _tools = Kit.Row(8, Kit.Txt("双击移出 / 加入 · 回车看详情", 12.5, "Dim"), open, add2, add1);
             var head = Kit.Cols(Kit.Auto, Kit.Star, Kit.Auto);
             head.Children.Add(Kit.Row(14, _title, _role).At(0, 0));
             head.Children.Add(_tools.At(0, 2));
@@ -89,7 +89,10 @@ namespace Nobu14Viewer.Ui.Pages
             cols.Add(new Col("op", "操作", 88, CellKind.Pick) { Sortable = false, Filterable = false });
             PlanTable = new Table(cols) { EmptyText = "此城尚无计划\n用右上的「＋ 配队」「＋ 散将」加人" };
             PlanTable.PickClicked += OnOp;
-            PlanTable.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
+            // 双击 = 行尾按钮那件事（散将移出、不在计划内的加入）；撤整个配队牵涉一队人，要双击它的标题
+            PlanTable.Activated += r => { if (r.Id[0] == 'q') Shell.Status("要撤下整个配队，双击它的标题，或点行尾的「撤下配队」"); else OnOp(r); };
+            PlanTable.SectionActivated += r => { if (r.Id[0] == 'q' && St.SquadById(r.Id.Substring(1)) is Squad s) Acts.Unplace(Shell, s); };
+            PlanTable.EnterPressed += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             PlanTable.SelectionChanged += r => { if (r?.Tag is Officer o) { _selIdx = o.Idx; Panel.Show(o); } };
             PlanTable.Status += Shell.Status;
             mid.Children.Add(PlanTable.At(2));
