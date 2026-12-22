@@ -129,8 +129,9 @@ namespace Nobu14Viewer
                 { Acts.PickSquadFor(w, st.CorpsMembers().First(x => x.Name == "松永久秀"), "bench"); var pk = (Palette)w.Modal.Card; await Snap("00r_pick_squad"); pk.Scroller.ScrollToEnd(); await Snap("00s_pick_squad_end"); w.Modal.Close(); }
                 { var mp = ((HomePage)w.Page("map")).Map; mp.FitAll(); await Snap("00c_home_all"); var zc = st.Castles.First(x => x.Name == "石山御坊"); mp.Focus(zc, 9); mp.Pick(zc); await Snap("00d_home_zoom"); mp.FitOwn(); }
                 {
-                    var ms = (HomePage)w.Page("map"); w.OnTab("map"); ms.SetLayer("role"); ms.ShowSide("castles"); ms.Map.FitOwn(); void Sv(params string[] ks) { foreach (var x in ms.Sieve) if (x.Value.On != ks.Contains(x.Key)) x.Value.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); }
-                    ms.OpenSieve(true); await Snap("00s_sieve_open"); Sv("main", "front", "bare"); await Snap("00t_sieve_bare"); ms.OpenSieve(false); await Snap("00u_sieve_shut"); { double w0 = w.Width; w.Width = w.MinWidth; await Snap("00w_sieve_narrow"); w.Width = w0; } ms.SetLayer("plan"); Sv("main", "bare"); await Snap("00v_sieve_plan"); Sv(); ms.SetLayer("role");
+                    var ms = (HomePage)w.Page("map"); w.OnTab("map"); ms.SetLayer("role"); ms.ShowSide("castles"); ms.Map.FitOwn(); ms.Layer.Open(true); await Snap("00s_menu_layer");
+                    ms.Tick("main"); ms.Tick("front"); ms.Sieve["部署"].Open(true); await Snap("00t_menu_sieve"); ms.Tick("bare"); HoverMenu.CloseLive(); await Snap("00u_sieved");
+                    { double w0 = w.Width; w.Width = w.MinWidth; await Snap("00w_sieve_narrow"); w.Width = w0; } ms.SetLayer("plan"); await Snap("00v_sieve_plan"); foreach (var x in new[] { "main", "front", "bare" }) ms.Tick(x); ms.SetLayer("role");
                 }
                 w.OnTab("list"); await Snap("01_list");
                 {   // 列最多的样子

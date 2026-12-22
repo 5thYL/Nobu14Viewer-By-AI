@@ -25,7 +25,8 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>悬停的城：信息跟着鼠标走，不挡鼠标。点了的城：带按钮的卡片固定在城旁边，跟着地图挪。</summary>
         public readonly TipLayer Tip = new TipLayer(); public readonly ContentControl Pin = Floating();
         static ContentControl Floating() => new ContentControl { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Focusable = false, Visibility = Visibility.Collapsed, RenderTransform = new TranslateTransform() };
-        readonly Parts.Seg _layer;
+        /// <summary>看什么（图层）。</summary>
+        public readonly HoverMenu Layer;
         readonly Button _hidden;   // 「未探明 5」：一座座跳过去
         /// <summary>地图页右边的城池表（前线 / 未标 / 后方分段）。</summary>
         public readonly Table List;
@@ -45,33 +46,27 @@ namespace Nobu14Viewer.Ui.Pages
 
         public HomePage(IShell shell) : base(shell)
         {
-            _layer = new Parts.Seg(SetLayer, ("role", "前线 / 后方"), ("plan", "部署"), ("troops", "最大兵力"), ("build", "可升级"), ("force", "势力"), ("site", "筑城"));
-            _layer["plan"].ToolTip = "只写每座城部署了哪些配队、几名散将"; _layer["site"].ToolTip = "哪里能筑城、筑好后最多能有几块区块"; _layer.Select("role");
+            Layer = new HoverMenu("图层", null, SetLayer, ("role", "前线 / 后方", "定位、部署、最大兵力", null), ("plan", "部署", "只写配队名和散将人数", null), ("troops", "最大兵力", "越亮兵力越多", null),
+                ("build", "可升级", "有几块区块能升级", null), ("force", "势力", "按势力分颜色", null), ("site", "筑城", "哪里能筑、最多几块区块", null));
             MoveChip = new Parts.Chip("调动线", on => { World(); Legend(); }); MoveChip.Height = 32; MoveChip.ToolTip = "以箭头显示计划中武将的调动路线；红 = 需调动，蓝 = 调动中";
             _hidden = Tool("", NextFind); _hidden.Foreground = Kit.B("Hidden");
-            // 顶上只有一行：看什么（图层）｜ 看哪里（未探明、本势力、全国）｜ 加什么、只看哪些（调动线、筛选）。筛选平时只是一个按钮，点开才列出来；它最宽也最会变宽，放最后，别的不跟着挪
-            _over = Kit.Row(0, _layer, _hidden, Joined(Flat("本势力", () => Map.FitOwn()), Flat("全国", () => Map.FitAll())), MoveChip, _sieveBox = Joined(SieveBtn = Flat("筛选  ▾", () => OpenSieve(_sieve.Visibility != Visibility.Visible)), _clear = Flat("✕", () => { ClearSieve(); Sift(); })));
-            _over.HorizontalAlignment = HorizontalAlignment.Left; _over.VerticalAlignment = VerticalAlignment.Top; _over.Margin = new Thickness(12); _clear.ToolTip = "取消筛选"; _clear.Padding = new Thickness(8, 0, 8, 0);
-            // 每组里只亮一个，再点一下 = 不筛；几组一起亮就是都要满足
-            var groups = new StackPanel();
-            foreach (var (title, group) in Sieves)
-            {
-                var head = Kit.Txt(title, 12.5, "Dim"); head.Width = 34; var row = Kit.Row(6, head);
-                foreach (var (id, text, tip) in group)
-                    row.Children.Add(Sieve[id] = Filter(new Parts.Chip(text, on => { if (on) foreach (var o in group) if (o.key != id) Sieve[o.key].Set(false); Sift(); }) { Height = 28, MinWidth = 52 + 13 * text.Length, ToolTip = tip, Margin = new Thickness(0, 0, 6, 0) }));   // 按三位数留宽：数变了旁边的不挪
-                row.Margin = new Thickness(0, groups.Children.Count == 0 ? 0 : 8, 0, 0); groups.Children.Add(row);
-            }
-            _sieve = new Border { Child = groups, Background = Kit.B("PopBg"), BorderBrush = Kit.B("BorderB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 12, 8, 12), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed };
-            // 点别处、按 Esc 收起；点到的东西照常起作用
-            _root.PreviewMouseDown += (s, e) => { if (_sieve.IsVisible && !_sieve.IsMouseOver && !SieveBtn.IsMouseOver) OpenSieve(false); };
-            _root.PreviewKeyDown += (s, e) => { if (e.Key == System.Windows.Input.Key.Escape && _sieve.IsVisible) { OpenSieve(false); e.Handled = true; } };
+            // 顶上只有一行：看什么（图层）｜ 看哪里（未探明、本势力、全国）｜ 画不画调动线 ｜ 只看哪些（三个筛选）。选项都收在悬停展开的菜单里；会多出来的「N 城 ✕」放最后，别的不跟着挪
+            foreach (var (title, group) in Sieves) Sieve[title] = new HoverMenu(null, title, _ => Sift(), new[] { ((string)null, "全部", (string)null, (string)null) }.Concat(group.Select(x => (x.key, x.text, (string)null, x.tip))).ToArray());
+            _clear = Flat("", () => { ClearSieve(); Sift(); }); _clear.ToolTip = "取消全部筛选"; _clear.MinWidth = 76;
+            _sieveBox = Joined(Sieve.Values.Select(x => x.Face).Append(_clear).ToArray());
+            _over = Kit.Row(0, Joined(Layer.Face), _hidden, Joined(Flat("本势力", () => Map.FitOwn()), Flat("全国", () => Map.FitAll())), MoveChip, _sieveBox);
+            _over.HorizontalAlignment = HorizontalAlignment.Left; _over.VerticalAlignment = VerticalAlignment.Top; _over.Margin = new Thickness(12);
+            // 点别处、按 Esc 也收；点到的东西照常起作用
+            _root.PreviewMouseDown += (s, e) => { if (!HoverMenu.LiveUnderMouse) HoverMenu.CloseLive(); };
+            _root.PreviewKeyDown += (s, e) => { if (e.Key == System.Windows.Input.Key.Escape && HoverMenu.CloseLive()) e.Handled = true; };
             Map.Pass = Passes;
             var key = new Border { Child = _key, Background = Kit.B("Bg2"), BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 5, 12, 6),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12), IsHitTestVisible = false };
             var left = new Grid();
-            left.Children.Add(Map); left.Children.Add(_over); left.Children.Add(key); left.SizeChanged += (s, e) => { FitRow(); PlaceSieve(); };
-            var float0 = new Grid { ClipToBounds = true }; float0.Children.Add(Pin); float0.Children.Add(Tip); left.Children.Add(float0); left.Children.Add(_sieve);
-            Map.Tip = Tip; Map.Pin = Pin; Map.Above.Add(key); Map.Above.AddRange(_over.Children.OfType<FrameworkElement>()); Map.Above.Add(_sieve);
+            left.Children.Add(Map); left.Children.Add(_over); left.Children.Add(key); left.SizeChanged += (s, e) => { HoverMenu.CloseLive(); FitRow(); };
+            var float0 = new Grid { ClipToBounds = true }; float0.Children.Add(Pin); float0.Children.Add(Tip); left.Children.Add(float0);
+            Map.Tip = Tip; Map.Pin = Pin; Map.Above.Add(key); Map.Above.AddRange(_over.Children.OfType<FrameworkElement>());
+            foreach (var m in Sieve.Values.Prepend(Layer)) { left.Children.Add(m.Drop); Map.Above.Add(m.Card); m.Toggled += Map.Land; }
             left.MouseWheel += (s, e) => { if (e.Handled) return; Map.ZoomAt(e.GetPosition(Map), e.Delta); e.Handled = true; };   // 鼠标在卡片、图例上滚也照样缩放
             _root.Children.Add(left.At(0, 0));
             List = new Table(new List<Col>
@@ -121,7 +116,7 @@ namespace Nobu14Viewer.Ui.Pages
             Map.SitePicked += n => { ShowSite(n); if (_tab == "site" && n.Size > 0) SiteList.Reveal("site:" + n.Id); };
             Map.Opened += c => Shell.ShowCastle(c); Map.SiteOpened += PlanSite;
             St.PeaksReady += () => { if (_tab == "site") FillSites(); if (_site != null) ShowSite(_site); };
-            OnReset(() => { _shut.Clear(); if (St.Source != null) ShowSites(); });
+            OnReset(() => { _shut.Clear(); ClearSieve(); if (St.Source != null) ShowSites(); });
             ShowSide("castles"); Drawer.Go(!WindowPlacement.MapFolded, still: true);
         }
         // ================= 筛选：只看哪些城 =================
@@ -131,38 +126,30 @@ namespace Nobu14Viewer.Ui.Pages
             ("定位", new[] { ("front", "前线", (string)null), ("rear", "后方", null) }),
             ("部署", new[] { ("squad", "有配队", "部署了配队的城（可能还有散将）"), ("loose", "仅散将", "只部署了散将，没有配队"), ("bare", "未部署", "没有部署配队，也没有部署散将"), ("away", "未到位", "有部署，但还有人没到") }),
         };
-        /// <summary>筛选开关：本城 / 分城，前线 / 后方，有配队 / 仅散将 / 未部署 / 未到位。</summary>
-        public readonly Dictionary<string, Parts.Chip> Sieve = new Dictionary<string, Parts.Chip>();
-        /// <summary>顶上那一行；「筛选」按钮（选了什么直接写在上面）；点开的那张卡。</summary>
-        readonly StackPanel _over; public readonly Button SieveBtn; readonly Button _clear; readonly Border _sieveBox, _sieve;
-        internal bool SieveOpen => _sieve.IsVisible; internal FrameworkElement SieveCard => _sieve;
-        /// <summary>几个按钮连成一块，和图层那一条一个样子。</summary>
-        static Border Joined(params Button[] bs) { var r = new StackPanel { Orientation = Orientation.Horizontal }; foreach (var b in bs) r.Children.Add(b); return new Border { Child = r, Height = 32, Background = Kit.B("Bg2"), BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(2), VerticalAlignment = VerticalAlignment.Center }; }
+        /// <summary>三个筛选菜单，按标题取：种类、定位、部署。</summary>
+        public readonly Dictionary<string, HoverMenu> Sieve = new Dictionary<string, HoverMenu>();
+        readonly StackPanel _over; readonly Button _clear; readonly Border _sieveBox; internal FrameworkElement SieveBox => _sieveBox;
+        /// <summary>点某一项（测试、截图用）。</summary>
+        internal void Tick(string key) => Sieve[Sieves.First(g => g.group.Any(x => x.key == key)).title].Pick(key);
+        /// <summary>几个按钮连成一块。</summary>
+        static Border Joined(params Button[] bs) { var r = new StackPanel { Orientation = Orientation.Horizontal }; foreach (var b in bs) { b.Margin = new Thickness(r.Children.Count > 0 ? 2 : 0, 0, 0, 0); r.Children.Add(b); } return new Border { Child = r, Height = 32, Background = Kit.B("Bg2"), BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(2), VerticalAlignment = VerticalAlignment.Center }; }
         static Button Flat(string text, Action act) { var b = Kit.Btn(text, act, "Btn.Small"); b.Height = 26; b.Padding = new Thickness(11, 0, 11, 0); b.BorderThickness = new Thickness(0); b.Background = Brushes.Transparent; return b; }
-        /// <summary>顶上那行始终只有一行：地图窄到放不下，就收紧按钮两边的空，「筛选」上只写几城（条件在提示里）。</summary>
+        /// <summary>顶上那行始终只有一行：地图窄到放不下，就收紧按钮两边的空。</summary>
         void FitRow()
         {
             double room = ((FrameworkElement)_over.Parent)?.ActualWidth - 24 ?? 0; if (room <= 0) return;
+            if (_clear.Visibility != Visibility.Visible) room -= _clear.MinWidth + 2;   // 「N 城 ✕」还没出来也先留着位子，免得一筛选整行忽然收紧
             foreach (bool tight in new[] { false, true })
             {
-                double pad = tight ? 6 : 11; var on = Sieves.SelectMany(g => g.group).Where(x => Sieve[x.key].On).Select(x => x.text).ToList(); string which = string.Join(" · ", on), n = on.Count > 0 ? St.Castles.Count(Passes) + " 城  ▾" : "";
-                SieveBtn.Content = on.Count == 0 ? "筛选  ▾" : tight ? n : which + "　" + n; SieveBtn.ToolTip = on.Count > 0 && tight ? which : null; _clear.Padding = new Thickness(tight ? 5 : 8, 0, tight ? 5 : 8, 0);
-                foreach (var b in ((StackPanel)_layer.Child).Children.OfType<Button>().Concat(_over.Children.OfType<Border>().Where(x => x != _layer).SelectMany(x => ((StackPanel)x.Child).Children.OfType<Button>()).Where(b => b != _clear)).Concat(_over.Children.OfType<Button>())) b.Padding = new Thickness(pad, 0, pad, 0);
+                var pad = new Thickness(tight ? 6 : 11, 0, tight ? 6 : 11, 0);
+                foreach (var b in _over.Children.OfType<Border>().SelectMany(x => ((StackPanel)x.Child).Children.OfType<Button>()).Concat(_over.Children.OfType<Button>())) b.Padding = pad;
                 foreach (var x in _over.Children.OfType<FrameworkElement>().Skip(1)) x.Margin = new Thickness(tight ? 5 : 8, 0, 0, 0);
+                // 里面的按钮变了，外面几层不会自己重量，用的还是上次的结果
+                foreach (var x in _over.Children.OfType<Border>()) { ((UIElement)x.Child).InvalidateMeasure(); x.InvalidateMeasure(); } _over.InvalidateMeasure();
                 _over.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); if (_over.DesiredSize.Width - _over.Margin.Left - _over.Margin.Right <= room) return;
             }
         }
-        internal void OpenSieve(bool open)
-        {
-            _sieve.Visibility = open && _sieveBox.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed; PlaceSieve(); Map.Land();
-        }
-        /// <summary>卡片对齐按钮左边；右边放不下就往左让。</summary>
-        void PlaceSieve()
-        {
-            if (_sieve.Visibility != Visibility.Visible) return; _over.UpdateLayout(); _sieve.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            double x = _sieveBox.TranslatePoint(new Point(0, 0), _over).X + 12, w = _sieve.DesiredSize.Width - _sieve.Margin.Left; _sieve.Margin = new Thickness(Math.Max(12, Math.Min(x, ((FrameworkElement)_sieve.Parent).ActualWidth - w - 12)), 50, 0, 0);
-        }
-        void ClearSieve() { foreach (var x in Sieve.Values) x.Set(false); }
+        void ClearSieve() { foreach (var x in Sieve.Values) x.Select(null); }
         bool Fits(Castle c, string key)
         {
             var p = St.Plan.TryGetValue(c.Idx, out var x) ? x : null; bool squad = p != null && p.Squads.Any(i => St.SquadById(i) != null), loose = p != null && p.Loose.Count > 0;
@@ -174,20 +161,18 @@ namespace Nobu14Viewer.Ui.Pages
                 default: return St.DeployTag(c, _r, true).bad;
             }
         }
-        bool Sifting => Map.Layer != "site" && Sieve.Values.Any(x => x.On);
+        bool Sifting => Map.Layer != "site" && Sieve.Values.Any(x => x.Selected != null);
         /// <summary>过不过得了筛选。skip = 这一组不算（数「点了会剩几座」用）。没开筛选时都过；开了以后其他势力的城一律退到后面。</summary>
-        bool Passes(Castle c, (string key, string text, string tip)[] skip) => c.Force == St.PlayerCid && Sieves.All(g => g.group == skip || g.group.All(x => !Sieve[x.key].On || Fits(c, x.key)));
+        bool Passes(Castle c, string skip) => c.Force == St.PlayerCid && Sieve.All(g => g.Key == skip || g.Value.Selected == null || Fits(c, g.Value.Selected));
         bool Passes(Castle c) => !Sifting || Passes(c, null);
         void Sift() { if (_picked != null && !Passes(_picked)) Unpin(); World(); FillSide(); Legend(); Counts(); }
-        /// <summary>开关上的数 = 点了它会剩几座。</summary>
+        /// <summary>选项后面的数 = 点了它会剩几座。</summary>
         void Counts()
         {
-            _sieveBox.Visibility = St.PlayerCid == null || Map.Layer == "site" ? Visibility.Collapsed : Visibility.Visible; if (_sieveBox.Visibility != Visibility.Visible) { OpenSieve(false); return; }
-            bool any = Sieve.Values.Any(x => x.On);
-            SieveBtn.Foreground = Kit.B(any ? "Fg" : "Muted"); _clear.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
-            _sieveBox.Background = Kit.B(any ? "HeadA" : "Bg2"); _sieveBox.BorderBrush = Kit.B(any ? "HeadLine" : "Line");
-            FitRow();
-            foreach (var (_, g) in Sieves) { var l = St.Castles.Where(c => Passes(c, g)).ToList(); foreach (var x in g) Sieve[x.key].Count(l.Count(c => Fits(c, x.key))); }
+            _sieveBox.Visibility = St.PlayerCid == null || Map.Layer == "site" ? Visibility.Collapsed : Visibility.Visible; if (_sieveBox.Visibility != Visibility.Visible) return;
+            foreach (var (title, g) in Sieves) { var l = St.Castles.Where(c => Passes(c, title)).ToList(); Sieve[title].Count(null, l.Count); foreach (var x in g) Sieve[title].Count(x.key, l.Count(c => Fits(c, x.key))); }
+            bool any = Sifting; _clear.Visibility = any ? Visibility.Visible : Visibility.Collapsed; if (any) _clear.Content = St.Castles.Count(Passes) + " 城　✕";
+            _sieveBox.BorderBrush = Kit.B(any ? "HeadLine" : "Line"); FitRow();
         }
 
         /// <summary>右边看城池、待办还是筑城。点「筑城」时地图也换到筑城图层。</summary>
@@ -244,7 +229,7 @@ namespace Nobu14Viewer.Ui.Pages
         Dictionary<int, int> _ready = new Dictionary<int, int>();
         public void SetLayer(string k)
         {
-            Map.Layer = k; _layer.Select(k); MoveChip.Visibility = k == "site" ? Visibility.Collapsed : Visibility.Visible;
+            Map.Layer = k; Layer.Select(k); MoveChip.Visibility = k == "site" ? Visibility.Collapsed : Visibility.Visible;
             if (k != "site" && _site != null) { ShowSite(null); Map.Site = null; }
             Map.Redraw(); Legend(); Counts(); if (k == "site") Side0("site"); else if (_tab == "site") Side0(_before);
         }
@@ -314,7 +299,7 @@ namespace Nobu14Viewer.Ui.Pages
             Map.Player = St.PlayerCid;
             ShowSites(); Map.Finds = St.Finds;
             Map.Moves = MoveChip.On ? _moves.Where(m => Passes(m.From) || Passes(m.To)).ToList() : new List<MapView.Move>();
-            long stamp = St.PlayerCid ?? -1; foreach (var x in Sieve.Values) stamp = stamp * 2 + (x.On ? 1 : 0);
+            long stamp = St.PlayerCid ?? -1; foreach (var x in Sieve.Values) stamp = stamp * 31 + (x.Selected?.GetHashCode() ?? 0);
             foreach (var c in St.Castles) stamp = stamp * 31 + (St.RoleOf(c) == "front" ? 1 : St.RoleOf(c) == "rear" ? 2 : 0) * 100 + (_ready.TryGetValue(c.Idx, out var rn) ? rn : 0) + (St.DeployTag(c, _r, true) is var tag && tag.text.Length > 0 ? tag.GetHashCode() : 0);
             foreach (var m in Map.Moves) stamp = stamp * 31 + m.From.Idx * 100003L + m.To.Idx * 211L + m.N * 2 + (m.Going ? 1 : 0);
             Map.SetWorld(St.Geo, St.Castles, St.AreaForce, stamp);
