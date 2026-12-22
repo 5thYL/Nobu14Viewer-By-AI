@@ -34,14 +34,18 @@ namespace Nobu14Viewer.Ui
                 for (int i = 1; i < n; i++) { double u = (double)i / n, w = 1 - u, x = w * w * ax + 2 * u * w * kx + u * u * bx, y = w * w * ay + 2 * u * w * ky + u * u * by; Add(px, py, x, y); px = x; py = y; }
                 Add(px, py, bx, by);
             }
-            /// <summary>同一条弯线画成虚线：画 on、空 off（像素）。</summary>
-            public void Dash(double ax, double ay, double kx, double ky, double bx, double by, double on, double off)
+            /// <summary>一条走向，s = 世界一个单位多少像素；看不出来的点（偏不到三分之一像素）跳过。</summary>
+            public void Way(Data.Trace t, double s)
             {
-                double L = Math.Sqrt((kx - ax) * (kx - ax) + (ky - ay) * (ky - ay)) + Math.Sqrt((bx - kx) * (bx - kx) + (by - ky) * (by - ky)); int n = Math.Max(2, (int)Math.Ceiling(L / 5));
-                bool ink = true; double left = on, px = ax, py = ay;
-                for (int i = 1; i <= n; i++)
+                double px = t.P[0] * s, py = t.P[1] * s; float min = (float)(0.33 / s); for (int i = 1; i < t.Keep.Length; i++) { if (t.Keep[i] < min) continue; double x = t.P[2 * i] * s, y = t.P[2 * i + 1] * s; Add(px, py, x, y); px = x; py = y; }
+            }
+            /// <summary>同一条走向画成虚线：画 on、空 off（像素）。</summary>
+            public void Dash(Data.Trace t, double s, double on, double off)
+            {
+                bool ink = true; double left = on, px = t.P[0] * s, py = t.P[1] * s; float min = (float)(0.33 / s);
+                for (int i = 1; i < t.Keep.Length; i++)
                 {
-                    double u = (double)i / n, w = 1 - u, x = w * w * ax + 2 * u * w * kx + u * u * bx, y = w * w * ay + 2 * u * w * ky + u * u * by;
+                    if (t.Keep[i] < min) continue; double x = t.P[2 * i] * s, y = t.P[2 * i + 1] * s;
                     for (; ; )
                     {
                         double d = Math.Sqrt((x - px) * (x - px) + (y - py) * (y - py)); if (d < left) { if (ink) Add(px, py, x, y); left -= d; px = x; py = y; break; }

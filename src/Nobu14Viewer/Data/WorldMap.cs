@@ -11,6 +11,8 @@ namespace Nobu14Viewer.Data
         /// <summary>Building = 正在筑城：已占住用地，完工才变成 CastleAt、才有城池数据。</summary>
         public const int Empty = 0, Building = 2, CastleAt = 3, Village = 15;
         public int Id, X, Y, Kind;
+        /// <summary>几条路在这里交会的那一点。城和村庄建在路边，X、Y 是它们自己的位置，离路几格远。</summary>
+        public int RoadX, RoadY;
         /// <summary>城池序号；不是城 = -1。</summary>
         public int Castle = -1;
         public string Name = "";
@@ -32,12 +34,37 @@ namespace Nobu14Viewer.Data
         public int Cells => Plots?.Sum() ?? 0;
     }
 
+    /// <summary>一条弯弯曲曲的线。每个点记着少了它线会偏多远，画小图时跳过看不出来的。</summary>
+    public sealed class Trace
+    {
+        /// <summary>地图坐标，x y 交替。</summary>
+        public readonly int[] P;
+        /// <summary>每个点：少了它线会偏多远（世界单位），两头是无穷大。只画比某个数大的点，画出来的线最多偏那么多。</summary>
+        public readonly float[] Keep;
+        public readonly int X0, Y0, X1, Y1;
+        /// <param name="fine">偏不到这么多的点一开始就不要。</param>
+        public Trace(IReadOnlyList<int> p, float fine)
+        {
+            int n = p.Count / 2; var keep = new float[n]; keep[0] = keep[n - 1] = float.MaxValue; var st = new Stack<(int a, int b, float top)>(); st.Push((0, n - 1, float.MaxValue));
+            while (st.Count > 0)
+            {
+                var (a, b, top) = st.Pop(); if (b - a < 2) continue; double ax = p[2 * a], ay = p[2 * a + 1], dx = p[2 * b] - ax, dy = p[2 * b + 1] - ay, l2 = dx * dx + dy * dy, far = -1; int at = a + 1;
+                for (int k = a + 1; k < b; k++) { double x = p[2 * k] - ax, y = p[2 * k + 1] - ay, t = l2 > 0 ? Math.Max(0, Math.Min(1, (x * dx + y * dy) / l2)) : 0; x -= t * dx; y -= t * dy; double e = x * x + y * y; if (e > far) { far = e; at = k; } }
+                keep[at] = Math.Min(top, (float)Math.Sqrt(far)); st.Push((a, at, keep[at])); st.Push((at, b, keep[at]));
+            }
+            var on = Enumerable.Range(0, n).Where(i => keep[i] >= fine).ToArray(); P = on.SelectMany(i => new[] { p[2 * i], p[2 * i + 1] }).ToArray(); Keep = on.Select(i => keep[i]).ToArray();
+            X0 = X1 = P[0]; Y0 = Y1 = P[1]; for (int i = 0; i < P.Length; i += 2) { X0 = Math.Min(X0, P[i]); X1 = Math.Max(X1, P[i]); Y0 = Math.Min(Y0, P[i + 1]); Y1 = Math.Max(Y1, P[i + 1]); }
+        }
+    }
+
     /// <summary>两个节点之间的一段路。Len = 游戏里的路程长度。</summary>
     public sealed class Road
     {
         public int A, B, Len, Type, Flag, Terrain;
         /// <summary>路中间经过的一点（路是弯的，不一定在两端连线上）。</summary>
         public int X, Y;
+        /// <summary>真实走向，从 A 那头到 B 那头；两头是路口的中心，和别的路接得上。</summary>
+        public Trace Way;
         /// <summary>海路（3 近海 / 4 外海）。</summary>
         public bool Sea => Terrain >= 3;
         // 标志是从游戏自己的判断里读出来的（2026-12-21）：1 = 捷径；2 = 还未探明；0x10 = 开局时没抽中，这一局里没有这条路
@@ -105,12 +132,24 @@ namespace Nobu14Viewer.Data
         public List<Mine> Mines = new List<Mine>();
         public List<AreaLine> Borders = new List<AreaLine>();
 
+        /// <summary>读完以后：没有走向的路按两头和中间一点画折线；记下每个路口的路在哪里交会。</summary>
+        public WorldMap Join()
+        {
+            var node = Nodes.ToDictionary(n => n.Id); foreach (var n in Nodes) { n.RoadX = n.X; n.RoadY = n.Y; }
+            foreach (var r in Roads)
+            {
+                if (!node.TryGetValue(r.A, out var a) || !node.TryGetValue(r.B, out var b)) continue; if (r.Way == null) r.Way = new Trace(new[] { a.X, a.Y, r.X, r.Y, b.X, b.Y }, 0);
+                var p = r.Way.P; a.RoadX = p[0]; a.RoadY = p[1]; b.RoadX = p[p.Length - 2]; b.RoadY = p[p.Length - 1];
+            }
+            return this;
+        }
+
         // 快照里一条一行字符串，免得几千条把文件撑大
         public JObj ToJson()
         {
             var j = new JObj();
             j["nodes"] = Nodes.Select(n => (object)$"{n.Id},{n.X},{n.Y},{n.Kind},{n.Castle},{n.Area},{(n.Sea ? 1 : 0)},{(n.Site == null ? "" : string.Join(" ", n.Site))},{(n.Plots == null ? "" : string.Join(" ", n.Plots))},{(n.Links == null || n.Castle >= 0 ? "" : string.Join(" ", n.Links))},{(n.Shapes == null || n.Castle >= 0 ? "" : string.Join(";", n.Shapes.Select(q => string.Join(" ", q.Select((v, i) => (v - (i % 2 == 0 ? n.X : n.Y)) / 16)))))},{n.Name}").ToList();
-            j["roads"] = Roads.Select(r => (object)$"{r.A},{r.B},{r.Len},{r.Type},{r.Flag},{r.Terrain},{r.X},{r.Y}").ToList();
+            j["roads"] = Roads.Select(r => (object)$"{r.A},{r.B},{r.Len},{r.Type},{r.Flag},{r.Terrain},{r.X},{r.Y},{string.Join(" ", r.Way.P.Select((v, i) => i < 2 ? v : v - r.Way.P[i - 2]))}").ToList();   // 走向：第一点，之后每点和上一点的差
             j["mines"] = Mines.Select(m => (object)$"{m.X},{m.Y},{(m.Silver ? 1 : 0)},{(m.Found ? 1 : 0)}").ToList();
             j["borders"] = Borders.Select(b => (object)$"{b.A},{b.B},{string.Join(",", b.P)}").ToList();
             return j;
@@ -129,8 +168,8 @@ namespace Nobu14Viewer.Data
             }
             foreach (var s in (j.Arr("roads") ?? new List<object>()).OfType<string>())
             {
-                var p = s.Split(',').Select(int.Parse).ToArray();
-                if (p.Length == 8) w.Roads.Add(new Road { A = p[0], B = p[1], Len = p[2], Type = p[3], Flag = p[4], Terrain = p[5], X = p[6], Y = p[7] });
+                var q = s.Split(','); var p = q.Take(8).Select(int.Parse).ToArray(); if (q.Length != 9) continue; var way = q[8].Split(' ').Select(int.Parse).ToArray(); for (int i = 2; i < way.Length; i++) way[i] += way[i - 2];
+                w.Roads.Add(new Road { A = p[0], B = p[1], Len = p[2], Type = p[3], Flag = p[4], Terrain = p[5], X = p[6], Y = p[7], Way = new Trace(way, 0) });
             }
             foreach (var s in (j.Arr("mines") ?? new List<object>()).OfType<string>())
             {
@@ -138,7 +177,7 @@ namespace Nobu14Viewer.Data
                 if (p.Length == 4) w.Mines.Add(new Mine { X = p[0], Y = p[1], Silver = p[2] == 1, Found = p[3] == 1 });
             }
             foreach (var s in (j.Arr("borders") ?? new List<object>()).OfType<string>()) { var p = s.Split(',').Select(int.Parse).ToArray(); w.Borders.Add(new AreaLine { A = p[0], B = p[1], P = p.Skip(2).ToArray() }); }
-            return w;
+            return w.Join();
         }
     }
 }

@@ -106,6 +106,11 @@ namespace Nobu14Viewer
                         ratio.Sort(); Check("筑城：预设地块的形状和筑好以后的区块对得上", ratio.Count > 1000 && far <= 5 && ratio[ratio.Count / 2] > 0.8 && ratio[ratio.Count / 2] < 1.25, $"{ratio.Count} 块　面积比 中位 {ratio[ratio.Count / 2]:0.00}　5% {ratio[ratio.Count / 20]:0.00}　95% {ratio[ratio.Count * 19 / 20]:0.00}　偏远 {far}{odd}");
                     }
                     var gm = roads;
+                    {
+                        // 街道表里记的「中间一点」是游戏另外存的，正好压在真实走向上，就说明每条线都对上了号
+                        double Off(Road r) { double m = double.MaxValue; var p = r.Way.P; for (int i = 0; i + 3 < p.Length; i += 2) { double dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1], l2 = dx * dx + dy * dy, t = l2 > 0 ? Math.Max(0, Math.Min(1, ((r.X - p[i]) * dx + (r.Y - p[i + 1]) * dy) / l2)) : 0; m = Math.Min(m, Math.Sqrt(Math.Pow(r.X - p[i] - t * dx, 2) + Math.Pow(r.Y - p[i + 1] - t * dy, 2))); } return m; }
+                        var off = gm.Roads.Select(Off).OrderBy(v => v).ToList(); Check("街道：真实走向每条都读到，中间一点都在线上", gm.Roads.All(r => r.Way.P.Length >= 4) && gm.Roads.Count(r => r.Way.P.Length == 6 && r.Way.P[2] == r.X && r.Way.P[3] == r.Y) < 20 && off[off.Count - 1] < 40, $"{gm.Roads.Sum(r => r.Way.Keep.Length)} 个点，最多偏 {off[off.Count - 1]:0} 单位");
+                    }
                     Check("捷径：标志只有 1 / 3 / 0x11 三种；未探明和本局没有的都没修过路", gm.Roads.All(r => r.Flag == 0 || r.Flag == 1 || r.Flag == 3 || r.Flag == 0x11) && gm.Roads.Where(r => r.Hidden || r.Absent).All(r => r.Type <= 1 || r.Terrain >= 3),
                         $"已探明 {gm.Roads.Count(r => r.Shortcut && !r.Hidden && !r.Absent)}　未探明 {gm.Roads.Count(r => r.Hidden)}　本局没有 {gm.Roads.Count(r => r.Absent)}");
                     int x0 = gm.Nodes.Min(n => n.X), x1 = gm.Nodes.Max(n => n.X), y0 = gm.Nodes.Min(n => n.Y), y1 = gm.Nodes.Max(n => n.Y);

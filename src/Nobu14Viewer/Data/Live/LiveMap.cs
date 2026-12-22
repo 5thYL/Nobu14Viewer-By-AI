@@ -16,6 +16,9 @@ namespace Nobu14Viewer.Data
         /// <summary>地图上的设施（矿山在里面）在总管理对象里的 Slot；金山在设施表里的序号（下一个是银山）；格子换成地图坐标的乘数 / 除数。</summary>
         /// <summary>领地在总管理对象里的 Slot（指针表，76 块）；领地的边：RVA 处是指针，指向 i32 段数，每段 = 领地甲、领地乙（等于领地总数 = 海）、线的条数，每条线 = 点数 + 点（i32 x、i32 y、float 粗细）。</summary>
         const int AreaSlot = 0x110, BorderRva = 0x1701504;
+        /// <summary>街道的真实走向。线：RVA 处是数组指针（每项 = 点的指针、点数；点 = float x、float y、float 粗细），个数在 LineCountRva；
+        /// 街道 → 线：vector 首尾，每项三个 u16 = 第几条线、从第几点、到第几点，次序同街道表；路口的中心：vector 首尾，每项 float x、float y、i32 条数、指针（u16：第几条线，最高位 = 线尾）。坐标 × WayScale = 地图坐标。</summary>
+        const int LineRva = 0x13C15CC, LineCountRva = 0x13C162C, PieceRva = 0x13C163C, MeetRva = 0x13C15D8; const double WayScale = 204.8; const float WayFine = 20;
         const int SpotSlot = 0x80, MineGold = 56, SpotMulRva = 0xC6C210, SpotDivRva = 0xC69A58;
         Dictionary<int, (int[] rect, int[] plots, int[] links, int[][] shapes)> _sites;
 
@@ -44,13 +47,40 @@ namespace Nobu14Viewer.Data
                 if (sites.TryGetValue(i, out var site)) (n.Site, n.Plots, n.Links, n.Shapes) = site;
                 w.Nodes.Add(n);
             }
+            var ways = Ways(roads.Count);
             for (int i = 0; i < roads.Count; i++)
             {
                 var r = roads[i]; int a = t.IndexOf(r.U32(0x0C)), b = t.IndexOf(r.U32(0x10));
-                if (a >= 0 && b >= 0) w.Roads.Add(new Road { A = a, B = b, Len = r.I32(0x14), Type = r.I32(0x18), Flag = r.U8(0x1C), Terrain = r.U8(0x1D), X = r.I32(4), Y = r.I32(8) });
+                if (a >= 0 && b >= 0) w.Roads.Add(new Road { A = a, B = b, Len = r.I32(0x14), Type = r.I32(0x18), Flag = r.U8(0x1C), Terrain = r.U8(0x1D), X = r.I32(4), Y = r.I32(8), Way = i < ways.Length ? ways[i] : null });
             }
             w.Mines = Mines(); w.Borders = Borders(areas.Count);
-            return w;
+            return w.Join();
+        }
+
+        Trace[] _ways;
+        /// <summary>每条街道的真实走向，固定数据，读一次就够。数不对就当没有。</summary>
+        Trace[] Ways(int roads)
+        {
+            if (_ways != null) return _ways; var none = new Trace[0];
+            long lines = _pm.U32(_base + LineRva), at = _pm.U32(_base + PieceRva), end = _pm.U32(_base + PieceRva + 4), meet = _pm.U32(_base + MeetRva), meetEnd = _pm.U32(_base + MeetRva + 4); int n = (int)_pm.U32(_base + LineCountRva), m = (int)((end - at) / 6);
+            if (lines == 0 || at == 0 || n <= 0 || n > 20000 || m <= 0 || m > roads) return none;
+            float F(Rec r, int off) { uint u = r.U32(off); return BitConverter.ToSingle(BitConverter.GetBytes(u), 0); } int W(float v) => (int)Math.Round(v * WayScale);
+            var head = _pm.Rec(lines, n * 8); var piece = _pm.Rec(at, m * 6); if (!head.Ok || !piece.Ok) return none; var pts = new int[n][];
+            for (int i = 0; i < n; i++)
+            {
+                int c = head.I32(8 * i + 4); if (c < 2 || c > 20000) return none; var r = _pm.Rec(head.U32(8 * i), c * 12); if (!r.Ok) return none;
+                var p = pts[i] = new int[c * 2]; for (int k = 0; k < c; k++) { p[2 * k] = W(F(r, 12 * k)); p[2 * k + 1] = W(F(r, 12 * k + 4)); }
+            }
+            // 线在路口前断开一小截（游戏盖一张路口的贴图），接到路口中心
+            var hub = new Dictionary<int, (int x, int y)>(); int mc = (int)Math.Max(0, Math.Min(20000, (meetEnd - meet) / 16)); var mt = _pm.Rec(meet, mc * 16); if (mt.Ok) for (int i = 0; i < mc; i++) { int c = mt.I32(16 * i + 8); if (c <= 0 || c > 16) break; var l = _pm.Rec(mt.U32(16 * i + 12), c * 2); if (!l.Ok) break; for (int k = 0; k < c; k++) hub[l.U16(2 * k)] = (W(F(mt, 16 * i)), W(F(mt, 16 * i + 4))); }
+            var o = new Trace[m];
+            for (int i = 0; i < m; i++)
+            {
+                int l = piece.U16(6 * i), a = piece.U16(6 * i + 2), b = piece.U16(6 * i + 4); if (l >= n || a >= b || 2 * b + 1 >= pts[l].Length) return none;
+                var p = new List<int>(2 * (b - a) + 6); if (a == 0 && hub.TryGetValue(l, out var h)) { p.Add(h.x); p.Add(h.y); } for (int k = 2 * a; k < 2 * b + 2; k++) p.Add(pts[l][k]); if (2 * b + 2 == pts[l].Length && hub.TryGetValue(l | 0x8000, out h)) { p.Add(h.x); p.Add(h.y); }
+                o[i] = new Trace(p, WayFine);
+            }
+            return _ways = o;
         }
 
         List<AreaLine> _borders;

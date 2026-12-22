@@ -15,7 +15,7 @@ namespace Nobu14Viewer.Ui
     /// </summary>
     sealed class Terrain
     {
-        public const float Cell = 512; const float Side = 3600, Heal = 6000, Strait = 1200, Trim = 120; const int Reach = 20;
+        public const float Cell = 512; const float Side = 3600, Heal = 6000, Strait = 1200, Trim = 120, Rough = 150; const int Reach = 20;
         public readonly int W, H; public readonly float X0, Y0;
         /// <summary>离海岸多远（世界单位，陆地为正）；离领地的边多远（同上，总是正的，远处封顶）。</summary>
         public readonly float[] Shore, Edge;
@@ -31,7 +31,7 @@ namespace Nobu14Viewer.Ui
         /// <summary>街道和边都没变就用上次的（同一局里不会变）。</summary>
         public static Terrain Of(WorldMap map)
         {
-            long a = map.Nodes.Count; foreach (var r in map.Roads) a = a * 1000003 + (r.Absent ? 0 : r.A * 4099L + r.B * 31 + r.X + r.Y); foreach (var n in map.Nodes) a = a * 31 + n.X + n.Y + n.Area + (n.Castle >= 0 ? 1 : 0); foreach (var b in map.Borders) a = a * 31 + b.A * 77 + b.B + b.P[0] + b.P.Length;
+            long a = map.Nodes.Count; foreach (var r in map.Roads) a = a * 1000003 + (r.Absent ? 0 : r.A * 4099L + r.B * 31 + r.X + r.Y + r.Way.P.Length); foreach (var n in map.Nodes) a = a * 31 + n.X + n.Y + n.Area + (n.Castle >= 0 ? 1 : 0); foreach (var b in map.Borders) a = a * 31 + b.A * 77 + b.B + b.P[0] + b.P.Length;
             if (_last == null || a != _key) { _last = new Terrain(map); _key = a; }
             return _last;
         }
@@ -58,13 +58,14 @@ namespace Nobu14Viewer.Ui
             for (int i = 0; i < map.Roads.Count; i++)
             {
                 var r = map.Roads[i]; if (r.Absent || r.Sea || !node.TryGetValue(r.A, out var a) || !node.TryGetValue(r.B, out var b)) continue; used.Add(r.A); used.Add(r.B);
-                double kx = 2.0 * r.X - (a.X + b.X) / 2.0, ky = 2.0 * r.Y - (a.Y + b.Y) / 2.0, px = a.X, py = a.Y; int n = 2 * Math.Max(1, (int)Math.Ceiling(r.Len / 2400.0));
-                for (int s = 1; s <= n; s++)
+                // 真实走向，略去偏不到 Rough 的弯；走到一半换成归 B 那头
+                var p = r.Way.P; var on = Enumerable.Range(0, r.Way.Keep.Length).Where(k => r.Way.Keep[k] >= Rough).ToArray(); double Leg(int k) => Math.Sqrt(Math.Pow(p[2 * on[k]] - p[2 * on[k - 1]], 2) + Math.Pow(p[2 * on[k] + 1] - p[2 * on[k - 1] + 1], 2)); double mid = Enumerable.Range(1, on.Length - 1).Sum(Leg) / 2, gone = 0;
+                for (int k = 1; k < on.Length; k++)
                 {
-                    double u = (double)s / n, w = 1 - u, x = s == n ? b.X : w * w * a.X + 2 * u * w * kx + u * u * b.X, y = s == n ? b.Y : w * w * a.Y + 2 * u * w * ky + u * u * b.Y;
-                    // 两头各缩一点点：拐弯外侧的地离两段路一样远，缩了才分得出归谁，分界正好是角平分线
-                    double len = Math.Max(1, Math.Sqrt((x - px) * (x - px) + (y - py) * (y - py))), c = Math.Min(0.2, Trim / len), tx = (x - px) * c, ty = (y - py) * c; bool first = 2 * s <= n;
-                    Put(px + tx, py + ty, x - tx, y - ty, 2 * i + (first ? 0 : 1), first ? a : b); px = x; py = y;
+                    double x0 = p[2 * on[k - 1]], y0 = p[2 * on[k - 1] + 1], x1 = p[2 * on[k]], y1 = p[2 * on[k] + 1], len = Leg(k); if (len < 1) continue; double cut = (mid - gone) / len; gone += len;
+                    // 换手的地方两头各缩一点点：那里的地离两段一样远，缩了才分得出归谁
+                    if (cut >= 1) Put(x0, y0, x1, y1, 2 * i, a); else if (cut <= 0) Put(x0, y0, x1, y1, 2 * i + 1, b);
+                    else { double q = Math.Min(Trim / len, 0.2 * Math.Min(cut, 1 - cut)), u = cut - q, v = cut + q; Put(x0, y0, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, 2 * i, a); Put(x0 + (x1 - x0) * v, y0 + (y1 - y0) * v, x1, y1, 2 * i + 1, b); }
                 }
             }
             for (int i = 0; i < nodes.Count; i++) { var n = nodes[i]; if ((n.Castle >= 0 || lone.Contains(n.Id)) && !used.Contains(n.Id)) Put(n.X, n.Y, n.X, n.Y, 2 * map.Roads.Count + i, n); }

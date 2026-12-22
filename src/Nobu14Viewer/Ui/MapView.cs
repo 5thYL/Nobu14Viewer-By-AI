@@ -294,9 +294,11 @@ namespace Nobu14Viewer.Ui
             bool plan = Layer == "site";
             _data = new Scene { Geo = _geo, Nodes = _nodes, ByIdx = _byIdx, Area = _area, Player = Player, Layer = Layer, Spots = _spots, Site = _site, Rivals = RivalsNow(), Finds = Finds, Moves = plan ? new List<Move>() : Moves, Max = _nodes.Count > 0 ? _nodes.Max(n => (double)n.C.Troops) : 1 }; Early(_data); return _data;
         }
+        /// <summary>路口画在哪里：城、筑好会有区块的地点在自己的位置，别的就在路上。</summary>
+        static Point Seat(MapNode n) => n.Castle >= 0 || n.Size > 0 ? new Point(n.X, n.Y) : new Point(n.RoadX, n.RoadY);
         void Spots()
         {
-            _spots = Layer != "site" ? new List<Node>() : Sites.Concat(LaterSites).Concat(FoeSites).Select(i => _geo.Node.TryGetValue(i, out var m) ? new Node { M = m, P = new Point(m.X, m.Y), Later = LaterSites.Contains(i), Foe = FoeSites.Contains(i) } : null).Where(n => n != null)
+            _spots = Layer != "site" ? new List<Node>() : Sites.Concat(LaterSites).Concat(FoeSites).Select(i => _geo.Node.TryGetValue(i, out var m) ? new Node { M = m, P = Seat(m), Later = LaterSites.Contains(i), Foe = FoeSites.Contains(i) } : null).Where(n => n != null)
                 .OrderBy(n => n.Later || n.Foe ? 0 : 1).ThenBy(n => n.M.Size).ThenBy(n => n.M.Cells).ToList();
         }
         Painter Brushy() => new Painter(Data(), _uiText ?? (_uiText = new Texts(Dpi)), _zoom, S);
@@ -377,12 +379,12 @@ namespace Nobu14Viewer.Ui
         public void FocusSite(MapNode n)
         {
             _touched = true; _all = false;
-            Unhover(); _center = new Point(n.X, n.Y); _zoom = Math.Max(_zoom, 7); _fitted = true; Act(() => { Site = n; Moved(); });
+            Unhover(); _center = Seat(n); _zoom = Math.Max(_zoom, 7); _fitted = true; Act(() => { Site = n; Moved(); });
         }
         /// <summary>选中一个可筑城的地点；在画面外才挪过去，不改缩放。</summary>
         public void Reveal(MapNode n)
         {
-            var p = PointOf(n); if (p.X < 40 || p.Y < 60 || p.X > ActualWidth - 40 || p.Y > ActualHeight - 40) { Unhover(); _touched = true; _all = false; _center = new Point(n.X, n.Y); }
+            var p = PointOf(n); if (p.X < 40 || p.Y < 60 || p.X > ActualWidth - 40 || p.Y > ActualHeight - 40) { Unhover(); _touched = true; _all = false; _center = Seat(n); }
             Act(() => { Site = n; Moved(); });
         }
         /// <summary>这个地点在画面上占的地方：圆和旁边的名牌；放大到看得见用地时连整片用地。卡片要让开它。</summary>
@@ -392,7 +394,7 @@ namespace Nobu14Viewer.Ui
             if (n.Shapes != null && 6000 * S >= 44) foreach (var q in n.Shapes) for (int i = 0; i + 1 < q.Length; i += 2) r.Union(At(new Point(q[i], q[i + 1])));
             return r;
         }
-        public Point PointOf(MapNode n) => At(new Point(n.X, n.Y));
+        public Point PointOf(MapNode n) => At(Seat(n));
         /// <summary>选中一座城；在画面外才挪过去，不改缩放。</summary>
         public void Reveal(Castle c)
         {
@@ -484,7 +486,7 @@ namespace Nobu14Viewer.Ui
             p.Freeze(); return p;
         }
         /// <summary>捷径、未探明的东西、金山、银山。</summary>
-        public static readonly Color ShortC = C(0xD9, 0xD3, 0xC4), HideC = C(0xE0, 0x8F, 0xD6), GoldC = C(0xF2, 0xC1, 0x3D), SilverC = C(0xC9, 0xD3, 0xE0), LaterC = C(0xB9, 0x9B, 0xD6), FoeRim = C(0xD0, 0x62, 0x5C);
+        public static readonly Color ShortC = C(0xD9, 0xD3, 0xC4), SeaC = C(0x52, 0x7A, 0x9A), HideC = C(0xE0, 0x8F, 0xD6), GoldC = C(0xF2, 0xC1, 0x3D), SilverC = C(0xC9, 0xD3, 0xE0), LaterC = C(0xB9, 0x9B, 0xD6), FoeRim = C(0xD0, 0x62, 0x5C);
         static Color FrontC => Res("Gold"); static Color RearC => Res("RearFg");
         /// <summary>其他势力：暗红。和前线的金、后方的蓝是三个不同色系；要分是哪一家看「势力」图层。</summary>
         public static readonly Color FoeC = C(0xA8, 0x4C, 0x48);
@@ -595,8 +597,8 @@ namespace Nobu14Viewer.Ui
 
             public double Radius(Node n) => n.C == null ? (n.M.Size >= 8 ? 9 : n.M.Size >= 5 ? 7.6 : n.M.Size > 0 ? 6.4 : 2) * Math.Min(1.5, 0.8 + Zoom * 0.07) : (2.0 + 4.2 * Math.Sqrt(n.C.Troops / d.Max)) * Math.Min(1.7, 0.7 + Zoom * 0.10);
 
-            /// <summary>一段路：两头、中间那一点（世界坐标），路面画成哪一种。</summary>
-            public struct Way { public double Ax, Ay, Mx, My, Bx, By; public bool Sea, Hidden, Shortcut, Own, Clash; }
+            /// <summary>一段路：真实走向，路面画成哪一种。</summary>
+            public struct Way { public Trace T; public bool Sea, Hidden, Shortcut, Own, Clash; }
             /// <summary>只跟数据有关、和位置缩放无关的部分：每段路归谁、什么颜色，城按要紧程度排好。换了数据算一次。</summary>
             void Survey()
             {
@@ -610,7 +612,7 @@ namespace Nobu14Viewer.Ui
                     at++; if (r.Absent || !d.Geo.Node.TryGetValue(r.A, out var a) || !d.Geo.Node.TryGetValue(r.B, out var b)) continue;   // 本局没有的路
                     Castle ca = owner[r.A], cb = owner[r.B];
                     half[2 * at] = Pot(ca); half[2 * at + 1] = Pot(cb);
-                    ways.Add(new Way { Ax = a.X, Ay = a.Y, Mx = r.X, My = r.Y, Bx = b.X, By = b.Y, Sea = r.Sea, Hidden = r.Hidden, Shortcut = r.Shortcut, Own = Own(ca), Clash = Own(ca) != Own(cb) && ca != null && cb != null });
+                    ways.Add(new Way { T = r.Way, Sea = r.Sea, Hidden = r.Hidden, Shortcut = r.Shortcut, Own = Own(ca), Clash = Own(ca) != Own(cb) && ca != null && cb != null });
                 }
                 d.Order = d.Nodes.OrderBy(n => Own(n.C) ? Role(n.C) == "front" ? 2 : 1 : 0).ToList(); d.Ways = ways.ToArray();   // 越要紧的越后画（压在上面）
                 d.Ground = new Soil(Terrain.Of(d.Geo.Map), paint.ToArray(), half);
@@ -621,16 +623,14 @@ namespace Nobu14Viewer.Ui
             {
                 if (d.Ways == null) Survey();
                 double s = S * k;
-                double lw = Math.Min(2.4, 0.7 + Zoom * 0.13), shortW = Math.Max(1.1, lw * 0.75), hideW = Math.Max(1.3, lw * 0.8);
-                // ---- 地面，再列出看得见的路：路是弯的，过中间那一点画一段二次曲线
-                g.Land(d.Ground, s, Rgb(C(0x26, 0x2B, 0x33)), 1.5 * k, Rgb(Ground), 0.6, Math.Min(2, 0.9 + Zoom * 0.1) * k); var sea = g.Layer(Rgb(C(0x2B, 0x3D, 0x4E)), 0.55, k);
-                var seen = new List<(Way w, double ax, double ay, double kx, double ky, double bx, double by)>(256); double pad = 6 * k;
+                double lw = Math.Min(2.4, 0.7 + Zoom * 0.13), shortW = Math.Max(1.1, lw * 0.75), hideW = Math.Max(1.3, lw * 0.8), seaW = Math.Min(1.8, 1.1 + Zoom * 0.05);
+                // ---- 地面，再列出看得见的路，走向是游戏里的；海路画成蓝色短划
+                g.Land(d.Ground, s, Rgb(C(0x26, 0x2B, 0x33)), 1.5 * k, Rgb(Ground), 0.6, Math.Min(2, 0.9 + Zoom * 0.1) * k); var sea = g.Layer(Rgb(SeaC), 0.8, seaW * k);
+                var seen = new List<Way>(256); double pad = 6 * k;
                 foreach (var w in d.Ways)
                 {
-                    double ax = w.Ax * s, ay = w.Ay * s, bx = w.Bx * s, by = w.By * s, mx = w.Mx * s, my = w.My * s, kx = 2 * mx - (ax + bx) / 2, ky = 2 * my - (ay + by) / 2;
-                    if (Math.Max(ax, Math.Max(bx, kx)) + pad < g.Left || Math.Min(ax, Math.Min(bx, kx)) - pad > g.Right || Math.Max(ay, Math.Max(by, ky)) + pad < g.Top || Math.Min(ay, Math.Min(by, ky)) - pad > g.Bottom) continue;
-                    if (w.Sea) { sea.Dash(ax, ay, kx, ky, bx, by, k, 4 * k); continue; }
-                    seen.Add((w, ax, ay, kx, ky, bx, by));
+                    if (w.T.X1 * s + pad < g.Left || w.T.X0 * s - pad > g.Right || w.T.Y1 * s + pad < g.Top || w.T.Y0 * s - pad > g.Bottom) continue;
+                    if (w.Sea) sea.Dash(w.T, s, 4 * k, 4 * k); else seen.Add(w);
                 }
 
                 // ---- 城下的区块：放得够大才画，按 石高 / 商业 / 兵舍 上色；能升级的描亮边
@@ -672,11 +672,14 @@ namespace Nobu14Viewer.Ui
                 // ---- 路
                 Ink.Line other = g.Layer(Rgb(C(0x3A, 0x3F, 0x48)), 0.9, lw * k), own = g.Layer(Rgb(C(0x8A, 0x86, 0x7A)), 0.55, lw * k), clash = d.Layer != "build" ? g.Layer(Rgb(Res("Alert")), 0.85, (lw + 1) * k) : null,
                     minor = g.Layer(Rgb(ShortC), 0.95, shortW * k), hide = g.Layer(Rgb(HideC), 0.95, hideW * k);   // 捷径：亮的短划线；未探明的：点线，中间一个「?」
-                foreach (var (w, ax, ay, kx, ky, bx, by) in seen)
+                // 城在路边：放大到看得出离开一截时，画一小段接到路上
+                void Spur(Node n, Ink.Line on) { double x = n.P.X * s, y = n.P.Y * s, rx = n.M.RoadX * s, ry = n.M.RoadY * s; if (Math.Abs(x - rx) + Math.Abs(y - ry) > 4 * k && (g.Sees(x, y, pad) || g.Sees(rx, ry, pad))) on.Add(x, y, rx, ry); }
+                foreach (var n in d.Nodes) Spur(n, Own(n.C) ? own : other); foreach (var n in d.Spots) Spur(n, other);
+                foreach (var w in seen)
                 {
-                    if (w.Hidden) { hide.Dash(ax, ay, kx, ky, bx, by, 0.6 * hideW * k, 3 * hideW * k); continue; }
-                    if (w.Shortcut) minor.Dash(ax, ay, kx, ky, bx, by, 3.5 * shortW * k, 2.5 * shortW * k);
-                    if (w.Clash) clash?.Curve(ax, ay, kx, ky, bx, by); else if (!w.Shortcut) (w.Own ? own : other).Curve(ax, ay, kx, ky, bx, by);
+                    if (w.Hidden) { hide.Dash(w.T, s, 0.6 * hideW * k, 3 * hideW * k); continue; }
+                    if (w.Shortcut) minor.Dash(w.T, s, 3.5 * shortW * k, 2.5 * shortW * k);
+                    if (w.Clash) clash?.Way(w.T, s); else if (!w.Shortcut) (w.Own ? own : other).Way(w.T, s);
                 }
 
                 // ---- 路口：放大后画小点
@@ -684,7 +687,7 @@ namespace Nobu14Viewer.Ui
                 if (Zoom >= 4)
                     foreach (var n in d.Geo.Map.Nodes)
                     {
-                        double x = n.X * s, y = n.Y * s; if (n.Castle >= 0 || n.Sea || !g.Sees(x, y, 12 * k)) continue;
+                        double x = n.RoadX * s, y = n.RoadY * s; if (n.Castle >= 0 || n.Sea || !g.Sees(x, y, 12 * k)) continue;
                         g.Put(Ink.Form.Disc, x, y, nr * 0.55, n.Kind == MapNode.Village ? Rgb(C(0x7E, 0x6A, 0x96)) : Rgb(C(0x55, 0x5A, 0x63)), 1);
                     }
 
