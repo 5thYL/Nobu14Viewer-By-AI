@@ -63,7 +63,7 @@ namespace Nobu14Viewer.Ui.Pages
             Table.Status += Shell.Status;
             _seg = new Parts.Seg(k => { _role = k; Render(null); }, ("all", "全部"), ("front", "前线"), ("none", "未标"), ("rear", "后方"));
             Up = new Parts.Chip("可升级", _ => Render(null)); Plot = new Parts.Chip("可扩张", _ => Render(null)); Find = new Parts.Chip("巡察可发现", _ => Render(null));
-            Build = new Parts.Chip("可筑城", _ => Render(null)) { ToolTip = "把可筑城的地点也列进表里（种类 = 未建），区块一栏是筑好后最多有几块。没有区块的地点不列：筑好也不能发展，只有几百民兵。双击到地图上看位置" };
+            Build = new Parts.Chip("可筑城", _ => Render(null)) { ToolTip = "把可筑城的地点也列进表里（种类 = 未建），区块一栏是筑好后最多有几块。没有区块的地点不列：筑好也不能发展，只有几百民兵。双击在地图上查看位置" };
             _left = Kit.Row(14, _seg, Kit.Row(10, Up, Plot, Find, Build), _count);
             _root.Children.Add(Table.At(1));
         }
@@ -158,7 +158,7 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>城下区块（DistrictPanel：地图 + 卡片 + 规划；测试读这里）。</summary>
         public readonly ContentControl DistrictView = new ContentControl();
         readonly Button _bFront, _bNone, _bRear;
-        /// <summary>「在地图上看」（测试也点这里）。</summary>
+        /// <summary>「查看地图」（测试也点这里）。</summary>
         public readonly Button OnMap;
         readonly StackPanel _seg;
         public readonly Table Table;
@@ -173,7 +173,7 @@ namespace Nobu14Viewer.Ui.Pages
             var toPlan = Kit.Btn("部署计划 ›", () => { if (_cur != null) Shell.ShowDeploy(_cur); }, "Btn.Ghost");
             toPlan.FontSize = 13;
             var seg = _seg = Kit.Row(4, toPlan, _bFront, _bNone, _bRear);
-            OnMap = Kit.Btn("在地图上看", () => Shell.ShowOnMap(_cur), "Btn.Small"); OnMap.VerticalAlignment = VerticalAlignment.Center;
+            OnMap = Kit.Btn("查看地图", () => Shell.ShowOnMap(_cur), "Btn.Small"); OnMap.VerticalAlignment = VerticalAlignment.Center;
 
             // 一张卡：第一行 城名 + 类型 + 武将人数，右边定位；分隔线；第二行六项数字一条（竖线隔开）
             var head = Kit.Cols(Kit.Star, Kit.Auto);

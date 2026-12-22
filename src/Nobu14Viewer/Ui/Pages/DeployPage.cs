@@ -68,7 +68,7 @@ namespace Nobu14Viewer.Ui.Pages
             var add1 = Kit.Btn("＋ 配队", () => { if (Active != null) Acts.PickSquadTo(Shell, Active); }, "Btn.Primary");
             var add2 = Kit.Btn("＋ 散将", () => { if (Active != null) Acts.PickLooseTo(Shell, Active); }, "Btn.Small");
             var open = Kit.Btn("城池详情 ›", () => Shell.ShowCastle(Active), "Btn.Ghost");
-            OnMap = Kit.Btn("在地图上看", () => Shell.ShowOnMap(Active), "Btn.Small");
+            OnMap = Kit.Btn("查看地图", () => Shell.ShowOnMap(Active), "Btn.Small");
             add1.Height = add2.Height = open.Height = OnMap.Height = 30; add1.FontSize = 13; open.FontSize = 13;
             _tools = Kit.Row(8, open, OnMap, add2, add1);
             var head = Kit.Cols(Kit.Auto, Kit.Star, Kit.Auto);

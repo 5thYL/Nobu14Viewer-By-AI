@@ -84,7 +84,7 @@ namespace Nobu14Viewer.Core
                 case ReconKind.Ok: return "已到位";
                 case ReconKind.Moving: return "调动中";
                 case ReconKind.Off: return "需调动";
-                case ReconKind.Missing: return "无法调动";
+                case ReconKind.Missing: return "不可用";
                 case ReconKind.Extra: return "计划外";
                 default: return "冲突";
             }

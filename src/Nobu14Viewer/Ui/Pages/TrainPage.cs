@@ -61,7 +61,7 @@ namespace Nobu14Viewer.Ui.Pages
             Skills.EnterPressed += r => { if (r.Tag is Skill s) Shell.ShowSkill(s.Id); };
             Skills.Status += Shell.Status;
             // 选中下面一个武将 + 这里一个专长 → 只给他单独设；放在「说明」表头的空白处
-            _own = PlanKit.Small("所选武将单独练这个", SetOwn, "所选武将改用这里选中的专长作为目标（覆盖类型默认）"); _own.Height = 26; Skills.HeadTools(_own); ((FrameworkElement)_own.Parent).Margin = new Thickness(0, 1, 112, 0);
+            _own = PlanKit.Small("设为所选武将目标", SetOwn, "所选武将改用这里选中的专长作为目标（覆盖类型默认）"); _own.Height = 26; Skills.HeadTools(_own); ((FrameworkElement)_own.Parent).Margin = new Thickness(0, 1, 112, 0);
             sb.Children.Add(Skills.At(0)); sb.Margin = new Thickness(0, 0, 0, 12);
             _skillBox = sb;
             right.Children.Add(sb.At(1));

@@ -77,7 +77,7 @@ namespace Nobu14Viewer.Ui
                 _scroll.Content = new StackPanel
                 {
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(30, 120, 30, 0),
-                    Children = { Kit.Txt("点一名武将", 16, "Muted").Center(), Kit.Txt("此处显示四维、战法、专长进度和编制", 12.5, "Dim").Center().Margin(0, 8, 0, 0) },
+                    Children = { Kit.Txt("选择一名武将", 16, "Muted").Center(), Kit.Txt("此处显示四维、战法、专长进度和编制", 12.5, "Dim").Center().Margin(0, 8, 0, 0) },
                 };
                 return;
             }
@@ -121,7 +121,7 @@ namespace Nobu14Viewer.Ui
             Fact("在", o.CastleText);
             if (St.CastleOfOfficer(o) is Castle at)
             {
-                var go = Btn("地图", "在地图上看 ›", () => _sh.ShowOnMap(at), "Btn.Ghost"); go.Height = 22; go.Padding = new Thickness(0); go.Margin = new Thickness(-8, 0, 18, 2);
+                var go = Btn("地图", "查看地图 ›", () => _sh.ShowOnMap(at), "Btn.Ghost"); go.Height = 22; go.Padding = new Thickness(0); go.Margin = new Thickness(-8, 0, 18, 2);
                 line.Children.Add(go);
             }
             if (St.DeployOf(o) is var dp && dp.castle != null) Fact("部署到", dp.castle.Name + (dp.there ? "" : "（未到位）"), dp.there ? "Live" : "Alert");

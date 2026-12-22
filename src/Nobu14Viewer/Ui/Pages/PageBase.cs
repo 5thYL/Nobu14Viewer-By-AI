@@ -36,7 +36,7 @@ namespace Nobu14Viewer.Ui.Pages
         void ShowCastle(Castle c);
         /// <summary>到地图上看这个可筑城的路口。</summary>
         void ShowSite(MapNode n);
-        /// <summary>到地图上看这座城（未建成的也行）。凡是讲某座城、某个人在哪的页面都有「在地图上看」，走的都是这里。</summary>
+        /// <summary>到地图上看这座城（未建成的也行）。凡是讲某座城、某个人在哪的页面都有「查看地图」，走的都是这里。</summary>
         void ShowOnMap(Castle c);
         /// <summary>切换标记并立即只写 marked，同步所有表格的勾选。</summary>
         void ToggleMark(Officer o);

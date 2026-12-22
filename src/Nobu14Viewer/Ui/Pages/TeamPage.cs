@@ -79,7 +79,7 @@ namespace Nobu14Viewer.Ui.Pages
             _title.Padding = new Thickness(6, 0, 6, 0); _title.Margin = new Thickness(-6, 0, 0, 0);
             _where = Small("", () => Acts.PickCastleFor(Shell, St.ActiveSquad));
             _unplace = Small("撤下", () => Acts.Unplace(Shell, St.ActiveSquad));
-            OnMap = Small("在地图上看", () => { if (St.SquadCastle(St.ActiveSquad) is int at) Shell.ShowOnMap(St.CastleByIdx(at)); });
+            OnMap = Small("查看地图", () => { if (St.SquadCastle(St.ActiveSquad) is int at) Shell.ShowOnMap(St.CastleByIdx(at)); });
             var head = Kit.Cols(Kit.Auto, Kit.Star, Kit.Auto);
             head.Children.Add(Kit.Row(8, _title, _where, OnMap, _unplace).At(0, 0));
             head.Children.Add(Kit.Row(12, Kit.Txt("双击移出 · 回车看详情", 12.5, "Dim"), Small("当前 / 目标 专长对比", ShowTeamSkills)).At(0, 2));

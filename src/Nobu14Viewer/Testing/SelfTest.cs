@@ -761,7 +761,7 @@ namespace Nobu14Viewer
                 var foreign = st.Offs.First(x => st.PlayerCid != null && x.Force >= 0 && x.Force != st.PlayerCid && x.InPlay);
                 st.PlanOf(home.Idx).Loose.Add(foreign.Idx);
                 rec = st.Reconcile();
-                Check("对账：别的势力的人 → 无法调动", rec.Planned[foreign.Idx].Kind == ReconKind.Missing && rec.Planned[foreign.Idx].Note.Contains("现属"));
+                Check("对账：别的势力的人 → 不可用", rec.Planned[foreign.Idx].Kind == ReconKind.Missing && rec.Planned[foreign.Idx].Note.Contains("现属"));
 
                 st.PlanOf(other.Idx).Loose.Add(sq.Current[0]);
                 rec = st.Reconcile();
@@ -780,7 +780,7 @@ namespace Nobu14Viewer
                 Check("对账：已部署配队的候补也要到位（在别处 → 需调动）", rec.Planned.TryGetValue(far.Idx, out var fb) && fb.Kind == ReconKind.Off && fb.Squad == sq);
                 sq.Bench.Remove(far.Idx);
                 rec = st.Reconcile();
-                Check("对账：城的偏差计数 = 需调动 + 无法调动（计划外不算）", rec.CastleIssues[home.Idx] == 2 && rec.Issues == rec.Items.Count(i => i.Kind == ReconKind.Off || i.Kind == ReconKind.Missing || i.Kind == ReconKind.Conflict));
+                Check("对账：城的偏差计数 = 需调动 + 不可用（计划外不算）", rec.CastleIssues[home.Idx] == 2 && rec.Issues == rec.Items.Count(i => i.Kind == ReconKind.Off || i.Kind == ReconKind.Missing || i.Kind == ReconKind.Conflict));
                 {
                     // 城池表「计划」= 「n队 m散」，哪组有人未到位那段标红；行首色条 红 = 有偏差，绿 = 全部到位，没计划不画
                     var dpg = (DeployPage)w.Page("deploy");
@@ -1282,7 +1282,7 @@ namespace Nobu14Viewer
                             if (sq5 != null) await Try("配队", () => w.ShowSquad(sq5), () => tpp.OnMap, st.CastleByIdx(st.SquadCastle(sq5).Value));
                             await Try("武将侧栏", () => { w.ShowDeploy(ownC); dpp.Panel.Show(someO); }, () => dpp.Panel.Buttons.TryGetValue("地图", out var pb) ? pb : null, st.CastleOfOfficer(someO));
                             if (act5 != null) st.ActiveSquadId = act5.Id;
-                            Check("在地图上看：城池（含其他势力）、部署、武将、武将侧栏、配队都能去，选中的是那座城，返回回到原来的页", bad5.Count == 0 && sq5 != null, string.Join("；", bad5)); w.OnTab("map"); await Idle();
+                            Check("查看地图：城池（含其他势力）、部署、武将、武将侧栏、配队都能去，选中的是那座城，返回回到原来的页", bad5.Count == 0 && sq5 != null, string.Join("；", bad5)); w.OnTab("map"); await Idle();
                         }
                         hm.SetLayer("plan"); hm.Map.FitOwn(); await Idle(); var said = hm.Map.Said(); var due = st.Plan.Where(p => !p.Value.IsEmpty).Select(p => st.CastleByIdx(p.Key)).Where(c => c != null).ToList();
                         Check("地图：「部署」图层只写部署，全缩放下每座有部署的城都写得出来、互不相压，没有城名和兵力", said.Count == due.Count && said.Select(x => x.text).OrderBy(x => x).SequenceEqual(due.Select(c => st.DeployTag(c, hr2, true).text).OrderBy(x => x)) && !said.Any(a => said.Any(b => a.at != b.at && Overlap(a.at, b.at))), $"{said.Count} / {due.Count} 城，压住 {said.Count(a => said.Any(b => a.at != b.at && Overlap(a.at, b.at)))}");
@@ -1461,7 +1461,7 @@ namespace Nobu14Viewer
                             hs.SiteList.Scroller?.ScrollToBottom(); await Idle();
                             Press(cd5.OnMap); await Idle(); await Idle(); int at5 = hs.SiteList.Shown.ToList().FindIndex(r => r.Id == "site:" + bigN.Id); double off5 = hs.SiteList.Scroller?.VerticalOffset ?? 0;
                             Check("表格：滚到某一行时不被吸顶的段标题盖住", at5 > 0 && off5 <= (at5 - 1) * hs.SiteList.RowHeight + 1, $"第 {at5} 行，偏移 {off5:0}");
-                            Check("未建成规划：「在地图上看」回到地图并选中它", w.Current.Page == "map" && hs.Map.Site?.Id == bigN.Id); bigN = hs.Map.Site;
+                            Check("未建成规划：「查看地图」回到地图并选中它", w.Current.Page == "map" && hs.Map.Site?.Id == bigN.Id); bigN = hs.Map.Site;
                         }
                         hs.SetLayer("role"); Check("筑城图层：换回别的图层，选中和卡片都收起，右边回到原来那一页", hs.Map.Site == null && hs.Pin.Content == null && hs.List.Visibility == System.Windows.Visibility.Visible);
                         w.OnTab("castles"); await Idle(); Press(cp.Build); await Idle();

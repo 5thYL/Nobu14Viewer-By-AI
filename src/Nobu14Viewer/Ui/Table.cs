@@ -1241,7 +1241,7 @@ namespace Nobu14Viewer.Ui
             if (s.StartsWith("无此专长")) return 2;
             if (s == "默认目标") return 4;
             if (s.StartsWith("调动中")) return 1;
-            if (s.StartsWith("需调动") || s.StartsWith("无法调动") || s.StartsWith("失去") || s.StartsWith("冲突") || s.StartsWith("缺 ")) return 2;
+            if (s.StartsWith("需调动") || s.StartsWith("不可用") || s.StartsWith("失去") || s.StartsWith("冲突") || s.StartsWith("缺 ")) return 2;
             if (s.StartsWith("计划外")) return 3;
             if (s.StartsWith("待")) return 4;
             return 5;
