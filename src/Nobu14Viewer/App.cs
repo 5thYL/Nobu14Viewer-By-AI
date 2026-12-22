@@ -64,6 +64,8 @@ namespace Nobu14Viewer
                     w.Width = 1580; w.Height = 900;   // 只看默认窗口大小：平时就用这个，排版以此为准
                     // 自检不打扰人：窗口放到屏幕外，不抢焦点、不进任务栏；计算占着界面线程时也不会弹「未响应」
                     w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = SystemParameters.VirtualScreenLeft - 4000; w.Top = 0; w.ShowInTaskbar = false; w.ShowActivated = false;
+                    // 有人按「显示桌面」也会把它最小化，尺寸跟着变、后面的排版检查全错：马上还原
+                    w.StateChanged += (o, _) => { if (w.WindowState != WindowState.Normal) w.WindowState = WindowState.Normal; };
                 }
                 if (shot != null)
                 {
