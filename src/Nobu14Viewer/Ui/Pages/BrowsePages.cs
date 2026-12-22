@@ -279,6 +279,8 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>所属配队 / 部署：每个「配队 × 阵容」一行，散将一行；「移出」按钮直接拿掉，立即保存。</summary>
         public readonly Table Plans;
         readonly Button _gchip;
+        /// <summary>标记 / 取消标记这个武将。</summary>
+        public readonly Button Mark;
         readonly WrapPanel _facts = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
         readonly ContentControl _goal = new ContentControl { VerticalAlignment = VerticalAlignment.Center };
         readonly ContentControl _tiles = new ContentControl();
@@ -304,7 +306,8 @@ namespace Nobu14Viewer.Ui.Pages
             var row1 = new DockPanel { LastChildFill = true };
             DockPanel.SetDock(_goal, Dock.Right);
             row1.Children.Add(_goal);
-            var idn = Kit.Row(14, _name, _gchip);
+            Mark = Kit.Btn("☆ 标记", () => { if (_cur == null) return; Shell.ToggleMark(_cur); Render(_state); }, "Btn.Small", "标记 / 取消标记（立即保存）"); Mark.VerticalAlignment = VerticalAlignment.Center;
+            var idn = Kit.Row(14, _name, Mark, _gchip);
             idn.VerticalAlignment = VerticalAlignment.Center;
             var left1 = new StackPanel { Orientation = Orientation.Horizontal };
             left1.Children.Add(idn);
@@ -450,6 +453,7 @@ namespace Nobu14Viewer.Ui.Pages
             _scroll.TopIfNew(o.Idx);
             St.S.GrowthById.TryGetValue(o.Growth, out var g);
             _name.Text = o.Name;
+            bool marked = St.Marked.Contains(o.Idx); Mark.Content = marked ? "★ 已标记" : "☆ 标记"; Mark.Foreground = Kit.B(marked ? "Gold" : "Fg");
             _gchip.Content = (g?.Name ?? "#" + o.Growth) + "  ›";
             _tiles.Content = PageKit.Tiles(4, PageKit.StatTile("统率", o, 0), PageKit.StatTile("武勇", o, 1),
                 PageKit.StatTile("智略", o, 2), PageKit.StatTile("政治", o, 3));

@@ -396,8 +396,8 @@ namespace Nobu14Viewer.Ui
         /// 自动规划用的优先顺序：自己选过的（按城记住），没选过就按定位：
         /// 前线 = 兵舍 → 商业，后方 = 商业 → 石高，没标 = 三项合计最大。
         /// </summary>
-        public DevAim Aim => (_saved.Aim is DevAim a ? a : _role == "front" ? new DevAim(District.Barrack, District.Commerce)
-            : _role == "rear" ? new DevAim(District.Commerce, District.Koku) : DevAim.Total).WithLink(_st.PlanLink);
+        public DevAim Aim => (_saved.Aim is DevAim a ? a : _role == "front" ? Store.FrontAim
+            : _role == "rear" ? Store.RearAim : DevAim.Total).WithLink(_st.PlanLink);
         /// <summary>三项里真正算数的部分（各封顶 9999；开着「兵舍不超过石高」时兵舍还不超过石高）。</summary>
         int[] Useful(int[] totals) => Aim.Useful(totals);
 

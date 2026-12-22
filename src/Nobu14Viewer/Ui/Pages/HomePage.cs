@@ -72,10 +72,12 @@ namespace Nobu14Viewer.Ui.Pages
             List.Status += Shell.Status;
             SiteList = new Table(new List<Col>
             {
-                new Col("name", "地点", 96, CellKind.Name, TextAlignment.Left) { Fill = true },
-                new Col("size", "最多区块", 80, CellKind.Text) { Numeric = true, Tip = "筑好后最多几块；前 3 块随城建成，其余靠人口扩张" },
-                new Col("area", "格数", 222, CellKind.Gauge) { SortKey = v => long.TryParse(v, out var x) ? x : 0L, Tip = CastleListPage.CellsTip + "。一段 = 一块；金、蓝、绿 = 随城建成的商业、兵舍、石高，灰 = 靠人口扩张" },
-                new Col("rival", "互斥", 58, CellKind.Text) { Tip = "用地与这里重叠的其他地点数：筑了这里，那些就不能再筑", SortKey = v => long.TryParse((v ?? "").Split(' ')[0], out var x) ? x : 0L },
+                new Col("name", "地点", 88, CellKind.Name, TextAlignment.Left) { Fill = true },
+                new Col("size", "区块", 50, CellKind.Text) { Numeric = true, Tip = "筑好后最多几块；前 3 块随城建成，其余靠人口扩张" },
+                new Col("area", "格数", 50, CellKind.Text) { Numeric = true, Tip = CastleListPage.CellsTip },
+                new Col("front", "兵商", 110, CellKind.Gauge) { SortKey = Whole, Tip = "最大开发，当前线用：兵舍优先，其次商业。数字 = 两项上限之和，蓝 = 兵舍，金 = 商业。相连加成已算，和详情页自动规划的结果一样" },
+                new Col("rear", "商农", 110, CellKind.Gauge) { SortKey = Whole, Tip = "最大开发，当后方用：商业优先，其次石高。数字 = 两项上限之和，金 = 商业，绿 = 石高。相连加成已算，和详情页自动规划的结果一样" },
+                new Col("rival", "互斥", 52, CellKind.Text) { Tip = "用地与这里重叠的其他地点数：筑了这里，那些就不能再筑", SortKey = v => long.TryParse((v ?? "").Split(' ')[0], out var x) ? x : 0L },
             }) { EmptyText = "没有可筑城的地点" };
             SiteList.SelectionChanged += r => { if (r?.Tag is MapNode n && n != _site) { ShowSite(n); Map.Reveal(n); } };
             SiteList.SectionClicked += r => Fold(r.Id);
@@ -100,6 +102,7 @@ namespace Nobu14Viewer.Ui.Pages
             Map.Picked += c => { _picked = c; _site = null; ShowCastle(c); if (!_onTodo && List.Shown.Any(r => r.Id == c.Id)) List.Reveal(c.Id); };
             Map.SitePicked += n => { ShowSite(n); if (_tab == "site" && n.Size > 0) SiteList.Reveal("site:" + n.Id); };
             Map.Opened += c => Shell.ShowCastle(c); Map.SiteOpened += PlanSite;
+            St.PeaksReady += () => { if (_tab == "site") FillSites(); if (_site != null) ShowSite(_site); };
             ShowSide("castles");
         }
         /// <summary>右边看城池、待办还是筑城。点「筑城」时地图也换到筑城图层。</summary>
@@ -115,19 +118,22 @@ namespace Nobu14Viewer.Ui.Pages
             if (St.Source != null) FillSide();
         }
         void FillSide() { if (_tab == "todo") Todo(); else if (_tab == "site") FillSites(); else FillList(); }
-        /// <summary>能筑出区块的地点，格数多的在前：格数定了上限，块数只是分成几份。</summary>
+        static object Whole(string v) => long.TryParse(v, out var x) ? x : 0L;
+        /// <summary>能筑出区块的地点，兵商能开发得高的在前（还没算完时先按格数）。</summary>
         void FillSites()
         {
-            var rows = new List<Row>(); int full = St.Geo.Map.Nodes.Max(n => n.Cells);
+            var rows = new List<Row>(); var peaks = St.AllSites.Select(i => St.PeakOf(St.Geo.Node[i])).Where(p => p != null).ToList();
+            int top = peaks.Count == 0 ? 1 : Math.Max(1, peaks.Max(p => Math.Max(p.FrontSum, p.RearSum)));
             foreach (var (id, title, l) in new[] { ("sec:now", "可筑城", St.SitesInScope()), ("sec:later", "招揽国人众后可筑", St.LaterSites.Select(i => St.Geo.Node[i]).Where(n => n.Size > 0).ToList()), ("sec:foe", "敌方领地，攻下后可筑", St.FoeSites.Select(i => St.Geo.Node[i]).ToList()) })
             {
                 if (l.Count == 0) continue; bool shut = _shut.Contains(id); rows.Add(Row.Sec(id, (shut ? "▸ " : "▾ ") + title + $"　{l.Count} 处")); if (shut) continue;
-                rows.AddRange(l.OrderByDescending(n => n.Cells).ThenByDescending(n => n.Size).Select(One));
+                rows.AddRange(l.OrderByDescending(n => St.PeakOf(n)?.FrontSum ?? 0).ThenByDescending(n => n.Cells).ThenByDescending(n => n.Size).Select(One));
             }
             Row One(MapNode n)
             {
-                int rival = St.RivalsOf(n).Count;
-                return new Row { Id = "site:" + n.Id, Tag = n, T = new[] { n.Name, n.Size.ToString(), n.Cells.ToString(), rival > 0 ? rival + " 处" : "" }, K = new[] { null, null, "cells", null }, G = new[] { null, null, full + ":" + string.Join(",", n.Plots), null } };
+                int rival = St.RivalsOf(n).Count; var p = St.PeakOf(n);
+                return new Row { Id = "site:" + n.Id, Tag = n, T = new[] { n.Name, n.Size.ToString(), n.Cells.ToString(), p?.FrontSum.ToString() ?? "", p?.RearSum.ToString() ?? "", rival > 0 ? rival + " 处" : "" }, K = new[] { null, null, null, "peak-front", "peak-rear", null },
+                    G = p == null ? null : new[] { null, null, null, $"{top},{p.Front[2]},{p.Front[1]}", $"{top},{p.Rear[1]},{p.Rear[0]}", null } };
             }
             SiteList.SetRows(rows);
             if (_site != null && _site.Size > 0) SiteList.Select("site:" + _site.Id);
@@ -550,11 +556,16 @@ namespace Nobu14Viewer.Ui.Pages
         IEnumerable<(string text, string fg)> SiteFacts(MapNode n)
         {
             if (n.Size == 0) yield return ("筑好也没有区块：石高、商业、兵舍都是 0，只有人口带来的几百民兵", "Alert");
-            else { int less = St.Castles.Count(c => c.Cells < n.Cells); yield return ($"格数超过全国 {St.Castles.Count} 座城里的 {less} 座", less * 2 >= St.Castles.Count ? "Live" : "Muted"); }
+            var me = St.PeakOf(n);
+            if (me != null)
+            {
+                yield return ($"兵商最大　兵舍 {me.Front[2]:N0} · 商业 {me.Front[1]:N0}", "Fg");
+                yield return ($"商农最大　商业 {me.Rear[1]:N0} · 石高 {me.Rear[0]:N0}", "Fg");
+            }
             if (n.Size > 0 && St.PlotPlanOf(St.SiteCastle(n)).Picks.Count is int made && made > 0) yield return ($"已规划 {made} 块", "Gold");
             var r = St.RivalsOf(n); if (r.Count == 0) yield break;
-            var better = r.Where(m => m.Cells > n.Cells).ToList();
-            yield return ("筑了这里就不能再筑　" + string.Join("、", r.Take(5).Select(m => $"{m.Name}（{m.Size} 块 {m.Cells} 格）")) + (r.Count > 5 ? $" 等 {r.Count} 处" : ""), better.Count > 0 ? "Alert" : "Muted");
+            bool better = r.Any(m => me != null && St.PeakOf(m) is SitePeak p ? p.FrontSum > me.FrontSum || p.RearSum > me.RearSum : m.Cells > n.Cells);
+            yield return ("筑了这里就不能再筑　" + string.Join("、", r.Take(4).Select(m => St.PeakOf(m) is SitePeak p ? $"{m.Name}（兵商 {p.FrontSum:N0}，商农 {p.RearSum:N0}）" : $"{m.Name}（{m.Size} 块 {m.Cells} 格）")) + (r.Count > 4 ? $" 等 {r.Count} 处" : ""), better ? "Alert" : "Muted");
         }
         void ShowCastle(Castle c)
         {

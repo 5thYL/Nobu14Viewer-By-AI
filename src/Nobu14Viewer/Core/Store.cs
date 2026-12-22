@@ -75,13 +75,14 @@ namespace Nobu14Viewer.Core
             PlanLink = o.Bool("barrack_le_koku", false);
         }
 
-        public bool PersistPlanOptions() => Persist(d =>
+        public bool PersistPlanOptions() { StartPeaks(); return Persist(WritePlanOptions); }
+        void WritePlanOptions(JObj d)
         {
             if (PlanGated && !PlanLink) { d.Remove("district_options"); return; }
             var o = new JObj();
             o["gated"] = PlanGated; o["barrack_le_koku"] = PlanLink;
             d["district_options"] = o;
-        });
+        }
 
         public Store()
         {
@@ -416,7 +417,7 @@ namespace Nobu14Viewer.Core
             _undoAt = default(DateTime);
             UserDataObj = d;
             var active = ActiveSquadId;
-            LoadMarks(d); LoadCastlePlan(d); LoadSquads(d); LoadDeployPlan(d); LoadTraining(d); LoadPlanOptions(d); LoadPlotPlans(d);
+            LoadMarks(d); LoadCastlePlan(d); LoadSquads(d); LoadDeployPlan(d); LoadTraining(d); LoadPlanOptions(d); LoadPlotPlans(d); StartPeaks();
             if (SquadById(active) != null) ActiveSquadId = active;
             return true;
         }

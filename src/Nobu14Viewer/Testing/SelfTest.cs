@@ -163,6 +163,11 @@ namespace Nobu14Viewer
                 w.ShowOfficer(o); await Idle();
                 Check("导航：双击武将 → 武将详情", w.Current.Page == "officer" && w.Current.Officer == o);
                 var odp = (OfficerDetailPage)w.Page("officer");
+                {
+                    var file0 = Disk(); bool m0 = st.Marked.Contains(o.Idx); bool OnDisk() => new Store().Marked.Contains(o.Idx);
+                    odp.Mark.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Idle(); bool flipped = st.Marked.Contains(o.Idx) != m0 && OnDisk() != m0 && Equals(odp.Mark.Content, m0 ? "☆ 标记" : "★ 已标记") && w.ToastBar.OffersUndo;
+                    w.UndoLast(); await Idle(); Check("武将详情：能标记 / 取消标记，立即存档，能撤销", flipped && st.Marked.Contains(o.Idx) == m0 && Equals(odp.Mark.Content, m0 ? "★ 已标记" : "☆ 标记") && Disk() == file0, o.Name);
+                }
                 st.S.GrowthById.TryGetValue(o.Growth, out var gt);
                 Check("武将详情：专长行数 = 成长类型专长数", odp.Board.Count == (gt?.Skills.Count ?? 0));
                 {
@@ -1125,6 +1130,16 @@ namespace Nobu14Viewer
                     w.SetStatMode(false); await Idle();
                     w.UndoLast(); await Idle();
                     Check("撤销：没写存档的操作不给「撤销」", !wrong && !DiskObj().Has("zz_probe"));
+                {
+                    w.OnTab("team"); await Idle();
+                    // 可编入的武将里点标记 = 取消标记：那行消失，选中下一个；本队的人取消标记后还在队里
+                    var teamP = (TeamPage)w.Page("team"); var file1 = Disk(); var pool = teamP.Pool.Shown.ToList(); int mc = teamP.Pool.ColIndex("mark");
+                    var gone = (Officer)pool[1].Tag; var nextId = pool[2].Id; teamP.Unmark(pool[1]); await Idle(); bool dropped = !st.Marked.Contains(gone.Idx) && !new Store().Marked.Contains(gone.Idx) && teamP.Pool.Shown.Count == pool.Count - 1 && teamP.Pool.Selected?.Id == nextId;
+                    w.UndoLast(); await Idle(); bool undone = teamP.Pool.Shown.Count == pool.Count && Disk() == file1;
+                    var mate = teamP.Lineups.Shown.First(r => r.Tag is Officer); var who = (Officer)mate.Tag; bool on0 = st.Marked.Contains(who.Idx); teamP.Unmark(mate); await Idle();
+                    bool stays = st.ActiveSquad.All().Contains(who.Idx) && teamP.Lineups.Shown.First(r => r.Tag == who).Marked == !on0; w.UndoLast(); await Idle();
+                    Check("配队页：能直接移除标记，那行消失、接着选中下一个；本队的人不会因此离队；能撤销", mc >= 0 && dropped && undone && stays && Disk() == file1, $"{gone.Name} / {who.Name}");
+                }
                 }
                 {
                     // 部署页：行尾按钮 + 武将面板 + 从别处直接打开某座城
@@ -1214,7 +1229,8 @@ namespace Nobu14Viewer
                         // 筑城图层：表和图是同一批地点；互斥的 = 真筑了以后不能再筑的；能在图上点中；没有区块的说清楚
                         var at0 = st.Geo; bool same = free.OrderByDescending(n => at0.Rivals(n, st.Sites).Count).Take(10).All(n => { var c4 = WorldMap.FromJson(wm.ToJson()); c4.Nodes.First(z => z.Id == n.Id).Kind = MapNode.CastleAt; var (a4, _) = new Geo(c4).BuildSites(i => st.CastleByIdx(i)?.Force == st.PlayerCid, a => st.AreaForce.TryGetValue(a, out var ff) && ff == st.PlayerCid); return st.Sites.Where(i => i != n.Id && !a4.Contains(i)).OrderBy(i => i).SequenceEqual(at0.Rivals(n, st.Sites).Select(m => m.Id).OrderBy(i => i)); });
                         Check("筑城图层：「互斥」列出的正是筑了以后不能再筑的地点", same, $"最多 {free.Max(n => at0.Rivals(n, st.Sites).Count)} 处");
-                        Check("筑城图层：右边列出全部有区块的地点，格数多的在前", hs.SiteList.Rows.Select(r => r.Tag).OfType<MapNode>().Take(free.Count).Select(n => n.Cells).SequenceEqual(free.Select(n => n.Cells).OrderByDescending(x => x)) && hs.SiteList.Rows.Count(r => r.Tag is MapNode) == free.Count + st.LaterSites.Count(i => st.Geo.Node[i].Size > 0) + st.FoeSites.Count);
+                        await st.PeakTask; await Idle(); int FrontOf(MapNode n) => st.PeakOf(n)?.FrontSum ?? -1;
+                        Check("筑城图层：右边列出全部有区块的地点，兵商能开发得高的在前", free.All(n => FrontOf(n) > 0) && hs.SiteList.Rows.Select(r => r.Tag).OfType<MapNode>().Take(free.Count).Select(FrontOf).SequenceEqual(free.Select(FrontOf).OrderByDescending(x => x)) && hs.SiteList.Rows.Count(r => r.Tag is MapNode) == free.Count + st.LaterSites.Count(i => st.Geo.Node[i].Size > 0) + st.FoeSites.Count);
                         {
                             // 敌方领地：拿下那块领地（本城归自己）以后，那些地点确实变成能筑；点标题收起，地图上也收起
                             bool foeOk = st.FoeSites.Count > 0 && !st.FoeSites.Overlaps(st.Sites) && !st.FoeSites.Overlaps(st.LaterSites);
@@ -1237,6 +1253,12 @@ namespace Nobu14Viewer
                                 && st.AllSites.Select(i => st.SiteCastle(st.Geo.Node[i])).Where(k => k != null).All(k => k.Districts.All(d => d.Links.All(j => j != d.Slot && k.Districts[j].Links.Contains(d.Slot)))) && ds5.Any(d => d.Links.Count > 0), $"{bigN.Name} {string.Join(" / ", cap3)}");
                             hs.Map.Pick(bigN); var go = Descendants<System.Windows.Controls.Button>(hs.Pin.Content as System.Windows.DependencyObject).First(b => Equals(b.Content, "区块规划")); Press(go); await Idle();
                             var cd5 = (CastleDetailPage)w.Page("castle"); var dp5 = cd5.DistrictView.Content as DistrictPanel; bool opened = w.Current.Page == "castle" && w.Current.Castle == sc && dp5 != null && dp5.PlanMode && cd5.Table.Visibility != System.Windows.Visibility.Visible;
+                            // 列表里的「兵商 / 商农」= 在详情页按那个顺序点自动规划；格数更多的不一定更高
+                            var pk5 = st.PeakOf(bigN); bool peakOk = true;
+                            foreach (var (one, want) in new[] { ("兵舍", pk5.Front), ("商业", pk5.Rear) }) { Press(dp5.Buttons["一:" + one]); Press(dp5.Buttons["自动规划"]); peakOk &= dp5.Aim.Useful(dp5.Plan.Totals()).SequenceEqual(want); }
+                            int swaps = free.SelectMany(a => free, (a, b) => (a, b)).Count(x => x.a.Cells > x.b.Cells && FrontOf(x.a) < FrontOf(x.b));
+                            Check("筑城列表：「兵商 / 商农」和详情页自动规划的结果一样", peakOk && swaps > 0, $"{bigN.Name} {string.Join("/", pk5.Front)}　{string.Join("/", pk5.Rear)}；格数多却更低的 {swaps} 对");
+                            Press(dp5.Buttons["恢复现状"]); Press(dp5.Buttons["一:合计"]);
                             Press(dp5.Buttons["自动规划"]); var made = dp5.Plan.Totals(); int moved5 = dp5.Plan.ChangedCount;
                             Check("未建成规划：地图卡片「区块规划」进详情页，直接就能自动规划", opened && moved5 > 0 && made.Sum() > cap3.Sum() * 3, $"{string.Join(" / ", cap3)} → {string.Join(" / ", made)}");
                             await w.RefreshAsync(true); await Idle(); var after5 = cd5.DistrictView.Content as DistrictPanel;

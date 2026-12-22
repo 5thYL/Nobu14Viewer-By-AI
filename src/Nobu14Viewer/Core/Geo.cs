@@ -263,6 +263,7 @@ namespace Nobu14Viewer.Core
             AllSites = new HashSet<int>(Sites.Concat(LaterSites).Concat(FoeSites));
             BuildFinds();
             _depth = Geo.Depth(i => PlayerCid != null && CastleByIdx(i)?.Force == PlayerCid);
+            StartPeaks();
         }
         /// <summary>离最近的敌城隔几座城；1 = 直接接敌；0 = 走陆路到不了（隔着海）。</summary>
         public int DepthOf(Castle c) => c != null && _depth.TryGetValue(c.Idx, out var d) ? d : 0;

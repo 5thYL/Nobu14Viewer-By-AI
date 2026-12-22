@@ -278,12 +278,12 @@ namespace Nobu14Viewer.Ui.Pages
             bool site = c.Site != null; _seg.Visibility = _offHead.Visibility = Table.Visibility = site ? Visibility.Collapsed : Visibility.Visible; OnMap.Visibility = site ? Visibility.Visible : Visibility.Collapsed;
             if (site)
             {
-                // 未建成：没有兵、没有人，只看能长多大；数字是完工那一刻的
+                // 未建成：没有兵、没有人，只看能长多大；完工时的三项上限在下面的规划里
                 var pr = St.Tables.Params; var rivals = St.RivalsOf(c.Site);
                 _sub.Text = St.SiteText(c.Site) + (rivals.Count > 0 ? "　·　筑了这里就不能再筑 " + string.Join("、", rivals.Take(4).Select(m => m.Name)) + (rivals.Count > 4 ? $" 等 {rivals.Count} 处" : "") : "");
                 _tiles.Content = PageKit.KpiStrip(("最多区块", c.Districts.Count.ToString(), "Gold"), ("格数", c.Cells.ToString(), "Gold"),
                     ("全部扩张需人口", (pr?.PopFor(c.Districts.Count) ?? 0) is int full && full > 0 ? full.ToString("N0") : "—", "Fg"), ("完工时人口", c.Population.ToString("N0"), "Fg"),
-                    ("完工时石高上限", c.KokuMax.ToString("N0"), "KokuFg"), ("完工时商业上限", c.CommercialMax.ToString("N0"), "Fg"), ("完工时兵舍上限", c.BarrackMax.ToString("N0"), "RearFg"));
+                    ("兵商最大（兵舍 + 商业）", St.PeakNow(c.Site) is SitePeak pk ? $"{pk.Front[2]:N0} + {pk.Front[1]:N0}" : "—", "RearFg"), ("商农最大（商业 + 石高）", St.PeakNow(c.Site) is SitePeak pr2 ? $"{pr2.Rear[1]:N0} + {pr2.Rear[0]:N0}" : "—", "Gold"));
                 DistrictView.Content = new DistrictPanel(c, St, null); return;
             }
             _tiles.Content = PageKit.KpiStrip(

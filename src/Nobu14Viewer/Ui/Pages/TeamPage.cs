@@ -17,7 +17,7 @@ namespace Nobu14Viewer.Ui.Pages
     /// </summary>
     public sealed class TeamPage : PageBase
     {
-        readonly Grid _root = Kit.Cols(Kit.Px(248), Kit.Px(14), Kit.Star, Kit.Px(14), Kit.Px(364));
+        readonly Grid _root = Kit.Cols(Kit.Px(248), Kit.Px(12), Kit.Star, Kit.Px(12), Kit.Px(364));
         public readonly Table SquadTable;
         /// <summary>本队三段（当前 / 目标 / 候补）。</summary>
         public readonly Table Lineups;
@@ -84,6 +84,7 @@ namespace Nobu14Viewer.Ui.Pages
             Lineups.SectionClicked += r => ToggleSection(r.Id);
             Lineups.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Lineups.LineupClicked += ClickLineup;
+            Lineups.MarkClicked += Unmark;
             Lineups.SelectionChanged += r => Picked(Pool, r);
             Lineups.Applied += FitLineups;
             Lineups.Status += Shell.Status;
@@ -101,6 +102,7 @@ namespace Nobu14Viewer.Ui.Pages
             Pool.GroupKey = r => r.Style != null && r.Style.StartsWith("dim") ? 1 : 0;
             Pool.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Pool.LineupClicked += ClickLineup;
+            Pool.MarkClicked += Unmark;
             Pool.SelectionChanged += r => Picked(Lineups, r);
             Pool.Status += Shell.Status;
             _mid.Children.Add(Pool.At(3));
@@ -131,14 +133,15 @@ namespace Nobu14Viewer.Ui.Pages
             foreach (var x in l)
                 switch (x.Key)
                 {
-                    case "name": x.Width = 102; break;
-                    case "growth": x.Width = 106; break;
+                    case "name": x.Width = 96; break;
+                    case "growth": x.Width = 98; break;
                     case "tactic": x.Width = 84; break;
                     case "castle": x.Width = 90; x.Title = "所在城"; x.Fill = false; break;   // 城名最长 5 字
                     default: x.Width = 62; break;
                 }
-            l.Add(new Col("plan", "编制 / 状态", 118, CellKind.Muted, TextAlignment.Left) { Fill = true });
+            l.Add(new Col("plan", "编制 / 状态", 106, CellKind.Muted, TextAlignment.Left) { Fill = true });
             l.Add(new Col("lu", "编入", 130, CellKind.Lineup) { Sortable = false, Filterable = false });
+            l.Add(Rows.C("mark", "标记", 50, CellKind.Mark));
             return l;
         }
 
@@ -147,7 +150,8 @@ namespace Nobu14Viewer.Ui.Pages
             var r = Rows.Officer(St, o, id, false);
             // 0 名 1-4 四维 5 成长 6 战法 7 登场 8 势力 9 城 10 部署到 11 命令
             var t = r.T.Where((_, k) => k <= 6 || k == 9).ToList();
-            t.Add(plan ?? ""); t.Add("");
+            bool m = St.Marked.Contains(o.Idx); r.HasMark = true; r.Marked = m;
+            t.Add(plan ?? ""); t.Add(""); t.Add(m ? Marks.On : Marks.Off);
             var s = St.ActiveSquad;
             bool cu = s.Current.Contains(o.Idx), tg = s.Target.Contains(o.Idx), be = s.Bench.Contains(o.Idx);
             r.Role = be ? "lu-b" : cu && tg ? "lu-ct" : cu ? "lu-c" : tg ? "lu-t" : null;
@@ -305,6 +309,16 @@ namespace Nobu14Viewer.Ui.Pages
         {
             var g = st.GoalOf(o);
             return g == null || !g.Reachable ? "待替换" : g.Ok ? "已练成，可编入当前" : $"{st.S.SkillName(g.Skill)} 差 {g.Points} 点";
+        }
+
+        /// <summary>点标记那格。下表只列已标记的，取消后那行就没了：改选下一个，可以接着点。</summary>
+        public void Unmark(Row r)
+        {
+            if (!(r?.Tag is Officer o)) return;
+            var l = Pool.Shown.ToList(); int at = l.FindIndex(x => ReferenceEquals(x.Tag, o));
+            if (at >= 0 && St.Marked.Contains(o.Idx)) _selIdx = ((at + 1 < l.Count ? l[at + 1] : at > 0 ? l[at - 1] : null)?.Tag as Officer)?.Idx;
+            Shell.ToggleMark(o);
+            if (at >= 0 && _selIdx is int next) Pool.Select("p" + next, scroll: false);
         }
 
         void Picked(Table other, Row r)

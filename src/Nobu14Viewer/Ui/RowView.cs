@@ -350,6 +350,17 @@ namespace Nobu14Viewer.Ui
                         for (int i = 0; i < part.Length; i++) { double x0 = Px(at), x9 = Px(at + part[i] * unit); at += part[i] * unit; dc.DrawRoundedRectangle(i == 0 ? Gold : i == 1 ? RearFg : i == 2 ? KokuFg : Dim, null, new Rect(x0, by, Math.Max(2, x9 - x0 - 2), 8), 1.5, 1.5); }
                         return;
                     }
+                    if (kind == "peak-front" || kind == "peak-rear")
+                    {
+                        // 最大开发：两项之和，下面一条按最好的那处比长短，两段 = 兵舍 + 商业 / 商业 + 石高
+                        var g = r.G != null && _index < r.G.Length ? r.G[_index] : null; if (g == null) return;
+                        var v = g.Split(',').Select(double.Parse).ToArray(); double all9 = Math.Min(W - 12, 104), u9 = all9 / v[0], x8 = Px((W - all9) / 2), w1 = Px(v[1] * u9), w2 = Px(v[2] * u9);
+                        var n9 = Text(now.ToString("N0"), Num, 14.5, FontWeights.SemiBold, Fg); double y9 = Px((H - n9.Height - 6) / 2), by9 = y9 + n9.Height + 2;
+                        Draw(dc, n9, Px((W - n9.Width) / 2), y9);
+                        dc.DrawRoundedRectangle(BarTrack, null, new Rect(x8, by9, all9, 4), 1.5, 1.5);
+                        dc.DrawRectangle(kind == "peak-front" ? RearFg : Gold, null, new Rect(x8, by9, w1, 4)); if (w2 > 0) dc.DrawRectangle(kind == "peak-front" ? Gold : KokuFg, null, new Rect(x8 + w1 + 1, by9, Math.Max(1, w2 - 1), 4));
+                        return;
+                    }
                     if (kind == "plot")
                     {
                         if (max == 0) { var no = Text("无", fam, 13, FontWeights.Normal, Muted); Draw(dc, no, Px((W - no.Width) / 2), Px((H - no.Height) / 2)); return; }
