@@ -184,7 +184,7 @@ namespace Nobu14Viewer.Ui.Pages
             if (Map.Layer == "build") L(Dot("Live"), "有可升级的区块（数字 = 区块数）");
             else
             {
-                if (Map.Layer != "force") { L(Dot("Gold"), "前线"); L(new Border { Width = 9, Height = 9, BorderBrush = Kit.B("RearFg"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, "后方"); L(new Border { Width = 8, Height = 8, Background = new SolidColorBrush(MapView.FoeC), VerticalAlignment = VerticalAlignment.Center }, "其他势力"); }
+                if (Map.Layer != "force") { L(Dot("Gold"), "前线"); L(new Border { Width = 9, Height = 9, BorderBrush = Kit.B("RearFg"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, "后方"); if (Unset().Count > 0) L(new Border { Width = 8, Height = 8, Background = new SolidColorBrush(MapView.NoneC), VerticalAlignment = VerticalAlignment.Center }, "没标前线 / 后方"); L(new Border { Width = 8, Height = 8, Background = new SolidColorBrush(MapView.FoeC), VerticalAlignment = VerticalAlignment.Center }, "其他势力"); }
                 L(new Border { Width = 11, Height = 11, CornerRadius = new CornerRadius(6), BorderBrush = Kit.B("Alert"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, "接敌（与敌城相邻）");
                 L(Dash("Alert"), "通往敌境的路");
             }
@@ -238,6 +238,14 @@ namespace Nobu14Viewer.Ui.Pages
             var l = Patrols(); if (l.Count == 0) return;
             var c = l[(l.FindIndex(g => g.Key == _picked) + 1) % l.Count].Key; _picked = c; Map.Focus(c); ShowCastle(c);
         }
+        /// <summary>自己的城里没标前线也没标后方的，接敌的先、兵多的先。</summary>
+        List<Castle> Unset() => St.PlayerCid == null ? new List<Castle>() : St.Castles.Where(c => c.Force == St.PlayerCid && St.RoleOf(c) == null).OrderBy(c => St.DepthOf(c) == 0 ? 99 : St.DepthOf(c)).ThenByDescending(c => c.Troops).ToList();
+        /// <summary>给几座城标前线 / 后方。</summary>
+        internal void Mark(IEnumerable<Castle> cs, string role)
+        {
+            string msg = null; int n = 0; foreach (var c in cs.ToList()) { var m = St.SetRole(c, role); if (m != null) { msg = m; n++; } }
+            if (n == 0) return; Shell.RolesChanged(); Render(null); Shell.Status(n == 1 ? msg : $"已把 {n} 座城标为{Store.RoleText(role)}");
+        }
         void Kpi()
         {
             _kpi.Children.Clear();
@@ -252,6 +260,7 @@ namespace Nobu14Viewer.Ui.Pages
             var front = mine.Where(c => St.RoleOf(c) == "front").ToList(); var rear = mine.Where(c => St.RoleOf(c) == "rear").ToList();
             K("前线", front.Count + " 城", "Gold"); K("最大兵力", front.Sum(c => c.Troops).ToString("N0"), "Gold");
             K("后方", rear.Count + " 城", "RearFg"); K("最大兵力", rear.Sum(c => c.Troops).ToString("N0"), "RearFg");
+            int unset = Unset().Count; if (unset > 0) { K("未标", unset + " 城"); ((FrameworkElement)_kpi.Children[_kpi.Children.Count - 1]).ToolTip = "没标前线也没标后方，地图上是灰色；在「待办」里能直接标"; }
             K("接敌", mine.Count(c => St.DepthOf(c) == 1) + " 城", "Alert"); K("武将", offs.Count.ToString()); if (_r.Issues > 0) K("待办", _r.Issues.ToString(), "Alert");
         }
 
@@ -320,6 +329,23 @@ namespace Nobu14Viewer.Ui.Pages
                     var names = new WrapPanel(); foreach (var o in g) names.Children.Add(Name(o).Margin(0, 0, 14, 2));
                     var at = St.CastleOfOfficer(g.First()); var box = new StackPanel { Margin = new Thickness(0, 2, 0, 4) }; box.Children.Add(names); box.Children.Add(Kit.Txt(g.Key, 12.5, "Muted").Wrap());
                     st.Children.Add(at == null ? (UIElement)box : new Border { Child = box }.Clickable(() => { _picked = at; Map.Focus(at); ShowCastle(at); }));
+                }
+                _todo.Children.Add(Card(st, null));
+            }
+            var unset = Unset();
+            if (unset.Count > 0)
+            {
+                // 前线 / 后方决定养兵还是养钱，没标的不会算进任何一边
+                const int most = 8; bool few = unset.Count <= most;
+                Head("没标前线 / 后方", unset.Count + " 城", "Fg", few ? () => Mark(unset, "front") : (Action)(() => Shell.Navigate(new PageState("castles", "castles"))), !few ? "全部城池 ›" : unset.Count > 1 ? "全标为前线" : "标为前线");
+                var st = new StackPanel();
+                foreach (var c in unset.Take(most))
+                {
+                    var line = Kit.Cols(Kit.Px(110), Kit.Star, Kit.Auto); int dp = St.DepthOf(c); var tag = St.SquadTag(c, _r).text;
+                    line.Children.Add(Kit.Txt(c.Name, 14, "Fg", true, true).At(0, 0));
+                    line.Children.Add(Kit.Row(12, Kit.Txt(Store.DepthText(dp), 12.5, dp == 1 ? "Alert" : "Muted"), Parts.Num(c.Troops.ToString("N0"), 13, "Muted"), Kit.Txt(tag, 12.5, "Muted")).At(0, 1));
+                    var seg = new Parts.Seg(k => Mark(new[] { c }, k), ("front", "前线"), ("rear", "后方")); line.Children.Add(seg.At(0, 2));
+                    var row = new Border { Child = line, Padding = new Thickness(0, 3, 0, 3) }.Clickable(() => { _picked = c; Map.Focus(c); ShowCastle(c); }); st.Children.Add(row);
                 }
                 _todo.Children.Add(Card(st, null));
             }

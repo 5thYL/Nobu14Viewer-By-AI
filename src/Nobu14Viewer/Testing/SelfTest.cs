@@ -1193,6 +1193,13 @@ namespace Nobu14Viewer
                     Check("地图：「调动线」点了才画，再点收起，人数和对账一致", line0 == 0 && line1 == want1 && want1 > 0 && hm.Map.Moves.Count == 0, $"{line1} 人");
                     var squadAt = st.Plan.First(p => p.Value.Squads.Count > 0); var tag0 = st.SquadTag(st.CastleByIdx(squadAt.Key), hr2);
                     Check("地图：城名下面写部署到这里的第一支配队", tag0.text.StartsWith(st.SquadById(squadAt.Value.Squads[0]).Name) && st.Castles.Where(k => !st.Plan.ContainsKey(k.Idx)).All(k => st.SquadTag(k, hr2).text == ""), tag0.text);
+                    {
+                        // 没标前线 / 后方的城：顶上写几座、待办里能直接标，标完就不再提
+                        var some = st.Castles.Where(k => k.Force == st.PlayerCid && st.RoleOf(k) == "front").Take(2).ToList(); bool Says(System.Windows.DependencyObject at, string s) => Descendants<System.Windows.Controls.TextBlock>(at).Any(t => t.Text.Contains(s));
+                        hm.ShowSide("todo"); await Idle(); bool quiet = !Says(hm.HeadBar, "未标") && !Says(hm.Side, "没标前线");
+                        hm.Mark(some, null); await Idle(); bool told = Says(hm.HeadBar, "未标") && Says(hm.Side, "没标前线") && some.All(k => Says(hm.Side, k.Name));
+                        hm.Mark(some, "front"); await Idle(); Check("地图：没标前线 / 后方的城会提醒，标完就收起", quiet && told && !Says(hm.HeadBar, "未标") && some.All(k => st.RoleOf(k) == "front"), string.Join("、", some.Select(k => k.Name)));
+                    }
                     hm.ShowSide("castles");
                     {
                         // 右侧抽屉：收起后地图占满整页，每座城都在原位、比例不变；再展开回到原样。没拖过地图时也不许跳

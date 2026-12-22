@@ -271,6 +271,11 @@ namespace Nobu14Viewer
                     var dr = ((HomePage)w.Page("map")).Drawer; dr.Go(true); dr.Edge.Lit(true); await Snap("20c_home_edge");   // 鼠标停在分界上
                     dr.Hold(250); await Snap("20d_home_slide"); dr.Go(true); dr.Edge.Lit(false);   // 拖到一半
                 }
+                {
+                    // 有几座城没标前线 / 后方的样子（只改内存，拍完还原）
+                    var hp = (HomePage)w.Page("map"); var bare = st.Castles.Where(c => new[] { "岸和田城", "石山御坊", "伊賀上野城", "筒井城" }.Contains(c.Name) && st.FrontIds.Contains(c.Idx)).Select(c => c.Idx).ToList();
+                    foreach (int i in bare) st.FrontIds.Remove(i); hp.ShowSide("todo"); hp.Render(null); await Snap("20e_home_unset"); foreach (int i in bare) st.FrontIds.Add(i); hp.Render(null);
+                }
                 w.OnTab("map"); ((HomePage)w.Page("map")).ShowSide("todo"); w.UpdateLayout(); ((HomePage)w.Page("map")).Side.ScrollToEnd(); await Snap("20_home_side");
                 File.WriteAllText(Path.Combine(dir, "status.txt"), "OK\r\n" + w.StatusText, new UTF8Encoding(true));
             }

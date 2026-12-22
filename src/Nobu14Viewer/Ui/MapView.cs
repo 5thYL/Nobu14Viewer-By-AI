@@ -488,6 +488,8 @@ namespace Nobu14Viewer.Ui
         static Color FrontC => Res("Gold"); static Color RearC => Res("RearFg");
         /// <summary>其他势力：暗红。和前线的金、后方的蓝是三个不同色系；要分是哪一家看「势力」图层。</summary>
         public static readonly Color FoeC = C(0xA8, 0x4C, 0x48);
+        /// <summary>自己的、但没标前线也没标后方的城：中性灰。</summary>
+        public static readonly Color NoneC = C(0xA6, 0xAB, 0xB5);
         static readonly Brush Back = A(Ground); static readonly Pen Edge = Pen(C(0x3A, 0x3F, 0x48), 1, 1); static readonly Pen Ring = Pen(C(0xE6, 0xE4, 0xDE), 1, 1.8);
         static readonly Brush FoeFg = A(C(0xA0, 0x74, 0x70));
         static Color ForceColor(int force, int? player) => force == player ? Res("Gold") : force < 0 ? C(0x3A, 0x3E, 0x46) : Others[force % Others.Length];
@@ -585,7 +587,7 @@ namespace Nobu14Viewer.Ui
                 if (d.Layer == "site") return own ? Mix(Soil, C(0x80, 0x84, 0x8C), 0.16) : Mix(Soil, FoeC, 0.15);
                 if (!own) return Mix(Soil, FoeC, 0.20 + 0.06 * (c.Force % 3));   // 深浅略有别，看得出换了一家
                 var r = Role(c);
-                return r == "front" ? Mix(Soil, FrontC, 0.27) : r == "rear" ? Mix(Soil, RearC, 0.27) : Mix(Soil, C(0x80, 0x84, 0x8C), 0.16);
+                return r == "front" ? Mix(Soil, FrontC, 0.27) : r == "rear" ? Mix(Soil, RearC, 0.27) : Mix(Soil, NoneC, 0.27);   // 没标的和前后方一样亮，只是没有颜色；再暗就像背景了
             }
 
             /// <summary>图上的字和各自的左上角。整张地图一起排，互相让开；names 记下每座城的名字放在哪（相对城）。</summary>
@@ -737,7 +739,7 @@ namespace Nobu14Viewer.Ui
                 else if (d.Layer == "site") Shape(own ? C(0x62, 0x67, 0x71) : Mix(FoeC, Ground, 0.4), r * 0.72);
                 else if (front) Shape(FrontC, r + 0.8);
                 else if (rear) g.Put(n.C.IsMain ? Ink.Form.Box : Ink.Form.Disc, x, y, Math.Max(2.2, r * 0.72) * k, dark, 1, Rgb(RearC), 0.85, 1.4 * k);
-                else if (own) Shape(C(0xA6, 0xAB, 0xB5), r * 0.85);
+                else if (own) Shape(NoneC, r * 0.85);
                 else Shape(d.Layer == "force" ? Mix(ForceColor(n.C.Force), C(0xC0, 0xC4, 0xCC), 0.25) : d.Layer == "build" ? C(0x4A, 0x4E, 0x56) : FoeC, r * 0.8);
                 // 接敌（与敌城相邻）：外面套一圈红
                 if (own && n.Depth == 1 && !Calm) g.Put(Ink.Form.Disc, x, y, (r + 4) * k, 0, 0, Rgb(Res("Alert")), 0.9, 1.3 * k);
