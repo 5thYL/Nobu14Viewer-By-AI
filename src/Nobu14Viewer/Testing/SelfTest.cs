@@ -1169,6 +1169,16 @@ namespace Nobu14Viewer
                     var (after4, _) = new Geo(clone).BuildSites(i => st.CastleByIdx(i)?.Force == st.PlayerCid, a => st.AreaForce.TryGetValue(a, out var ff) && ff == st.PlayerCid);
                     Check("筑城：收拢国人众后，村庄那个路口变成能筑", after4.Contains(vil), st.Geo.Node[vil].Name);
                     var mineC = st.Castles.Where(k => k.Force == st.PlayerCid).ToList();
+                    {
+                        // 前线 / 后方 / 别家：底色两两拉得开（色相差 ≥ 40 度），后方不能再和别家撞色
+                        w.OnTab("map"); await Idle();
+                        var mv = ((HomePage)w.Page("map")).Map;
+                        double Hue(Castle k) { var q = mv.LandOf(k); return System.Drawing.Color.FromArgb(q.R, q.G, q.B).GetHue(); }
+                        double Gap(double x, double y) { double d = Math.Abs(x - y) % 360; return Math.Min(d, 360 - d); }
+                        double hf = Hue(mineC.First(k => st.RoleOf(k) == "front")), hr3 = Hue(mineC.First(k => st.RoleOf(k) == "rear"));
+                        var foes = st.Castles.Where(k => k.Force != st.PlayerCid).Select(Hue).Distinct().ToList();
+                        Check("地图：前线、后方、别家是三个分得开的色系", Gap(hf, hr3) >= 40 && foes.All(h => Gap(h, hr3) >= 90 && Gap(h, hf) >= 25), $"前线 {hf:0}° 后方 {hr3:0}° 别家 {string.Join("/", foes.Select(h => h.ToString("0")))}°");
+                    }
                     Check("接敌：出门就到的敌城和「离敌」一致", mineC.All(k => (st.DepthOf(k) == 1) == (st.Facing(k).Count > 0)) && mineC.Any(k => st.DepthOf(k) == 1) && mineC.Any(k => st.DepthOf(k) > 1), $"接敌 {mineC.Count(k => st.DepthOf(k) == 1)} 城，最深隔 {mineC.Max(k => st.DepthOf(k)) - 1} 城");
                 }
                 {

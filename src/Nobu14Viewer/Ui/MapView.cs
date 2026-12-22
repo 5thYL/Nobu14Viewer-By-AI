@@ -176,6 +176,11 @@ namespace Nobu14Viewer.Ui
         }
         public Color ForceColor(int force) => force == Player ? Res("Gold") : force == 0 ? C(0x3A, 0x3E, 0x46) : Others[force % Others.Length];
         static Color FrontC => Res("Gold"); static Color RearC => Res("RearFg");
+        /// <summary>别家：暗红。和前线的金、后方的蓝是三个不同色系；要分是哪一家看「势力」图层。</summary>
+        public static readonly Color FoeC = C(0xA8, 0x4C, 0x48);
+        static readonly Brush FoeFg = A(C(0xA0, 0x74, 0x70));
+        /// <summary>城的底色（测试用）。</summary>
+        public Color LandOf(Castle c) => Land(c, _nodes.Count > 0 ? _nodes.Max(n => (double)n.C.Troops) : 1);
 
         bool Own(Castle c) => Player != null && c != null && c.Force == Player;
         /// <summary>一座城周围地面的颜色。</summary>
@@ -184,11 +189,11 @@ namespace Nobu14Viewer.Ui
             if (c == null) return Soil;
             bool own = Own(c);
             if (Layer == "force") return Mix(Soil, ForceColor(c.Force), own ? 0.27 : 0.5);
-            if (Layer == "troops") return Mix(Soil, own ? FrontC : ForceColor(c.Force), 0.04 + 0.60 * Math.Pow(Math.Min(1, c.Troops / max), 0.9));
+            if (Layer == "troops") return Mix(Soil, own ? FrontC : FoeC, 0.04 + 0.60 * Math.Pow(Math.Min(1, c.Troops / max), 0.9));
             if (Layer == "build") return own && ReadyOf(c) > 0 ? Mix(Soil, Res("Live"), Math.Min(0.6, 0.22 + 0.1 * ReadyOf(c))) : Mix(Soil, C(0x60, 0x66, 0x70), own ? 0.18 : 0.04);
-            if (!own) return Mix(Soil, ForceColor(c.Force), 0.34);
+            if (!own) return Mix(Soil, FoeC, 0.20 + 0.06 * (c.Force % 3));   // 深浅略有别，看得出换了一家
             var r = RoleOf(c);
-            return r == "front" ? Mix(Soil, FrontC, 0.27) : r == "rear" ? Mix(Soil, RearC, 0.16) : Mix(Soil, C(0x80, 0x84, 0x8C), 0.16);
+            return r == "front" ? Mix(Soil, FrontC, 0.27) : r == "rear" ? Mix(Soil, RearC, 0.27) : Mix(Soil, C(0x80, 0x84, 0x8C), 0.16);
         }
 
         protected override void OnRender(DrawingContext dc)
@@ -241,7 +246,7 @@ namespace Nobu14Viewer.Ui
             else if (front) Shape(A(FrontC), rim, r + 0.8);
             else if (rear) Shape(A(Ground), Pen(RearC, 0.85, 1.4), Math.Max(2.2, r * 0.72));
             else if (own) Shape(A(C(0xA6, 0xAB, 0xB5)), rim, r * 0.85);
-            else Shape(A(Mix(ForceColor(n.C.Force), C(0xC0, 0xC4, 0xCC), 0.25)), rim, r * 0.8);
+            else Shape(A(Layer == "force" ? Mix(ForceColor(n.C.Force), C(0xC0, 0xC4, 0xCC), 0.25) : Layer == "build" ? C(0x4A, 0x4E, 0x56) : FoeC), rim, r * 0.8);
             // 出门就是敌城：外面套一圈红
             if (own && DepthOf(n.C) == 1 && Layer != "build") dc.DrawEllipse(null, Pen(Res("Alert"), 0.9, 1.3), p, r + 4, r + 4);
             if (n.C.Idx == _sel || n == _hot) dc.DrawEllipse(null, Pen(Res("Fg"), 1, 1.8), p, r + 7, r + 7);
@@ -381,11 +386,11 @@ namespace Nobu14Viewer.Ui
                 var p = At(n.P);
                 if (p.X < 0 || p.Y < 0 || p.X > W || p.Y > H) continue;
                 bool own = Own(n.C), front = own && RoleOf(n.C) == "front", rear = own && RoleOf(n.C) == "rear";
-                var fg = k == 0 ? Kit.B("Fg") : !own ? Kit.B("Dim") : front ? Kit.B("Fg") : rear ? Kit.B("Muted") : Kit.B("Muted");
+                var fg = k == 0 ? Kit.B("Fg") : !own ? Layer == "role" || Layer == "troops" ? FoeFg : Kit.B("Dim") : front ? Kit.B("Fg") : rear ? Kit.B("RearFg") : Kit.B("Muted");
                 var tc = Cached(n.C.Name, k <= 1 ? 13 : front ? 12 : 11, fg, k <= 1 || front); var t = tc.t;
                 // 数字：可升级图层写几格，其余写最大兵力
                 string num = Layer == "build" ? own && ReadyOf(n.C) > 0 ? ReadyOf(n.C) + " 格" : "" : k <= 3 || Layer == "troops" || _zoom >= 3.4 ? n.C.Troops.ToString("N0") : "";
-                (FormattedText t, Geometry g)? uc = num.Length > 0 ? Cached(num, k <= 1 ? 13 : 11.5, Layer == "build" ? Kit.B("Live") : front ? Kit.B("Gold") : Kit.B("Dim"), front, num: true) : ((FormattedText, Geometry)?)null; var u = uc?.t;
+                (FormattedText t, Geometry g)? uc = num.Length > 0 ? Cached(num, k <= 1 ? 13 : 11.5, Layer == "build" ? Kit.B("Live") : front ? Kit.B("Gold") : rear ? Kit.B("RearFg") : own ? Kit.B("Muted") : Layer == "force" ? Kit.B("Dim") : FoeFg, front, num: true) : ((FormattedText, Geometry)?)null; var u = uc?.t;
                 double tw = t.Width + (u != null ? u.Width + 4 : 0), th = t.Height;
                 Rect box = Rect.Empty;
                 foreach (var (dx, dy) in new[] { (11.0, -0.5), (-11 - tw, -0.5), (-tw / 2, 0.6), (-tw / 2, -1.65) })
