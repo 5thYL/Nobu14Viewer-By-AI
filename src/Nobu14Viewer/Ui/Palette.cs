@@ -29,7 +29,13 @@ namespace Nobu14Viewer.Ui
             if (Name == q || Hans_ == q) return 1000 + Weight;
             if (Name.StartsWith(q, StringComparison.Ordinal) || Hans_.StartsWith(q, StringComparison.Ordinal)) return 700 + Weight;
             if (Name.Contains(q) || Hans_.Contains(q)) return 500 + Weight;
-            if (Pinyin.Matches(q, Name)) return 300 + Weight - Math.Min(10, Name.Length);
+            switch (Pinyin.Rank(q, Name))   // 各档拉开，加分再多也不会越档
+            {
+                case 4: return 900 + Weight;
+                case 3: return 650 + Weight - Math.Min(10, Name.Length);
+                case 2: return 400 + Weight - Math.Min(10, Name.Length);
+                case 1: return 200 + Weight - Math.Min(10, Name.Length);
+            }
             return Sub.Contains(q) ? 60 + Weight : 0;
         }
     }
@@ -60,7 +66,8 @@ namespace Nobu14Viewer.Ui
             foreach (var c in st.Castles) yield return Castle(st, c, sh.ShowCastle);
             foreach (var x in Squads(st, sh.ShowSquad)) yield return x;
             foreach (var k in st.S.Skills) yield return new FindItem { Kind = "专长", Name = k.Name, Color = "ResFg", Weight = 20, Sub = k.EffectCell.Length > 0 ? k.EffectCell : k.Desc, Go = () => sh.ShowSkill(k.Id) };
-            foreach (var t in st.S.TacticById) yield return new FindItem { Kind = "战法", Name = t.Value, Color = "DirtyFg", Weight = 20, Sub = st.S.TacticDesc(t.Value), Go = () => sh.ShowTactic(t.Value) };
+            foreach (var t in st.S.TacticById.Where(t => st.S.TacticRow(t.Value).sys != "特性"))   // 特性战法就是同名专长的触发效果，不重复列
+                yield return new FindItem { Kind = "战法", Name = t.Value, Color = "DirtyFg", Weight = 20, Sub = st.S.TacticDesc(t.Value), Go = () => sh.ShowTactic(t.Value) };
             foreach (var g in st.S.GrowthTypes) yield return new FindItem { Kind = "成长", Name = g.Name, Weight = 10, Sub = $"{g.Skills.Count} 种专长", Go = () => sh.ShowGrowthType(g.Id) };
         }
     }
@@ -68,7 +75,10 @@ namespace Nobu14Viewer.Ui
     /// <summary>搜索 / 挑选窗：打字即筛，↑↓ 选，回车确定，Esc 关。放在主窗口的模态层里。</summary>
     public sealed class Palette : Border
     {
-        const int Max = 11;
+        /// <summary>最多列几行：按窗口高度，8 到 14 行。</summary>
+        static int Max => Math.Max(8, Math.Min(14, (int)(((Application.Current?.MainWindow?.ActualHeight ?? 900) - 240) / RowH)));
+        const double RowH = 36;
+        const int PerKind = 2;
         readonly TextBox _box = new TextBox();
         readonly StackPanel _list = new StackPanel();
         readonly TextBlock _empty = Kit.Txt("没有找到", 13.5, "Muted");
@@ -107,17 +117,26 @@ namespace Nobu14Viewer.Ui
         void Filter()
         {
             var q = _box.Text.Trim();
-            _hits = _all.Select((x, i) => (x, i, s: x.Score(q))).Where(x => x.s > 0).OrderByDescending(x => x.s).ThenBy(x => x.i).Take(Max).Select(x => x.x).ToList();
+            var found = _all.Select((x, i) => (x, i, s: x.Score(q))).Where(x => x.s > 0).OrderByDescending(x => x.s).ThenBy(x => x.i).ToList();
+            var total = found.GroupBy(x => x.x.Kind).ToDictionary(g => g.Key, g => g.Count());
+            // 每个类型先保两个位置，剩下的按匹配程度填；显示时同类放一起，匹配最好的类型在最上面
+            int max = Max, keep = Math.Max(1, Math.Min(PerKind, max / Math.Max(1, total.Count)));
+            var take = new HashSet<int>(found.GroupBy(x => x.x.Kind).SelectMany(g => g.Take(keep)).Select(x => x.i));
+            foreach (var f in found) { if (take.Count >= max) break; take.Add(f.i); }
+            _hits = found.Where(x => take.Contains(x.i)).GroupBy(x => x.x.Kind).SelectMany(g => g).Select(x => x.x).ToList();
             _list.Children.Clear();
             if (_hits.Count == 0) { _list.Children.Add(_empty); return; }
             for (int i = 0; i < _hits.Count; i++)
             {
                 var h = _hits[i]; int k = i;
-                var g = Kit.Cols(Kit.Px(46), Kit.Auto, Kit.Star);
-                g.Children.Add(Kit.Txt(h.Kind, 12, h.Color).At(0, 0));
+                bool first = i == 0 || _hits[i - 1].Kind != h.Kind;
+                var g = Kit.Cols(Kit.Px(46), Kit.Auto, Kit.Star, Kit.Auto);
+                if (first) g.Children.Add(Kit.Txt(h.Kind, 12, h.Color).At(0, 0));
+                int more = total[h.Kind] - _hits.Count(x => x.Kind == h.Kind);
+                if (first && more > 0) g.Children.Add(Kit.Txt($"共 {total[h.Kind]} 个", 11.5, "Dim").Margin(12, 1, 0, 0).At(0, 3));
                 g.Children.Add(Kit.Txt(h.Name, 15.5, "Fg", true, true).At(0, 1));
                 g.Children.Add(Kit.Txt(h.Sub, 12.5, "Muted").Margin(16, 1, 0, 0).At(0, 2));
-                var row = new Border { Height = 38, CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 0, 12, 0), Child = g, Cursor = Cursors.Hand };
+                var row = new Border { Height = RowH, Margin = new Thickness(0, first && i > 0 ? 5 : 0, 0, 0), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 0, 12, 0), Child = g, Cursor = Cursors.Hand };
                 row.MouseMove += (s, e) => { if (_at != k) Mark(k); };
                 row.MouseLeftButtonUp += (s, e) => { e.Handled = true; Go(k); };
                 _list.Children.Add(row);

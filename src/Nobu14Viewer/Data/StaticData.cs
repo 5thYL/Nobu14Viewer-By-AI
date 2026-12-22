@@ -394,6 +394,19 @@ namespace Nobu14Viewer.Data
             return false;
         }
 
+        /// <summary>
+        /// 对得多好：4 = 整个名字正好对上（首字母或全拼），3 = 从头对上，2 = 中间一段对上，1 = 要用多音字的别的读音才对上，0 = 对不上。
+        /// </summary>
+        public static int Rank(string query, string text)
+        {
+            var q = (query ?? "").Trim().ToLowerInvariant().Replace("lue", "lve").Replace("nue", "nve");
+            if (q.Length == 0 || !Matches(q, text)) return 0;
+            var (full, ini, _) = Codes(text ?? "");
+            if (ini == q || full == q) return 4;
+            if (ini.StartsWith(q, StringComparison.Ordinal) || full.StartsWith(q, StringComparison.Ordinal)) return 3;
+            return ini.Contains(q) || full.Contains(q) ? 2 : 1;
+        }
+
         public static bool Matches(string query, string text)
         {
             var q0 = (query ?? "").Trim().ToLowerInvariant();

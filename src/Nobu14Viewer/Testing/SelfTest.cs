@@ -1204,6 +1204,20 @@ namespace Nobu14Viewer
                     var who = st.CorpsMembers().First(x => x.DebutText == "是" && st.Offs.Count(y => y.Name == x.Name) == 1);
                     bool f1 = Best(who.Name).Name == who.Name, f2 = Best("石山").Name.StartsWith("石山") && Best("石山御坊").Kind == "城池";
                     bool f3 = all.Where(x => x.Score("ssyf") > 0).Any(x => x.Name == "石山御坊");
+                    {
+                        // 首字母正好对上的排最前；同时匹配多类时每类都带几个
+                        w.Pick("测试", all); await Task.Delay(260); await Idle();
+                        var ps = (Palette)w.Modal.Card;
+                        ps.Box.Text = "ss"; await Idle();
+                        var hs = ps.Hits.ToList(); var kinds = hs.Select(x => x.Kind).Distinct().ToList();
+                        var should = all.Where(x => x.Score("ss") > 0).Select(x => x.Kind).Distinct().ToList();
+                        bool grouped = kinds.Count == hs.Where((x, i) => i == 0 || hs[i - 1].Kind != x.Kind).Count();
+                        Check("搜索：ss 先出「神速」（战法和专长），每个有匹配的类型都带几个", hs[0].Name == "神速" && hs.Any(x => x.Kind == "战法" && x.Name == "神速") && hs.Any(x => x.Kind == "专长" && x.Name == "神速")
+                            && should.All(kinds.Contains) && kinds.All(k => hs.Count(x => x.Kind == k) >= Math.Min(2, all.Count(x => x.Kind == k && x.Score("ss") > 0))) && grouped && hs.Count <= 14, string.Join(" ", hs.Select(x => x.Kind + "·" + x.Name)));
+                        ps.Box.Text = "syjx"; await Idle();
+                        Check("搜索：人名首字母完整对上的排第一", ps.Hits.Count > 0 && ps.Hits[0].Name == "松永久秀", string.Join(" ", ps.Hits.Take(3).Select(x => x.Name)));
+                        w.Modal.Close(); await Idle();
+                    }
                     string went = null;
                     w.Pick("测试", all.Where(x => x.Kind == "城池").Select(x => new FindItem { Kind = x.Kind, Name = x.Name, Sub = x.Sub, Weight = x.Weight, Go = () => went = x.Name })); await Idle();
                     var pal = w.Modal.Card as Palette;
