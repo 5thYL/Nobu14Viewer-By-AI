@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using Nobu14Viewer.Infra;
 
@@ -23,10 +24,24 @@ namespace Nobu14Viewer.Data
     public sealed class Road
     {
         public int A, B, Len, Type, Flag, Terrain;
+        /// <summary>路中间经过的一点（路是弯的，不一定在两端连线上）。</summary>
+        public int X, Y;
         /// <summary>海路（3 近海 / 4 外海）。</summary>
         public bool Sea => Terrain >= 3;
-        /// <summary>带标志的小路（含义没确认，多半是抄近道的隐蔽小路）：画成虚线，不拿来判断接不接敌。</summary>
-        public bool Minor => Flag != 0;
+        // 标志是从游戏自己的判断里读出来的（2026-12-21）：1 = 捷径；2 = 还没探明；0x10 = 开局时没抽中，这一局里没有这条路
+        /// <summary>捷径（已探明的也算）。</summary>
+        public bool Shortcut => (Flag & 1) != 0;
+        /// <summary>这一局里根本没有的捷径：怎么找都找不到，地图上不画。</summary>
+        public bool Absent => (Flag & 0x10) != 0;
+        /// <summary>有，但还没探明：巡察离它最近的城能找到，在旁边筑城也会找到。</summary>
+        public bool Hidden => !Absent && (Flag & 2) != 0;
+    }
+
+    /// <summary>金山 / 银山。这一局没有的不列。</summary>
+    public sealed class Mine
+    {
+        public int X, Y; public bool Silver, Found;
+        public string Name => Silver ? "银山" : "金山";
     }
 
     /// <summary>
@@ -38,14 +53,22 @@ namespace Nobu14Viewer.Data
         public int Auto, Up2, Up3;
         /// <summary>扩张、更改区块类型的资金。</summary>
         public int Extend, Rezone;
+        /// <summary>开第 4、5 … 10 块地各要多少人口（前三块不要）。</summary>
+        public int[] PlotPop = new int[0];
+        /// <summary>这么多人口最多能有几块开发了的地。</summary>
+        public int PlotsFor(long pop) => 3 + PlotPop.Count(v => pop >= v);
+        /// <summary>要有 n 块地得多少人口。</summary>
+        public int PopFor(int n) => n <= 3 || PlotPop.Length == 0 ? 0 : PlotPop[Math.Min(n - 4, PlotPop.Length - 1)];
         public int NeedFor(int level) => level <= 1 ? Auto : level == 2 ? Up2 : Up3;
-        public bool Sane => Auto > 0 && Auto <= Up2 && Up2 <= Up3 && Up3 <= 100 && Extend >= 0 && Extend < 200000 && Rezone >= 0 && Rezone < 200000;
+        public bool Sane => Auto > 0 && Auto <= Up2 && Up2 <= Up3 && Up3 <= 100 && Extend >= 0 && Extend < 200000 && Rezone >= 0 && Rezone < 200000
+            && PlotPop.Length == 7 && PlotPop[0] > 0 && PlotPop.Zip(PlotPop.Skip(1), (a, b) => a <= b).All(x => x);
 
-        public JObj ToJson() { var j = new JObj(); j["fac_auto"] = (long)Auto; j["fac_up2"] = (long)Up2; j["fac_up3"] = (long)Up3; j["extend"] = (long)Extend; j["rezone"] = (long)Rezone; return j; }
+        public JObj ToJson() { var j = new JObj(); j["fac_auto"] = (long)Auto; j["fac_up2"] = (long)Up2; j["fac_up3"] = (long)Up3; j["extend"] = (long)Extend; j["rezone"] = (long)Rezone; j["plot_pop"] = PlotPop.Select(v => (object)(long)v).ToList(); return j; }
         public static GameParams FromJson(JObj j)
         {
             if (j == null) return null;
-            var p = new GameParams { Auto = j.Int("fac_auto"), Up2 = j.Int("fac_up2"), Up3 = j.Int("fac_up3"), Extend = j.Int("extend"), Rezone = j.Int("rezone") };
+            var p = new GameParams { Auto = j.Int("fac_auto"), Up2 = j.Int("fac_up2"), Up3 = j.Int("fac_up3"), Extend = j.Int("extend"), Rezone = j.Int("rezone"),
+                PlotPop = (j.Arr("plot_pop") ?? new List<object>()).Select(v => (int)Json.ToLong(v)).ToArray() };
             return p.Sane ? p : null;
         }
     }
@@ -54,13 +77,15 @@ namespace Nobu14Viewer.Data
     {
         public List<MapNode> Nodes = new List<MapNode>();
         public List<Road> Roads = new List<Road>();
+        public List<Mine> Mines = new List<Mine>();
 
         // 快照里一条一行字符串，免得几千条把文件撑大
         public JObj ToJson()
         {
             var j = new JObj();
             j["nodes"] = Nodes.Select(n => (object)$"{n.Id},{n.X},{n.Y},{n.Kind},{n.Castle},{n.Area},{(n.Sea ? 1 : 0)},{(n.Site == null ? "" : string.Join(" ", n.Site))},{n.Name}").ToList();
-            j["roads"] = Roads.Select(r => (object)$"{r.A},{r.B},{r.Len},{r.Type},{r.Flag},{r.Terrain}").ToList();
+            j["roads"] = Roads.Select(r => (object)$"{r.A},{r.B},{r.Len},{r.Type},{r.Flag},{r.Terrain},{r.X},{r.Y}").ToList();
+            j["mines"] = Mines.Select(m => (object)$"{m.X},{m.Y},{(m.Silver ? 1 : 0)},{(m.Found ? 1 : 0)}").ToList();
             return j;
         }
         public static WorldMap FromJson(JObj j)
@@ -75,7 +100,12 @@ namespace Nobu14Viewer.Data
             foreach (var s in (j.Arr("roads") ?? new List<object>()).OfType<string>())
             {
                 var p = s.Split(',').Select(int.Parse).ToArray();
-                if (p.Length == 6) w.Roads.Add(new Road { A = p[0], B = p[1], Len = p[2], Type = p[3], Flag = p[4], Terrain = p[5] });
+                if (p.Length == 8) w.Roads.Add(new Road { A = p[0], B = p[1], Len = p[2], Type = p[3], Flag = p[4], Terrain = p[5], X = p[6], Y = p[7] });
+            }
+            foreach (var s in (j.Arr("mines") ?? new List<object>()).OfType<string>())
+            {
+                var p = s.Split(',').Select(int.Parse).ToArray();
+                if (p.Length == 4) w.Mines.Add(new Mine { X = p[0], Y = p[1], Silver = p[2] == 1, Found = p[3] == 1 });
             }
             return w;
         }

@@ -89,6 +89,7 @@ namespace Nobu14Viewer
                     var thumb = bar?.Track?.Thumb;
                     Check("滚动条：几百行的长表，滑块也不短于 36 px（够鼠标点住拖）", thumb != null && thumb.ActualHeight >= ThumbViewport.Min - 0.5,
                         thumb == null ? "没找到滑块" : $"滑块 {thumb.ActualHeight:0} px / 轨道 {bar.Track.ActualHeight:0} px，{list.Shown.Count} 行");
+                    sv.ScrollToVerticalOffset(0); await Idle();   // 前面选中的那行可能在中段
                     bool hidAtTop = list.TopButton.Visibility != System.Windows.Visibility.Visible;
                     sv.ScrollToVerticalOffset(sv.ViewportHeight * 2); await Idle();
                     bool shown = list.TopButton.Visibility == System.Windows.Visibility.Visible;
@@ -612,7 +613,7 @@ namespace Nobu14Viewer
                         d8.FacId = kobo.Id;
                         var again = new DistrictPanel(ish, st, null);
                         bool follows = again.Plan.ChangedCount == 0 && again.Plan.Picks[8].Fac == kobo.Id;
-                        d8.FacId = was8;
+                        d8.FacId = was8; st.ForgetRooms();
                         Check("区块规划：没动过的格跟着游戏走（游戏里改建后不算成改动）", follows);
                         Press("现状"); await Idle();
                         Check("区块规划：切回现状 = 没有设施面板", !panel.PlanMode && panel.Tiles.Count == 0);
@@ -685,8 +686,8 @@ namespace Nobu14Viewer
 
                 // ---------- 部署 + 对账 ----------
                 w.OnTab("deploy"); await Idle();
-                Check("部署页：城池表列为 城池/离敌/兵力/计划，总宽不超过 294（不比原来宽）",
-                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/离敌/兵力/计划" && dep.Cols.Sum(c => c.Width) <= 294,
+                Check("部署页：城池表列为 城池/兵力/离敌/计划，总宽不超过 294（不比原来宽）",
+                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/兵力/离敌/计划" && dep.Cols.Sum(c => c.Width) <= 294,
                     string.Join("/", dep.Cols.Select(c => c.Title)) + " = " + dep.Cols.Sum(c => c.Width));
                 Check("部署页：城池表没有横向滚动", dep.Scroller != null && dep.Scroller.ScrollableWidth <= 0.5,
                     dep.Scroller == null ? "no scroller" : "scrollableWidth=" + dep.Scroller.ScrollableWidth);
@@ -1173,11 +1174,37 @@ namespace Nobu14Viewer
                         // 前线 / 后方 / 别家：底色两两拉得开（色相差 ≥ 40 度），后方不能再和别家撞色
                         w.OnTab("map"); await Idle();
                         var mv = ((HomePage)w.Page("map")).Map;
+                        for (int i = 0; i < 100 && !mv.Baked; i++) await Task.Delay(50);
+                        bool baked = mv.Baked; mv.Redraw(); w.UpdateLayout(); await Idle();
+                        bool dropped = !mv.Baked; for (int i = 0; i < 100 && !mv.Baked; i++) await Task.Delay(50);
+                        Check("地图：停下来以后底图在后台烘成图；数据变了旧图作废、重新烘", baked && dropped && mv.Baked, $"{baked}/{dropped}/{mv.Baked}");
                         double Hue(Castle k) { var q = mv.LandOf(k); return System.Drawing.Color.FromArgb(q.R, q.G, q.B).GetHue(); }
                         double Gap(double x, double y) { double d = Math.Abs(x - y) % 360; return Math.Min(d, 360 - d); }
                         double hf = Hue(mineC.First(k => st.RoleOf(k) == "front")), hr3 = Hue(mineC.First(k => st.RoleOf(k) == "rear"));
                         var foes = st.Castles.Where(k => k.Force != st.PlayerCid).Select(Hue).Distinct().ToList();
                         Check("地图：前线、后方、别家是三个分得开的色系", Gap(hf, hr3) >= 40 && foes.All(h => Gap(h, hr3) >= 90 && Gap(h, hf) >= 25), $"前线 {hf:0}° 后方 {hr3:0}° 别家 {string.Join("/", foes.Select(h => h.ToString("0")))}°");
+                    }
+                    // 捷径三种：已探明的当路走，没探明的和这一局没有的都不算；没探明的归直线最近的城，巡察那座城能找到
+                    var hid = st.Geo.Map.Roads.Where(r => r.Hidden).ToList();
+                    Check("捷径：已探明 / 没探明 / 这一局没有 分得开，没探明的每条都写得出巡察哪座城", st.Geo.Map.Roads.Count(r => r.Shortcut && !r.Hidden && !r.Absent) > 50 && hid.Count > 10 && st.Geo.Map.Roads.Count(r => r.Absent) > 10
+                        && st.Finds.Count(f => f.Road != null) == hid.Count && st.Finds.All(f => f.Castle != null && f.Text.Length > 0), $"没探明 {hid.Count}");
+                    var usuki = st.Geo.Map.Nodes.First(n => n.Name == "朝日嶽"); var matsuo = st.Geo.Map.Nodes.First(n => n.Name == "豐後松尾");
+                    Check("捷径：朝日嶽–豐後松尾（游戏里已探明）按能走的路算", st.Geo.Map.Roads.Any(r => r.Shortcut && !r.Hidden && !r.Absent && new[] { r.A, r.B }.Contains(usuki.Id) && new[] { r.A, r.B }.Contains(matsuo.Id)));
+                    var cut = WorldMap.FromJson(wm.ToJson()); foreach (var r in cut.Roads.Where(r => r.Flag == 1)) r.Flag = 3;
+                    Check("捷径：探明了才接得上（全改成没探明，相邻的城会变少）", new Geo(cut).Next.Sum(k => k.Value.Count) < st.Geo.Next.Sum(k => k.Value.Count));
+                    Check("矿山：金山、银山和没发现的都在，快照读回一致", st.Geo.Map.Mines.Any(m => m.Silver) && st.Geo.Map.Mines.Any(m => !m.Silver) && st.Finds.Count(f => f.Mine != null) == st.Geo.Map.Mines.Count(m => !m.Found)
+                        && WorldMap.FromJson(wm.ToJson()).Mines.Select(m => (m.X, m.Y, m.Silver, m.Found)).SequenceEqual(wm.Mines.Select(m => (m.X, m.Y, m.Silver, m.Found))), $"{wm.Mines.Count} 处");
+                    // 城池页：部署到这里的人（到没到都算）和在城里的人都列出来
+                    var pc = st.Castles.Where(k => k.Force == st.PlayerCid && st.Plan.TryGetValue(k.Idx, out var pp) && !pp.IsEmpty).OrderByDescending(k => k.NOfficers).FirstOrDefault();
+                    if (pc != null)
+                    {
+                        w.ShowCastle(pc); await Idle();
+                        var tb = ((CastleDetailPage)w.Page("castle")).Table; var ids = new HashSet<int>(tb.Rows.Where(r => r.Tag is Officer).Select(r => ((Officer)r.Tag).Idx));
+                        var pl = st.Plan[pc.Idx]; var want = pl.Loose.Concat(pl.Squads.SelectMany(q => st.SquadById(q).Deployed())).Where(st.ByIdx.ContainsKey).ToList();
+                        int di = tb.Cols.FindIndex(x => x.Key == "dest"), ai = tb.Cols.FindIndex(x => x.Key == "action"), mi = tb.Cols.FindIndex(x => x.Key == "mark");
+                        Check("城池页：部署到这里的和在城里的武将都在表里，「部署到」对得上，没有重复", want.Count > 0 && want.All(ids.Contains) && pc.Officers.Where(st.ByIdx.ContainsKey).All(ids.Contains) && tb.Rows.Count(r => r.Tag is Officer) == ids.Count
+                            && tb.Rows.Where(r => r.Tag is Officer).All(r => r.T.Length == tb.Cols.Count && r.T[di] == (st.DeployOf((Officer)r.Tag).castle?.Name ?? "") && r.T[ai] == ((Officer)r.Tag).ActionText),
+                            $"{pc.Name}：部署 {want.Count}，在城 {pc.Officers.Count(st.ByIdx.ContainsKey)}，共 {ids.Count}");
                     }
                     Check("接敌：出门就到的敌城和「离敌」一致", mineC.All(k => (st.DepthOf(k) == 1) == (st.Facing(k).Count > 0)) && mineC.Any(k => st.DepthOf(k) == 1) && mineC.Any(k => st.DepthOf(k) > 1), $"接敌 {mineC.Count(k => st.DepthOf(k) == 1)} 城，最深隔 {mineC.Max(k => st.DepthOf(k)) - 1} 城");
                 }
@@ -1187,10 +1214,30 @@ namespace Nobu14Viewer
                     Check("参数：升级门槛读自游戏（35 / 60 / 85）", pr != null && pr.Auto == 35 && pr.Up2 == 60 && pr.Up3 == 85 && Core.DevPlan.ExtendCost == pr.Extend && Core.DevPlan.RezoneCost == pr.Rezone);
                     Check("区块：各格开发值合计 = 城池当前值", st.Castles.All(k => k.Districts.Where(d => d.Kind == 0).Sum(d => d.Cur) == k.Koku && k.Districts.Where(d => d.Kind == 1).Sum(d => d.Cur) == k.Commercial && k.Districts.Where(d => d.Kind == 2).Sum(d => d.Cur) == k.Barrack));
                     var ups = st.Castles.SelectMany(k => k.Districts.Select(d => (d, u: st.UpOf(k, d)))).Where(x => x.d.Kind >= 0).ToList();
-                    Check("升级：能升的都到了门槛、没在建、有下一级；没到的都不算", ups.All(x => x.u.Ready == (x.d.Building == "" && x.u.Next.Count > 0 && x.u.Level > 0 && 100L * x.d.Cur >= (long)pr.NeedFor(x.u.Level + 1) * x.d.Cap)) && ups.Any(x => x.u.Ready) && ups.Any(x => x.u.Top),
+                    Check("升级：开发度够的 = 到了门槛、没在建、有下一级", ups.All(x => x.u.Ready == (x.d.Building == "" && x.u.Next.Count > 0 && x.u.Level > 0 && 100L * x.d.Cur >= (long)pr.NeedFor(x.u.Level + 1) * x.d.Cap)) && ups.Any(x => x.u.Ready) && ups.Any(x => x.u.Top),
                         $"能升 {ups.Count(x => x.u.Ready)}　在建 {ups.Count(x => x.u.Building)}　到顶 {ups.Count(x => x.u.Top)}");
+                    // 还能升几级：没到三级且有下一级的都算，差的开发度和门槛对得上；到顶的再开发也没有下一级
+                    Check("升级余地：到顶 = 没有下一级；差的开发度补上正好到门槛", ups.All(x => x.u.Building || x.u.Top == (x.u.Next.Count == 0) && (x.u.Left > 0) == (x.u.Next.Count > 0) && x.u.Level + x.u.Left <= 3
+                        && (x.u.Next.Count == 0 || 100L * (x.d.Cur + x.u.Gap) >= (long)x.u.Need * x.d.Cap && (x.u.Gap == 0 || 100L * (x.d.Cur + x.u.Gap - 1) < (long)x.u.Need * x.d.Cap))),
+                        $"没到顶 {ups.Count(x => x.u.Left > 0)}　到顶 {ups.Count(x => x.u.Top)}");
+                    // 升完能涨多少：把每格选的设施放进规划里重算，三项上限对得上
+                    int gainBad = 0; int gainSum = 0; string gainWhy = "";
+                    foreach (var k in st.Castles.Where(k => k.Districts.Count > 0))
+                    {
+                        var rm = st.RoomOf(k); var pl = new Core.DevPlan(k.Districts, st.Tables.Facilities);
+                        foreach (var d in k.Districts.Where(d => d.Kind >= 0)) pl.Picks[d.Slot] = new Core.DevPlan.Pick(d.Kind, rm.Picks[d.Slot]);
+                        var tot = pl.Totals(); var cap0 = new[] { k.KokuMax, k.CommercialMax, k.BarrackMax };
+                        for (int z = 0; z < 3; z++) if (Math.Min(9999, tot[z]) - cap0[z] != rm.Gain[z]) { gainBad++; gainWhy += $"　{k.Name} {z}：规划 {tot[z]} 现 {cap0[z]} 余地 {rm.Gain[z]}"; }
+                        gainSum += rm.Gain.Sum();
+                    }
+                    Check("升级余地：升到顶能涨多少，和区块规划重算的一致", gainBad == 0 && gainSum > 0, $"合计 +{gainSum}，不符 {gainBad}{gainWhy}");
+                    // 开新地：每座城已开的块数都不超过人口允许的；差的人口补上正好多一块
+                    var full = st.Castles.Where(k => k.Districts.Count > 0).Select(k => (k, r: st.RoomOf(k), n: k.Districts.Count(d => d.Kind >= 0))).ToList();
+                    Check("开新地：全部城已开的块数都在人口允许以内（门槛读自游戏参数）", pr.PlotPop.SequenceEqual(new[] { 20000, 25000, 30000, 35000, 40000, 45000, 50000 }) && full.All(x => x.n <= pr.PlotsFor(x.k.Population)),
+                        $"现在能开 {full.Where(x => x.k.Force == st.PlayerCid).Sum(x => x.r.OpenNow)} 块");
+                    Check("开新地：差的人口补上正好多开一块", full.All(x => x.r.PopGap == 0 || pr.PlotsFor(x.k.Population + x.r.PopGap) == x.n + x.r.OpenNow + 1 && pr.PlotsFor(x.k.Population + x.r.PopGap - 1) == x.n + x.r.OpenNow) && full.Any(x => x.r.PopGap > 0));
                     // 门槛跟着参数走：改了 param 判断就变
-                    var strict = new GameParams { Auto = 35, Up2 = 100, Up3 = 100, Extend = 3000, Rezone = 3000 };
+                    var strict = new GameParams { Auto = 35, Up2 = 100, Up3 = 100, Extend = 3000, Rezone = 3000, PlotPop = pr.PlotPop };
                     Check("升级：门槛跟着游戏参数变", st.Castles.SelectMany(k => k.Districts).Count(d => Core.UpState.Of(d, st.Tables.Facilities, strict, true).Ready) < ups.Count(x => x.u.Ready));
                     // 正在往上建的格，开发度都过了门槛（反过来验证 60 / 85）
                     var fc = st.Tables.Facilities;

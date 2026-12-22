@@ -105,6 +105,7 @@ namespace Nobu14Viewer.Ui
             void Fact(string k, string v, string fg = "Fg") { if (string.IsNullOrEmpty(v) || v == "—") return; line.Children.Add(Kit.Row(6, Kit.Txt(k, 12.5, "Dim"), Kit.Txt(v, 13.5, fg, false, true)).Margin(0, 0, 18, 2)); }
             if (o.Force != St.PlayerCid) Fact("势力", o.CorpsLabel);
             Fact("在", o.CastleText);
+            if (St.DeployOf(o) is var dp && dp.castle != null) Fact("部署到", dp.castle.Name + (dp.there ? "" : "（还没到）"), dp.there ? "Live" : "Alert");
             Fact("命令", o.ActionText, "RearFg");
             if (o.DebutText != "是") Fact("登场", o.DebutText, "DirtyFg");
             int b = St.MetaYear(o, true), d = St.MetaYear(o, false);

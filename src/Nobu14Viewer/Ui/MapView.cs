@@ -4,7 +4,10 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Input;
+using System.Threading;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Nobu14Viewer.Core;
 using Nobu14Viewer.Data;
 
@@ -33,6 +36,8 @@ namespace Nobu14Viewer.Ui
         public Func<Castle, int> ReadyOf = c => 0, DepthOf = c => 0;
         public Func<Castle, District, bool> CanUp = (c, d) => false;
         public HashSet<int> Sites = new HashSet<int>(), LaterSites = new HashSet<int>();
+        /// <summary>巡察能找到的东西（捷径、矿山）。</summary>
+        public List<Clue> Finds = new List<Clue>();
         public int? Player;
         /// <summary>role 前线 / 后方；troops 最大兵力；build 可升级；force 势力。</summary>
         public string Layer = "role";
@@ -73,6 +78,46 @@ namespace Nobu14Viewer.Ui
         }
         /// <summary>数据或图层变了：整张重画。</summary>
         public void Redraw() { _land = null; InvalidateVisual(); }
+
+        // 底图几千段粗线，没有显卡加速（远程桌面）时每画一次要几十毫秒。停下来以后在后台线程烘成一张图，悬停、平移只贴图；
+        // 四周多画一圈，拖出这一圈才临时用矢量，松手后按新位置重烘。
+        const double Margin0 = 0.25;
+        BitmapSource _baked; DrawingGroup _bakedOf; Rect _bakedAt; DispatcherTimer _bakeWait;
+        /// <summary>底图已经烘好（测试用）。</summary>
+        public bool Baked => _baked != null && ReferenceEquals(_bakedOf, _land);
+        void BakeSoon()
+        {
+            if (_bakeWait == null) { _bakeWait = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(120) }; _bakeWait.Tick += (s, e) => { _bakeWait.Stop(); Bake(); }; }
+            _bakeWait.Stop(); _bakeWait.Start();
+        }
+        void Bake()
+        {
+            var land = _land; if (land == null || ActualWidth < 50 || ActualHeight < 50) return;
+            double W = ActualWidth, H = ActualHeight, k = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+            var sh = Shift();
+            var at = new Rect(-W * Margin0 - sh.X, -H * Margin0 - sh.Y, W * (1 + 2 * Margin0), H * (1 + 2 * Margin0));   // 底图坐标里的范围
+            var th = new Thread(() =>
+            {
+                BitmapSource bmp = null;
+                try
+                {
+                    var v = new DrawingVisual();
+                    using (var d = v.RenderOpen()) { d.PushTransform(new TranslateTransform(-at.X, -at.Y)); d.DrawDrawing(land); }
+                    var rt = new RenderTargetBitmap((int)Math.Ceiling(at.Width * k), (int)Math.Ceiling(at.Height * k), 96 * k, 96 * k, PixelFormats.Pbgra32);
+                    rt.Render(v); rt.Freeze(); bmp = rt;
+                }
+                catch (Exception) { }   // 内存不够之类：继续用矢量画，只是慢
+                Dispatcher.BeginInvoke(new Action(() => { if (bmp == null || !ReferenceEquals(land, _land)) return; _baked = bmp; _bakedOf = land; _bakedAt = at; InvalidateVisual(); }));
+                Dispatcher.CurrentDispatcher.InvokeShutdown();
+            }) { IsBackground = true, Priority = ThreadPriority.BelowNormal };
+            th.SetApartmentState(ApartmentState.STA); th.Start();
+        }
+        /// <summary>底图从画的时候到现在挪了多少（取整像素，贴图不发虚）。</summary>
+        Vector Shift()
+        {
+            double k = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+            return new Vector(Math.Round((_landCenter.X - _center.X) * S * k) / k, Math.Round((_landCenter.Y - _center.Y) * S * k) / k);
+        }
 
         // ---------------- 视图 ----------------
         double Base => Math.Min(ActualWidth / 760000, ActualHeight / 420000);
@@ -174,6 +219,9 @@ namespace Nobu14Viewer.Ui
             if (dash) p.DashStyle = new DashStyle(new[] { 1.0, 4.0 }, 0);
             p.Freeze(); return p;
         }
+        static Pen Dashes(Color c, double a, double w, double on, double off) { var p = new Pen(A(c, a), w) { DashCap = PenLineCap.Round, DashStyle = new DashStyle(new[] { on, off }, 0) }; p.Freeze(); return p; }
+        /// <summary>捷径、没探明的东西、金山、银山。</summary>
+        public static readonly Color ShortC = C(0xD9, 0xD3, 0xC4), HideC = C(0xE0, 0x8F, 0xD6), GoldC = C(0xF2, 0xC1, 0x3D), SilverC = C(0xC9, 0xD3, 0xE0);
         public Color ForceColor(int force) => force == Player ? Res("Gold") : force == 0 ? C(0x3A, 0x3E, 0x46) : Others[force % Others.Length];
         static Color FrontC => Res("Gold"); static Color RearC => Res("RearFg");
         /// <summary>别家：暗红。和前线的金、后方的蓝是三个不同色系；要分是哪一家看「势力」图层。</summary>
@@ -207,11 +255,14 @@ namespace Nobu14Viewer.Ui
             {
                 _land = new DrawingGroup(); _landKey = key; _landCenter = _center;
                 using (var d = _land.Open()) Paint(d, max);
-                _land.Freeze();
+                _land.Freeze(); _baked = null; BakeSoon();
             }
             dc.PushClip(new RectangleGeometry(new Rect(0, 0, W, H), 12, 12));
-            var shift = new TranslateTransform((_landCenter.X - _center.X) * S, (_landCenter.Y - _center.Y) * S); shift.Freeze();
-            dc.PushTransform(shift); dc.DrawDrawing(_land); dc.Pop();
+            var mv = Shift(); var shift = new TranslateTransform(mv.X, mv.Y); shift.Freeze();
+            dc.PushTransform(shift);
+            if (Baked && _bakedAt.Contains(new Rect(-mv.X, -mv.Y, W, H))) dc.DrawImage(_baked, new Rect(_bakedAt.X, _bakedAt.Y, _baked.Width, _baked.Height));
+            else { dc.DrawDrawing(_land); if (Baked) BakeSoon(); }
+            dc.Pop();
 
             foreach (var m in Moves.OrderBy(x => x.Going ? 0 : 1))
                 if (m.From != null && m.To != null && _byIdx.TryGetValue(m.From.Idx, out var a) && _byIdx.TryGetValue(m.To.Idx, out var b) && a != b) Arrow(dc, At(a.P), At(b.P), m);
@@ -223,6 +274,7 @@ namespace Nobu14Viewer.Ui
                 if (p.X < -20 || p.Y < -20 || p.X > W + 20 || p.Y > H + 20) continue;
                 CastleMark(dc, n, p, max);
             }
+            Treasure(dc, W, H);
             Labels(dc, W, H);
             dc.Pop();
         }
@@ -263,31 +315,35 @@ namespace Nobu14Viewer.Ui
             var owner = _geo.Map.Nodes.ToDictionary(n => n.Id, Of);
             double wide = Math.Max(9, Math.Min(84, 9500 * S));   // 路两边铺开的地面
             var soil = new StreamGeometry(); var by = new Dictionary<Color, StreamGeometry>(); var open = new Dictionary<Color, StreamGeometryContext>();
-            var own = new StreamGeometry(); var other = new StreamGeometry(); var minor = new StreamGeometry(); var sea = new StreamGeometry(); var clash = new StreamGeometry();
-            void Line(StreamGeometryContext g, Point a, Point b) { g.BeginFigure(a, false, false); g.LineTo(b, true, true); }
-            using (var sg = soil.Open()) using (var o1 = own.Open()) using (var o2 = other.Open()) using (var o3 = minor.Open()) using (var o4 = sea.Open()) using (var o5 = clash.Open())
+            var own = new StreamGeometry(); var other = new StreamGeometry(); var minor = new StreamGeometry(); var hide = new StreamGeometry(); var sea = new StreamGeometry(); var clash = new StreamGeometry();
+            // 路是弯的：过中间那一点画一段二次曲线；弯得不到 2 像素看不出来，画直线（快）
+            bool Flat(Point a, Point m, Point b) => (m - new Point((a.X + b.X) / 2, (a.Y + b.Y) / 2)).Length < 2;
+            void Line(StreamGeometryContext g, Point a, Point m, Point b) { g.BeginFigure(a, false, false); if (Flat(a, m, b)) g.LineTo(b, true, true); else g.QuadraticBezierTo(new Point(2 * m.X - (a.X + b.X) / 2, 2 * m.Y - (a.Y + b.Y) / 2), b, true, true); }
+            void Half(StreamGeometryContext g, Point a, Point m, Point b) { g.BeginFigure(a, false, false); if (Flat(a, m, b)) { g.LineTo(m, true, true); return; } var k = new Point(2 * m.X - (a.X + b.X) / 2, 2 * m.Y - (a.Y + b.Y) / 2); g.QuadraticBezierTo(new Point((a.X + k.X) / 2, (a.Y + k.Y) / 2), m, true, true); }
+            using (var sg = soil.Open()) using (var o1 = own.Open()) using (var o2 = other.Open()) using (var o3 = minor.Open()) using (var o6 = hide.Open()) using (var o4 = sea.Open()) using (var o5 = clash.Open())
             {
                 foreach (var r in _geo.Map.Roads)
                 {
+                    if (r.Absent) continue;   // 这一局没有的路
                     if (!_geo.Node.TryGetValue(r.A, out var a) || !_geo.Node.TryGetValue(r.B, out var b)) continue;
-                    Point pa = At(a), pb = At(b);
-                    if (r.Sea) { Line(o4, pa, pb); continue; }
-                    Line(sg, pa, pb);
+                    Point pa = At(a), pb = At(b), mid = At(new Point(r.X, r.Y));
+                    if (r.Sea) { Line(o4, pa, mid, pb); continue; }
+                    Line(sg, pa, mid, pb);
                     Castle ca = owner[r.A], cb = owner[r.B];
-                    var mid = new Point((pa.X + pb.X) / 2, (pa.Y + pb.Y) / 2);
-                    foreach (var (c, from) in new[] { (ca, pa), (cb, pb) })
+                    foreach (var (c, from, to) in new[] { (ca, pa, pb), (cb, pb, pa) })
                     {
                         var col = Land(c, max);
                         if (!open.TryGetValue(col, out var g)) { var geo = new StreamGeometry(); by[col] = geo; open[col] = g = geo.Open(); }
-                        Line(g, from, mid);
+                        Half(g, from, mid, to);
                     }
-                    if (r.Minor) Line(o3, pa, pb);
-                    else if (Own(ca) != Own(cb) && ca != null && cb != null) Line(o5, pa, pb);
-                    else Line(Own(ca) ? o1 : o2, pa, pb);
+                    if (r.Hidden) { Line(o6, pa, mid, pb); continue; }
+                    if (r.Shortcut) Line(o3, pa, mid, pb);
+                    if (Own(ca) != Own(cb) && ca != null && cb != null) Line(o5, pa, mid, pb);
+                    else if (!r.Shortcut) Line(Own(ca) ? o1 : o2, pa, mid, pb);
                 }
                 foreach (var g in open.Values) g.Close();
             }
-            foreach (var g in by.Values.Concat(new[] { soil, own, other, minor, sea, clash })) g.Freeze();
+            foreach (var g in by.Values.Concat(new[] { soil, own, other, minor, hide, sea, clash })) g.Freeze();
             dc.DrawGeometry(null, Pen(C(0x26, 0x2B, 0x33), 1, wide + 3), soil);   // 海岸：一圈细边
             // 暗的先铺，亮的盖在上面，前线最清楚
             foreach (var kv in by.OrderBy(k => k.Key.R + k.Key.G + k.Key.B)) dc.DrawGeometry(null, Pen(kv.Key, 1, wide), kv.Value);
@@ -310,9 +366,10 @@ namespace Nobu14Viewer.Ui
 
             double lw = Math.Min(2.4, 0.7 + _zoom * 0.13);
             dc.DrawGeometry(null, Pen(C(0x3A, 0x3F, 0x48), 0.9, lw), other);
-            dc.DrawGeometry(null, Pen(C(0x3A, 0x3F, 0x48), 0.8, lw, dash: true), minor);
             dc.DrawGeometry(null, Pen(C(0x8A, 0x86, 0x7A), 0.55, lw), own);
             if (Layer != "build") dc.DrawGeometry(null, Pen(Res("Alert"), 0.85, lw + 1), clash);
+            dc.DrawGeometry(null, Dashes(ShortC, 0.95, Math.Max(1.1, lw * 0.75), 3.5, 2.5), minor);   // 捷径：亮的短划线
+            dc.DrawGeometry(null, Dashes(HideC, 0.95, Math.Max(1.3, lw * 0.8), 0.6, 3), hide);        // 没探明的：点线，中间一个「?」
 
             // 路口：放大后画小点；打开「可筑城」时画出能筑的（白）和收拢国人众后能筑的（空心）
             double nr = Math.Min(5.5, 1.6 + _zoom * 0.42);
@@ -324,6 +381,42 @@ namespace Nobu14Viewer.Ui
                 else if (ShowSites && LaterSites.Contains(n.Id)) dc.DrawEllipse(A(Ground), Pen(C(0xB9, 0x9B, 0xD6), 1, 1.5), p, nr, nr);
                 else if (_zoom >= 4) dc.DrawEllipse(A(n.Kind == MapNode.Village ? C(0x7E, 0x6A, 0x96) : C(0x55, 0x5A, 0x63)), null, p, nr * 0.55, nr * 0.55);
             }
+        }
+
+        readonly List<Rect> _marks = new List<Rect>();   // 矿山和「?」占的地方，城名让开
+        /// <summary>金山银山（菱形）和没探明的东西（「?」，放大后写巡察哪座城能找到）。</summary>
+        void Treasure(DrawingContext dc, double W, double H)
+        {
+            _marks.Clear();
+            var halo = Pen(Ground, 0.85, 3); double r = Math.Min(8, 4.2 + _zoom * 0.4);
+            void Say(string s, Point p, Brush fg, double off)
+            {
+                var t = Cached(s, 11.5, fg, false); var at = new Point(p.X + off, p.Y - t.t.Height / 2);
+                Draw(dc, t, halo, at); _marks.Add(new Rect(at.X, at.Y, t.t.Width, t.t.Height));
+            }
+            bool Out(Point p) => p.X < 0 || p.Y < 0 || p.X > W || p.Y > H;
+            foreach (var m in _geo.Map.Mines.Where(m => m.Found))
+            {
+                var p = At(new Point(m.X, m.Y)); if (Out(p)) continue;
+                Diamond(dc, p, r, A(m.Silver ? SilverC : GoldC), Pen(Ground, 0.95, 1.6));
+                _marks.Add(new Rect(p.X - r, p.Y - r, 2 * r, 2 * r));
+                if (_zoom >= 3.4) Say(m.Name, p, A(m.Silver ? SilverC : GoldC), r + 3);
+            }
+            foreach (var f in Finds.Where(f => f.Road != null || f.Mine != null))
+            {
+                var p = At(f.Road != null ? new Point(f.Road.X, f.Road.Y) : new Point(f.Mine.X, f.Mine.Y)); if (Out(p)) continue;
+                double q = Math.Max(6.5, r);
+                if (f.Mine != null) Diamond(dc, p, q + 3, A(Ground), Pen(f.Mine.Silver ? SilverC : GoldC, 1, 1.5)); else dc.DrawEllipse(A(Ground), Pen(HideC, 1, 1.4), p, q, q);
+                var t = Cached("?", 11.5, A(HideC), true); dc.DrawText(t.t, new Point(p.X - t.t.Width / 2, p.Y - t.t.Height / 2));
+                _marks.Add(new Rect(p.X - q, p.Y - q, 2 * q, 2 * q));
+                if (_zoom >= 3) Say((f.Mine != null ? f.Mine.Name + " · " : "") + (Own(f.Castle) ? "巡察 " + f.Castle.Name : "没探明"), p, A(HideC), q + 5);
+            }
+        }
+        static void Diamond(DrawingContext dc, Point p, double r, Brush f, Pen pen)
+        {
+            var g = new StreamGeometry();
+            using (var c = g.Open()) { c.BeginFigure(new Point(p.X, p.Y - r), true, true); c.PolyLineTo(new[] { new Point(p.X + r, p.Y), new Point(p.X, p.Y + r), new Point(p.X - r, p.Y) }, true, true); }
+            g.Freeze(); dc.DrawGeometry(f, pen, g);
         }
 
         void Arrow(DrawingContext dc, Point a, Point b, Move m)
@@ -378,7 +471,7 @@ namespace Nobu14Viewer.Ui
                 if (Layer == "build") return ReadyOf(n.C) > 0 ? 2 : 9;
                 return RoleOf(n.C) == "front" ? DepthOf(n.C) == 1 ? 2 : 3 : n.C.IsMain ? 6 : 7;
             }
-            var used = new List<Rect>();
+            var used = new List<Rect>(_marks);
             var halo = Pen(Ground, 0.85, 3);
             foreach (var (n, k) in _nodes.Select(n => (n, k: Rank(n))).OrderBy(x => x.k).ThenByDescending(x => x.n.C.Troops))
             {

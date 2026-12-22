@@ -482,18 +482,29 @@ namespace Nobu14Viewer.Core
             void Bump(int ci) => r.CastleIssues[ci] = (r.CastleIssues.TryGetValue(ci, out var n) ? n : 0) + 1;
         }
 
-        /// <summary>武将在计划里的一句话（详情页用）。</summary>
-        public string PlanText(Officer o)
+        /// <summary>计划把他部署到哪座城（没部署 = null），在那里或正在去 = there。所有武将表的「部署到」列都用这个。</summary>
+        public (Castle castle, bool there) DeployOf(Officer o)
+        {
+            if (o == null) return (null, false);
+            var l = PlacesOf(o.Idx);
+            if (l.Count == 0) return (null, false);
+            var c = CastleByIdx(l[0].castle);
+            return (c, c != null && (DestOf(o) ?? CastleOfOfficer(o))?.Idx == c.Idx);
+        }
+
+        /// <summary>武将在计划里的一句话；where = 带上配队部署的城（旁边没有「部署到」列时用）。</summary>
+        public string PlanText(Officer o, bool where = false)
         {
             var parts = new List<string>();
+            string At(Squad s) => where && SquadCastle(s) is int at ? "@" + (CastleByIdx(at)?.Name ?? "城#" + at) : "";
             foreach (var s in Squads)
             {
-                if (s.Current.Contains(o.Idx)) parts.Add(s.Name + "·当前" + (s.Target.Contains(o.Idx) ? "+目标" : ""));
+                if (s.Current.Contains(o.Idx)) parts.Add(s.Name + "·当前" + (s.Target.Contains(o.Idx) ? "+目标" : "") + At(s));
                 else if (s.Target.Contains(o.Idx)) parts.Add(s.Name + "·目标");
-                else if (s.Bench.Contains(o.Idx)) parts.Add(s.Name + "·候补");
+                else if (s.Bench.Contains(o.Idx)) parts.Add(s.Name + "·候补" + At(s));
             }
             foreach (var (ci, sq) in PlacesOf(o.Idx))
-                if (sq == null) parts.Add("散将@" + (CastleByIdx(ci)?.Name ?? "城#" + ci));
+                if (sq == null) parts.Add(where ? "散将@" + (CastleByIdx(ci)?.Name ?? "城#" + ci) : "散将");
             return string.Join("　", parts);
         }
     }

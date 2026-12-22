@@ -42,8 +42,8 @@ namespace Nobu14Viewer.Ui.Pages
             CastleTable = new Table(new List<Col>
             {
                 new Col("name", "城池", 102, CellKind.Name, TextAlignment.Left) { Fill = true, Indent = 6, Tip = "行首色条：红 = 有人没到位，绿 = 全部到位，没有 = 没做计划" },
-                new Col("depth", "离敌", 60, CellKind.Text) { SortKey = CastleListPage.DepthKey, Tip = "走陆路隔几座城到敌城；接敌 = 出门就是敌城" },
                 new Col("troops", "兵力", 52, CellKind.Text) { Numeric = true, Tip = "最大兵力" },
+                new Col("depth", "离敌", 60, CellKind.Text) { SortKey = CastleListPage.DepthKey, Tip = "走陆路隔几座城到敌城；接敌 = 出门就是敌城" },
                 new Col("plan", "计划", 80, CellKind.Plan) { Tip = "部署到这座城的配队数 / 散将数（哪组有人没到位，那组标红）", SortKey = PlanSortKey },
             }) { DragSelect = true };
             CastleTable.SectionClicked += r => ToggleSection(r.Id);
@@ -175,7 +175,7 @@ namespace Nobu14Viewer.Ui.Pages
                 {
                     Id = c.Id, Tag = c,
                     Stripe = parts.Count == 0 ? null : _r.CastleIssues.ContainsKey(c.Idx) ? "bad" : "ok",
-                    T = new[] { c.Name, Store.DepthText(St.DepthOf(c)), c.Troops.ToString(), string.Join(" ", parts) },
+                    T = new[] { c.Name, c.Troops.ToString(), Store.DepthText(St.DepthOf(c)), string.Join(" ", parts) },
                     K = new[] { null, null, null, bad == "" ? null : bad },
                 };
             }
@@ -215,9 +215,9 @@ namespace Nobu14Viewer.Ui.Pages
             int plannedN = 0;
             Row R(string id, Officer o, int idx, string status, string note, string op)
             {
-                // OfficerCells：0 名 1-4 四维 5 成长 6 战法 7 登场 8 势力 9 所属城池 10 命令 → 取 0-4、6、9、10
+                // OfficerCells：0 名 1-4 四维 5 成长 6 战法 7 登场 8 势力 9 所属城池 10 部署到 11 命令 → 取 0-4、6、9、11
                 var t = o == null ? new[] { "#" + idx, "", "", "", "", "", "—", "—" }
-                    : Rows.Officer(St, o, id, false).T.Where((_, k) => k <= 4 || k == 6 || k == 9 || k == 10).ToArray();
+                    : Rows.Officer(St, o, id, false).T.Where((_, k) => k <= 4 || k == 6 || k == 9 || k == 11).ToArray();
                 if (o != null) t[6] = St.CastleOfOfficer(o)?.Name ?? o.CastleText;
                 var cells = t.Concat(new[] { status, note, op }).ToArray();
                 var row = new Row { Id = id, Tag = (object)o ?? idx, T = cells, G = o == null ? null : Rows.Grows(o, cells.Length, 1) };

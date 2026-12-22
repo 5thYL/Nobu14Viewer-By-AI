@@ -202,7 +202,7 @@ namespace Nobu14Viewer.Ui.Pages
                 o.Name, o.TacticName, Need(o, g, 0), Need(o, g, 1), Need(o, g, 2), Need(o, g, 3),
                 g == null ? (off ? "不培养" : "—") : St.S.SkillName(g.Skill), g == null ? (off ? "单独" : "") : g.Own ? "单独" : "类型",
                 g == null || g.Ok ? "" : !g.Reachable ? g.StateText : g.Exp.ToString(),
-                PlanKit.Where(St, o), St.PlanText(o), o.ActionText,
+                PlanKit.Where(St, o), St.PlanText(o, true), o.ActionText,
                 St.OfficerGoal.ContainsKey(o.Idx) ? "恢复默认" : "不培养",
             };
             var frac = new double[t.Length];

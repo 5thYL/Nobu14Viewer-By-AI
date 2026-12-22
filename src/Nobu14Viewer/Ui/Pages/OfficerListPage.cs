@@ -30,13 +30,14 @@ namespace Nobu14Viewer.Ui.Pages
             foreach (var x in cols)
                 switch (x.Key)
                 {
-                    case "name": x.Width = 118; break;
-                    case "growth": x.Width = 122; break;
-                    case "tactic": x.Width = 94; break;
+                    case "name": x.Width = 114; break;
+                    case "growth": x.Width = 112; break;
+                    case "tactic": x.Width = 90; break;
                     case "service": x.Width = 64; break;
                     case "corps": x.Width = 88; break;
-                    case "castle": x.Width = 108; x.Fill = false; break;
-                    case "action": x.Width = 108; break;
+                    case "castle": x.Width = 92; x.Fill = false; break;
+                    case "dest": x.Width = 92; break;
+                    case "action": x.Width = 116; break;
                     case "mark": x.Width = 58; break;
                     default: x.Width = 70; break;
                 }
@@ -70,7 +71,8 @@ namespace Nobu14Viewer.Ui.Pages
             HashSet<int> busy = null;
             if (Free.On) { busy = St.InAnySquad(); foreach (var p in St.Plan.Values) busy.UnionWith(p.Loose); }
             var list = St.CorpsMembers().Where(o => (Absent.On || o.DebutText == "是") && (!Marked.On || St.Marked.Contains(o.Idx)) && (busy == null || !busy.Contains(o.Idx))
-                && (!Idle.On || o.Action.Length == 0) && PageKit.Match(St, o, q, skills: true)).ToList();
+                && (!Idle.On || o.Action.Length == 0) && PageKit.Match(St, o, q, skills: true))
+                .OrderByDescending(o => o.Shown(0) + o.Shown(1) + o.Shown(2) + o.Shown(3)).ToList();   // 默认四维合计高的在前（内存里的存放顺序没有意义）
             Table.ShowCol("service", Absent.On);
             Table.ShowCol("corps", St.CurCorps == null);
             Table.SetRows(list.Select(o =>
@@ -113,8 +115,8 @@ namespace Nobu14Viewer.Ui.Pages
             Members = new Table(new List<Col>
             {
                 Rows.C("name", "武将", 100, CellKind.Trainee, TextAlignment.Left),
-                Rows.C("lead", "统率", 64, CellKind.Stat, num: true), Rows.C("valor", "武勇", 64, CellKind.Stat, num: true),
-                Rows.C("intel", "智略", 64, CellKind.Stat, num: true), Rows.C("politics", "政治", 64, CellKind.Stat, num: true),
+                Rows.C("lead", "统率", 58, CellKind.Stat, num: true), Rows.C("valor", "武勇", 58, CellKind.Stat, num: true),
+                Rows.C("intel", "智略", 58, CellKind.Stat, num: true), Rows.C("politics", "政治", 58, CellKind.Stat, num: true),
                 new Col("plan", "编制", 100, CellKind.Muted, TextAlignment.Left) { Fill = true }, Rows.C("mark", "标记", 54, CellKind.Mark),
             }) { EmptyText = "本势力没有人会这个战法" };
             Members.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
@@ -156,7 +158,7 @@ namespace Nobu14Viewer.Ui.Pages
             {
                 bool m = St.Marked.Contains(o.Idx);
                 var r = new Row { Id = "o" + o.Idx, Tag = o, HasMark = true, Marked = m,
-                    T = new[] { o.Name, o.Shown(0).ToString(), o.Shown(1).ToString(), o.Shown(2).ToString(), o.Shown(3).ToString(), St.PlanText(o), m ? Marks.On : Marks.Off } };
+                    T = new[] { o.Name, o.Shown(0).ToString(), o.Shown(1).ToString(), o.Shown(2).ToString(), o.Shown(3).ToString(), St.PlanText(o, true), m ? Marks.On : Marks.Off } };
                 r.G = Rows.Grows(o, r.T.Length, 1);
                 TeamPage.Train(St, r, o);
                 return r;

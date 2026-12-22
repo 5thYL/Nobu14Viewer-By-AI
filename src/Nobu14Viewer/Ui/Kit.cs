@@ -185,7 +185,7 @@ namespace Nobu14Viewer.Ui
 
         public static Col Debut(Store st, double w = 84) => new Col("service", "登场", w) { SortKey = s => st.DebutSortKey(s) };
 
-        /// <summary>武将标准列（11 列，不含标记）。</summary>
+        /// <summary>武将标准列（12 列，不含标记）。</summary>
         public static List<Col> OfficerCols(Store st, bool name = true) => new List<Col>
         {
             C("name", "武将", 128, CellKind.Trainee, TextAlignment.Left),   // 名字下带培养进度细条（没有目标不画）
@@ -193,10 +193,16 @@ namespace Nobu14Viewer.Ui
             C("intel", "智略", 76, CellKind.Stat, num: true), C("politics", "政治", 76, CellKind.Stat, num: true),
             C("growth", "成长类型", 140), C("tactic", "战法", 104), Debut(st),
             C("corps", "势力", 120, a: TextAlignment.Left), new Col("castle", "所属城池", 120, CellKind.Text, TextAlignment.Left) { Fill = true },
+            Dest(),
             C("action", "命令", 132, CellKind.Action, TextAlignment.Left),
         };
 
-        /// <summary>武将列表：标准列 + 标记（12 列）。</summary>
+        /// <summary>「部署到」：计划里他该在的城。人不在那也没在去的路上 = 红。和「所属城池」并排，现状和计划一眼对上。</summary>
+        public static Col Dest(double w = 100) => new Col("dest", "部署到", w) { Tip = "部署计划里他该在的城；红 = 人还不在那，也没在去的路上" };
+        public static (string text, string look) DestCell(Store st, Officer o) { var (c, there) = st.DeployOf(o); return (c?.Name ?? "", c != null && !there ? "bad" : null); }
+
+
+        /// <summary>武将列表：标准列 + 标记（13 列）。</summary>
         public static List<Col> ListCols(Store st)
         {
             var l = OfficerCols(st);
@@ -214,18 +220,19 @@ namespace Nobu14Viewer.Ui
             return g;
         }
 
-        static string[] OfficerCells(Officer o) => new[]
+        static string[] OfficerCells(Store st, Officer o) => new[]
         {
             o.Name, o.Shown(0).ToString(), o.Shown(1).ToString(), o.Shown(2).ToString(), o.Shown(3).ToString(),
-            o.GrowthName, o.TacticName, o.DebutText, o.CorpsLabel, o.CastleText, o.ActionText,
+            o.GrowthName, o.TacticName, o.DebutText, o.CorpsLabel, o.CastleText, DestCell(st, o).text, o.ActionText,
         };
 
         public static Row Officer(Store st, Officer o, string id, bool mark)
         {
-            var t = OfficerCells(o).ToList();
+            var t = OfficerCells(st, o).ToList();
             bool m = st.Marked.Contains(o.Idx);
             if (mark) t.Add(m ? Marks.On : Marks.Off);
             var r = new Row { Id = id, T = t.ToArray(), Tag = o, HasMark = mark, Marked = m, G = Grows(o, t.Count, 1) };
+            if (mark) { r.K = new string[t.Count]; r.K[10] = DestCell(st, o).look; }
             Nobu14Viewer.Ui.Pages.TeamPage.Train(st, r, o);
             return r;
         }

@@ -99,6 +99,17 @@ namespace Nobu14Viewer
                 foreach (var (key, label) in new[] { ("map", "地图"), ("home", "调度"), ("alltactic", "战法"), ("allgrowth", "成长类型"), ("allskill", "专长"), ("castles", "城池"), ("train", "培养"), ("team", "配队"), ("deploy", "部署"), ("dispatch", "完整对账") })
                     await Op("页签 · " + label, () => w.OnTab(key), () => w.OnTab("list"));
                 await Op("页签 · 武将", () => w.OnTab("list"), () => w.OnTab("allskill"));
+                // 地图：缩放一次要整张重画（含软件渲染成图），平移只挪一层
+                {
+                    w.OnTab("map"); await Idle();
+                    var mv = ((HomePage)w.Page("map")).Map; var at = st.Castles.First(x => x.Name == "石山御坊");
+                    void Frame() { w.UpdateLayout(); var rt = new System.Windows.Media.Imaging.RenderTargetBitmap((int)mv.ActualWidth, (int)mv.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32); rt.Render(mv); }
+                    mv.FitAll(); await Op("地图 · 全国，整张重画成图", () => { mv.Redraw(); Frame(); });
+                    mv.FitAll(); w.UpdateLayout(); for (int i = 0; i < 60 && !mv.Baked; i++) await Task.Delay(50);
+                    await Op("地图 · 全国，底图烘好后（悬停、平移）", Frame);
+                    mv.Focus(at, 9); await Op("地图 · 放大到城，整张重画成图", () => { mv.Redraw(); Frame(); });
+                    w.OnTab("list"); await Idle();
+                }
                 var o1 = st.CorpsMembers().OrderByDescending(x => x.Lead + x.Valor + x.Intel + x.Politics).First();
                 await Op("武将详情", () => w.ShowOfficer(o1), w.GoBack);
                 await Op("成长类型详情", () => w.ShowGrowthType(o1.Growth), w.GoBack);

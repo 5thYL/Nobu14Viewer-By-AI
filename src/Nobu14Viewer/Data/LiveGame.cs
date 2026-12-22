@@ -336,6 +336,8 @@ namespace Nobu14Viewer.Data
         /// <summary>路口的寻路表：RVA 处是个数、下一个是表头；步长 0x44，+6 u8 类型（3、4 = 海上）、+0x40 路口编号。</summary>
         const long GraphCountRva = 0xCA000C, GraphHeadRva = 0xCA0010;
         const int GraphStep = 0x44;
+        /// <summary>全国数据的管理对象指针；金山在「城郭」表里的序号（下一个是银山）。</summary>
+        const long WorldMgrRva = 0x4275E08; const int MineGold = 56;
         /// <summary>每个路口的城下用地：管理对象指针 + SiteOff 处是一棵 std::map（路口编号 → 记录），记录 +0x41C 起四个 int = 左上右下。</summary>
         const long SiteMgrRva = 0xCD5E98, SiteOff = 0x3A88 + 0xA27F54;
         Dictionary<int, int[]> _sites;
@@ -365,6 +367,8 @@ namespace Nobu14Viewer.Data
         /// （「3000 30 3000 500 100 8000」，后面依次是修复、开发、筑城，和说明书的价钱一致）。
         /// </summary>
         static readonly long[] ParamRva = { 0xC6C8F4, 0xC6C8FC, 0xC6C904, 0xC6C140, 0xC6C148 };
+        /// <summary>开第 4–10 块地要的人口：文件里连着的「20000 25000 … 50000」，隔 4 字节。1543 年全部城对过，开了 n 块的城人口都不低于对应的数。</summary>
+        const long PlotPopRva = 0xC6C100;
         // ---- 国人众 ----
         const int KStep = 0x324, KCount = 200, KOffHead = 0x200, KOffName = 0x2FC, KForceToTable = 0x576DC;
         // ---- 命令 ----
@@ -598,8 +602,30 @@ namespace Nobu14Viewer.Data
         GameParams Params()
         {
             var v = ParamRva.Select(r => (int)_pm.U32(_base + r)).ToArray();
-            var p = new GameParams { Auto = v[0], Up2 = v[1], Up3 = v[2], Extend = v[3], Rezone = v[4] };
+            var p = new GameParams { Auto = v[0], Up2 = v[1], Up3 = v[2], Extend = v[3], Rezone = v[4], PlotPop = Enumerable.Range(0, 7).Select(k => (int)_pm.U32(_base + PlotPopRva + k * 4)).ToArray() };
             return p.Sane ? p : null;
+        }
+
+        /// <summary>
+        /// 金山、银山：全国的设施表（管理对象 +0x80 / +0x84 = 指针数组的头和尾），+4 类型指针、+0x10 / +0x12 位置、+0x20 状态（1 没发现、2 已发现、255 这一局没有）。
+        /// </summary>
+        List<Mine> Mines()
+        {
+            var l = new List<Mine>();
+            long mgr = _pm.U32(_base + WorldMgrRva); if (!UserPtr(mgr)) return l;
+            long lo = _pm.U32(mgr + 0x80), hi = _pm.U32(mgr + 0x84), kinds = _pm.U32(mgr + 0xF8); if (UserPtr(kinds)) kinds = _pm.U32(kinds);
+            long mul = _pm.U32(_base + 0xC6C210), div = _pm.U32(_base + 0xC69A58);
+            if (!UserPtr(lo) || !UserPtr(kinds) || hi <= lo || hi - lo > 4 * 5000 || div == 0) return l;
+            var ps = _pm.Read(lo, (int)(hi - lo));
+            for (int i = 0; ps != null && i + 4 <= ps.Length; i += 4)
+            {
+                var r = _pm.Read(U32(ps, i), 0x24);
+                if (r == null || r.Length < 0x24) continue;
+                long k = U32(r, 4) - kinds;
+                if (k != MineGold * FacilityStep && k != (MineGold + 1) * FacilityStep || r[0x20] != 1 && r[0x20] != 2) continue;
+                l.Add(new Mine { X = (int)(U16(r, 0x10) * mul / div), Y = (int)(U16(r, 0x12) * mul / div), Silver = k != MineGold * FacilityStep, Found = r[0x20] == 2 });
+            }
+            return l;
         }
 
         public WorldMap Map()
@@ -638,8 +664,9 @@ namespace Nobu14Viewer.Data
             {
                 long a = U32(r, o + 0xC) - _nodeTable, b = U32(r, o + 0x10) - _nodeTable;
                 if (a < 0 || b < 0 || a % NodeStep != 0 || b % NodeStep != 0 || a / NodeStep >= NodeMax || b / NodeStep >= NodeMax) continue;
-                w.Roads.Add(new Road { A = (int)(a / NodeStep), B = (int)(b / NodeStep), Len = (int)U32(r, o + 0x14), Type = (int)U32(r, o + 0x18), Flag = r[o + 0x1C], Terrain = r[o + 0x1D] });
+                w.Roads.Add(new Road { A = (int)(a / NodeStep), B = (int)(b / NodeStep), Len = (int)U32(r, o + 0x14), Type = (int)U32(r, o + 0x18), Flag = r[o + 0x1C], Terrain = r[o + 0x1D], X = (int)U32(r, o + 4), Y = (int)U32(r, o + 8) });
             }
+            w.Mines = Mines();
             return w;
         }
 
@@ -941,7 +968,7 @@ namespace Nobu14Viewer.Data
                 {
                     Slot = k,
                     Facility = Name(d[o + 0x1A], 0xFF), Building = Name(d[o + 0x1B], 0xFF), Resource = Name(U16(d, o + 0x13A), 0xFFFF),
-                    FacId = d[o + 0x1A] == 0xFF ? -1 : d[o + 0x1A], ResId = U16(d, o + 0x13A) == 0xFFFF ? -1 : U16(d, o + 0x13A),
+                    FacId = d[o + 0x1A] == 0xFF ? -1 : d[o + 0x1A], ResId = U16(d, o + 0x13A) == 0xFFFF ? -1 : U16(d, o + 0x13A), ResHidden = U16(d, o + 0x13A) != 0xFFFF && U32(d, o + 0x144) == 0,
                     Cells = U16(d, o + 0x132),
                 };
                 uint bits = U32(d, o + 0x148);

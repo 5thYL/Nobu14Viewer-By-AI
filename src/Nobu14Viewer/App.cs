@@ -108,7 +108,8 @@ namespace Nobu14Viewer
             {
                 await Snap("00_map");
                 { var mp0 = (HomePage)w.Page("map"); foreach (var (ly, nm0) in new[] { ("troops", "00f_map_troops"), ("build", "00g_map_build"), ("force", "00h_map_force") }) { mp0.SetLayer(ly); await Snap(nm0); } mp0.SetLayer("role");
-                  mp0.SiteChip.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); mp0.Map.Focus(st.Castles.First(x => x.Name == "本山城"), 5); mp0.Map.Pick(st.Castles.First(x => x.Name == "白地城")); await Snap("00i_map_sites"); }
+                  mp0.SiteChip.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); mp0.Map.Focus(st.Castles.First(x => x.Name == "本山城"), 5); mp0.Map.Pick(st.Castles.First(x => x.Name == "白地城")); await Snap("00i_map_sites");
+                foreach (var (cn, fn) in new[] { ("臼杵城", "00j_map_usuki"), ("三刀屋城", "00k_map_clue") }) if (st.Castles.FirstOrDefault(x => x.Name == cn) is Data.Castle fc) { mp0.Map.Focus(fc, 7); mp0.Map.Pick(fc); await Snap(fn); } }
                 w.OnTab("home"); await Snap("00_home");
                 w.Pick("搜武将、城、专长、战法、配队、成长类型…", Find.All(w)); await Task.Delay(300);
                 ((Palette)w.Modal.Card).Box.Text = "ss"; await Snap("00b_search"); w.Modal.Close();

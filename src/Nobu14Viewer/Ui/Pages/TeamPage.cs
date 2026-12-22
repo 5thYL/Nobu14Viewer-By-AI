@@ -145,7 +145,7 @@ namespace Nobu14Viewer.Ui.Pages
         Row OfficerRow(Officer o, string id, string plan, string style)
         {
             var r = Rows.Officer(St, o, id, false);
-            // 0 名 1-4 四维 5 成长 6 战法 7 登场 8 势力 9 城 10 命令
+            // 0 名 1-4 四维 5 成长 6 战法 7 登场 8 势力 9 城 10 部署到 11 命令
             var t = r.T.Where((_, k) => k <= 6 || k == 9).ToList();
             t.Add(plan ?? ""); t.Add("");
             var s = St.ActiveSquad;
@@ -228,7 +228,7 @@ namespace Nobu14Viewer.Ui.Pages
             Row PoolRow(Officer o)
             {
                 if (_poolRows != null && _poolRows.TryGetValue(o.Idx, out var hit)) return hit.Copy();   // 表格会借用行对象，缓存里留原件
-                var r = OfficerRow(o, "p" + o.Idx, St.PlanText(o), PoolStyle(used.Contains(o.Idx), St.GoalOf(o)?.Ok == true));
+                var r = OfficerRow(o, "p" + o.Idx, St.PlanText(o, true), PoolStyle(used.Contains(o.Idx), St.GoalOf(o)?.Ok == true));
                 if (_poolRows != null) { _poolRows[o.Idx] = r; return r.Copy(); }
                 return r;
             }

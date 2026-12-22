@@ -81,6 +81,8 @@ namespace Nobu14Viewer.Data
         public int Cur;
         /// <summary>已建设施、正在建的设施、特产（游戏原文）；没有 = ""。</summary>
         public string Facility = "", Building = "", Resource = "";
+        /// <summary>有特产但还没发现（巡察这座城能发现）。</summary>
+        public bool ResHidden;
         /// <summary>相连的区块格号（游戏里悬停区块时画的连线）。</summary>
         public List<int> Links = new List<int>();
         /// <summary>边界多边形（游戏地图坐标：x 向东、y 向南，同一城的各格在同一坐标系里）。</summary>

@@ -81,6 +81,12 @@ namespace Nobu14Viewer
                     var roads = st.Geo.Map;
                     Check("地图：路口 ≥ 1400、街道 ≥ 2000，每座城都在路口上，每块领地正好一座本城", roads.Nodes.Count >= 1400 && roads.Roads.Count >= 2000 && st.Castles.All(c => roads.Nodes.Any(n => n.Castle == c.Idx))
                         && roads.Nodes.Where(n => n.Castle >= 0).GroupBy(n => n.Area).All(g => g.Count(n => st.CastleByIdx(n.Castle)?.IsMain == true) == 1), $"路口 {roads.Nodes.Count}　街道 {roads.Roads.Count}　能筑城 {st.Sites.Count}　收拢后能筑 {st.LaterSites.Count}");
+                    var gm = roads;
+                    Check("捷径：标志只有 1 / 3 / 0x11 三种；没探明和这一局没有的都没修过路", gm.Roads.All(r => r.Flag == 0 || r.Flag == 1 || r.Flag == 3 || r.Flag == 0x11) && gm.Roads.Where(r => r.Hidden || r.Absent).All(r => r.Type <= 1 || r.Terrain >= 3),
+                        $"已探明 {gm.Roads.Count(r => r.Shortcut && !r.Hidden && !r.Absent)}　没探明 {gm.Roads.Count(r => r.Hidden)}　这一局没有 {gm.Roads.Count(r => r.Absent)}");
+                    int x0 = gm.Nodes.Min(n => n.X), x1 = gm.Nodes.Max(n => n.X), y0 = gm.Nodes.Min(n => n.Y), y1 = gm.Nodes.Max(n => n.Y);
+                    Check("矿山：金山银山都读到，位置在地图里", gm.Mines.Count > 0 && gm.Mines.All(m => m.X > x0 && m.X < x1 && m.Y > y0 && m.Y < y1), $"金山 {gm.Mines.Count(m => !m.Silver)}　银山 {gm.Mines.Count(m => m.Silver)}　没发现 {gm.Mines.Count(m => !m.Found)}");
+                    Check("巡察：没探明的都归到一座城", st.Finds.All(f => f.Castle != null), $"全国 {st.Finds.Count}　自己的城 {st.Finds.Count(f => f.Castle?.Force == st.PlayerCid)}：" + Store.FindText(st.Finds.Where(f => f.Castle?.Force == st.PlayerCid)));
                     Check("区块：各格开发值合计 = 城池当前值", st.Castles.All(c => c.Districts.Where(d => d.Kind == 0).Sum(d => d.Cur) == c.Koku && c.Districts.Where(d => d.Kind == 1).Sum(d => d.Cur) == c.Commercial && c.Districts.Where(d => d.Kind == 2).Sum(d => d.Cur) == c.Barrack));
                     Check("参数：升级门槛读到", st.Tables.Params != null, st.Tables.Params == null ? "" : $"{st.Tables.Params.Auto}% / {st.Tables.Params.Up2}% / {st.Tables.Params.Up3}%　扩张 {st.Tables.Params.Extend}　更改 {st.Tables.Params.Rezone}");
                     Check("页面：全部页签在真实数据上都能打开", true);

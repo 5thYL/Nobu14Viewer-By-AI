@@ -99,7 +99,7 @@ namespace Nobu14Viewer.Data
                     x.Districts.Add(new District
                     {
                         Slot = q.Int("slot"), Kind = q.Int("kind"), Cap = q.Int("cap"), Cur = q.Int("cur"),
-                        Facility = q.Str("facility"), Building = q.Str("building"), Resource = q.Str("resource"),
+                        Facility = q.Str("facility"), Building = q.Str("building"), Resource = q.Str("resource"), ResHidden = q.Int("res_hidden") == 1,
                         FacId = q.Int("fac_id", -1), ResId = q.Int("res_id", -1), Cells = q.Int("cells"),
                         Apt = Three(q.Arr("apt")), Inc = Three(q.Arr("inc")),
                         Links = (q.Arr("links") ?? new List<object>()).Select(v => (int)Json.ToLong(v)).ToList(),
@@ -169,7 +169,7 @@ namespace Nobu14Viewer.Data
                 {
                     var q = new JObj();
                     q["slot"] = L(x.Slot); q["kind"] = L(x.Kind); q["cap"] = L(x.Cap); q["cur"] = L(x.Cur);
-                    q["facility"] = x.Facility; q["building"] = x.Building; q["resource"] = x.Resource;
+                    q["facility"] = x.Facility; q["building"] = x.Building; q["resource"] = x.Resource; if (x.ResHidden) q["res_hidden"] = L(1);
                     q["fac_id"] = L(x.FacId); q["res_id"] = L(x.ResId); q["cells"] = L(x.Cells);
                     q["apt"] = x.Apt.Select(v => (object)L(v)).ToList(); q["inc"] = x.Inc.Select(v => (object)L(v)).ToList();
                     q["links"] = x.Links.Select(v => (object)L(v)).ToList();

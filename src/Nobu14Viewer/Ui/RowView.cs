@@ -94,6 +94,7 @@ namespace Nobu14Viewer.Ui
         static FontFamily Num => _num ?? (_num = (FontFamily)Application.Current.FindResource("NumFont"));
         static FontFamily Ui => _ui ?? (_ui = (FontFamily)Application.Current.FindResource("UiFont"));
         static Brush _muted, _cond, _live, _dim, _barTrack;
+        static Brush _over; static Brush Over => _over ?? (_over = R("DirtyFg"));
         static Brush _koku; static Brush KokuFg => _koku ?? (_koku = R("KokuFg"));
         static Brush _alert; static Brush Alert => _alert ?? (_alert = R("Alert"));
         static Brush Muted => _muted ?? (_muted = R("Muted"));
@@ -447,6 +448,15 @@ namespace Nobu14Viewer.Ui
                         case CellKind.Muted: f2 = Ui; sz = 13.5; b = Muted; break;
                         case CellKind.Cond: f2 = Ui; sz = 13.5; b = CondFg; break;
                         case CellKind.Squad: f2 = Ui; sz = 13.5; b = Conv(SquadFg, r.K != null && _index < r.K.Length ? r.K[_index] : null); break;
+                    }
+                    if (_numeric && _kind == CellKind.Text && r.K != null && _index < r.K.Length && r.K[_index] == "over") b = Over;
+                    string plus = _numeric && _kind == CellKind.Text && r.G != null && _index < r.G.Length ? r.G[_index] : null;
+                    if (!string.IsNullOrEmpty(plus))
+                    {
+                        var nt = Text(s, f2, sz, wt, b); var pt = Text(plus, Num, 11.5, FontWeights.Normal, Live);
+                        double nx = Px((W - nt.Width - 4 - pt.Width) / 2);
+                        Draw(dc, nt, nx, Px((H - nt.Height) / 2)); Draw(dc, pt, Px(nx + nt.Width + 4), Px(1 + (H - pt.Height) / 2));
+                        return;
                     }
                     var t = Fit(Text(s, f2, sz, wt, b), W, f2, sz, wt, b);
                     Draw(dc, t, Px(AlignX(t.Width, W)), Px((H - t.Height) / 2));

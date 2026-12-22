@@ -152,8 +152,13 @@ namespace Nobu14Viewer.Ui
                 head.Children.Add(Kit.Txt("特产", 13, "Muted").Margin(0, 1, 6, 0));
                 foreach (var r in res.Distinct()) head.Children.Add(ResPill("◆ " + r + (res.Count(x => x == r) > 1 ? " ×" + res.Count(x => x == r) : "")).Margin(0, 0, 4, 0));
             }
-            int ready = _planMode ? 0 : _ds.Count(x => Up(x).Ready);
-            if (ready > 0) head.Children.Add(Kit.Pill($"{ready} 格能升级", "KokuBg", "Live", "KokuLine").Margin(14, 1, 0, 0));
+            int open = _planMode ? 0 : _ds.Count(x => Up(x).Left > 0);
+            if (!_planMode) head.Children.Add((open > 0 ? Kit.Pill($"{open} 格还能升", "KokuBg", "Live", "KokuLine") : Kit.Pill("现有的格都到顶了")).Margin(14, 1, 0, 0));
+            var room = _st.RoomOf(_me);
+            if (room.OpenNow > 0) head.Children.Add(Kit.Pill($"人口够，现在能再开 {room.OpenNow} 块地", "ComBg", "Gold", "ComLine").Margin(8, 1, 0, 0));
+            if (room.PopGap > 0) head.Children.Add(Kit.Txt($"开第 {_ds.Count - room.Empty + room.OpenNow + 1} 块地要人口 {room.NextPop:N0}，还差 {room.PopGap:N0}", 12.5, "Muted").Margin(10, 1, 0, 0));
+            var finds = _st.FindsOf(_me);
+            if (finds.Count > 0) { var ft = Kit.Txt("巡察这里能找到　" + Store.FindText(finds), 12.5, "Fg"); ft.Foreground = new SolidColorBrush(MapView.HideC); head.Children.Add(ft.Margin(14, 1, 0, 0)); }
             dock.Children.Add(head);
             return dock;
         }
@@ -237,6 +242,9 @@ namespace Nobu14Viewer.Ui
             big.Children.Add(Kit.Txt(" 格", 13, "Muted").Margin(2, 6, 0, 0));
             ch.Children.Add(big);
             ch.Children.Add(Kit.Txt(n == 0 ? "和游戏现在一样" : $"总费用 {cost:N0}" + (rezone > 0 ? $" · 扩张 / 改类型 {rezone} 格" : ""), 11.5, "Dim"));
+            // 规划开的地比现在的人口能开的多：写明要涨到多少人口
+            int plots = _ds.Count(d => _plan.Picks[d.Slot].Kind >= 0), need = _st.Tables.Params?.PopFor(plots) ?? 0;
+            if (plots > _ds.Count(d => d.Kind >= 0)) ch.Children.Add(Kit.Txt(need <= _me.Population ? $"开到 {plots} 块地，人口够" : $"开到 {plots} 块地要人口 {need:N0}，还差 {need - _me.Population:N0}", 11.5, need <= _me.Population ? "Live" : "DirtyFg").Margin(0, 2, 0, 0));
             g.Children.Add(Sep(ch).At(0, 3));
 
             // 自动规划：第一优先 + 第二优先 + 按钮（换优先、换选项都不动规划，点「自动规划」才排）；下一行两个开关 + 清空 / 恢复
@@ -485,7 +493,7 @@ namespace Nobu14Viewer.Ui
             DockPanel.SetDock(c.Was, Dock.Right); facRow.Children.Add(c.Was);
             if (d.Resource.Length > 0)
             {
-                var rp = ResPill("◆ " + d.Resource).Margin(6, 0, 0, 0);
+                var rp = ResPill("◆ " + d.Resource + (d.ResHidden ? "（没发现）" : "")).Margin(6, 0, 0, 0);
                 DockPanel.SetDock(rp, Dock.Right); facRow.Children.Add(rp);
             }
             if (d.Building.Length > 0 && !PlanMode)
@@ -578,7 +586,7 @@ namespace Nobu14Viewer.Ui
             var title = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             title.Children.Add(Kit.Txt($"第 {d.Slot + 1} 格", 24, "Fg", true, true).Margin(0, 0, 14, 0));
             title.Children.Add(KindPill(cur.Kind).Margin(0, 3, 6, 0));
-            if (d.Resource.Length > 0) title.Children.Add(ResPill("◆ " + d.Resource).Margin(0, 3, 6, 0));
+            if (d.Resource.Length > 0) title.Children.Add(ResPill("◆ " + d.Resource + (d.ResHidden ? "（没发现，先巡察）" : "")).Margin(0, 3, 6, 0));
             title.Children.Add(Divider());
             title.Children.Add(Fact("格数", $"{d.Cells}"));
             title.Children.Add(Kit.Txt("基础适性", 12.5, "Muted").Margin(18, 4, 8, 0));
@@ -983,22 +991,24 @@ namespace Nobu14Viewer.Ui
 
         UpState Up(District d) => _st.UpOf(_me, d);
 
-        /// <summary>开发度细条 + 两道门槛 + 一句「能不能升级」。门槛读自游戏参数。</summary>
+        /// <summary>开发度细条 + 两道门槛 + 还差多少到下一级、最后能到什么。到顶的整块变暗。门槛读自游戏参数。</summary>
         FrameworkElement Progress(District d)
         {
             if (d.Kind < 0 || d.Cap <= 0) return null;
             var u = Up(d); var p = _st.Tables.Params;
             var g = Kit.Cols(Kit.Auto, Kit.Star);
-            g.Children.Add(Kit.Txt(u.Text.Length > 0 ? u.Text : "", 12, u.Ready ? "Live" : u.Building ? "DirtyFg" : "Muted", u.Ready).At(0, 0));
-            g.Children.Add(new TextBlock { Text = u.Percent + "%", FontFamily = Parts.NumFont, FontSize = 12.5, Foreground = Kit.B(u.Ready ? "Live" : "Dim"), HorizontalAlignment = HorizontalAlignment.Right }.At(0, 1));
+            g.Children.Add(Kit.Txt(u.Text.Length > 0 ? u.Text : "", 12, u.Top ? "Dim" : u.Building ? "DirtyFg" : "Live", u.Left > 0 && !u.Building).At(0, 0));
+            g.Children.Add(new TextBlock { Text = u.Percent + "%", FontFamily = Parts.NumFont, FontSize = 12.5, Foreground = Kit.B(u.Left > 0 ? "Fg" : "Dim"), HorizontalAlignment = HorizontalAlignment.Right }.At(0, 1));
             var bar = new Grid { Height = 5, Margin = new Thickness(0, 3, 0, 0) };
             bar.Children.Add(new Border { Height = 3, CornerRadius = new CornerRadius(1.5), Background = Kit.B("BarTrack") });
-            var fill = new Border { Height = 3, CornerRadius = new CornerRadius(1.5), Background = Kit.B(u.Ready ? "Live" : "Dim"), HorizontalAlignment = HorizontalAlignment.Left };
+            var fill = new Border { Height = 3, CornerRadius = new CornerRadius(1.5), Background = Kit.B(u.Left > 0 ? "Live" : "BorderB"), HorizontalAlignment = HorizontalAlignment.Left };
             bar.Children.Add(fill);
-            var ticks = p == null ? new Border[0] : new[] { p.Up2, p.Up3 }.Select(v => new Border { Width = 1.5, Background = Kit.B("Muted"), HorizontalAlignment = HorizontalAlignment.Left, Tag = v }).ToArray();
+            var ticks = p == null || u.Left == 0 ? new Border[0] : new[] { p.Up2, p.Up3 }.Select(v => new Border { Width = 1.5, Background = Kit.B("Muted"), HorizontalAlignment = HorizontalAlignment.Left, Tag = v }).ToArray();
             foreach (var k in ticks) bar.Children.Add(k);
             bar.SizeChanged += (s, e) => { fill.Width = bar.ActualWidth * Math.Min(100, u.Percent) / 100; foreach (var k in ticks) k.Margin = new Thickness(bar.ActualWidth * (int)k.Tag / 100, 0, 0, 0); };
-            return new StackPanel { Children = { g, bar } };
+            var body = new StackPanel { Children = { g, bar } };
+            if (u.Left > 0) body.Children.Add(Kit.Txt($"还能升 {u.Left} 级，可到 " + string.Join(" / ", u.Best.Select(f => f.Name)), 12, "Muted").Margin(0, 3, 0, 0));
+            return body;
         }
 
         static string Plus(int inc) => inc > 0 ? " · 设施加成 +" + inc : "";
@@ -1021,7 +1031,7 @@ namespace Nobu14Viewer.Ui
                 bool sel = PlanMode && kv.Key == _sel;
                 bool on = hot != null && (kv.Key == hot.Slot || hot.Links.Contains(kv.Key));
                 bool changed = PlanMode && _plan.Changed(kv.Key);
-                kv.Value.Box.BorderBrush = Kit.B(on || sel ? "Gold" : changed ? "DirtyLine" : !PlanMode && Up(_ds.First(x => x.Slot == kv.Key)).Ready ? "Live" : "Line");
+                kv.Value.Box.BorderBrush = Kit.B(on || sel ? "Gold" : changed ? "DirtyLine" : !PlanMode && Up(_ds.First(x => x.Slot == kv.Key)).Left > 0 ? "KokuLine" : "Line");
                 kv.Value.Box.Background = sel ? Kit.B("HeadA") : hot != null && kv.Key == hot.Slot ? Kit.B("Head") : _idle;
             }
             if (_map != null) _map.Hot = _hot;
