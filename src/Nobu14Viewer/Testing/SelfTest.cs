@@ -1178,6 +1178,33 @@ namespace Nobu14Viewer
                         bool baked = mv.Baked; mv.Redraw(); w.UpdateLayout(); await Idle();
                         bool dropped = !mv.Baked; for (int i = 0; i < 100 && !mv.Baked; i++) await Task.Delay(50);
                         Check("地图：停下来以后底图在后台烘成图；数据变了旧图作废、重新烘", baked && dropped && mv.Baked, $"{baked}/{dropped}/{mv.Baked}");
+                        // 拖动、缩放时画面和城的真实位置对得上（图是挪过去、拉伸的，不是重画的）
+                        var ish2 = mineC.First(k => k.Name == "石山御坊"); mv.FitAll(); for (int i = 0; i < 100 && !mv.Baked; i++) await Task.Delay(50);
+                        double Off() => mineC.Max(k => (mv.Drawn(k) - mv.PointOf(k)).Length);
+                        mv.DragFrom(new System.Windows.Point(300, 300)); mv.DragTo(new System.Windows.Point(377, 251)); double m_o1 = Off(); mv.DragEnd(); mv.ZoomAt(new System.Windows.Point(200, 400), 240); double m_o2 = Off();
+                        Check("地图：拖动、滚轮缩放时，图和城的真实位置对得上（差不到 1 像素）", m_o1 < 1 && m_o2 < 1, $"{m_o1:0.00} / {m_o2:0.00}");
+                        // 悬停信息跟着鼠标，不盖住鼠标、不出界；点城固定在城边；点空地收起
+                        var hp = (HomePage)w.Page("map"); mv.Focus(ish2, 5); w.UpdateLayout(); hp.Tip.Show(null); mv.Selected = null;
+                        var m_q0 = mv.PointOf(ish2); mv.HoverAt(m_q0); var m_b1 = hp.Tip.Box; mv.HoverAt(m_q0 + new System.Windows.Vector(5, 3)); var m_b2 = hp.Tip.Box;
+                        var area = new System.Windows.Rect(0, 0, mv.ActualWidth, mv.ActualHeight);
+                        bool stay = true; foreach (var edge in new[] { new System.Windows.Point(4, 4), new System.Windows.Point(mv.ActualWidth - 4, 4), new System.Windows.Point(4, mv.ActualHeight - 4), new System.Windows.Point(mv.ActualWidth - 4, mv.ActualHeight - 4) }) { hp.Tip.Follow(edge); stay &= area.Contains(hp.Tip.Box) && !hp.Tip.Box.Contains(edge); }
+                        mv.HoverAt(new System.Windows.Point(-500, -500));
+                        Check("地图：城的信息跟着鼠标走，到边上会换边，不挡鼠标；移开就没了", !m_b1.IsEmpty && Math.Abs(m_b2.X - m_b1.X - 5) <= 1 && Math.Abs(m_b2.Y - m_b1.Y - 3) <= 1 && stay && hp.Tip.Now == null, $"{m_b1} → {m_b2} {stay}");
+                        mv.Pick(ish2); w.UpdateLayout(); System.Windows.Point PinAt() => hp.Pin.TranslatePoint(new System.Windows.Point(0, 0), mv);
+                        var m_p1 = PinAt(); var m_c1 = mv.PointOf(ish2); mv.HoverAt(m_c1); bool quiet = hp.Tip.Now == null; mv.DragFrom(new System.Windows.Point(100, 100)); mv.DragTo(new System.Windows.Point(140, 80)); mv.DragEnd(); mv.Land(); w.UpdateLayout(); var m_p2 = PinAt(); bool shown = hp.Pin.IsVisible;
+                        Check("地图：点了城，卡片固定在城旁边，跟着地图一起挪", shown && quiet && (m_p1 - m_c1).Length < 60 && Math.Abs(m_p2.X - m_p1.X - 40) <= 1 && Math.Abs(m_p2.Y - m_p1.Y + 20) <= 1, $"{m_p1} → {m_p2}");
+                        foreach (var z in new[] { hp.Pin }) { var close = Descendants<System.Windows.Controls.Button>(z).First(k => (k.Content as string) == "×"); close.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); }
+                        mv.HoverAt(mv.PointOf(ish2)); bool had = hp.Tip.Now != null; mv.FitAll(); Check("地图：跳到别处，旧的悬停信息不会留在屏幕上", had && hp.Tip.Now == null); mv.Focus(ish2, 5); mv.Selected = null;
+                        Check("地图：卡片能收起", !hp.Pin.IsVisible && mv.Selected == null);
+                        // 直接送屏的画面和停手后 WPF 画的是同一幅：拖一下、悬停一座城，两边逐点比
+                        if (DirectBlit.On)
+                        {
+                            for (int i = 0; i < 100 && !mv.Baked; i++) await Task.Delay(50);
+                            mv.DragFrom(new System.Windows.Point(300, 300)); mv.DragTo(new System.Windows.Point(333, 281)); mv.DragEnd(); mv.HoverAt(mv.PointOf(mineC.First(k => k.Name == "岸和田城"))); var m_live = mv.LiveFrame(); var tipBox = hp.Tip.Box; hp.Tip.Show(null); mv.Land(); w.UpdateLayout(); var wpf = mv.WpfFrame();
+                            int skip = 0, off = 0; for (int i = 0; i < m_live.Length; i++) { if (hidden(i)) { skip++; continue; } int a = (int)m_live[i], z = (int)wpf[i]; if (Math.Abs((a >> 16 & 255) - (z >> 16 & 255)) + Math.Abs((a >> 8 & 255) - (z >> 8 & 255)) + Math.Abs((a & 255) - (z & 255)) > 40) off++; }
+                            bool hidden(int i) { int x = i % (int)mv.ActualWidth, y = i / (int)mv.ActualWidth; return tipBox.Contains(x, y) || Math.Min(x, mv.ActualWidth - 1 - x) + Math.Min(y, mv.ActualHeight - 1 - y) < 16; }
+                            Check("地图：拖动时直接送屏的画面和停手后的画面一致", m_live.Length == wpf.Length && off < m_live.Length / 1000 && m_live.Distinct().Count() > 500, $"差 {off} / {m_live.Length} 点");
+                        }
                         double Hue(Castle k) { var q = mv.LandOf(k); return System.Drawing.Color.FromArgb(q.R, q.G, q.B).GetHue(); }
                         double Gap(double x, double y) { double d = Math.Abs(x - y) % 360; return Math.Min(d, 360 - d); }
                         double hf = Hue(mineC.First(k => st.RoleOf(k) == "front")), hr3 = Hue(mineC.First(k => st.RoleOf(k) == "rear"));
@@ -1342,7 +1369,25 @@ namespace Nobu14Viewer
                     var noTactic = widths.Where(x => x.StartsWith("skill#2") || x.StartsWith("dispatch#1") || x.StartsWith("train#3")).Where(x => !x.Contains("(战法)")).ToList();
                     Check("战法列：有空间的武将表都带（专长详情能练成的武将、调度、培养进度也加上）", noTactic.Count == 0, string.Join("，", noTactic));
                     Check("全部表格：列总宽都在表宽以内（1580×900 不出横向滚动）", bad.Count == 0, (bad.Count > 0 ? string.Join("，", bad) + "；" : "") + "余宽 " + string.Join(" · ", widths));
-                    w.OnTab("list"); await Idle();
+                    // 每张表 × 各种窗口宽度 × 看自己 / 看全部势力 × 带不带没登场的：都不许出横向滚动条（出了就会把最右边的操作列挤出去）
+                    double was = w.Width; var corps0 = st.CurCorps; var over = new List<string>(); var tight = new List<string>(); int looked = 0; var lp = (OfficerListPage)w.Page("list");
+                    foreach (double ww in new[] { 1240.0, 1430, 1530, 1580, 1900 })
+                        foreach (var (who, all, absent) in new[] { ("自己", false, false), ("自己+没登场", false, true), ("全部势力", true, false), ("全部势力+没登场", true, true) })
+                        {
+                            w.Width = ww; st.CurCorps = all ? null : corps0; lp.Absent.Set(absent);
+                            foreach (var (key, go) in nav)
+                            {
+                                if (absent && key != "list") continue;
+                                go(); await Idle();
+                                int ti = 0;
+                                foreach (var t in w.Page(key).Tables) { ti++; if (t.List.ActualWidth <= 0 || t.Scroller == null) continue; looked++; if (t.Squeezed) tight.Add($"{key}#{ti} {ww:0} {who}"); if (t.Scroller.ScrollableWidth > 0.5) over.Add($"{key}#{ti} {ww:0} 宽 {who} 多出 {t.Scroller.ScrollableWidth:0}"); }
+                            }
+                        }
+                    lp.Absent.Set(true); w.Width = 1580; st.CurCorps = corps0; w.OnTab("list"); w.Reload(); await Idle();
+                    Check("全部表格：各种窗口宽度、筛选开关下都没有横向滚动条", over.Count == 0 && looked > 150, $"量了 {looked} 次，其中字有省略的 {tight.Count} 次：" + string.Join("，", tight.Distinct().Take(20)) + "；" + string.Join("，", over.Take(12)));
+                    Check("武将表带上没登场的：列收一收就放下了，字没有被省略", !lp.Table.Squeezed && lp.Table.VisibleCols.Contains("service"));
+                    lp.Absent.Set(false); w.Width = was;
+                    w.OnTab("list"); w.Reload(); await Idle();
                 }
 
                 {

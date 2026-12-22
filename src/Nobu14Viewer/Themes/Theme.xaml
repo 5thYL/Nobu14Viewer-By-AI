@@ -11,6 +11,7 @@
     <Color x:Key="C.Bg">#0B0C0E</Color>
     <SolidColorBrush x:Key="Bg" Color="#0B0C0E"/>
     <SolidColorBrush x:Key="Bg2" Color="#111316"/>
+    <SolidColorBrush x:Key="Hidden" Color="#E08FD6"/>
     <SolidColorBrush x:Key="Bg3" Color="#1C1F24"/>
     <SolidColorBrush x:Key="Bg4" Color="#16181C"/>
     <SolidColorBrush x:Key="Fg" Color="#C9CBD0"/>

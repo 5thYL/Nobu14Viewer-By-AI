@@ -618,7 +618,7 @@ namespace Nobu14Viewer
         }
 
         /// <summary>数据变了（刷新 / 换势力）后重画当前页，尽量停在原页面。</summary>
-        void Reload()
+        internal void Reload()
         {
             if (_cur == null) return;
             Render(_cur);

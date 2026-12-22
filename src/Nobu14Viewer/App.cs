@@ -88,7 +88,7 @@ namespace Nobu14Viewer
         // ===================== --shot：逐页截图自检（只用于开发） =====================
         static async Task Shots(MainWindow w, string dir)
         {
-            Directory.CreateDirectory(dir);
+            Directory.CreateDirectory(dir); MapView.Sync = true;
             var st = w.Store;
             async Task Snap(string name, Window win = null)
             {
@@ -115,6 +115,11 @@ namespace Nobu14Viewer
                 ((Palette)w.Modal.Card).Box.Text = "ss"; await Snap("00b_search"); w.Modal.Close();
                 { var mp = ((HomePage)w.Page("home")).Map; mp.FitAll(); await Snap("00c_home_all"); var zc = st.Castles.First(x => x.Name == "石山御坊"); mp.Focus(zc, 9); mp.Pick(zc); await Snap("00d_home_zoom"); mp.FitOwn(); }
                 w.OnTab("list"); await Snap("01_list");
+                {   // 列最多、窗口最窄的几种样子
+                    var lp0 = (OfficerListPage)w.Page("list"); double w0 = w.Width; var c0 = w.Store.CurCorps;
+                    lp0.Absent.Set(true); w.Reload(); await Snap("01b_list_absent"); w.Width = 1430; await Snap("01c_list_1430"); w.Store.CurCorps = null; w.Reload(); await Snap("01d_list_all_1430"); w.Width = 1240; await Snap("01e_list_all_1240");
+                    lp0.Absent.Set(false); w.Store.CurCorps = c0; w.Width = w0; w.Reload(); await Snap("01_list");
+                }
                 var o = st.CorpsMembers().OrderByDescending(x => x.Lead + x.Valor + x.Intel + x.Politics).FirstOrDefault();
                 if (o != null)
                 {

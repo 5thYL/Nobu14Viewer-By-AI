@@ -209,7 +209,7 @@ namespace Nobu14Viewer.Core
     /// <summary>巡察能找到的一样东西：捷径、金山银山、区块特产。Castle = 巡察哪座城能找到。</summary>
     public sealed class Clue
     {
-        public Castle Castle; public string Kind, Text; public Road Road; public Mine Mine;
+        public Castle Castle; public string Kind, Text; public Road Road; public Mine Mine; public District Slot;
         /// <summary>捷径一头是自己、一头是别家：敌军走没探明的捷径不会现形，要防。</summary>
         public bool Border;
     }
@@ -229,7 +229,7 @@ namespace Nobu14Viewer.Core
             foreach (var r in Geo.Map.Roads.Where(r => r.Hidden && Geo.Node.ContainsKey(r.A) && Geo.Node.ContainsKey(r.B)))
                 l.Add(new Clue { Castle = Near(r.X, r.Y), Kind = "捷径", Text = Geo.Node[r.A].Name + "–" + Geo.Node[r.B].Name, Road = r, Border = PlayerCid != null && (Who(r.A) == PlayerCid) != (Who(r.B) == PlayerCid) });
             foreach (var m in Geo.Map.Mines.Where(m => !m.Found)) l.Add(new Clue { Castle = Near(m.X, m.Y), Kind = "矿山", Text = m.Name, Mine = m });
-            foreach (var c in Castles) foreach (var d in c.Districts.Where(d => d.ResHidden)) l.Add(new Clue { Castle = c, Kind = "特产", Text = $"第 {d.Slot + 1} 格 {d.Resource}" });
+            foreach (var c in Castles) foreach (var d in c.Districts.Where(d => d.ResHidden)) l.Add(new Clue { Castle = c, Kind = "特产", Text = $"第 {d.Slot + 1} 格 {d.Resource}", Slot = d });
             Finds = l;
         }
         /// <summary>「捷径 布部–佐世、伊秩–朝山；特产 第 4 格 名勝」。</summary>

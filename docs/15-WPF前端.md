@@ -28,7 +28,7 @@ Ui/       Table.cs（虚拟化表格：多列排序、表头筛选、分段、�
           Kit.cs（布局/控件小工具、InfoCard、Reserve、各表的标准列）· FilterPopup.cs · Dialogs.cs
           Parts.cs（页内搜索框、分段按钮 Seg、开关 Chip、进度条、FoldSide、提示条 Toast）
           Palette.cs（全局搜索 / 挑选窗，FindItem.Score 决定排序）· Acts.cs（进出配队、上城等编制操作，规则和提示只此一份）
-          MapView.cs（全国地图）· OfficerPanel.cs（右侧武将面板，武将 / 配队 / 部署三页共用）
+          MapView.cs（全国地图）· DirectBlit.cs（没有显卡时自己拼图送屏）· TipLayer.cs（跟着鼠标的信息框）· OfficerPanel.cs（右侧武将面板，武将 / 配队 / 部署三页共用）
           Pages/：PageBase · HomePage（地图、调度两页共用）· OfficerListPage（武将列表、战法）· BrowsePages（武将 / 成长类型 / 专长详情与列表）
                   CastlePages · TrainPage · TeamPage（含 TeamSkillsDialog）· DeployPage · DispatchPage（完整对账）· PlanKit
 MainWindow.cs  导航（Nav = 顶栏 10 项，Tabs = 页面）、历史、刷新、撤销、提示条、窗口内模态层
@@ -52,7 +52,12 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 - **页签按流程排**：摸清全貌（地图 / 武将 / 城池 / 专长 / 成长 / 战法）｜培养｜配队 / 部署｜调度。
 - **地图**（`MapView`）由街道网铺出来（`Store.Geo` ← `IGameSource.Map()`，每次刷新重读），不存任何坐标或边界：每段路铺一条宽带当地面，
   两半各按最近的城上色，归属用游戏里的领地。前线金、后方蓝、别家暗红是三个色系（自测量色相差），按势力分色只在「势力」图层。`Geo` 还算接敌（`Next` / `Depth`，只走陆路）和能筑城的路口（`BuildSites`，规则见 docs/02）。
-  地面和路画进 `DrawingGroup` 缓存，平移只挪不重画；数据和定位没变，切页签也不重画；城名的字和描边按内容缓存。
+  **画法**：整幅图在后台线程烘成位图（四周多留 40%），平移只挪图，缩放先拉伸、停 90 ms 再重烘；高亮、浮框是另外的小图层。
+  没有显卡加速（Tier 0，远程桌面）时 WPF 铺满一次地图要约 11 ms，所以由 `DirectBlit` 把底图和浮层拼好、直接 BitBlt 进窗口（亚毫秒级），停手后 `Land()` 交回 WPF。
+  盖在地图上的控件要登记进 `Above`，否则会被直接送屏的画面盖住；点城、弹卡片这类要重新排版的动作马上 `Land()`。两条路的画面自测逐点比对。
+  截图和自测里 `MapView.Sync = true` 同步烘图；直接送屏的画面不会进 `RenderTargetBitmap`。
+- **悬停信息跟着鼠标**（`TipLayer`），到边上换边；点了城才出带按钮的卡片（`HomePage.Pin`），固定在城旁边。画面自己挪了（拖、缩放、跳转）就收起悬停信息。
+- **地图上的轻重**：没探明的（要去巡察）实心大「?」加城名，别家地盘的小而空心；已发现的矿山只是小点。
 - **升级判断**（`UpState.Of`）：门槛读自 `GameTables.Params`，没读到就不判断，不写死。
 - **右侧武将面板**重建一次约 10 ms，按住拖动换选时用 `ShowSoon`（停 70 ms 才画），旁边的表照样逐帧跟。
 - **窄窗口**：`Parts.FoldSide` 收起右侧面板，先保证主表和操作列放得下；顶栏先缩搜索框，再缩势力框。窗口最窄 1240。
@@ -137,6 +142,9 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
   `Row.Stripe`（bad / ok）在行首画 3px 状态色条（画在第一列左边距里，该列设 `Col.Indent` 让出位置，不占列宽），`CellKind.Plan` 把「1队 2散」每段画成小胶囊、K 里列出的段号标红——部署页城池表用这两样：
   总宽 294 不变，按前线 / 未标 / 后方分段（段内随表头排序），顶上三个筛选按钮代替原来的摘要文字；
   表头含义不明显时用 `Col.Tip` 在悬停提示里解释；配队页行内「当前 / 目标 / 候补」是 CellKind.Lineup（Row.Role = lu-c / lu-t / lu-ct / lu-b）。
+- **列宽自己适应**（`Table.FitFill`）：放得下按定好的宽度，富余先给字放不下的列、再给 `Fill` 列；放不下就先收空隙、再省略文字列，
+  勾选 / 按钮列不动，不出横向滚动条。内容要的宽度在同一表宽下只增不减，换选时列不来回跳；自己拖过的列宽照用。
+  自测把每张表在 5 种窗口宽度 × 看自己 / 全部势力 × 带不带没登场的都量一遍。
 - 滚动条一律叠在内容上（不占行 / 列），悬停变宽也不挤压内容。
 - 带分段的表滚动时，顶上那行所在段的标题吸在表头下面（`Table.UpdateSticky`，模板里的 `sticky` 位，在滚动条下层）；下一段标题滚上来时把它顶走；点它 = 点那段标题。
   行高按 `ExtentHeight / 行数` 实测（`Table.RowHeight`，实际 33 = 32 + 底线），不写死。段标题行可带 Style：rear = 蓝底蓝字，plain = 灰底灰字（部署页「未标」），其余金色（`RowView.SectionFg` + 行模板 + 吸顶标题同一套）。

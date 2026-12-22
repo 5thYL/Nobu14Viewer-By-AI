@@ -148,7 +148,7 @@ namespace Nobu14Viewer.Ui
             var row = new DockPanel();
             DockPanel.SetDock(_undo, Dock.Right);
             row.Children.Add(_undo); row.Children.Add(_text);
-            Child = row;
+            Child = row; DirectBlit.Above.Add(this);
             _t.Tick += (s, e) => { if (IsMouseOver) return; _t.Stop(); Hide(); };
         }
 

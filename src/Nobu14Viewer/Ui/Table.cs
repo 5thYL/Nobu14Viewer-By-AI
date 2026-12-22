@@ -265,7 +265,7 @@ namespace Nobu14Viewer.Ui
                 var gc = new GridViewColumn { Header = vm, Width = c.Width };   // 格子由 RowView 按列定义自绘，不用 CellTemplate
                 var minW = Math.Min(50, c.Width);   // 窄列的初始宽度本来就可以 <50
                 DependencyPropertyDescriptor.FromProperty(GridViewColumn.WidthProperty, typeof(GridViewColumn))
-                    .AddValueChanged(gc, (s, e) => { if (gc.Width < minW && !_hidden.Contains(c.Key)) gc.Width = minW; else { if (!c.Fill) FitFill(); InvalidateRowViews(); } });
+                    .AddValueChanged(gc, (s, e) => { if (gc.Width < minW && !_hidden.Contains(c.Key)) gc.Width = minW; else { if (!_fitting && !c.Fill) { _own[c.Key] = gc.Width; FitFill(); } InvalidateRowViews(); } });
                 _view.Columns.Add(gc);
             }
             List.View = _view;
@@ -318,17 +318,64 @@ namespace Nobu14Viewer.Ui
         }
 
         bool _fitting;
+        /// <summary>自己拖过的列宽：照用，不自动收。</summary>
+        readonly Dictionary<string, double> _own = new Dictionary<string, double>();
+        double[] _need; bool _stale; double _needAt;   // 每列内容要多宽：同一个表宽下只增不减，换选、换数据时列不会来回跳
+        /// <summary>连内容要的宽度都放不下，字会被省略（测试用）。</summary>
+        public bool Squeezed { get; private set; }
+
+        /// <summary>
+        /// 分列宽：放得下就按定好的宽度，剩下的给 Fill 列。放不下（多出一列、窗口窄）就自己收，不出横向滚动条、不把右边的操作列挤出去：
+        /// 先收每列比内容宽出来的空隙；还不够，再收文字列（末尾省略）；勾选、按钮这类列不动。
+        /// </summary>
         void FitFill()
         {
             if (_fitting || _follower || List.ActualWidth <= 0) return;
-            int fi = Cols.FindIndex(c => c.Fill);
-            if (fi < 0) return;
+            int n = _view.Columns.Count, fi = Cols.FindIndex(c => c.Fill); var w = new double[n]; double have = List.ActualWidth - 6;
+            for (int i = 0; i < n; i++) w[i] = _hidden.Contains(Cols[i].Key) ? 0 : _own.TryGetValue(Cols[i].Key, out var o) ? (double.IsNaN(o) ? _view.Columns[i].ActualWidth : o) : Cols[i].Width;
+            double over = w.Sum() - have; Squeezed = false;
+            if (_needAt != have) { _needAt = have; _need = null; }
+            if (_need == null || _stale) { var old = _need; _need = Cols.Select((c, i) => Math.Max(NeedOf(c, i), old == null ? 0 : old[i])).ToArray(); _stale = false; }
+            var full = _need;
+            if (over > 0)
+            {
+                var need = full.Select((x, i) => Math.Min(x, Cols[i].Width)).ToArray();
+                void Take(Func<int, double> floor)
+                {
+                    var room = Enumerable.Range(0, n).Select(i => w[i] <= 0 || _own.ContainsKey(Cols[i].Key) ? 0 : Math.Max(0, w[i] - Math.Max(floor(i), Math.Min(50, Cols[i].Width)))).ToArray();
+                    double all = room.Sum(), k = all <= 0 ? 0 : Math.Min(1, over / all);
+                    for (int i = 0; i < n; i++) w[i] -= room[i] * k; over -= all * k;
+                }
+                Take(i => need[i]);
+                if (over > 0.5) { Squeezed = true; Take(i => Bends(Cols[i]) ? 50 : w[i]); }
+            }
+            else if (fi >= 0 && w[fi] > 0)
+            {
+                // 有富余：先让字放不下的列宽一点（最多宽一半，不动 Fill 列自己要的），剩下的归 Fill 列
+                double spare = -over - Math.Max(0, full[fi] - w[fi]);
+                for (int i = 0; i < n && spare > 0; i++)
+                    if (i != fi && w[i] > 0 && !_own.ContainsKey(Cols[i].Key) && full[i] > w[i]) { double more = Math.Min(spare, Math.Min(full[i], Cols[i].Width * 1.5) - w[i]); w[i] += more; spare -= more; }
+                w[fi] += have - w.Sum();
+            }
             _fitting = true;
-            double others = 0;
-            for (int i = 0; i < _view.Columns.Count; i++) if (i != fi) others += _hidden.Contains(Cols[i].Key) ? 0 : !double.IsNaN(_view.Columns[i].Width) ? _view.Columns[i].Width : _view.Columns[i].ActualWidth;
-            double w = Math.Max(Cols[fi].Width, List.ActualWidth - others - 6);
-            if (Math.Abs(_view.Columns[fi].Width - w) > 0.5) _view.Columns[fi].Width = w;
+            for (int i = 0; i < n; i++) if (Math.Abs(_view.Columns[i].Width - w[i]) > 0.5) _view.Columns[i].Width = w[i];
             _fitting = false;
+        }
+        /// <summary>内容是文字、可以收的列。</summary>
+        static bool Bends(Col c) => c.Kind == CellKind.Text || c.Kind == CellKind.Name || c.Kind == CellKind.Muted || c.Kind == CellKind.Cond || c.Kind == CellKind.Stat || c.Kind == CellKind.Action || c.Kind == CellKind.Status;
+        /// <summary>按字数估：汉字一个字宽，其余大约半个。</summary>
+        static double Wide(string s, double em) { double x = 0; if (s != null) foreach (var ch in s) x += ch >= 0x2E80 ? em : em * 0.58; return x; }
+        double NeedOf(Col c, int i)
+        {
+            if (!Bends(c)) return c.Width;
+            double x = Wide(c.Title, 13) + 18 + (_heads[c.Key].Badge?.Length > 0 ? 20 : 0) + (_heads[c.Key].Filtered ? 14 : 0);
+            foreach (var r in _rows)
+            {
+                if (r.IsSection || r.T == null || i >= r.T.Length) continue;
+                double y = Wide(r.T[i], 15) + 16 + c.Indent + (r.G != null && i < r.G.Length && !string.IsNullOrEmpty(r.G[i]) ? Wide(r.G[i], 11.5) + 3 : 0) + (c.Kind == CellKind.Action || c.Kind == CellKind.Status || r.K != null && i < r.K.Length && !string.IsNullOrEmpty(r.K[i]) ? 12 : 0);
+                if (y > x) x = y;
+            }
+            return Math.Ceiling(x);
         }
 
         // ========================= 模板 =========================
@@ -438,8 +485,7 @@ namespace Nobu14Viewer.Ui
             int i = ColIndex(key);
             if (i < 0 || on != _hidden.Contains(key)) return;
             if (on) _hidden.Remove(key); else _hidden.Add(key);
-            _view.Columns[i].Width = on ? Cols[i].Width : 0;
-            FitFill();
+            FitFill(); if (_follower || List.ActualWidth <= 0) { _fitting = true; _view.Columns[i].Width = on ? Cols[i].Width : 0; _fitting = false; }
         }
         readonly HashSet<string> _hidden = new HashSet<string>();
         /// <summary>现在看得见的列（测试用）。</summary>
@@ -695,6 +741,7 @@ namespace Nobu14Viewer.Ui
                 vm.Badge = p < 0 ? "" : (SortStack[p].desc ? "▼" : "▲") + (p + 1);
                 vm.Filtered = Filters.ContainsKey(Cols[i].Key);
             }
+            _stale = true; FitFill();   // 行、排序、筛选变了，列要多宽也跟着变
         }
 
         /// <summary>

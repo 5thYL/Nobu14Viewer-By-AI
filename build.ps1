@@ -55,7 +55,7 @@ if ($Shots) {
 }
 if ($Perf) {
     Write-Host '== 压测' -ForegroundColor Cyan
-    Invoke-App 'perf' @('--snapshot', $snapshot, '--perf', (Join-Path $out 'perf.txt')) (Join-Path $out 'perf.txt')
+    Invoke-App 'perf' @('--snapshot', $snapshot, '--perf', (Join-Path $out 'perf.txt')) (Join-Path $out 'perf.txt') 300
     Get-Content (Join-Path $out 'perf.txt') -Encoding UTF8 | ForEach-Object { Write-Host $_ }
 }
 if ($Live) {
