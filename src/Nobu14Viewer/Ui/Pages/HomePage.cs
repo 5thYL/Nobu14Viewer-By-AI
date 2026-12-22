@@ -79,7 +79,7 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("area", "格数", 48, CellKind.Text) { Numeric = true, Tip = CastleListPage.CellsTip },
                 new Col("front", "兵商", 98, CellKind.Gauge) { SortKey = Whole, Tip = "最大开发，作前线用：兵舍优先，其次商业。数字 = 兵舍（蓝）+ 商业（金）的上限，按合计排序。「撤除分城后可筑」一类下面写合计比要撤的城多 / 少多少。相连加成已算，和详情页自动规划的结果一样" },
                 new Col("rear", "商农", 98, CellKind.Gauge) { SortKey = Whole, Tip = "最大开发，作后方用：商业优先，其次石高。数字 = 商业（金）+ 石高（绿）的上限，按合计排序。「撤除分城后可筑」一类下面写合计比要撤的城多 / 少多少。相连加成已算，和详情页自动规划的结果一样" },
-                new Col("rival", "互斥", 94, CellKind.Text) { Tip = "用地与这里重叠的其他地点数：筑此城后，这些地点不可再筑。「撤除分城后可筑」一类写的是占着用地、要先撤掉的城", SortKey = v => long.TryParse((v ?? "").Split(' ')[0], out var x) ? x : 0L },
+                new Col("rival", "互斥", 92, CellKind.Text) { Tip = "用地与这里重叠的其他地点数：筑此城后，这些地点不可再筑。「撤除分城后可筑」一类写的是占着用地、要先撤掉的城", SortKey = v => long.TryParse((v ?? "").Split(' ')[0], out var x) ? x : 0L },
             }) { EmptyText = "没有可筑城的地点" };
             SiteList.SelectionChanged += r => { if (r?.Tag is MapNode n && n != _site) { ShowSite(n); Map.Reveal(n); } };
             SiteList.SectionClicked += r => Fold(r.Id); SiteList.KeepScroll = List.KeepScroll = true;   // 收起一类、刷新：停在原处，不跳到选中的那行
@@ -106,6 +106,7 @@ namespace Nobu14Viewer.Ui.Pages
             Map.SitePicked += n => { ShowSite(n); if (_tab == "site" && n.Size > 0) SiteList.Reveal("site:" + n.Id); };
             Map.Opened += c => Shell.ShowCastle(c); Map.SiteOpened += PlanSite;
             St.PeaksReady += () => { if (_tab == "site") FillSites(); if (_site != null) ShowSite(_site); };
+            OnReset(() => { _shut.Clear(); if (St.Source != null) ShowSites(); });
             ShowSide("castles"); Drawer.Go(!WindowPlacement.MapFolded, still: true);
         }
         /// <summary>右边看城池、待办还是筑城。点「筑城」时地图也换到筑城图层。</summary>
@@ -206,7 +207,7 @@ namespace Nobu14Viewer.Ui.Pages
         static FrameworkElement Dot(string brush) => new Border { Width = 8, Height = 8, Background = Kit.B(brush), VerticalAlignment = VerticalAlignment.Center };
 
         public override FrameworkElement View => _root;
-        public override IEnumerable<Table> Tables { get { if (_tab == "castles") yield return List; else if (_tab == "site") yield return SiteList; } }
+        public override IEnumerable<Table> Tables { get { yield return List; yield return SiteList; } }
         public override void FocusMain() { if (!_onTodo && Drawer.Open) (_tab == "site" ? SiteList : List).FocusSelectedOrList(); }
         /// <summary>右栏滚动区（截图用）。</summary>
         public ScrollViewer Side => (ScrollViewer)_todo.Parent;
@@ -293,15 +294,7 @@ namespace Nobu14Viewer.Ui.Pages
             if (hover != null) { b.MouseEnter += (s, e) => { Map.Selected = hover.Idx; }; b.MouseLeave += (s, e) => { Map.Selected = _picked?.Idx; }; }
             return b;
         }
-        TextBlock Name(Officer o, double size = 14)
-        {
-            var t = Kit.Txt(o?.Name ?? "？", size, "Fg", false, true);
-            if (o == null) return t;
-            t.Cursor = Cursors.Hand;
-            t.MouseEnter += (s, e) => t.Foreground = Kit.B("Gold"); t.MouseLeave += (s, e) => t.Foreground = Kit.B("Fg");
-            t.MouseLeftButtonUp += (s, e) => { e.Handled = true; Shell.ShowOfficer(o); };
-            return t;
-        }
+        TextBlock Name(Officer o) => Links.Officer(Shell, o);
 
         void Todo()
         {
@@ -383,7 +376,7 @@ namespace Nobu14Viewer.Ui.Pages
             {
                 Head("调动中", going.Count + " 人", "RearFg");
                 var w = new WrapPanel();
-                foreach (var i in going) w.Children.Add(Kit.Row(5, Name(i.O), Kit.Txt("→ " + i.Plan?.Name, 12.5, "RearFg", false, true)).Margin(0, 1, 18, 3));
+                foreach (var i in going) w.Children.Add(Kit.Row(5, Name(i.O), Kit.Txt("→ " + i.Plan?.Name, 12.5, "RearFg", false, true).To(i.Plan == null ? (Action)null : () => Shell.ShowDeploy(i.Plan))).Margin(0, 1, 18, 3));
                 _todo.Children.Add(Card(w, null));
             }
             Upgrades();
@@ -579,7 +572,7 @@ namespace Nobu14Viewer.Ui.Pages
         void ShowSite(MapNode n)
         {
             _site = n; if (n != null) { _picked = null; ShowTip(null, null); }
-            var card = n == null ? null : CardBody(n.Name, St.SiteText(n), SiteNums(n), SiteFacts(n)); if (card != null && n.Size > 0) card.Children.Add(Kit.Row(8, Tool("区块规划", () => PlanSite(n))).Margin(0, 9, 0, 0));
+            var card = n == null ? null : CardBody(n.Name, St.SiteText(n), SiteNums(n), SiteFacts(n), n.Size > 0 ? () => PlanSite(n) : (Action)null); if (card != null && n.Size > 0) card.Children.Add(Kit.Row(8, Tool("区块规划", () => PlanSite(n))).Margin(0, 9, 0, 0));
             Pin.Content = card == null ? null : CardBox(card); PlacePin(); Map.PinChanged();
         }
         (string, string)[] SiteNums(MapNode n) => n.Size == 0 ? new[] { ("区块", "无") } : new[] { ("最多区块", n.Size.ToString()), ("格数", n.Cells.ToString()) };
@@ -630,7 +623,7 @@ namespace Nobu14Viewer.Ui.Pages
         }
         FrameworkElement CastleCard(Castle c)
         {
-            var st = CardBody(c.Name, KindText(c), Nums(c), Facts(c));
+            var st = CardBody(c.Name, KindText(c), Nums(c), Facts(c), () => Shell.ShowCastle(c));
             if (c.Force == St.PlayerCid)
             {
                 var seg = new Parts.Seg(k => { var msg = St.SetRole(c, k == "none" ? null : k); if (msg == null) return; Shell.RolesChanged(); Render(null); Shell.Status(msg); }, ("front", "前线"), ("none", "未标"), ("rear", "后方"));
@@ -642,11 +635,11 @@ namespace Nobu14Viewer.Ui.Pages
         }
         static Border CardBox(UIElement child) => new Border { Background = Kit.B("PopBg"), BorderBrush = Kit.B("BorderB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 11, 16, 13), Child = child };
         /// <summary>卡片上半：名字、种类、几个数、几句要紧话。城和可筑城的地点一个样子。</summary>
-        StackPanel CardBody(string name, string kind, (string, string)[] nums0, IEnumerable<(string text, string fg)> facts)
+        StackPanel CardBody(string name, string kind, (string, string)[] nums0, IEnumerable<(string text, string fg)> facts, Action open)
         {
             var st = new StackPanel { MinWidth = 300, MaxWidth = 340 };
             var h = Kit.Cols(Kit.Star, Kit.Auto);
-            h.Children.Add(Kit.Row(8, Kit.Txt(name, 18, "Fg", true, true), Kit.Txt(kind, 12.5, "Muted")).At(0, 0));
+            h.Children.Add(Kit.Row(8, Kit.Txt(name, 18, "Fg", true, true).To(open), Kit.Txt(kind, 12.5, "Muted")).At(0, 0));
             var x = Kit.Btn("×", Unpin, "Btn.Small"); x.Height = 24; x.Width = 26; x.Padding = new Thickness(0); h.Children.Add(x.At(0, 1));
             st.Children.Add(h);
             var nums = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 0) };

@@ -62,8 +62,9 @@ namespace Nobu14Viewer.Ui.Pages
             };
             Table.Status += Shell.Status;
             _seg = new Parts.Seg(k => { _role = k; Render(null); }, ("all", "全部"), ("front", "前线"), ("none", "未标"), ("rear", "后方"));
-            Up = new Parts.Chip("可升级", _ => Render(null)); Plot = new Parts.Chip("可扩张", _ => Render(null)); Find = new Parts.Chip("巡察可发现", _ => Render(null));
-            Build = new Parts.Chip("可筑城", _ => Render(null)) { ToolTip = "把可筑城的地点也列进表里（种类 = 未建），区块一栏是筑好后最多有几块。没有区块的地点不列：筑好也不能发展，只有几百民兵。双击在地图上查看位置" };
+            Up = Filter(new Parts.Chip("可升级", _ => Render(null))); Plot = Filter(new Parts.Chip("可扩张", _ => Render(null))); Find = Filter(new Parts.Chip("巡察可发现", _ => Render(null)));
+            Build = Filter(new Parts.Chip("可筑城", _ => Render(null)) { ToolTip = "把可筑城的地点也列进表里（种类 = 未建），区块一栏是筑好后最多有几块。没有区块的地点不列：筑好也不能发展，只有几百民兵。双击在地图上查看位置" });
+            OnReset(() => _role = "all");
             _left = Kit.Row(14, _seg, Kit.Row(10, Up, Plot, Find, Build), _count);
             _root.Children.Add(Table.At(1));
         }
@@ -231,11 +232,11 @@ namespace Nobu14Viewer.Ui.Pages
             Look(_bFront, role == "front", "HeadA", "Gold");
             Look(_bNone, role == null, "Bg4", "Fg");
             Look(_bRear, role == "rear", "RearBgA", "RearFg");
-            _sub.Text = SubText(_cur);
+            SubText(_cur);
             (DistrictView.Content as DistrictPanel)?.SetRole(role);   // 自动规划的默认优先跟着定位走
         }
 
-        string SubText(Castle c)
+        void SubText(Castle c)
         {
             int present = c.NOfficers, held = St.HeldAt(c).Count, ronin = St.RoninAt(c).Count, hidden = c.Officers.Count(i => St.ByIdx[i].Status <= OfficerStatus.Child);
             var t = c.Force != St.PlayerCid ? St.ForceLabel(c.Force) + "　·　" : "";
@@ -247,9 +248,17 @@ namespace Nobu14Viewer.Ui.Pages
             {
                 St.Plan.TryGetValue(c.Idx, out var p);
                 int miss = _rec.CastleIssues.TryGetValue(c.Idx, out var m) ? m : 0;
-                t += "　·　" + (p == null || p.IsEmpty ? "尚无部署计划" : "部署 " + string.Join("、", p.Squads.Select(i => St.SquadById(i)?.Name).Where(x => x != null).Concat(p.Loose.Count > 0 ? new[] { "散将 " + p.Loose.Count } : new string[0])) + (miss > 0 ? $"，{miss} 人未到位" : "，全部到位"));
+                if (p == null || p.IsEmpty) t += "　·　尚无部署计划";
+                else
+                {
+                    // 队名可点，去配队页
+                    _sub.Inlines.Clear(); _sub.Inlines.Add(t + "　·　部署 "); var squads = p.Squads.Select(St.SquadById).Where(x => x != null).ToList();
+                    foreach (var q in squads) { if (q != squads[0]) _sub.Inlines.Add("、"); _sub.Inlines.Add(Links.Word(q.Name, () => Shell.ShowSquad(q))); }
+                    _sub.Inlines.Add((p.Loose.Count > 0 ? (squads.Count > 0 ? "、" : "") + "散将 " + p.Loose.Count : "") + (miss > 0 ? $"，{miss} 人未到位" : "，全部到位"));
+                    return;
+                }
             }
-            return t;
+            _sub.Text = t;
         }
 
         string Gain(Castle c, int k) => St.RoomOf(c).Gain[k] is int g && g > 0 ? "  → " + ((k == 0 ? c.KokuMax : k == 1 ? c.CommercialMax : c.BarrackMax) + g).ToString("N0") : "";

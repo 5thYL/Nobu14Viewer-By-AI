@@ -25,10 +25,11 @@ namespace Nobu14Viewer.Ui
         /// <summary>匹配得多好：0 不匹配；越大越好。原文 / 简体 / 全拼 / 首字母都行。</summary>
         public int Score(string q)
         {
+            var h = Hans.FromHant(q);
             if (q.Length == 0) return 1 + Weight;
-            if (Name == q || Hans_ == q) return 1000 + Weight;
-            if (Name.StartsWith(q, StringComparison.Ordinal) || Hans_.StartsWith(q, StringComparison.Ordinal)) return 700 + Weight;
-            if (Name.Contains(q) || Hans_.Contains(q)) return 500 + Weight;
+            if (Name == q || Hans_ == h) return 1000 + Weight;
+            if (Name.StartsWith(q, StringComparison.Ordinal) || Hans_.StartsWith(h, StringComparison.Ordinal)) return 700 + Weight;
+            if (Name.Contains(q) || Hans_.Contains(h)) return 500 + Weight;
             switch (Pinyin.Rank(q, Name))   // 各档拉开，加分再多也不会越档
             {
                 case 4: return 900 + Weight;

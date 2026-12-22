@@ -104,7 +104,7 @@ namespace Nobu14Viewer
             {
                 if (want != null && !want.Any(name.StartsWith)) return;
                 await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-                await Task.Delay(30);
+                await Task.Delay(30); for (int i = 0; i < 30 && !w.Modal.IsOpen && w.Modal.IsVisible; i++) await Task.Delay(20);   // 弹窗淡出完再拍
                 await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
                 var root = (FrameworkElement)(win ?? w).Content;
                 var dpi = VisualTreeHelper.GetDpi(root);
@@ -151,7 +151,7 @@ namespace Nobu14Viewer
                 w.Navigate(new PageState("castles", "allcastles")); await Snap("07_castles");
                 {
                     var cl = (CastleListPage)w.Page("allcastles"); cl.Build.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Snap("07b_castles_sites");
-                    cl.Table.ToggleSort("size"); await Snap("07c_castles_size"); cl.Table.ClearSortAndFilters(); cl.Build.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                    cl.Table.ToggleSort("size"); await Snap("07c_castles_size"); cl.Table.Reset(); cl.Build.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                     w.ShowSite(st.Sites.Select(i => st.Geo.Node[i]).OrderByDescending(n => n.Plots?.Sum() ?? 0).First()); await Snap("07d_site_map");
                     { var mz = (HomePage)w.Page("map"); mz.Map.ZoomAt(mz.Map.PointOf(mz.Map.Site), 240); await Snap("07e_site_zoom"); }
                     w.ShowCastle(st.SiteCastle(st.SitesInScope().OrderByDescending(n => n.Cells).First())); await Snap("08k_site_plan");

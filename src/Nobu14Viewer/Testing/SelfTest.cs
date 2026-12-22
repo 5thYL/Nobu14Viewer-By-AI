@@ -72,7 +72,7 @@ namespace Nobu14Viewer
                 Check("多列排序：最新点的列优先级 1", list.SortStack.Count == 2 && list.SortStack[0].col == "lead" && Pairs(list.Shown).All(p => Lead(p.a) >= Lead(p.b)));
                 var inLead = list.Shown.Where(r => r.T[1] == list.Shown[0].T[1]).ToList();
                 Check("多列排序：同统率内按成长类型降序", Pairs(inLead).All(p => Table.Compare(StaticData.GrowthOrder(p.a.T[5]), StaticData.GrowthOrder(p.b.T[5])) >= 0));
-                list.ClearSortAndFilters();
+                list.Reset();
                 Check("清空排序筛选后恢复原顺序", list.Shown.Select(r => r.Id).SequenceEqual(origOrder));
 
                 // ---------- 滚动条 / 回到顶部 ----------
@@ -116,7 +116,7 @@ namespace Nobu14Viewer
                         && list.Rows.Select(r => r.T[5]).Distinct().All(growthChoices.Contains) && growthChoices.Count == list.Rows.Select(r => r.T[5]).Distinct().Count(),
                         $"战法候选 {tacChoices.Count}（这类人的战法 {tacIn.Count}，全列表 {allTac.Count}，从没人带的 {traitTac.Count}）；成长类型候选 {growthChoices.Count}");
                 }
-                list.ClearSortAndFilters();
+                list.Reset();
 
                 // ---------- 标记 ----------
                 var o = st.CorpsMembers().First(x => !st.Marked.Contains(x.Idx));
@@ -309,7 +309,7 @@ namespace Nobu14Viewer
                     Check("区块：每座城都有区块，各格上限合计 = 城池石高 / 商业 / 兵舍上限", st.Castles.All(k => k.Districts.Count > 0) && bad.Count == 0, string.Join(" ", bad.Take(5)));
                     var asym = st.Castles.SelectMany(k => k.Districts.SelectMany(x => x.Links.Where(j => !k.Districts.Any(y => y.Slot == j && y.Links.Contains(x.Slot))))).Count();
                     Check("区块：相连关系左右对称、只连本城存在的格", asym == 0, $"不对称 {asym}");
-                    var resSet = new[] { "水源", "特產", "馬", "鐵", "溫泉", "木材", "海產", "名勝", "礦脈" };
+                    var resSet = new[] { "水源", "特产", "马", "铁", "温泉", "木材", "海产", "名胜", "矿脉" };
                     var all = st.Castles.SelectMany(k => k.Districts).ToList();
                     var dev = all.Where(x => x.Kind != District.Undeveloped).ToList();
                     Check("区块：特产只出现游戏的 9 种；设施名读到（已开发的格大多有设施，未开发的格一律没有）",
@@ -348,7 +348,7 @@ namespace Nobu14Viewer
                         if (p.Evaluate(goal, needKinds) != best) worse++;
                     }
                     Check("区块规划：自动规划在 ≤ 4 格的城上和穷举同分（封顶 9999、每种至少一块、锚定不动、负面少、少改、省钱）", brute >= (deep ? 20 : 7) && worse == 0, $"{brute} 座城，不一致 {worse}");
-                    // 全部城 × 全部优先顺序 × 留不留现状 × 含不含铁砲·教会 都跑一遍：满足要求、快
+                    // 全部城 × 全部优先顺序 × 留不留现状 × 含不含铁炮·教会 都跑一遍：满足要求、快
                     {
                         int nAll = 0, okKinds = 0, turn = 0; double maxMs = 0, sumMs = 0; long maxNodes = 0; string slow = "";
                         var big = new List<(Castle k, DevAim gl, bool keep, bool cd)>();
@@ -362,12 +362,12 @@ namespace Nobu14Viewer
                             sumMs += r.Ms;
                             if (k.Districts.Count >= 9 && big.Count < 400) big.Add((k, cfg.gl, cfg.keep, cfg.cd));
                             nAll++;
-                            if (r.Ms > maxMs) slow = $"{k.Name}·{cfg.gl}{(cfg.keep ? "·留现状" : "")}{(cfg.cd ? "·含铁砲" : "")}";
+                            if (r.Ms > maxMs) slow = $"{k.Name}·{cfg.gl}{(cfg.keep ? "·留现状" : "")}{(cfg.cd ? "·含铁炮" : "")}";
                             if (k.Districts.Count < 3 || r.Dropped.Contains("每种至少一块") || Enumerable.Range(0, 3).All(t => k.Districts.Any(x => p.Picks[x.Slot].Kind == t))) okKinds++;
                             maxMs = Math.Max(maxMs, r.Ms); maxNodes = Math.Max(maxNodes, r.Nodes);
                         }
                         }
-                        Check((deep ? "区块规划：全部城" : "区块规划：抽查的城") + " × 全部优先顺序 × 留不留现状 × 含不含铁砲，都够快（最慢 ≤ 60 ms），每种至少一块",
+                        Check((deep ? "区块规划：全部城" : "区块规划：抽查的城") + " × 全部优先顺序 × 留不留现状 × 含不含铁炮，都够快（最慢 ≤ 60 ms），每种至少一块",
                             maxMs <= 60 && okKinds == nAll,
                             $"{nAll} 次，类型齐 {okKinds}，平均 {sumMs / Math.Max(1, nAll):0.00} ms，最慢 {maxMs:0.0} ms（{slow}）/ 最多 {maxNodes:N0} 步");
                         // 大城（9、10 格）抽 30 次另外验：从结果出发改任意一格、或同时改任意相连的两格，用 Evaluate 逐格从头打分，都不能更好
@@ -447,8 +447,8 @@ namespace Nobu14Viewer
                             }
                         Check("区块规划：大城「单项最多」= 枚举全部类型组合得到的最大值（和自动规划完全不同的算法）", same > 0 && diff == 0 && himeji.Length > 0, $"一致 {same}，不一致 {diff} {where}{himeji}");
                     }
-                    Check("区块：石山御坊第 9 格 = 商业 1032 · 鍛造場 · 鐵 · 相连 1/2/8/10（游戏画面对过）",
-                        ish != null && ish.Districts.Count == 10 && d8 != null && d8.Kind == District.Commerce && d8.Cap == 1032 && d8.Facility == "鍛造場" && d8.Resource == "鐵"
+                    Check("区块：石山御坊第 9 格 = 商业 1032 · 锻造场 · 铁 · 相连 1/2/8/10（游戏画面对过）",
+                        ish != null && ish.Districts.Count == 10 && d8 != null && d8.Kind == District.Commerce && d8.Cap == 1032 && d8.Facility == "锻造场" && d8.Resource == "铁"
                         && d8.Links.SequenceEqual(new[] { 0, 1, 7, 9 }));
                     if (ish != null)
                     {
@@ -493,7 +493,7 @@ namespace Nobu14Viewer
                         var pc = panel.PickerCard;
                         bool inWindow = pc != null && pc.IsVisible && pc.ActualWidth > 900 && pc.TranslatePoint(new System.Windows.Point(0, 0), w).X >= 0
                             && pc.TranslatePoint(new System.Windows.Point(pc.ActualWidth, pc.ActualHeight), w).X <= w.ActualWidth && pc.TranslatePoint(new System.Windows.Point(0, pc.ActualHeight), w).Y <= w.ActualHeight;
-                        // 现状的设施是升级线中间的一级（这一格是鍛造場，上面还能建工房）时没有自己的块：没有金边，它的上一级标「升级」
+                        // 现状的设施是升级线中间的一级（这一格是锻造场，上面还能建工房）时没有自己的块：没有金边，它的上一级标「升级」
                         var cur8 = DevPlan.Current(d8);
                         var curFac8 = panel.Plan.Fac(cur8.Fac);
                         bool curIsTop = cur8.Kind >= 0 && curFac8 != null && panel.Tops(d8, cur8.Kind).Any(f => f.Id == curFac8.Id);
@@ -509,15 +509,15 @@ namespace Nobu14Viewer
                         int missingTop = opts8.Count(x => !opts8.Any(y => y.k == x.k && Hides(y.f, x.f)) && !tilePicks.Any(p => p.Kind == x.k && p.Fac == x.f.Id));
                         int tips = Descendants<System.Windows.FrameworkElement>(pc).Count(e => e.ToolTip != null);
                         var names8 = tilePicks.Select(p => panel.Plan.Fac(p.Fac)?.Name).ToList();
-                        Check("区块规划：弹窗只列每条升级线能建到的最高一级（市、入會地、工匠館、教會之类有下一级的不列；下一级要特产 / 别的条件才留），不弹悬停提示",
-                            notTop == 0 && missingTop == 0 && tips == 0 && !names8.Contains("市") && !names8.Contains("工匠館") && !names8.Contains("入會地")
-                            && names8.Contains("鐵砲鍛造") && names8.Contains("工房") && !names8.Contains("教會"),
+                        Check("区块规划：弹窗只列每条升级线能建到的最高一级（市、入会地、工匠馆、教会之类有下一级的不列；下一级要特产 / 别的条件才留），不弹悬停提示",
+                            notTop == 0 && missingTop == 0 && tips == 0 && !names8.Contains("市") && !names8.Contains("工匠馆") && !names8.Contains("入会地")
+                            && names8.Contains("铁炮锻造") && names8.Contains("工房") && !names8.Contains("教会"),
                             $"{panel.Tiles.Count} 块（全部能建 {opts8.Count}）：{string.Join(" ", names8)}；不是最高级 {notTop}，漏掉 {missingTop}，有提示的元素 {tips}");
-                        // 费用：一级一级算（第 9 格现在是商业 · 鍛造場）；要特产的排在每栏最上面
+                        // 费用：一级一级算（第 9 格现在是商业 · 锻造场）；要特产的排在每栏最上面
                         {
                             int Cost(string name, int kind, District at) => panel.Plan.CostOf(at, new DevPlan.Pick(kind, fac.First(f => f.IsDistrictFacility && f.Name == name).Id));
                             var blank = new District { Kind = District.Undeveloped, Cells = 40 };
-                            var got = new[] { Cost("大聖堂", 2, blank), Cost("大聖堂", 2, d8), Cost("工房", 1, d8), Cost("兌幣屋", 1, d8), Cost("市", 1, d8), Cost("鍛造場", 1, d8), Cost("工匠館", 2, d8) };
+                            var got = new[] { Cost("大圣堂", 2, blank), Cost("大圣堂", 2, d8), Cost("工房", 1, d8), Cost("兑币屋", 1, d8), Cost("市", 1, d8), Cost("锻造场", 1, d8), Cost("工匠馆", 2, d8) };
                             Check("区块费用：扩张 / 改类型 3,000 + 每级都付；升一级只付那级；同类型换线从第一级重来；现状不花钱",
                                 got.SequenceEqual(new[] { 6000, 6000, 1500, 3000, 500, 0, 3500 }), string.Join(" / ", got));
                             bool top = Enumerable.Range(0, 3).All(k => { var col = tilePicks.Where(p => p.Kind == k).Select(p => panel.Plan.Fac(p.Fac).Resource >= 0).ToList(); return col.SequenceEqual(col.OrderByDescending(x => x)); });
@@ -528,7 +528,7 @@ namespace Nobu14Viewer
                         bool nextOk = panel.EditingSlot == 9 && w.Modal.IsOpen;
                         panel.Buttons["上一块"].RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Idle();
                         Check("区块规划：弹窗里 下一块 / 上一块 换格、不改规划", nextOk && panel.EditingSlot == 8 && panel.Plan.ChangedCount == 0);
-                        // 点「工房」（商业 +4，原来鍛造場 +2）：上限多 3 × 格数 × 2，弹窗关掉
+                        // 点「工房」（商业 +4，原来锻造场 +2）：上限多 3 × 格数 × 2，弹窗关掉
                         var kobo = fac.First(f => f.Name == "工房");
                         var tile = panel.Tiles.FirstOrDefault(t => t.Tag is DevPlan.Pick q && q.Fac == kobo.Id);
                         if (tile != null) ClickUp(tile);
@@ -582,12 +582,12 @@ namespace Nobu14Viewer
                             Check("区块规划：换优先顺序 / 选项不动规划，点「自动规划」才排；「只留锚定」撤掉算法填的格、锚定的还在", still && replanned && only, $"{still} {replanned} {only}");
                             Press("铁炮·教会已传入"); Press("一:兵舍"); await Idle();
                         }
-                        // 弹窗的排序跟着优先顺序：兵舍优先时，石高栏里给邻块兵舍加成的馬借排在果樹園前面（第 4 格连着三格兵舍）
+                        // 弹窗的排序跟着优先顺序：兵舍优先时，石高栏里给邻块兵舍加成的马借排在果树园前面（第 4 格连着三格兵舍）
                         Press("恢复现状"); await Idle();
                         panel.OpenPicker(3); await Idle();
                         var koku4 = panel.Tiles.Select(x => (DevPlan.Pick)x.Tag).Where(q => q.Kind == 0).Select(q => fac[q.Fac].Name).ToList();
                         w.Modal.Close(); await Idle();
-                        Check("区块规划：弹窗按优先顺序排（兵舍优先时馬借在果樹園前面）", panel.Aim.First == 2 && koku4.IndexOf("馬借") >= 0 && koku4.IndexOf("馬借") < koku4.IndexOf("果樹園"), string.Join(" ", koku4));
+                        Check("区块规划：弹窗按优先顺序排（兵舍优先时马借在果树园前面）", panel.Aim.First == 2 && koku4.IndexOf("马借") >= 0 && koku4.IndexOf("马借") < koku4.IndexOf("果树园"), string.Join(" ", koku4));
                         Press("清空规划"); await Idle();
                         bool cleared = panel.Anchors.Count == 0 && panel.Plan.Totals().All(v => v == 0) && ish.Districts.All(x => panel.Plan.Picks[x.Slot].Kind < 0)
                             && panel.CapOf(0).Text == "" ;
@@ -645,7 +645,7 @@ namespace Nobu14Viewer
                             foreach (var k in st.Castles.Where(k => k.Districts.Count(x => x.Poly.Count >= 3) > 0))
                             {
                                 // 设施名按最长的三个字算（規劃後每格都有設施）
-                                var m = new DistrictMap(k.Districts, DistrictPanel.MapHeight) { FacOf = x => "鐵砲鍛造" };
+                                var m = new DistrictMap(k.Districts, DistrictPanel.MapHeight) { FacOf = x => "铁炮锻造" };
                                 m.Measure(new System.Windows.Size(1500, 1000)); m.Arrange(new System.Windows.Rect(m.DesiredSize));
                                 var bx = m.LabelBoxes(); maps++;
                                 foreach (var p in bx) foreach (var q in bx)
@@ -669,7 +669,7 @@ namespace Nobu14Viewer
                             }
                             return worstCol;
                         }
-                        // 特产会多解锁设施（特產：商业多六齋市、交易所，石高多特產市、機織所），所以每种特产（含没有特产）各挑最挤的一格都开一遍
+                        // 特产会多解锁设施（特产：商业多六齋市、交易所，石高多特产市、機織所），所以每种特产（含没有特产）各挑最挤的一格都开一遍
                         var worst = st.Castles.Where(k => k.Districts.Count > 0 && k.Districts.All(x => x.Cells > 0))
                             .SelectMany(k => k.Districts.Select(x => (k, x)))
                             .GroupBy(p => p.x.Resource)
@@ -1098,7 +1098,7 @@ namespace Nobu14Viewer
                 Check("配队页：点上面表头，下面的已标记武将一起排序、列宽一致", team.Pool.SortStack == team.Lineups.SortStack && team.Pool.SortStack.Count > 0 &&
                     team.Pool.Shown.Where(r => r.Style == null).Select(r => ((Officer)r.Tag).Shown(0)).SequenceEqual(team.Pool.Shown.Where(r => r.Style == null).Select(r => ((Officer)r.Tag).Shown(0)).OrderByDescending(x => x)) &&
                     Math.Abs(team.Pool.List.View is System.Windows.Controls.GridView pv && team.Lineups.List.View is System.Windows.Controls.GridView lv ? pv.Columns[0].Width - lv.Columns[0].Width : 99) < 0.5);
-                team.Lineups.ClearSortAndFilters(); await Idle();
+                team.Lineups.Reset(); await Idle();
                 {
                     // 行内「当前 / 目标 / 候补」：点 = 加入并亮起，亮着再点 = 移出，每次都立即存档
                     var pr = team.Pool.Rows.Where(r => !r.IsSection).FirstOrDefault(r => r.Style == null || r.Style == "done");
@@ -1388,7 +1388,7 @@ namespace Nobu14Viewer
                         cp.Table.ToggleSort("size"); await Idle();
                         var big = cp.Table.Shown.Select(r => int.Parse(r.T[iz].Split('/')[1])).ToList(); var seq = cp.Table.Shown.ToList(); bool mixed = seq.FindIndex(r => r.Tag is MapNode) < seq.FindLastIndex(r => r.Tag is Castle);
                         Check("城池页：「可筑城」把未建成的和现有的城排在同一张表，按区块排能直接比", srow.Count == free.Count && cp.Table.Rows.Count == castles + srow.Count && srow.All(r => r.T.Length == cp.Table.Cols.Count && r.T[1] == CastleListPage.Unbuilt && r.T[iz].StartsWith("0/")) && big.SequenceEqual(big.OrderByDescending(x => x)) && mixed, $"{castles} + {srow.Count}");
-                        cp.Table.ClearSortAndFilters(); w.ShowSite((MapNode)srow[0].Tag); await Idle();
+                        cp.Table.Reset(); w.ShowSite((MapNode)srow[0].Tag); await Idle();
                         var hs = (HomePage)w.Page("map"); Check("城池页：双击未建成的 → 地图换到「筑城」，选中那个地点，右边的表也选中它", w.Current.Page == "map" && hs.Map.Layer == "site" && hs.Map.Site == srow[0].Tag && hs.SiteList.Selected?.Id == srow[0].Id && hs.Pin.Content != null);
                         // 筑城图层：表和图是同一批地点；互斥的 = 真筑了以后不能再筑的；能在图上点中；没有区块的说清楚
                         var at0 = st.Geo; bool same = free.OrderByDescending(n => at0.Rivals(n, st.Sites).Count).Take(10).All(n => { var c4 = WorldMap.FromJson(wm.ToJson()); c4.Nodes.First(z => z.Id == n.Id).Kind = MapNode.CastleAt; var (a4, _) = new Geo(c4).BuildSites(i => st.CastleByIdx(i)?.Force == st.PlayerCid, a => st.AreaForce.TryGetValue(a, out var ff) && ff == st.PlayerCid); return st.Sites.Where(i => i != n.Id && !a4.Contains(i)).OrderBy(i => i).SequenceEqual(at0.Rivals(n, st.Sites).Select(m => m.Id).OrderBy(i => i)); });
@@ -1756,15 +1756,74 @@ namespace Nobu14Viewer
                 }
 
                 {
+                    // 带分段标题的表：第一段的标题在最顶上、滚下去一点吸在顶上时，点一下都能收起、再点展开；连着快点两下不吞掉一下；滚动条从标题下面开始
+                    var badHead = new List<string>(); int headTables = 0;
+                    async Task Heads(string name, Func<Table> get)
+                    {
+                        await Idle(); var t = get(); if (t.Shown.Count == 0 || !t.Shown[0].IsSection) { badHead.Add(name + "：第一行不是标题"); return; }
+                        headTables++; string id = t.Shown[0].Id;
+                        foreach (var off in new[] { 0.0, 9.0, 0.0 })
+                        {
+                            var sv = t.Scroller; if (off > 0 && (sv == null || sv.ScrollableHeight < off)) continue;
+                            sv?.ScrollToVerticalOffset(off); await Idle(); int full = get().Shown.Count; double was = sv?.VerticalOffset ?? -1;
+                            bool Press(bool twice = false) { for (double y = 2; y < 130; y += 6) if (get().PressAt(new System.Windows.Point(80, y), twice)) return true; return false; }
+                            bool hit = Press(); await Idle(); int shut = get().Shown.Count; bool still = get().Shown[0].Id == id; Press(true); await Idle(); int open = get().Shown.Count;
+                            if (!hit || !still || shut >= full || open != full) badHead.Add($"{name} 滚 {off}（实 {was}，吸 {t.StickyRow?.Id}，段 {string.Join("/", get().Shown.Where(r => r.IsSection).Select(r => r.Id))}）：{hit} {full} → {shut} → {open}");
+                        }
+                        t.Scroller?.ScrollToVerticalOffset(0); var bar = Descendants<System.Windows.Controls.Primitives.ScrollBar>(t.List).FirstOrDefault(b => b.Orientation == System.Windows.Controls.Orientation.Vertical && b.IsVisible);
+                        if (bar != null && bar.Margin.Top < 30) badHead.Add(name + "：滚动条压着标题");
+                    }
+                    var tpH = (TeamPage)w.Page("team"); var dpH = (DeployPage)w.Page("deploy"); var hpH = (HomePage)w.Page("map");
+                    w.OnTab("team"); st.ActiveSquadId = st.Squads.First(q => q.Current.Count > 0).Id; w.Reload(); await Heads("配队 本队", () => tpH.Lineups); await Heads("配队 可编入", () => tpH.Pool);
+                    w.OnTab("deploy"); await Heads("部署 城池", () => dpH.CastleTable); w.OnTab("map"); hpH.ShowSide("site"); await Heads("地图 筑城", () => hpH.SiteList); hpH.ShowSide("castles");
+                    Check("带分段标题的表：贴在顶上的第一条标题也能收起、展开，快点两下算两下，滚动条不压标题", badHead.Count == 0 && headTables == 4, string.Join("；", badHead));
+
+                    // 名字可点：配队、部署两页点武将名那一格；武将详情的编制、所属、部署到
+                    var badLink = new List<string>();
+                    void Go(string name, Table t, string key, Func<bool> there)
+                    {
+                        var row = t.Shown.FirstOrDefault(r => !r.IsSection && t.Cols[t.ColIndex(key)].Link?.Invoke(r) != null); if (row == null) { badLink.Add(name + "：不能点"); return; }
+                        t.Cols[t.ColIndex(key)].Link(row)(); w.UpdateLayout(); if (!there()) badLink.Add(name + " → " + w.Current.Page);
+                    }
+                    w.OnTab("team"); await Idle(); Go("配队 本队 名字", tpH.Lineups, "name", () => w.Current.Page == "officer"); w.OnTab("team"); await Idle(); w.Navigate(new PageState("team", "team")); await Idle(); Go("配队 可编入 名字", tpH.Pool, "name", () => w.Current.Page == "officer");
+                    var hasPlan = st.CastleByIdx(st.Plan.First(p => !p.Value.IsEmpty && st.CastleByIdx(p.Key) != null).Key); w.ShowDeploy(hasPlan); await Idle(); Go("部署 名字", dpH.PlanTable, "name", () => w.Current.Page == "officer");
+                    var odL = (OfficerDetailPage)w.Page("officer"); var sqL = st.Squads.First(q => st.SquadCastle(q) != null && q.Current.Count > 0); var ofL = st.ByIdx[sqL.Current[0]];
+                    w.ShowOfficer(ofL); await Idle(); Go("武将详情 所属配队", odL.Plans, "squad", () => w.Current.Page == "team"); w.ShowOfficer(ofL); await Idle(); Go("武将详情 部署", odL.Plans, "castle", () => w.Current.Page == "deploy");
+                    w.ShowOfficer(ofL); await Idle(); bool ownBtns = odL.Join.IsVisible && odL.Post.IsVisible;
+                    void Up2(System.Windows.UIElement el) => el.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = System.Windows.UIElement.MouseLeftButtonUpEvent });
+                    var seat = Links.Facts(w, ofL, 14).First(f => f.label == "所属").value; Up2(seat); await Idle(); if (w.Current.Page != "castle") badLink.Add("所属 → " + w.Current.Page);
+                    var dest5 = Links.Facts(w, ofL, 14).First(f => f.label == "部署到").value; Up2(dest5); await Idle(); if (w.Current.Page != "deploy") badLink.Add("部署到 → " + w.Current.Page);
+                    odL.Join.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); bool asks = w.Modal.IsOpen; w.Modal.Close();
+                    w.ShowOfficer(st.Offs.First(x => x.Force != st.PlayerCid && x.InPlay)); await Idle(); bool foe = odL.Join.IsVisible || odL.Post.IsVisible;
+                    Check("互联：配队、部署点名字进武将详情；武将详情的所属、部署、配队都能点；自己的人有「加入配队」「部署到城」", badLink.Count == 0 && ownBtns && asks && !foe, $"{string.Join("；", badLink)}　{ownBtns} {asks} {foe}");
+
+                    // 除人名、城名、势力名外都是简体；快照里存的仍是游戏原文
+                    bool Trad(string x) => x != null && Infra.Hans.FromHant(x) != x;
+                    var left5 = st.S.Skills.SelectMany(k => new[] { k.Name, k.Desc, k.Effect, k.Sys }).Concat(st.S.GrowthTypes.Select(k => k.Name)).Concat(st.S.TacticById.Values).Concat(st.S.TacticById.Values.Select(x => st.S.TacticFullText(x)))
+                        .Concat(st.Tables.Facilities.SelectMany(f => new[] { f.Name, f.Desc })).Concat(st.Castles.SelectMany(c => c.Districts).SelectMany(d => new[] { d.Facility, d.Building, d.Resource })).Where(Trad).Distinct().ToList();
+                    Check("简体：专长、战法、成长类型、设施、特产和说明都是简体，快照里仍存游戏原文", left5.Count == 0 && st.Source.Tables().Growths.Any(x => Trad(x.Name)) && st.Offs.Any(x => Trad(x.Name)), string.Join(" ", left5.Take(12)));
+                    Check("搜索：打繁体也搜得到换成简体的名字", PageKit.Hit("軍神", "军神") && PageKit.Hit("瀧川", "泷川一益型") && PageKit.Hit("泷川", "瀧川一益"));
+
+                    // 手动刷新 = 重新读取 + 筛选、排序、搜索、折叠还原；存档不变
+                    w.OnTab("list"); await Idle(); var lpR = (OfficerListPage)w.Page("list"); var clR = (CastleListPage)w.Page("allcastles"); var disk5 = Disk();
+                    int plain = lpR.Table.Shown.Count; lpR.Free.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); lpR.Table.ToggleSort("lead"); clR.Plot.Set(true); w.ShowDeploy(hasPlan); await Idle(); dpH.SetFilter("plan"); dpH.ToggleSection(DeployPage.SecFront);
+                    w.Navigate(new PageState("allskill", "allskill")); await Idle(); var skR = (SkillListPage)w.Page("allskill"); var boxR = Descendants<System.Windows.Controls.TextBox>(skR.Table).First(); boxR.Text = "zzz"; await Idle(); bool none5 = skR.Table.Shown.Count == 0;
+                    w.Brand.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); for (int i = 0; i < 300 && (!w.Brand.IsEnabled || i < 3); i++) await Task.Delay(10); await Idle();
+                    bool back5 = boxR.Text == "" && skR.Table.Shown.Count > 0 && w.Current.Page == "allskill" && !clR.Plot.On; w.ShowDeploy(hasPlan); await Idle(); bool dep5 = dpH.CastleTable.Rows.Any(r => !r.IsSection && r.T[3] == "") && dpH.CastleTable.Rows.Where(r => r.IsSection).All(r => r.Section.StartsWith("▾"));
+                    w.OnTab("list"); await Idle(); bool list5 = !lpR.Free.On && lpR.Table.SortStack.Count == 0 && lpR.Table.Shown.Count == plain;
+                    Check("刷新：左上角图标也能刷新；筛选、排序、搜索、折叠都还原，留在原来那页，不碰存档", none5 && back5 && dep5 && list5 && Disk() == disk5, $"{none5} {back5} {dep5} {list5} {Disk() == disk5}");
+                }
+
+                {
                     // 成长类型、专长按游戏里的显示顺序列（不是内存下标）
                     var go = st.Tables.Growths; var so = st.Tables.Skills;
                     w.Navigate(new PageState("allgrowth", "allgrowth")); await Idle();
                     var gn = ((GrowthListPage)w.Page("allgrowth")).Table.Shown.Select(r => r.T[0]).ToList();
                     w.Navigate(new PageState("allskill", "allskill")); await Idle();
                     var sn = ((SkillListPage)w.Page("allskill")).Table.Shown.Select(r => r.T[0]).ToList();
-                    Check("顺序：成长类型和专长都按游戏里的顺序（中庸 → 統率 → 武勇 …；人名按日文读音）",
+                    Check("顺序：成长类型和专长都按游戏里的顺序（中庸 → 统率 → 武勇 …；人名按日文读音）",
                         go.Select(g2 => g2.Order).OrderBy(x => x).SequenceEqual(Enumerable.Range(0, go.Count)) && so.Select(g2 => g2.Order).OrderBy(x => x).SequenceEqual(Enumerable.Range(0, so.Count))
-                        && gn.Take(6).SequenceEqual(new[] { "中庸型", "統率型", "武勇型", "智略型", "政治型", "萬能型" }) && gn.Last() == "立花誾千代型" && sn.Take(3).SequenceEqual(new[] { "疾行", "電光石火", "神速" }),
+                        && gn.Take(6).SequenceEqual(new[] { "中庸型", "统率型", "武勇型", "智略型", "政治型", "万能型" }) && gn.Last() == "立花誾千代型" && sn.Take(3).SequenceEqual(new[] { "疾行", "电光石火", "神速" }),
                         string.Join(" ", gn.Take(8)));
                 }
 
@@ -1792,16 +1851,16 @@ namespace Nobu14Viewer
                     bool wikiNoRate = StaticData.LoadResource("skill_wiki.json") is JObj wj && (wj.Arr("skills") ?? new List<object>()).Cast<JObj>().All(x => x["rate"] == null);
                     Check("专长：发动率从游戏读（+0xAF；0xFF = 常时 100%，0 = 没有），atwiki 资料不再带发动率",
                         R(3) == "20%" && R(0) == "100%" && R(18) == "" && R(84) == "10%" && R(42) == "5%" && wikiNoRate,
-                        $"衝鋒 {R(3)}　疾行 {R(0)}　幹練 {R(18)}　軍神 {R(84)}　姬武者 {R(42)}");
+                        $"冲锋 {R(3)}　疾行 {R(0)}　干练 {R(18)}　军神 {R(84)}　姬武者 {R(42)}");
                     string G(int id) => st.S.SkillById.TryGetValue(id, out var k) ? k.Rank : "?";
-                    Check("专长：分級从游戏读（+0xA8 = E D C B A S），atwiki 资料不再带等级",
+                    Check("专长：分级从游戏读（+0xA8 = E D C B A S），atwiki 资料不再带等级",
                         G(49) == "A" && G(84) == "S" && G(0) == "D" && G(26) == "A" && G(200).Length == 1
                         && StaticData.LoadResource("skill_wiki.json") is JObj wj2 && (wj2.Arr("skills") ?? new List<object>()).Cast<JObj>().All(x => x["rank"] == null),
-                        $"鬼 {G(49)}　軍神 {G(84)}　疾行 {G(0)}　築城名手 {G(26)}　右馬頭 {G(200)}");
+                        $"鬼 {G(49)}　军神 {G(84)}　疾行 {G(0)}　筑城名手 {G(26)}　右马头 {G(200)}");
                     // 效果数值、系统、官阶都读自游戏（条目 +0xA9 / +0xB2 / +0xB4 起）；atwiki 只给「参数」位的名字
                     string F(int id) => st.S.SkillById.TryGetValue(id, out var k) ? k.Effect : "?";
                     string Sy(int id) => st.S.SkillById.TryGetValue(id, out var k) ? k.Sys : "?";
-                    Check("专长：效果数值读自游戏（跋涉長途 / 善用輜重 = 每 N 天免一天、傾奇者、識破、右大臣、築城名手）",
+                    Check("专长：效果数值读自游戏（跋涉长途 / 善用辎重 = 每 N 天免一天、倾奇者、识破、右大臣、筑城名手）",
                         F(79) == "口粮消耗↓6.7%（每 15 天免一天）" && F(80) == "口粮消耗↓10%（每 10 天免一天）" && F(81) == "常时攻击↑20、常时守备↑20"
                         && F(39) == "常时守备↓10、移动↑5、形态↑20" && F(95) == "官阶 12、礼物期间↑4" && F(26).StartsWith("筑城↑")
                         && Sy(0) == "统率" && Sy(31) == "合战" && Sy(26) == "内政" && Sy(93) == "役职" && Sy(95) == "官位",
@@ -1812,9 +1871,8 @@ namespace Nobu14Viewer
                 Check("战法：说明和名字转成简体（於 → 于）", st.S.TacticDesc("赤备").Length > 0 && st.S.TacticById.Values.Contains("挑衅")
                     && !st.S.TacticById.Values.Concat(st.S.Skills.Select(k => k.Desc)).Any(x => x.Contains("於") || x.Contains("戰")));
                 {
-                    var py = StaticData.LoadResource("pinyin.json") as JObj;
                     var miss = st.S.Skills.Select(k => k.Name).Concat(st.S.GrowthTypes.Select(g => g.Name)).Concat(st.S.TacticById.Values)
-                        .SelectMany(x => x).Where(c => !py.Has(c.ToString())).Distinct().ToList();
+                        .SelectMany(x => x).Where(c => !Pinyin.Knows(c)).Distinct().ToList();
                     Check("拼音：专长 / 成长类型 / 战法名字的每个字都能拼", miss.Count == 0, string.Concat(miss));
                 }
 

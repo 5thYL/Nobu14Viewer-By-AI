@@ -39,7 +39,7 @@ namespace Nobu14Viewer.Ui.Pages
             var left = Kit.Rows(Kit.Auto, Kit.Star);
             _seg = new Parts.Seg(SetFilter, ("all", "全部"), ("plan", "有计划"), ("issue", "未到位")) { HorizontalAlignment = HorizontalAlignment.Left };
             foreach (var k in new[] { "all", "plan", "issue" }) _seg[k].Padding = new Thickness(8, 0, 8, 0);
-            _find = Parts.Search("搜索", 86, q => { _q = q; if (St.Source != null) RefreshCastles(); }); System.Windows.Automation.AutomationProperties.SetName(_find, "搜索城池"); _find.HorizontalAlignment = HorizontalAlignment.Right;
+            _find = Filter(Parts.Search("搜索", 86, q => { _q = q; if (St.Source != null) RefreshCastles(); })); OnReset(() => { _filter = "all"; _collapsed.Clear(); }); System.Windows.Automation.AutomationProperties.SetName(_find, "搜索城池"); _find.HorizontalAlignment = HorizontalAlignment.Right;
             var bar = new Grid(); bar.Children.Add(_seg); bar.Children.Add(_find); left.Children.Add(bar.Margin(0, 0, 0, 10).At(0));
             CastleTable = new Table(new List<Col>
             {
@@ -75,13 +75,13 @@ namespace Nobu14Viewer.Ui.Pages
             head.Children.Add(Kit.Row(14, _title, _role).At(0, 0));
             head.Children.Add(_tools.At(0, 2));
             mid.Children.Add(head.At(0));
-            var sub = Kit.Cols(Kit.Star, Kit.Auto); sub.Children.Add(_summary.At(0, 0)); sub.Children.Add(Kit.Txt("双击移出 / 加入 · 回车看详情", 12.5, "Dim").At(0, 1));
+            var sub = Kit.Cols(Kit.Star, Kit.Auto); sub.Children.Add(_summary.At(0, 0)); sub.Children.Add(Kit.Txt("点名字看详情 · 双击移出 / 加入", 12.5, "Dim").At(0, 1));
             mid.Children.Add(sub.Margin(0, 6, 0, 10).At(1));
             var cols = Rows.OfficerCols(St).Where(x => PlanOfficerKeys.Contains(x.Key)).ToList();
             foreach (var x in cols)
                 switch (x.Key)
                 {
-                    case "name": x.Width = 96; break;
+                    case "name": x.Width = 96; x.Link = r => r.Tag is Officer o ? () => Shell.ShowOfficer(o) : (Action)null; break;
                     case "tactic": x.Width = 82; break;
                     case "castle": x.Width = 96; break;
                     case "action": x.Width = 90; break;
@@ -109,7 +109,7 @@ namespace Nobu14Viewer.Ui.Pages
         static readonly string[] PlanOfficerKeys = { "name", "lead", "valor", "intel", "politics", "tactic", "castle", "action" };
 
         public override FrameworkElement View => _root;
-        public override IEnumerable<Table> Tables { get { yield return PlanTable; } }
+        public override IEnumerable<Table> Tables { get { yield return CastleTable; yield return PlanTable; } }
         public override void FocusMain() => CastleTable.FocusSelectedOrList();
 
         public readonly Button OnMap;
@@ -224,8 +224,8 @@ namespace Nobu14Viewer.Ui.Pages
             _frame?.Cancel();
             var c = Active;
             _tools.IsEnabled = c != null;
-            if (c == null) { _title.Text = "没有城池"; _summary.Text = ""; PlanTable.SetRows(new Row[0]); Panel.Show(null); return; }
-            _title.Text = c.Name;
+            if (c == null) { _title.Text = "没有城池"; _title.To(null); _summary.Text = ""; PlanTable.SetRows(new Row[0]); Panel.Show(null); return; }
+            _title.Text = c.Name; _title.To(() => Shell.ShowCastle(c));
             _role.Select(St.RoleOf(c) ?? "none");
             St.Plan.TryGetValue(c.Idx, out var p);
             var rows = new List<Row>();

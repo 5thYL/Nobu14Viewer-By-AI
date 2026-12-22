@@ -8,7 +8,7 @@ namespace Nobu14Viewer.Data
     /// <summary>
     /// 游戏里的静态表（专长 / 成长类型 / 专长条件 / 战法），原样保存读到的内容：文字是游戏原文（繁体），不做任何换算。
     /// 来源只有两个：LiveGame 从内存读，SnapshotGame 从快照读（快照里的 "tables" 由 ToJson 写出，FromJson 读回，两边一一对应）。
-    /// 怎么显示（简体、效果文字、外部资料）由 StaticData 负责。内存布局见 docs/02「静态表」。
+    /// 界面用的是 ToHans() 换成简体的那一份；效果文字、外部资料由 StaticData 负责。内存布局见 docs/02「静态表」。
     /// </summary>
     public sealed class GameTables
     {
@@ -70,6 +70,17 @@ namespace Nobu14Viewer.Data
             }).ToList();
             if (Params != null) root["params"] = Params.ToJson();
             return root;
+        }
+
+        /// <summary>名字和说明都换成简体的一份（游戏里看不到这些表的原文，简体好认）。人名、城名、势力名不在这些表里，保持原文。</summary>
+        public GameTables ToHans()
+        {
+            var t = FromJson(ToJson());
+            foreach (var x in t.Skills) { x.Name = Hans.FromHant(x.Name); x.Desc = Hans.FromHant(x.Desc); }
+            foreach (var x in t.Growths) x.Name = Hans.FromHant(x.Name);
+            foreach (var x in t.Tactics) { x.Name = Hans.FromHant(x.Name); x.Desc = Hans.FromHant(x.Desc); }
+            foreach (var x in t.Facilities) { x.Name = Hans.FromHant(x.Name); x.Desc = Hans.FromHant(x.Desc); }
+            return t;
         }
 
         public static GameTables FromJson(JObj root)
@@ -162,14 +173,14 @@ namespace Nobu14Viewer.Data
                 var lines = Desc.Split('\n').Select(s => s.Trim()).Where(s => s.Length > 0).ToList();
                 for (int i = lines.Count - 1; i > 0; i--)
                     if (lines[i].StartsWith("的土地")) { lines[i - 1] += lines[i]; lines.RemoveAt(i); }
-                return lines.Where(s => !s.Contains("土地") && !s.StartsWith("（") && !s.StartsWith("在用開發時")).ToList();
+                return lines.Where(s => !s.Contains("土地") && !s.StartsWith("（") && !s.StartsWith("在用开发时")).ToList();
             }
         }
 
         /// <summary>效果的归类键：去掉程度词（更、更加、大幅、較、略微），同一条升级线的同类效果归到一起（廄舍「較低價軍馬」= 牧場「更低價軍馬」）。</summary>
         public static string EffectKey(string e)
         {
-            foreach (var w in new[] { "更加", "大幅", "略微", "較", "更" }) e = e.Replace(w, "");
+            foreach (var w in new[] { "更加", "大幅", "略微", "较", "更" }) e = e.Replace(w, "");
             return e.TrimEnd('。');
         }
 

@@ -143,7 +143,14 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
   （概况放不下时末尾省略，悬停看全文），不为一句说明单占一行。
 - 两张表对齐成一张（配队页）：下表 `Follow(上表)` 共享排序栈、筛选和列宽，自己 `HeaderHidden`；
   上表 `Applied` 后下表跟着重排，筛选的候选值也算下表的行（`_linked`）。分段标题行不可选，点击 / 双击由 `Table.OnSectionDown`
-  命中测试后发 `SectionClicked` / `SectionActivated`。
+  命中测试后发 `SectionClicked` / `SectionActivated`（`Table.PressAt`，真标题和吸顶标题同一条路）。
+  命中测试要跳过看不见的元素（`Table.Under`）：`VisualTreeHelper.HitTest` 连收起来的吸顶标题也算，会挡住最顶上那条真标题。
+- 对齐的两张表列宽由上表定，下表的内容也算进去（`CellsOf` 看 `_linked`）；窗口太窄收起的列两张表一起收（`IsShed`）。
+- **互联**（`Ui/Links.cs`）：写着的人名、城名、配队名点了去哪、悬停什么样，只在这里定；武将的所属 / 部署 / 命令那几项
+  （`Links.Facts`）详情页和武将面板共用。表格里整格可点用 `Col.Link`。加入、移出、部署在 `Acts`。
+- **重置**（`PageBase.Reset`）：手动刷新时调。页面用 `Filter(控件)`、`OnReset(动作)` 登记要还原的东西，表格自己清排序、筛选、列宽；
+  新加筛选时记得登记。自动重连不重置。
+- **简体**：`GameTables.ToHans()` 从数据源那份原文换出界面用的一份（`Store.Tables`），快照写的仍是原文；城下区块的设施、特产在 `Store.Commit` 里换。
 - 部署规则（Core/Plan.cs）：实际部署 = 已部署配队的当前 + 候补（`Squad.Deployed()`）+ 散将；目标阵容只是规划，不进对账。
   校验在 `Store.CheckJoin` / `CheckLoose`（UI 拦截）和 `Reconcile` 第 2 步（旧数据违规显示为冲突）。对账按目的地（`DestOf`，命令「去 X」）优先。
 - 状态尽量用颜色 / 样式表达，不另加列：已标记列表里整行变暗 = 已占用（dim，沉底；看 `Store.TeamStrike`），绿色 = 培养目标已练成，两者可叠加（dim-done）；
@@ -161,7 +168,8 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 - 配队页上表按内容定高（`TeamPage.FitLineups`，最多占右边约一半）：先按 32 px 一行估，排版后若还能滚（`ScrollableHeight`，按像素）就补高，
   撑到上限之前不出竖向滚动条。目标里已在当前的人并进当前段，当前段标题写「其中 N 人也是目标」，目标全在当前时不出目标段。
 - 配队页配队列表、部署页城池列表可以按住鼠标上下拖动换选（`Table.DragSelect`），出表上下沿自动滚；
-  右侧每个渲染帧按最新选中刷新一次（`PageKit.FrameRefresh`：挂 `CompositionTarget.Rendering`，一帧内划过几行也只刷最后那行）。
+  右侧按最新选中刷新（`PageKit.FrameRefresh`）：选中条那一帧先出去，右侧等它之后再画，一帧内划过几行只刷最后那行。
+  远程桌面里画面改动越多传得越慢，右侧一秒最多刷十次，免得选中条跟着等。
 - `Table.MaxRows = N` 是**固定** N 行高（不是「最多 N 行」）：增删成员、切换选中时表格高度不变，下面的内容不跟着跳。
 - 筛选候选（`Table.FilterChoices`）：只列这张表里、通过了**其它列**筛选的行在这一列出现过的值（像 Excel），不列全部可能值；
   几列一起筛时互相收窄，这一列自己的筛选不收窄自己（勾掉的还能勾回来）。

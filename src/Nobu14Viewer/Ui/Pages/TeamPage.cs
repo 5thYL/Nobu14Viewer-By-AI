@@ -13,12 +13,12 @@ namespace Nobu14Viewer.Ui.Pages
     // ============================== 配队 ==============================
     /// <summary>
     /// 配队：左 配队列表 · 中 本队的人（当前 / 目标 / 候补三段）+ 可编入的武将（已标记武将）· 右 武将面板。
-    /// 下表双击 = 编入「双击编入」选的那一段，上表双击 = 移出，回车 = 看详情；每行的「当前 / 目标 / 候补」也能直接放人、再点移出。
+    /// 点名字 = 看详情；下表双击 = 编入「双击编入」选的那一段，上表双击 = 移出；每行的「当前 / 目标 / 候补」也能直接放人、再点移出。
     /// 选了哪一段，下表就按那一段判断谁已经被占用（变暗沉底，见 Store.TeamStrike）。部署到哪座城也在这里定。改动立即保存，Ctrl+Z 撤销。
     /// </summary>
     public sealed class TeamPage : PageBase
     {
-        readonly Grid _root = Kit.Cols(Kit.Px(264), Kit.Px(10), Kit.Star, Kit.Px(10), Kit.Px(356));
+        readonly Grid _root = Kit.Cols(Kit.Px(260), Kit.Px(8), Kit.Star, Kit.Px(8), Kit.Px(280));
         public readonly Table SquadTable;
         /// <summary>本队三段（当前 / 目标 / 候补）。</summary>
         public readonly Table Lineups;
@@ -52,9 +52,9 @@ namespace Nobu14Viewer.Ui.Pages
             var left = Kit.Rows(Kit.Star, Kit.Auto);
             SquadTable = new Table(new List<Col>
             {
-                new Col("name", "配队", 82, CellKind.Name, TextAlignment.Left) { Sortable = false, Filterable = false, Fill = true },   // 4 字
-                new Col("castle", "部署于", 98, CellKind.Text, TextAlignment.Left) { Sortable = false, Filterable = false },   // 5 字
-                new Col("status", "状态", 74, CellKind.Status) { Sortable = false, Filterable = false },
+                new Col("name", "配队", 76, CellKind.Name, TextAlignment.Left) { Sortable = false, Filterable = false, Fill = true },   // 4 字
+                new Col("castle", "部署于", 97, CellKind.Text, TextAlignment.Left) { Sortable = false, Filterable = false },   // 5 字
+                new Col("status", "状态", 69, CellKind.Status) { Sortable = false, Filterable = false },
             }) { DragSelect = true };
             _frame = new PageKit.FrameRefresh(RefreshRight);
             SquadTable.SelectionChanged += r =>
@@ -79,10 +79,11 @@ namespace Nobu14Viewer.Ui.Pages
             _title.Padding = new Thickness(6, 0, 6, 0); _title.Margin = new Thickness(-6, 0, 0, 0);
             _where = Small("", () => Acts.PickCastleFor(Shell, St.ActiveSquad));
             _unplace = Small("撤下", () => Acts.Unplace(Shell, St.ActiveSquad));
+            OnPost = Small("查看部署", () => { if (St.SquadCastle(St.ActiveSquad) is int at) Shell.ShowDeploy(St.CastleByIdx(at)); });
             OnMap = Small("查看地图", () => { if (St.SquadCastle(St.ActiveSquad) is int at) Shell.ShowOnMap(St.CastleByIdx(at)); });
             var head = Kit.Cols(Kit.Auto, Kit.Star, Kit.Auto);
-            head.Children.Add(Kit.Row(8, _title, _where, OnMap, _unplace).At(0, 0));
-            head.Children.Add(Kit.Row(12, Kit.Txt("双击移出 · 回车看详情", 12.5, "Dim"), Small("当前 / 目标 专长对比", ShowTeamSkills)).At(0, 2));
+            head.Children.Add(Kit.Row(8, _title, _where, OnPost, OnMap, _unplace).At(0, 0));
+            head.Children.Add(Kit.Row(12, Kit.Txt("点名字看详情 · 双击移出", 12.5, "Dim"), Small("当前 / 目标 专长对比", ShowTeamSkills)).At(0, 2));
             _mid.Children.Add(head.Margin(0, 0, 0, 10).At(0));
 
             Lineups = new Table(TeamCols(St)) { EmptyText = "本队尚无武将：在下方双击武将编入，或点行尾的「当前 / 目标 / 候补」" };
@@ -97,13 +98,13 @@ namespace Nobu14Viewer.Ui.Pages
             Lineups.Status += Shell.Status;
             _mid.Children.Add(Lineups.At(1));
 
-            Free = new Parts.Chip("未编队", _ => RefreshRight());
-            Ready = new Parts.Chip("已练成", _ => RefreshRight());
+            Free = Filter(new Parts.Chip("未编队", _ => RefreshRight()));
+            Ready = Filter(new Parts.Chip("已练成", _ => RefreshRight())); OnReset(_collapsed.Clear);
             var poolHead = Kit.Cols(Kit.Star, Kit.Auto);
             _destSeg = new Parts.Seg(SetDest, ("current", "当前"), ("target", "目标"), ("bench", "候补")); _destSeg.Select(_dest);
             UnmarkBtn = Small("移除标记", () => Unmark(Pool.Selected ?? Lineups.Selected));
             poolHead.Children.Add(Kit.Row(10, Kit.H3("可编入的武将"), _poolCount, Kit.Txt("双击编入", 12.5, "Muted").Margin(6, 0, -4, 0), _destSeg).At(0, 0));
-            poolHead.Children.Add(Kit.Row(8, UnmarkBtn, Free, Ready, Parts.Search("名字 / 战法 / 成长 / 城", 168, q => { _q = q; RefreshRight(); })).At(0, 1));
+            poolHead.Children.Add(Kit.Row(8, UnmarkBtn, Free, Ready, Filter(Parts.Search("名字 / 战法 / 成长 / 城", 168, q => { _q = q; RefreshRight(); }))).At(0, 1));
             _mid.Children.Add(poolHead.Margin(0, 16, 0, 8).At(2));
             Pool = new Table(TeamCols(St)) { KeepScroll = true };
             Pool.HeaderHidden = true;
@@ -123,33 +124,34 @@ namespace Nobu14Viewer.Ui.Pages
             Saves = new SaveBar(shell); Saves.Dock(_root, Panel, _mid, 4, 1520);
         }
 
-        /// <summary>到地图上看这队部署的城；没部署就没有。</summary>
-        public readonly Button OnMap;
+        /// <summary>到部署页 / 地图上看这队部署的城；没部署就没有。</summary>
+        public readonly Button OnPost, OnMap;
         static Button Small(string text, Action act) { var b = Kit.Btn(text, act, "Btn.Small"); b.FontSize = 13; return b; }
 
         public override FrameworkElement View => _root;
-        public override IEnumerable<Table> Tables { get { yield return Lineups; yield return Pool; } }
+        public override IEnumerable<Table> Tables { get { yield return SquadTable; yield return Lineups; yield return Pool; } }
         public override void FocusMain() => SquadTable.FocusSelectedOrList();
         public override void Render(PageState s) => RefreshAll();
 
         // ========================= 列 / 行 =========================
-        static readonly string[] Keys = { "name", "lead", "valor", "intel", "politics", "growth", "tactic", "castle" };
+        static readonly string[] Keys = { "name", "lead", "valor", "intel", "politics", "growth", "tactic", "castle", "action" };
 
-        /// <summary>武将页那套列去掉势力 / 登场 / 命令（面板里有），加「编制 / 状态」和三段按钮。</summary>
-        static List<Col> TeamCols(Store st)
+        /// <summary>武将页那套列去掉势力 / 登场，加「编制 / 状态」和三段按钮。命令要留着：人在不在手上、调不调得动，编队时就得看。点名字看详情。</summary>
+        List<Col> TeamCols(Store st)
         {
             var l = Rows.OfficerCols(st).Where(x => Keys.Contains(x.Key)).ToList();
             foreach (var x in l)
                 switch (x.Key)
                 {
-                    case "name": x.Width = 109; break;
-                    case "growth": x.Width = 126; break;
+                    case "name": x.Width = 109; x.Link = r => r.Tag is Officer o ? () => Shell.ShowOfficer(o) : (Action)null; break;
+                    case "action": x.Width = 105; break;   // 「去」+ 5 字城名
+                    case "growth": x.Width = 126; x.Shed = 1; break;   // 窗口太窄先收它，面板和详情里都有
                     case "tactic": x.Width = 78; break;
                     case "castle": x.Width = 94; break;   // 城名最长 5 字
                     default: x.Width = 56; break;
                 }
             l.Add(new Col("plan", "编制", 116, CellKind.Muted, TextAlignment.Left) { Fill = true });
-            l.Add(new Col("lu", "编入", 126, CellKind.Lineup) { Sortable = false, Filterable = false });
+            l.Add(new Col("lu", "编入", 116, CellKind.Lineup) { Sortable = false, Filterable = false });
             return l;
         }
 
@@ -157,7 +159,7 @@ namespace Nobu14Viewer.Ui.Pages
         {
             var r = Rows.Officer(St, o, id, false);
             // 0 名 1-4 四维 5 成长 6 战法 7 登场 8 势力 9 城 10 部署到 11 命令
-            var t = r.T.Where((_, k) => k <= 6 || k == 9).ToList();
+            var t = r.T.Where((_, k) => k <= 6 || k == 9 || k == 11).ToList();
             t.Add(plan ?? ""); t.Add("");
             var s = St.ActiveSquad;
             bool cu = s.Current.Contains(o.Idx), tg = s.Target.Contains(o.Idx), be = s.Bench.Contains(o.Idx);
@@ -207,7 +209,7 @@ namespace Nobu14Viewer.Ui.Pages
             if (!Equals(_title.Content, s.Name)) _title.Content = s.Name;
             var where = ci.HasValue ? "部署于 " + (St.CastleByIdx(ci.Value)?.Name ?? "城#" + ci) + "  ▾" : "未部署，选一座城  ▾";
             if (!Equals(_where.Content, where)) _where.Content = where;
-            OnMap.Visibility = _unplace.Visibility = ci.HasValue ? Visibility.Visible : Visibility.Collapsed;
+            OnPost.Visibility = OnMap.Visibility = _unplace.Visibility = ci.HasValue ? Visibility.Visible : Visibility.Collapsed;
 
             string Deploy(int i)
             {

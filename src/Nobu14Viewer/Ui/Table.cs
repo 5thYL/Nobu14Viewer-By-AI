@@ -42,6 +42,8 @@ namespace Nobu14Viewer.Ui
         public int Shed;
         /// <summary>长句子列最少留多宽。</summary>
         public double Least = 80;
+        /// <summary>整格可点，去哪由这里给（null = 这一行不能点）。点它不改行选中，和格子里的按钮一样。</summary>
+        public Func<Row, Action> Link;
         /// <summary>自定义排序键（返回 long 或 string）。</summary>
         public Func<string, object> SortKey;
 
@@ -206,7 +208,6 @@ namespace Nobu14Viewer.Ui
         /// <summary>CellKind.Pick 按钮。</summary>
         public event Action<Row> PickClicked;
         public event Action<Row> Hover;
-        public event Action<Row, Col> CellClicked;
         public event Action<string> Status;
 
 
@@ -272,7 +273,7 @@ namespace Nobu14Viewer.Ui
                 var gc = new GridViewColumn { Header = vm, Width = c.Width };   // 格子由 RowView 按列定义自绘，不用 CellTemplate
                 var minW = Math.Min(50, c.Width);   // 窄列的初始宽度本来就可以 <50
                 DependencyPropertyDescriptor.FromProperty(GridViewColumn.WidthProperty, typeof(GridViewColumn))
-                    .AddValueChanged(gc, (s, e) => { if (gc.Width < minW && !_hidden.Contains(c.Key) && !_shed.Contains(c.Key)) gc.Width = minW; else { if (!_fitting && !c.Fill) { _own[c.Key] = gc.Width; FitFill(); } InvalidateRowViews(); } });
+                    .AddValueChanged(gc, (s, e) => { if (gc.Width < minW && !_hidden.Contains(c.Key) && !IsShed(c.Key)) gc.Width = minW; else { if (!_fitting && !c.Fill) { _own[c.Key] = gc.Width; FitFill(); } InvalidateRowViews(); } });
                 _view.Columns.Add(gc);
             }
             List.View = _view;
@@ -301,7 +302,6 @@ namespace Nobu14Viewer.Ui
             };
             List.PreviewMouseMove += OnMouseMove;
             List.MouseLeave += (s, e) => { _hoverRow = null; Hover?.Invoke(null); };
-            List.PreviewMouseLeftButtonUp += OnLeftUp;
             List.PreviewMouseLeftButtonDown += OnSectionDown;
             List.PreviewMouseLeftButtonDown += OnDragDown;
             List.PreviewMouseLeftButtonUp += (s, e) => { if (_pressed) EndDrag(); };
@@ -371,7 +371,8 @@ namespace Nobu14Viewer.Ui
         /// </summary>
         void FitFill()
         {
-            if (_fitting || _follower || List.ActualWidth <= 0) return;
+            if (_master != null) { _master._stale = true; _master.FitFill(); return; }   // 列宽由主表定，这里的内容也算进去
+            if (_fitting || List.ActualWidth <= 0) return;
             int n = _view.Columns.Count, fi = Cols.FindIndex(c => c.Fill); var w = new double[n]; double have = List.ActualWidth - 6;
             for (int i = 0; i < n; i++) w[i] = _hidden.Contains(Cols[i].Key) ? 0 : _own.TryGetValue(Cols[i].Key, out var o) ? (double.IsNaN(o) ? _view.Columns[i].ActualWidth : o) : Cols[i].Width;
             if (_needAt != have) { _needAt = have; _need = null; }
@@ -431,7 +432,7 @@ namespace Nobu14Viewer.Ui
         {
             for (int i = 0; i < Cols.Count; i++)
             {
-                if (_hidden.Contains(Cols[i].Key) || _shed.Contains(Cols[i].Key) || _cells != null && _cells[i] > ShortWidth) continue; double have = _view.Columns[i].Width; Row worst = null; double most = have + 0.5;
+                if (_hidden.Contains(Cols[i].Key) || IsShed(Cols[i].Key) || _cells != null && _cells[i] > ShortWidth) continue; double have = _view.Columns[i].Width; Row worst = null; double most = have + 0.5;
                 foreach (var r in _rows) if (!r.IsSection && CellNeed(Cols[i], r, i) is double y && y <= ShortWidth && y > most) { most = y; worst = r; }
                 if (worst != null) yield return $"{Cols[i].Title} {have:0} < {most:0} {worst.T[i]}";
             }
@@ -458,7 +459,7 @@ namespace Nobu14Viewer.Ui
                 default: return Bends(c) ? Wide(s, 16) + 12.5 + c.Indent + (string.IsNullOrEmpty(g) ? 0 : Wide(g, 11.5) + 4) : 0;
             }
         }
-        double CellsOf(Col c, int i) { double x = 0; foreach (var r in _rows) if (!r.IsSection) { double y = CellNeed(c, r, i); if (y > x) x = y; } return x; }
+        double CellsOf(Col c, int i) { double x = 0; foreach (var t in _linked.Prepend(this)) foreach (var r in t._rows) if (!r.IsSection) { double y = CellNeed(c, r, i); if (y > x) x = y; } return x; }
         double NeedOf(Col c, int i)
         {
             if (!Bends(c) && c.Kind != CellKind.Plan) return c.Width;
@@ -574,7 +575,7 @@ namespace Nobu14Viewer.Ui
             int i = ColIndex(key);
             if (i < 0 || on != _hidden.Contains(key)) return;
             if (on) _hidden.Remove(key); else _hidden.Add(key);
-            FitFill(); if (_follower || List.ActualWidth <= 0) { _fitting = true; _view.Columns[i].Width = on ? Cols[i].Width : 0; _fitting = false; }
+            FitFill(); if (_master != null || List.ActualWidth <= 0) { _fitting = true; _view.Columns[i].Width = on ? Cols[i].Width : 0; _fitting = false; }
         }
         readonly HashSet<string> _hidden = new HashSet<string>(), _shed = new HashSet<string>();
         /// <summary>现在看得见的列（测试用）。</summary>
@@ -644,11 +645,6 @@ namespace Nobu14Viewer.Ui
                 RenderTransform = new TranslateTransform(),
             };
             TextElement.SetForeground(_sticky, (Brush)Application.Current.FindResource("Fg"));
-            _sticky.MouseLeftButtonDown += (s, e) =>
-            {
-                e.Handled = true;   // 点吸顶标题 = 点那一段的标题（折叠），不穿透到下面的行
-                PressSticky(e.ClickCount == 2);
-            };
             slot.Content = _sticky;
             _stickySv = sv;
             sv.ScrollChanged += (s, e) => UpdateSticky();
@@ -657,10 +653,10 @@ namespace Nobu14Viewer.Ui
 
         internal void PressSticky(bool twice = false)
         {
-            if (!(_stickyRow is Row r)) return; int rows = _shown.Count;
-            if (twice) { SectionActivated?.Invoke(r); return; } SectionClicked?.Invoke(r);
+            if (!(_stickyRow is Row r)) return; int rows = _shown.Count; var id = r.Id;   // 点完行对象可能已经装了别的内容
+            Press(r, twice);
             // 收起了：剩下的行上移，画面停在这个标题上，不跳到别的段去
-            if (_shown.Count < rows && !_fitAll) Dispatcher.BeginInvoke(new Action(() => { int i = _shown.FindIndex(x => x.Id == r.Id); if (i >= 0) _stickySv.ScrollToVerticalOffset(i * RowHeight); }), System.Windows.Threading.DispatcherPriority.Loaded);
+            if (_shown.Count < rows && !_fitAll) Dispatcher.BeginInvoke(new Action(() => { int i = _shown.FindIndex(x => x.Id == id); if (i >= 0) _stickySv.ScrollToVerticalOffset(i * RowHeight); }), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 
         /// <summary>
@@ -669,7 +665,11 @@ namespace Nobu14Viewer.Ui
         /// </summary>
         void UpdateSticky()
         {
-            if (!_shown.Any(r => r.IsSection)) { if (_sticky != null) ((FrameworkElement)_sticky.Parent).Visibility = Visibility.Collapsed; return; }
+            bool secs = _shown.Any(r => r.IsSection);
+            // 标题一直占着表头下面那一行：竖滚动条从它下面开始，不和它叠在一起
+            if (!_fitAll && (_stickySv ?? FindScroll()) is ScrollViewer bar0 && bar0.Template?.FindName("PART_VerticalScrollBar", bar0) is FrameworkElement bar)
+            { var m = new Thickness(0, secs ? 35 : 2, 2, 2); if (bar.Margin != m) bar.Margin = m; }
+            if (!secs) { if (_sticky != null) ((FrameworkElement)_sticky.Parent).Visibility = Visibility.Collapsed; return; }
             var box = Sticky();
             if (box == null) return;   // 还没排版：看得见时 Hook 会再来
             var slot = (FrameworkElement)box.Parent;
@@ -683,11 +683,11 @@ namespace Nobu14Viewer.Ui
             double push = next < 0 ? 0 : Math.Min(0, next * rowH - off - rowH);
             var tt = (TranslateTransform)box.RenderTransform;
             tt.Y = push; tt.X = -_stickySv.HorizontalOffset;
-            if (!ReferenceEquals(_stickyRow, sec))
+            // 行对象会借给别的内容用（SetRows），所以不看是不是同一个对象，样子每次都核对
+            if (!ReferenceEquals(_stickyRow, sec)) _stickyView.DataContext = _stickyRow = sec;
             {
-                _stickyRow = sec; _stickyView.DataContext = sec;
                 // 同行模板：后方段蓝底，中性段（plain）灰底，其余金底
-                box.Background = (Brush)Application.Current.FindResource(sec.Style == "rear" ? "RearBg" : sec.Style == "plain" ? "Bg3" : "Head");
+                var bg = (Brush)Application.Current.FindResource(sec.Style == "rear" ? "RearBg" : sec.Style == "plain" ? "Bg3" : "Head"); if (!ReferenceEquals(box.Background, bg)) box.Background = bg;
                 box.BorderBrush = (Brush)Application.Current.FindResource(sec.Style == "plain" ? "BorderB" : "HeadLine");
             }
             _stickyView.InvalidateVisual();
@@ -739,14 +739,16 @@ namespace Nobu14Viewer.Ui
             }
         }
 
-        bool _follower;
+        Table _master;
+        /// <summary>这一列因为窗口太窄暂时收起了（跟随的表看主表）。</summary>
+        bool IsShed(string key) => (_master ?? this)._shed.Contains(key);
         /// <summary>
         /// 跟随另一张同列的表：列宽一起变，排序 / 筛选共用同一份状态（点 master 的表头，两张表一起排）。
         /// master 的筛选候选值取两张表的并集。
         /// </summary>
         public void Follow(Table master)
         {
-            _follower = true;
+            _master = master;
             SortStack = master.SortStack;
             Filters = master.Filters;
             for (int i = 0; i < _view.Columns.Count && i < master._view.Columns.Count; i++)
@@ -819,11 +821,11 @@ namespace Nobu14Viewer.Ui
             if (any) Apply();
         }
 
-        public void ClearSortAndFilters()
+        /// <summary>回到刚打开时的样子：排序、筛选、拖过的列宽都清掉，滚回顶上。</summary>
+        public void Reset()
         {
-            SortStack.Clear();
-            Filters.Clear();
-            Apply();
+            SortStack.Clear(); Filters.Clear(); _own.Clear(); _needAt = 0;
+            Apply(); if (!_fitAll) FindScroll()?.ScrollToTop();
         }
 
         void UpdateHeaders()
@@ -916,6 +918,7 @@ namespace Nobu14Viewer.Ui
             {
                 var tag = btnTag;
                 if (tag == "mark") MarkClicked?.Invoke(r);
+                else if (tag != null && tag.StartsWith("link:")) Cols[ColIndex(tag.Substring(5))].Link?.Invoke(r)?.Invoke();
                 else if (tag != null && tag.StartsWith("role:"))
                 {
                     var role = tag.Substring(5);
@@ -957,34 +960,34 @@ namespace Nobu14Viewer.Ui
         /// </summary>
         void OnSectionDown(object sender, MouseButtonEventArgs e)
         {
-            if (SectionClicked == null && SectionActivated == null) return;
-            var hit = VisualTreeHelper.HitTest(List, e.GetPosition(List))?.VisualHit;
-            if (!(Up<ListViewItem>(hit)?.DataContext is Row r) || !r.IsSection) return;
-            e.Handled = true;
-            if (e.ClickCount == 2) SectionActivated?.Invoke(r);
-            else SectionClicked?.Invoke(r);
+            if (PressAt(e.GetPosition(List), e.ClickCount == 2)) e.Handled = true;
         }
 
-        void OnLeftUp(object sender, MouseButtonEventArgs e)
+        /// <summary>
+        /// 这一点上看得见的最上层元素。标题行不接鼠标事件，所以用 VisualTreeHelper；它连收起来的元素也算，要自己跳过：
+        /// 吸顶标题滚回顶上收起后还留在原处，会挡住底下那条真标题，点了没反应。
+        /// </summary>
+        DependencyObject Under(Point p)
         {
-            if (CellClicked == null) return;
-            var item = Up<ListViewItem>(e.OriginalSource as DependencyObject);
-            if (item?.DataContext is Row r && !r.IsSection)
-            {
-                var c = ColumnAt(item, e.GetPosition(item).X);
-                if (c != null) CellClicked(r, c);
-            }
+            DependencyObject found = null;
+            VisualTreeHelper.HitTest(List, d => d is UIElement u && !u.IsVisible ? HitTestFilterBehavior.ContinueSkipSelfAndChildren : HitTestFilterBehavior.Continue,
+                r => { found = r.VisualHit; return HitTestResultBehavior.Stop; }, new PointHitTestParameters(p));
+            return found;
         }
 
-        Col ColumnAt(FrameworkElement item, double x)
+        /// <summary>按在标题上（真的那行，或吸在顶上的那条）就开合这一段；按在滚动条、别的行上不管。返回是不是标题。</summary>
+        internal bool PressAt(Point p, bool twice = false)
         {
-            double acc = 0;
-            for (int i = 0; i < _view.Columns.Count; i++)
-            {
-                acc += _view.Columns[i].ActualWidth;
-                if (x < acc) return Cols[i];
-            }
-            return null;
+            if (!(Under(p) is Visual hit) || Up<ScrollBar>(hit) != null) return false;
+            if (_sticky != null && (ReferenceEquals(hit, _sticky) || _sticky.IsAncestorOf(hit))) { PressSticky(twice); return true; }
+            if (!(Up<ListViewItem>(hit)?.DataContext is Row r) || !r.IsSection) return false;
+            Press(r, twice); return true;
+        }
+
+        /// <summary>点标题：没有双击动作的表，连着点几下就开合几下，不把第二下吞掉。</summary>
+        void Press(Row r, bool twice)
+        {
+            if (twice && SectionActivated != null) SectionActivated(r); else SectionClicked?.Invoke(r);
         }
 
         Row _hoverRow;
@@ -1020,7 +1023,7 @@ namespace Nobu14Viewer.Ui
             RowsBand(out double top, out double bottom);
             double edge = y < top ? y - top : y > bottom ? y - bottom : 0;
             double probe = Math.Max(top + 2, Math.Min(bottom - 2, y));
-            var hit = VisualTreeHelper.HitTest(List, new Point(Math.Min(24, Math.Max(2, List.ActualWidth / 2)), probe))?.VisualHit;
+            var hit = Under(new Point(Math.Min(24, Math.Max(2, List.ActualWidth / 2)), probe));
             var row = Up<ListViewItem>(hit)?.DataContext as Row;
             if (row != null && !row.IsSection) DragTo(row);
             // 出界：开自动滚（每帧按出界距离滚，越远越快），回到表内就停

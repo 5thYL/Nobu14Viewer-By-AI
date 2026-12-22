@@ -304,7 +304,8 @@ namespace Nobu14Viewer.Ui
             var fam = (FontFamily)GetValue(FontFamilyProperty);
             double size = (double)GetValue(FontSizeProperty);
             var fg = (Brush)GetValue(ForegroundProperty);
-            bool done = r.Style == "done" || r.Style == "dim-done";
+            bool done = r.Style == "done" || r.Style == "dim-done", hot = _hoverSeg >= 0 && _hoverCol == _cellCol;
+            if (hot) { fg = Gold; done = false; }   // 链接列悬停
 
             switch (_kind)
             {
@@ -459,14 +460,14 @@ namespace Nobu14Viewer.Ui
                     if (s == "—")
                     {
                         var d = Text("—", fam, size, FontWeights.Normal, Dim);
-                        Draw(dc, d, 8, 0);   // 原模板：左边距 8、顶对齐
+                        Draw(dc, d, 8, Math.Round((H - d.Height) / 2));   // 原模板：左边距 8、顶对齐
                         return;
                     }
                     var t = Fit(Text(s, Ui, 13, FontWeights.Normal, Conv(ActionFg, s)), W - 14, Ui, 13, FontWeights.Normal, Conv(ActionFg, s));
                     double bw = Math.Min(W, Math.Ceiling(t.Width) + 14);
-                    var box = new Rect(0, 0, bw, H);   // 原模板：胶囊左对齐、纵向撑满格子，字在顶上留 1
+                    var box = new Rect(0, 0, bw, H);   // 原模板：胶囊左对齐、纵向撑满格子，字居中
                     dc.DrawRoundedRectangle(Conv(ActionBg, s), null, box, 5, 5);
-                    Draw(dc, t, 7, 1);
+                    Draw(dc, t, 7, Math.Round((H - t.Height) / 2));
                     return;
                 }
                 default:
@@ -489,6 +490,7 @@ namespace Nobu14Viewer.Ui
                         case CellKind.Cond: f2 = Ui; sz = 13.5; b = CondFg; break;
                         case CellKind.Squad: f2 = Ui; sz = 13.5; b = Conv(SquadFg, r.K != null && _index < r.K.Length ? r.K[_index] : null); break;
                     }
+                    if (hot) b = Gold;
                     if (_numeric && _kind == CellKind.Text && r.K != null && _index < r.K.Length && r.K[_index] == "over") b = Over;
                     if (_kind == CellKind.Text && r.K != null && _index < r.K.Length && r.K[_index] is string tone)
                     {
@@ -570,8 +572,14 @@ namespace Nobu14Viewer.Ui
             _segs.Clear();
             if (col < 0 || _row == null) return -1;
             Use(Columns[col]);
-            if (!IsButtons(_kind)) return -1;
             double W = ColW(Columns[col]) - 2 * CellPad;
+            if (!IsButtons(_kind))
+            {
+                // 链接列：整格当一个按钮
+                if (_row.IsSection || !(Columns[col].Header is HeaderVm lv) || lv.Col.Link?.Invoke(_row) == null) return -1;
+                _segs.Add(new Seg { Box = new Rect(-CellPad, 0, W + 2 * CellPad, RenderSize.Height), Tag = "link:" + lv.Col.Key, Tip = _kind == CellKind.Trainee ? _row.ProgTip : null });
+                return 0;
+            }
             Layout(_row, W, RenderSize.Height);
             var q = new Point(p.X - Px(left + CellPad), p.Y);
             for (int i = 0; i < _segs.Count; i++) if (_segs[i].Box.Contains(q)) return i;
@@ -641,7 +649,7 @@ namespace Nobu14Viewer.Ui
                         new Seg { Tag = "role:rear", Label = "后方", On = r.Role == "rear", OnBg = RearBg, OnFg = RearFg });
                     return;
                 case CellKind.Lineup:
-                    Group(W, H, 5,
+                    Group(W, H, 4,
                         new Seg { Tag = "lu:current", Label = "当前", Tip = "加入当前阵容（亮着时点 = 移出当前）", On = r.Role == "lu-c" || r.Role == "lu-ct", OnBg = HeadA, OnFg = Gold },
                         new Seg { Tag = "lu:target", Label = "目标", Tip = "加入目标阵容（亮着时点 = 移出目标）", On = r.Role == "lu-t" || r.Role == "lu-ct", OnBg = TgtBg, OnFg = TgtFg },
                         new Seg { Tag = "lu:bench", Label = "候补", Tip = "加入候补（亮着时点 = 移出候补）", On = r.Role == "lu-b", OnBg = BenchBg, OnFg = RearFg });

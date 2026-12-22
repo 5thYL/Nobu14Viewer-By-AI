@@ -28,10 +28,10 @@ namespace Nobu14Viewer.Ui.Pages
             Table.SelectionChanged += r => { if (r?.Tag is Officer o) Panel.Show(o); };
             Table.MarkClicked += r => { if (r.Tag is Officer o) { Shell.ToggleMark(o); Panel.Refresh(); } };
             Table.Status += Shell.Status;
-            Marked = new Parts.Chip("已标记", _ => Render(null));
-            Free = new Parts.Chip("未编队", _ => Render(null));
-            Idle = new Parts.Chip("待命", _ => Render(null));
-            Absent = new Parts.Chip("含未登场", _ => Render(null));
+            Marked = Filter(new Parts.Chip("已标记", _ => Render(null)));
+            Free = Filter(new Parts.Chip("未编队", _ => Render(null)));
+            Idle = Filter(new Parts.Chip("待命", _ => Render(null)));
+            Absent = Filter(new Parts.Chip("含未登场", _ => Render(null)));
             // 筛选放在右栏顶上，表格从最上面开始；窗口窄、右栏收起时放回表格上方。找人用顶栏搜索，按成长、战法、城筛用表头右键
             _bar = Kit.Row(8, Marked, Free, Idle, Absent); _bar.Margin = new Thickness(0, 0, 0, 10); _bar.HorizontalAlignment = HorizontalAlignment.Left;
             _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); _root.RowDefinitions.Add(new RowDefinition());
@@ -88,8 +88,8 @@ namespace Nobu14Viewer.Ui.Pages
             }) { EmptyText = "本势力无人掌握此战法" };
             Members.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Members.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
-            _trait = new Parts.Chip("含特性战法", _ => Render(null));   // 特性 = 专长在合战里自动触发的，不是谁「会」的战法
-            _trait.Height = 26; Table.HeadTools(_trait, PageKit.RefBar("筛选：名字、效果", q => { _q = q; Render(null); }));
+            _trait = Filter(new Parts.Chip("含特性战法", _ => Render(null)));   // 特性 = 专长在合战里自动触发的，不是谁「会」的战法
+            _trait.Height = 26; Table.HeadTools(_trait, Filter(PageKit.RefBar("筛选：名字、效果", q => { _q = q; Render(null); })));
             var right = Kit.Rows(Kit.Auto, Kit.Star);
             right.Children.Add(new StackPanel { Children = { _title, _desc }, Margin = new Thickness(2, 0, 0, 12) }.At(0));
             right.Children.Add(Members.At(1));

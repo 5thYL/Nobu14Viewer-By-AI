@@ -37,6 +37,7 @@ namespace Nobu14Viewer.Core
         public StaticData S { get; private set; } = new StaticData(GameTables.Empty);
         /// <summary>数据源读到的原始三张表（导出快照用）。</summary>
         public GameTables Tables { get; private set; } = GameTables.Empty;
+        GameTables _raw;   // 上面那份是从它换成简体的；数据源没换就不重做
 
         public IGameSource Source;
         public List<Officer> Offs = new List<Officer>();
@@ -118,12 +119,13 @@ namespace Nobu14Viewer.Core
         {
             if (Source != null && !ReferenceEquals(Source, snap.Source)) { try { Source.Dispose(); } catch { } }
             Source = snap.Source;
-            if (!ReferenceEquals(Tables, snap.Tables))   // 三张表是静态的：数据源没换就沿用，F5 不重建
+            if (!ReferenceEquals(_raw, snap.Tables))   // 三张表是静态的：数据源没换就沿用，F5 不重建
             {
-                Tables = snap.Tables ?? GameTables.Empty;
+                _raw = snap.Tables; Tables = (_raw ?? GameTables.Empty).ToHans();
                 S = new StaticData(Tables);
                 if (Tables.Params != null) { DevPlan.ExtendCost = Tables.Params.Extend; DevPlan.RezoneCost = Tables.Params.Rezone; }
             }
+            foreach (var d in snap.Castles.SelectMany(c => c.Districts)) { d.Facility = Hans.FromHant(d.Facility); d.Building = Hans.FromHant(d.Building); d.Resource = Hans.FromHant(d.Resource); }
             Offs = snap.Offs;
             ForceNames = snap.ForceNames;
             _gamePlayer = snap.GamePlayer;

@@ -121,6 +121,12 @@ namespace Nobu14Viewer.Ui
             Commit(sh, $"已把 {(st.ByIdx.TryGetValue(idx, out var o) ? o.Name : "#" + idx)} 从 {st.CastleByIdx(castle)?.Name} 的散将移出");
         }
 
+        /// <summary>从编制里拿掉一处：配队的某一段，或某城的散将。</summary>
+        public static void Drop(IShell sh, OfficerDetailPage.PlanRef p, Officer o)
+        {
+            if (p.Squad != null) Leave(sh, p.Squad, p.Which, o); else RemoveLoose(sh, p.Castle, o.Idx);
+        }
+
         // ---------------- 先挑再做 ----------------
         public static void PickSquadFor(IShell sh, Officer o, string dest) =>
             sh.Pick($"把 {o.Name} 加入配队：选择{Squad.LineupText(dest)}", Find.Squads(St(sh), s => Join(sh, s, dest, o)));

@@ -135,7 +135,7 @@ namespace Nobu14Viewer
 
             // ================= 顶栏 =================
             var top = Kit.Cols(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto);
-            var brand = Kit.Row(10, BrandMark(), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _year, Kit.Row(6, _dot, _conn) } });
+            var brand = Kit.Row(10, Brand, new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _year, Kit.Row(6, _dot, _conn) } });
             _year.FontSize = 14; _year.Foreground = Kit.B("Fg"); _year.FontWeight = FontWeights.SemiBold;
             brand.Margin = new Thickness(16, 0, 6, 0); brand.MinWidth = 168;
             top.Children.Add(brand.At(0, 0));
@@ -194,7 +194,7 @@ namespace Nobu14Viewer
             seg.Margin = new Thickness(0);
             SyncStatMode();
             top.Children.Add(Kit.Row(0, _star, statLabel, seg).At(0, 6));
-            _refresh = new Button { Margin = new Thickness(8, 0, 16, 0), ToolTip = "重新读取游戏（F5）" };
+            _refresh = new Button { Margin = new Thickness(8, 0, 16, 0), ToolTip = RefreshTip };
             _refresh.Padding = new Thickness(8, 0, 8, 0);
             _refresh.Content = Kit.Row(0, new Path
             {
@@ -203,7 +203,7 @@ namespace Nobu14Viewer
                 Width = 16, Height = 16, Stretch = Stretch.None, Margin = new Thickness(-1, 0, 0, 0),
             });
             AutomationProperties.SetName(_refresh, "刷新");
-            _refresh.Click += async (s, e) => await RefreshAsync();
+            _refresh.Click += async (s, e) => await RefreshAsync(); Brand.Click += async (s, e) => await RefreshAsync();
             top.Children.Add(_refresh.At(0, 7));
             // 窗口窄了先让搜索框，再让势力框，按钮一个都不能挤出去
             double corpsW = double.NaN;
@@ -306,8 +306,15 @@ namespace Nobu14Viewer
             });
         }
 
-        /// <summary>左上角徽标：和窗口 / 任务栏 / exe 图标同一张图（AppIcon）。</summary>
-        static UIElement BrandMark() => new Image { Source = AppIcon.Create(), Width = 30, Height = 30, Stretch = Stretch.Uniform, SnapsToDevicePixels = true };
+        const string RefreshTip = "重新读取游戏，并重置筛选、排序、搜索和折叠（F5）";
+        /// <summary>左上角徽标：和窗口 / 任务栏 / exe 图标同一张图（AppIcon）；点它和点右上角的刷新一样。</summary>
+        internal readonly Button Brand = BrandMark();
+        static Button BrandMark()
+        {
+            var b = new Button { Style = (Style)Application.Current.FindResource("Btn.Ghost"), Width = 38, Height = 38, Padding = new Thickness(0), Margin = new Thickness(-4, 0, -4, 0), ToolTip = RefreshTip };
+            b.Content = new Image { Source = AppIcon.Create(), Width = 30, Height = 30, Stretch = Stretch.Uniform, SnapsToDevicePixels = true };
+            AutomationProperties.SetName(b, "刷新并重置"); return b;
+        }
 
         sealed class Cmd : ICommand
         {
@@ -335,7 +342,7 @@ namespace Nobu14Viewer
             Modal.Close();
             _busy = true;
             _wait.Stop();
-            _refresh.IsEnabled = false;
+            _refresh.IsEnabled = Brand.IsEnabled = false;
             if (!quiet)
             {
                 Note(SnapshotPath != null ? "正在读取游戏快照…" : "正在读取游戏内存…");
@@ -371,16 +378,14 @@ namespace Nobu14Viewer
                     _pending = null;
                 }
                 Store.Commit(snap);
-                // 刷新时清空成长类型详情 / 专长详情的排序和筛选（主列表的留着：刷新不该打断正在看的）
-                foreach (var k in new[] { "growth", "skill" })
-                    foreach (var t in _pages[k].Tables) t.ClearSortAndFilters();
+                if (_readOnce && !quiet) foreach (var p in _pages.Values) p.Reset();   // 自己点的刷新：筛选、排序都还原；自动重连不动
                 SyncCorps();
                 _year.Text = $"{Store.CurrentYear} 年 {Store.CurrentMonth} 月";
                 _dot.Fill = Store.Source.IsSnapshot ? Kit.B("Muted") : Kit.B("Live");
                 _conn.Text = (Store.Source.IsSnapshot ? "游戏快照" : "已连接游戏") + $"　{DateTime.Now:HH:mm} 读取";
                 bool again = _readOnce; _readOnce = true;
                 Reload();
-                if (again && !quiet) Status("已按游戏最新状态刷新");
+                if (again && !quiet) Status("已按游戏最新状态刷新，筛选和排序已重置");
                 string hint;
                 if (unloaded)
                 {

@@ -185,7 +185,7 @@ namespace Nobu14Viewer.Data
             if (pf != null) { var p = new JObj(); p["idx"] = L(pf.Idx); p["name"] = pf.Name; root["player_force"] = p; }
             else root["player_force"] = null;
             root["map"] = st.Geo.Map.ToJson();
-            root["tables"] = st.Tables.ToJson();
+            root["tables"] = st.Source.Tables().ToJson();
             File.WriteAllText(path, Json.Write(root, 1), new UTF8Encoding(false));
         }
     }

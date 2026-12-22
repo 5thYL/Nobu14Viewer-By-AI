@@ -7,7 +7,7 @@ namespace Nobu14Viewer.Infra
     /// <summary>
     /// 繁体 → 简体：用 Windows 自带的 LCMapStringEx（LCMAP_SIMPLIFIED_CHINESE），不在程序里存对照表。
     /// 逐字换算。Windows 不换「於」（它在简体里也是合法的字），游戏文字里的「於」都是介词，另外换成「于」。
-    /// 只用于说明文字和战法名；人名、城名、专长名、成长类型名保持游戏原文。
+    /// 人名、城名、势力名、地名保持游戏原文，其余（专长、战法、成长类型、设施、特产和各种说明）都换。
     /// </summary>
     public static class Hans
     {

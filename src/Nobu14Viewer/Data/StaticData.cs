@@ -12,7 +12,7 @@ namespace Nobu14Viewer.Data
     /// <summary>
     /// 专长 / 成长类型 / 专长条件 / 战法的显示用数据：由游戏来源读到的 GameTables 生成（实机读内存，离线读快照），程序里不存这些表。
     /// 程序里只留游戏里没有的东西：skill_wiki.json（atwiki：专长「参数」位叫什么，如劳力 / 开发 / 经验）、
-    /// 战法效果类型 → 文字的规则（TacticEffectText，docs/10 第二节考证）。说明文字和战法名用 Windows 自带换算转成简体。
+    /// 战法效果类型 → 文字的规则（TacticEffectText，docs/10 第二节考证）。文字都是换过的简体（GameTables.ToHans）。
     /// </summary>
     public sealed class StaticData
     {
@@ -58,7 +58,7 @@ namespace Nobu14Viewer.Data
         {
             foreach (var r in t.Skills)
             {
-                var sk = new Skill { Id = r.Id, Name = r.Name, Desc = Hans.FromHant(r.Desc) };
+                var sk = new Skill { Id = r.Id, Name = r.Name, Desc = r.Desc };
                 (sk.Sys, sk.Rank, sk.Rate, sk.Effect) = SkillParts(r);
                 Skills.Add(sk);
                 SkillById[sk.Id] = sk;
@@ -79,7 +79,7 @@ namespace Nobu14Viewer.Data
             foreach (var g in GrowthTypes) g.Skills.Sort((a, b) => (ord.TryGetValue(a.skill, out int x) ? x : a.skill).CompareTo(ord.TryGetValue(b.skill, out int y) ? y : b.skill));
             foreach (var r in t.Tactics)
             {
-                string nm = Hans.FromHant(r.Name);
+                string nm = r.Name;
                 TacticById[r.Id] = nm;
                 if (!_tacticByName.ContainsKey(nm)) _tacticByName[nm] = r;
                 // 特性战法（System 3）的 Param 是关联专长：专长发动时一起放出的效果（合战触发）
@@ -231,7 +231,7 @@ namespace Nobu14Viewer.Data
 
         RawTactic TacticOf(string name) => name != null && _tacticByName.TryGetValue(name, out var r) ? r : null;
 
-        public string TacticDesc(string name) => Hans.FromHant(TacticOf(name)?.Desc ?? "");
+        public string TacticDesc(string name) => TacticOf(name)?.Desc ?? "";
 
         // ---------------- 专长说明 ----------------
         /// <summary>系统 = 专长条目 +0xA9（游戏 / 编辑器叫「系統」）；和 atwiki 的系統列逐条一致。</summary>
@@ -359,9 +359,13 @@ namespace Nobu14Viewer.Data
                                 t[k[0]] = l.Select(x => Convert.ToString(x)).Where(x => x.Length > 0).ToArray();
                 }
                 catch { }
+                // 资料里是游戏原文的字，换成简体以后也要拼得出
+                foreach (var k in t.Keys.ToList()) { var h = Hans.FromHant(k.ToString()); if (h.Length == 1 && !t.ContainsKey(h[0])) t[h[0]] = t[k]; }
                 return _tbl = t;
             }
         }
+
+        internal static bool Knows(char c) => Table.ContainsKey(c);
 
         static (string full, string ini, string[][] rd) Codes(string text)
         {

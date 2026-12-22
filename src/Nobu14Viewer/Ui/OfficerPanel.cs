@@ -87,7 +87,7 @@ namespace Nobu14Viewer.Ui
 
         FrameworkElement Build(Officer o)
         {
-            var st = new StackPanel { Margin = new Thickness(18, 14, 18, 18) };
+            var st = new StackPanel { Margin = new Thickness(14, 14, 14, 18) };
             st.Children.Add(Head(o));
             st.Children.Add(Stats(o));
             if (o.TacticName != "—") st.Children.Add(Tactic(o));
@@ -103,34 +103,30 @@ namespace Nobu14Viewer.Ui
         {
             var g = Kit.Cols(Kit.Star, Kit.Auto);
             var left = new StackPanel();
-            var nm = Kit.Txt(o.Name, 23, "Fg", true, true);
-            left.Children.Add(nm);
+            left.Children.Add(Links.Officer(_sh, o, o.Name.Length > 5 ? 20 : 23, bold: true));
             var chip = Btn("成长类型", o.GrowthName + " ›", () => _sh.ShowGrowthOfOfficer(o), "Btn.Ghost");
             chip.HorizontalAlignment = HorizontalAlignment.Left; chip.Padding = new Thickness(0); chip.Height = 22; chip.FontFamily = Kit.GameFont; chip.FontSize = 13.5;
             left.Children.Add(chip);
             g.Children.Add(left.At(0, 0));
             bool m = St.Marked.Contains(o.Idx);
-            var act = Kit.Row(6, Btn("标记", m ? "★ 已标记" : "☆ 标记", () => { _sh.ToggleMark(o); Refresh(); }), Btn("详情", "完整详情", () => _sh.ShowOfficer(o)));
+            var act = Kit.Row(6, Btn("标记", m ? "★ 已标记" : "☆ 标记", () => { _sh.ToggleMark(o); Refresh(); }), Btn("详情", "详情", () => _sh.ShowOfficer(o)));
             if (m) Buttons["标记"].Foreground = Kit.B("Gold");
             act.VerticalAlignment = VerticalAlignment.Top; act.Margin = new Thickness(0, 4, 0, 0);
             g.Children.Add(act.At(0, 1));
             var st = new StackPanel(); st.Children.Add(g);
             var line = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
-            void Fact(string k, string v, string fg = "Fg") { if (string.IsNullOrEmpty(v) || v == "—") return; line.Children.Add(Kit.Row(6, Kit.Txt(k, 12.5, "Dim"), Kit.Txt(v, 13.5, fg, false, true)).Margin(0, 0, 18, 2)); }
-            if (o.Force != St.PlayerCid) Fact("势力", o.CorpsLabel);
-            Fact("在", o.CastleText);
-            if (St.CastleOfOfficer(o) is Castle at)
+            foreach (var (label, value) in Links.Facts(_sh, o, 13.5))
             {
-                var go = Btn("地图", "查看地图 ›", () => _sh.ShowOnMap(at), "Btn.Ghost"); go.Height = 22; go.Padding = new Thickness(0); go.Margin = new Thickness(-8, 0, 18, 2);
-                line.Children.Add(go);
+                // 带长句子的（被俘）自己占一行，会折行
+                if (o.Held && label == o.DebutText) { st.Children.Add(line); line = new WrapPanel(); st.Children.Add(value.Margin(0, 0, 0, 2)); continue; }
+                line.Children.Add(Kit.Row(6, Kit.Txt(label, 12.5, "Dim"), value).Margin(0, 0, 18, 2));
+                if (label == "所属" && St.CastleOfOfficer(o) is Castle at)
+                {
+                    var go = Btn("地图", "查看地图 ›", () => _sh.ShowOnMap(at), "Btn.Ghost"); go.Height = 22; go.Padding = new Thickness(0); go.Margin = new Thickness(-8, 0, 18, 2);
+                    line.Children.Add(go);
+                }
             }
-            if (St.DeployOf(o) is var dp && dp.castle != null) Fact("部署到", dp.castle.Name + (dp.there ? "" : "（未到位）"), dp.there ? "Live" : "Alert");
-            if (!o.Held) Fact("命令", o.ActionText, "RearFg");
-            if (!o.InPlay && !o.Held) Fact("登场", o.DebutText, "DirtyFg");
-            int b = St.MetaYear(o, true), d = St.MetaYear(o, false);
-            if (b != 0) Fact("生卒", $"{b}–{(d != 0 ? d.ToString() : "?")}");
             st.Children.Add(line);
-            if (o.Held) st.Children.Add(Kit.Txt(St.HeldNote(o), 13.5, "Alert").Wrap().Margin(0, 2, 0, 0));
             return st;
         }
 
@@ -166,7 +162,7 @@ namespace Nobu14Viewer.Ui
             var text = St.S.TacticFullText(o.TacticName); int nl = text.IndexOf('\n');
             var st = new StackPanel();
             st.Children.Add(Rule());
-            var nm = Kit.Txt(o.TacticName + " ›", 15.5, "Fg", true, true); nm.Cursor = Cursors.Hand; nm.MouseLeftButtonUp += (s, e) => _sh.ShowTactic(o.TacticName);
+            var nm = Kit.Txt(o.TacticName + " ›", 15.5, "Fg", true, true).To(() => _sh.ShowTactic(o.TacticName));
             st.Children.Add(Kit.Row(10, Label("战法"), nm));
             st.Children.Add(Kit.Txt(nl < 0 ? text : text.Substring(0, nl), 13).Wrap().Margin(0, 5, 0, 0));
             if (nl >= 0) st.Children.Add(Kit.Txt(text.Substring(nl + 1), 12, "Muted").Wrap().Margin(0, 3, 0, 0));
@@ -187,13 +183,12 @@ namespace Nobu14Viewer.Ui
             {
                 var p = (OfficerDetailPage.PlanRef)r.Tag;
                 var g = Kit.Cols(Kit.Star, Kit.Auto);
-                var what = p.Squad != null
-                    ? Kit.Row(8, Kit.Txt(p.Squad.Name, 14, p.Which == "current" ? "Gold" : p.Which == "bench" ? "RearFg" : "Muted", true), Kit.Txt(r.T[1], 12.5, "Muted"), r.T[2] != "—" ? Kit.Txt(r.T[2], 13, "Fg", false, true) : null)
-                    : Kit.Row(8, Kit.Txt("散将", 14, "Fg", true), Kit.Txt(r.T[2], 13, "Fg", false, true));
-                var link = new Border { Child = what, Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(-8, 0, 0, 0), CornerRadius = new CornerRadius(6) }
-                    .Clickable(() => { if (p.Squad != null) _sh.ShowSquad(p.Squad); else _sh.ShowDeploy(St.CastleByIdx(p.Castle)); });
-                g.Children.Add(link.At(0, 0));
-                var b = Btn("移出:" + r.Id, "移出", () => { if (p.Squad != null) Acts.Leave(_sh, p.Squad, p.Which, o); else Acts.RemoveLoose(_sh, p.Castle, o.Idx); }, "Btn.Ghost");
+                // 队名去配队页，城名去部署页
+                var where = p.At != null ? Links.Post(_sh, p.At, 13) : r.T[2] != "—" ? Kit.Txt(r.T[2], 13, "Muted") : null;
+                var what = p.Squad == null ? Kit.Row(8, Kit.Txt("散将", 14, "Fg", true), where)
+                    : Kit.Row(8, Links.Squad(_sh, p.Squad, 14, p.Which == "current" ? "Gold" : p.Which == "bench" ? "RearFg" : "Muted", true), Kit.Txt(r.T[1], 12.5, "Muted"), where);
+                g.Children.Add(what.Margin(0, 5, 8, 5).At(0, 0));
+                var b = Btn("移出:" + r.Id, "移出", () => Acts.Drop(_sh, p, o), "Btn.Ghost");
                 g.Children.Add(b.At(0, 1));
                 st.Children.Add(g.Margin(0, 3, 0, 0));
             }
@@ -225,12 +220,12 @@ namespace Nobu14Viewer.Ui
                 if (ok) line.Children.Add(Kit.Txt("✓", 12.5, "Live").Margin(6, 0, 0, 0));
                 else if (t.Need != null)
                     for (int k = 0, many = t.Need.Count(x => x > 0); k < 4; k++)
-                        if (t.Need[k] > 0 && many > 2)   // 三项以上名字后面放不下，另起一行只写数字
+                        if (t.Need[k] > 0 && many > 1)   // 两项以上名字后面放不下，另起一行只写数字
                             needs.Children.Add(Kit.Row(4, Kit.Txt("统武智政".Substring(k, 1), 11.5, "Dim"), Parts.Num(t.Have[k] + "/" + t.Need[k], 12.5, t.Have[k] >= t.Need[k] ? "Live" : "Tier2")).Margin(0, 0, 8, 0));
                         else if (t.Need[k] > 0) line.Children.Add(Kit.Row(4, Kit.Txt("统武智政".Substring(k, 1), 11.5, "Dim"), Parts.Num(t.Have[k] + "/" + t.Need[k], 12.5, t.Have[k] >= t.Need[k] ? "Live" : "Tier2"), Parts.Bar(t.StatFrac[k], 26, t.Have[k] >= t.Need[k] ? "Live" : "Gold", 3)).Margin(10, 1, 0, 0));
                 if (needs.Children.Count > 0) below.Children.Add(needs);
                 var eff = t.Effect.Length > 0 ? t.Effect : t.Desc;
-                if (eff.Length > 0) below.Children.Add(Kit.Txt(eff, 12, "Muted").Margin(0, 1, 0, 0));
+                if (eff.Length > 0) below.Children.Add(Kit.Txt(eff, 12, "Muted").Wrap().Margin(0, 1, 0, 0));
                 // 第二行起占满整宽：四维要求和效果不被右边的按钮挤掉
                 Border Hit(UIElement x) { var h = new Border { Child = x, Cursor = Cursors.Hand, Background = Brushes.Transparent }; h.MouseLeftButtonUp += (s, e) => _sh.ShowSkill(t.Sid); return h; }
                 g.Children.Add(Hit(line).At(0, 1)); var low = Hit(below).At(1, 1); Grid.SetColumnSpan(low, 2); g.Children.Add(low);

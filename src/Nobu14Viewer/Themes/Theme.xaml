@@ -698,7 +698,7 @@
                                     </Grid>
                                     <ScrollContentPresenter Grid.Row="1" x:Name="PART_ScrollContentPresenter" KeyboardNavigation.DirectionalNavigation="Local"
                                                             CanContentScroll="{TemplateBinding CanContentScroll}" CanHorizontallyScroll="False" CanVerticallyScroll="False"/>
-                                    <!-- 吸顶段标题：滚动时当前所在段的标题贴在表头下面（Table.UpdateSticky 填内容）；放在滚动条下层，不挡滚动条 -->
+                                    <!-- 吸顶段标题：滚动时当前所在段的标题贴在表头下面（Table.UpdateSticky 填内容，并让竖滚动条从标题下面开始） -->
                                     <ContentControl Grid.Row="1" x:Name="sticky" Panel.ZIndex="1" VerticalAlignment="Top" Focusable="False" IsTabStop="False" Visibility="Collapsed" ClipToBounds="True"/>
                                     <ScrollBar Grid.Row="1" x:Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Margin="0,2,2,2"
                                                Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"

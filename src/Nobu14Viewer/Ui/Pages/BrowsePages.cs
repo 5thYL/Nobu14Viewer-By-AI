@@ -16,35 +16,43 @@ namespace Nobu14Viewer.Ui.Pages
         public static TextBlock Count() => Kit.Txt("", 13.5, "Muted");
 
         /// <summary>
-        /// 每个渲染帧最多做一次的刷新：拖动换选时鼠标一帧内可能划过好几行（4K DPI），每行都请求刷新，
-        /// 但只在下一帧出图前（CompositionTarget.Rendering）做一次、按最新状态做，中间的跳过。
+        /// 拖动换选时右侧的刷新。先后有别：列表里的高亮要贴着鼠标，右侧整块重画晚一两帧看不出来，所以高亮那一帧先出，
+        /// 右侧等手头的鼠标消息都处理完再做，两次之间至少隔一帧只画高亮的。远程桌面上整块画面要传过去，传得太密高亮就排在后面到，间隔再拉开些。
+        /// 每次都按最新状态做，中间划过的跳过；停下或松手一定补到最新。
         /// </summary>
         public sealed class FrameRefresh
         {
             static readonly List<FrameRefresh> _pending = new List<FrameRefresh>();
+            static readonly TimeSpan Gap = TimeSpan.FromMilliseconds(SystemParameters.IsRemoteSession ? 100 : 0);
             readonly Action _work;
-            bool _hooked;
+            bool _wait; int _frames; TimeSpan _last = TimeSpan.FromMinutes(-1), _at;
             public FrameRefresh(Action work) { _work = work; }
             public void Request()
             {
-                if (_hooked) return;
-                _hooked = true;
+                if (_wait) return;
+                _wait = true; _frames = 0;
                 _pending.Add(this);
                 System.Windows.Media.CompositionTarget.Rendering += OnFrame;
             }
-            void OnFrame(object s, EventArgs e) => Now();
+            void OnFrame(object s, EventArgs e)
+            {
+                var now = ((System.Windows.Media.RenderingEventArgs)e).RenderingTime; if (now == _at) return; _at = now;
+                _frames++; if (now - _last < Gap || now - _last < TimeSpan.FromMilliseconds(200) && _frames < 2) return;   // 刚做过一次：先让出一帧
+                _last = now;
+                Application.Current.Dispatcher.BeginInvoke(new Action(Now), System.Windows.Threading.DispatcherPriority.Background);
+            }
             /// <summary>有待办就立刻做（松手、或别的途径要求马上刷新）。</summary>
             public void Now()
             {
-                if (!_hooked) return;
+                if (!_wait) return;
                 Cancel();
                 _work();
             }
             /// <summary>别的途径已经刷新过了，撤掉待办。</summary>
             public void Cancel()
             {
-                if (!_hooked) return;
-                _hooked = false;
+                if (!_wait) return;
+                _wait = false;
                 _pending.Remove(this);
                 System.Windows.Media.CompositionTarget.Rendering -= OnFrame;
             }
@@ -54,16 +62,13 @@ namespace Nobu14Viewer.Ui.Pages
 
         /// <summary>打的字对不对得上：原文、简体、全拼、首字母。</summary>
         public static bool Hit(string q, params string[] fields) =>
-            string.IsNullOrEmpty(q) || fields.Any(s => !string.IsNullOrEmpty(s) && (s.Contains(q) || Infra.Hans.FromHant(s).Contains(q) || Pinyin.Matches(q, s)));
+            string.IsNullOrEmpty(q) || fields.Any(s => !string.IsNullOrEmpty(s) && (s.Contains(q) || Infra.Hans.FromHant(s).Contains(Infra.Hans.FromHant(q)) || Pinyin.Matches(q, s)));
 
         /// <summary>页内找武将：名字 / 战法 / 成长类型 / 所在城；skills = 两个字以上时连会的专长一起找。</summary>
         public static bool Match(Store st, Officer o, string q) => string.IsNullOrEmpty(q) || Hit(q, o.Name, o.TacticName, o.GrowthName, o.Castle);
 
         /// <summary>专长 / 成长类型 / 战法三页的搜索框，放在表头右端。</summary>
-        public static StackPanel RefBar(string hint, Action<string> search)
-        {
-            return Kit.Row(10, Parts.Search(hint, 190, search));
-        }
+        public static TextBox RefBar(string hint, Action<string> search) => Parts.Search(hint, 190, search);
 
         /// <summary>工具条左边的一串（计数、标签…），见 PageBase.HeadBar。</summary>
         public static StackPanel Bar(params UIElement[] items)
@@ -259,6 +264,8 @@ namespace Nobu14Viewer.Ui.Pages
         public readonly Button Mark;
         /// <summary>在地图上定位此人所在的城；不在任何城（未登场等）就没有。</summary>
         public readonly Button OnMap;
+        /// <summary>编制：和武将面板里那两个按钮一样。别家的人没有。</summary>
+        public readonly Button Join, Post;
         readonly WrapPanel _facts = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
         readonly ContentControl _goal = new ContentControl { VerticalAlignment = VerticalAlignment.Center };
         readonly ContentControl _tiles = new ContentControl();
@@ -273,9 +280,6 @@ namespace Nobu14Viewer.Ui.Pages
         public OfficerDetailPage(IShell shell) : base(shell)
         {
             _name.FontWeight = FontWeights.Bold;
-            _name.Cursor = Cursors.Hand;
-            _name.ToolTip = "双击查看该武将的成长类型";
-            _name.MouseLeftButtonDown += (s, e) => { if (e.ClickCount == 2 && _cur != null) Shell.ShowGrowthOfOfficer(_cur); };
             _gchip = PageKit.Chip(() => { if (_cur != null) Shell.ShowGrowthOfOfficer(_cur); }, "查看该武将的成长类型与专长条件");
             // 头部三行，从上往下读，眼睛不用左右来回：
             // ① 姓名 + 成长类型 + 势力 / 所属 / 登场 / 生卒 / 命令（标签灰、值亮），最右培养目标；
@@ -285,7 +289,9 @@ namespace Nobu14Viewer.Ui.Pages
             row1.Children.Add(_goal);
             Mark = Kit.Btn("☆ 标记", () => { if (_cur == null) return; Shell.ToggleMark(_cur); Render(_state); }, "Btn.Small", "标记 / 取消标记（立即保存）"); Mark.VerticalAlignment = VerticalAlignment.Center;
             OnMap = Kit.Btn("查看地图", () => Shell.ShowOnMap(St.CastleOfOfficer(_cur)), "Btn.Small", "在地图上定位此人所在的城"); OnMap.VerticalAlignment = VerticalAlignment.Center;
-            var idn = Kit.Row(14, _name, Kit.Row(6, Mark, OnMap), _gchip);
+            Join = Kit.Btn("加入配队…", () => Acts.PickSquadFor(Shell, _cur, "bench"), "Btn.Small"); Join.VerticalAlignment = VerticalAlignment.Center;
+            Post = Kit.Btn("部署到城…", () => Acts.PickCastleFor(Shell, _cur), "Btn.Small"); Post.VerticalAlignment = VerticalAlignment.Center;
+            var idn = Kit.Row(14, _name, _gchip, Kit.Row(6, Mark, Join, Post, OnMap));
             idn.VerticalAlignment = VerticalAlignment.Center;
             var left1 = new StackPanel { Orientation = Orientation.Horizontal };
             left1.Children.Add(idn);
@@ -319,9 +325,9 @@ namespace Nobu14Viewer.Ui.Pages
 
             Plans = new Table(new List<Col>
             {
-                Rows.C("squad", "所属配队", 150, CellKind.Squad, TextAlignment.Left),
+                new Col("squad", "所属配队", 150, CellKind.Squad, TextAlignment.Left) { Link = r => r.Tag is PlanRef p && p.Squad != null ? () => Shell.ShowSquad(p.Squad) : (Action)null },
                 Rows.C("lineup", "阵容", 90),
-                new Col("castle", "部署", 160, CellKind.Text, TextAlignment.Left) { Fill = true },
+                new Col("castle", "部署", 160, CellKind.Text, TextAlignment.Left) { Fill = true, Link = r => r.Tag is PlanRef p && p.At is Castle c ? () => Shell.ShowDeploy(c) : (Action)null },
                 new Col("op", "操作", 96, CellKind.Pick) { Sortable = false, Filterable = false },   // 操作列放最后
             }) { FitAll = true };
             Plans.List.MinHeight = 0;   // 按行数撑开；没有行时整段隐藏，不用给空表留提示的位置
@@ -329,8 +335,7 @@ namespace Nobu14Viewer.Ui.Pages
             Plans.Activated += r =>
             {
                 if (!(r.Tag is PlanRef p)) return;
-                if (p.Squad != null) { St.ActiveSquadId = p.Squad.Id; Shell.Navigate(new PageState("team", "team")); }
-                else Shell.Navigate(new PageState("deploy", "deploy"));
+                if (p.Squad != null) Shell.ShowSquad(p.Squad); else Shell.ShowDeploy(p.At);
             };
             Plans.Status += Shell.Status;
 
@@ -374,8 +379,8 @@ namespace Nobu14Viewer.Ui.Pages
 
         public override IEnumerable<Table> Tables { get { yield return Plans; yield return Table; } }
 
-        /// <summary>「所属配队 / 部署」一行指向的位置：配队的某个阵容，或某城的散将（Squad = null）。</summary>
-        public sealed class PlanRef { public Squad Squad; public string Which; public int Castle; }
+        /// <summary>「所属配队 / 部署」一行指向的位置：配队的某个阵容，或某城的散将（Squad = null）；At = 随队 / 作为散将部署到的城，没有 = null。</summary>
+        public sealed class PlanRef { public Squad Squad; public string Which; public int Castle; public Castle At; }
 
         /// <summary>武将在配队 / 部署里的所有位置（当前和目标都在 = 两行，可分别移出）。</summary>
         public static List<Row> PlanRows(Store st, Officer o)
@@ -392,7 +397,7 @@ namespace Nobu14Viewer.Ui.Pages
                     string where = which == "target" ? "—" : ci.HasValue ? CastleName(ci.Value) : "未部署";
                     rows.Add(new Row
                     {
-                        Id = which[0] + ":" + s.Id, Tag = new PlanRef { Squad = s, Which = which },
+                        Id = which[0] + ":" + s.Id, Tag = new PlanRef { Squad = s, Which = which, At = which != "target" && ci.HasValue ? st.CastleByIdx(ci.Value) : null },
                         T = new[] { s.Name, which == "current" ? "当前" : which == "target" ? "目标" : "候补", where, "移出" },
                         K = new[] { which, null, null, null },
                     });
@@ -400,14 +405,13 @@ namespace Nobu14Viewer.Ui.Pages
             }
             foreach (var (ci, sq) in st.PlacesOf(o.Idx))
                 if (sq == null)
-                    rows.Add(new Row { Id = "l:" + ci, Tag = new PlanRef { Castle = ci }, T = new[] { "—", "散将", CastleName(ci), "移出" } });
+                    rows.Add(new Row { Id = "l:" + ci, Tag = new PlanRef { Castle = ci, At = st.CastleByIdx(ci) }, T = new[] { "—", "散将", CastleName(ci), "移出" } });
             return rows;
         }
 
         public void RemovePlan(Row r)
         {
-            if (_cur == null || !(r.Tag is PlanRef p)) return;
-            if (p.Squad != null) Acts.Leave(Shell, p.Squad, p.Which, _cur); else Acts.RemoveLoose(Shell, p.Castle, _cur.Idx);
+            if (_cur != null && r.Tag is PlanRef p) Acts.Drop(Shell, p, _cur);
         }
         public override void FocusMain() => Table.FocusSelectedOrList();
 
@@ -426,21 +430,9 @@ namespace Nobu14Viewer.Ui.Pages
             _tiles.Content = PageKit.Tiles(4, PageKit.StatTile("统率", o, 0), PageKit.StatTile("武勇", o, 1),
                 PageKit.StatTile("智略", o, 2), PageKit.StatTile("政治", o, 3));
 
+            Join.Visibility = Post.Visibility = o.Force == St.PlayerCid ? Visibility.Visible : Visibility.Collapsed;
             _facts.Children.Clear();
-            void Fact(string label, string value, string fg = "Fg")
-            {
-                var p = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 26, 0), VerticalAlignment = VerticalAlignment.Center };
-                p.Children.Add(Kit.Txt(label, 12.5, "Muted").Margin(0, 2, 8, 0));
-                p.Children.Add(Kit.Txt(value, 14, fg, false, true));
-                _facts.Children.Add(p);
-            }
-            if (o.CorpsLabel != "—") Fact("势力", o.CorpsLabel);
-            if (o.CastleText != "—") Fact("所属", o.CastleText);
-            if (St.DeployOf(o) is var dp && dp.castle != null) Fact("部署到", dp.castle.Name + (dp.there ? "" : "（未到位）"), dp.there ? "Live" : "Alert");
-            if (o.Held) Fact(o.DebutText, St.HeldNote(o), "Alert"); else Fact("登场", o.DebutText);
-            int b = St.MetaYear(o, true), d = St.MetaYear(o, false);
-            if (b != 0) Fact("生卒", $"{b} – {(d != 0 ? d.ToString() : "?")}");
-            if (!o.Held && o.ActionText != "—") Fact("命令", o.ActionText);
+            foreach (var (label, value) in Links.Facts(Shell, o, 14)) _facts.Children.Add(Kit.Row(8, Kit.Txt(label, 12.5, "Muted"), value).Margin(0, 0, 26, 0));
             _goal.Content = GoalPill(o);
 
             var plans = PlanRows(St, o);
@@ -484,7 +476,7 @@ namespace Nobu14Viewer.Ui.Pages
             });
             Table.Activated += r => { if (r.Tag is GrowthType g) Shell.ShowGrowthType(g.Id); };
             Table.Status += Shell.Status;
-            Table.CountIn("name"); Table.HeadTools(PageKit.RefBar("筛选：类型、所含专长", q => { _q = q; Render(null); }));
+            Table.CountIn("name"); Table.HeadTools(Filter(PageKit.RefBar("筛选：类型、所含专长", q => { _q = q; Render(null); })));
             _root.Children.Add(Table.At(1));
         }
 
@@ -632,7 +624,7 @@ namespace Nobu14Viewer.Ui.Pages
             Table.Cols.First(c => c.Key == "rank").SortKey = t => (object)(long)(4 - RankConv.Tone(t));
             Table.Activated += r => { if (r.Tag is Skill sk) Shell.ShowSkill(sk.Id); };
             Table.Status += Shell.Status;
-            Table.CountIn("name"); Table.HeadTools(PageKit.RefBar("筛选：效果、说明、系统", q => { _q = q; Render(null); }));
+            Table.CountIn("name"); Table.HeadTools(Filter(PageKit.RefBar("筛选：效果、说明、系统", q => { _q = q; Render(null); })));
             _root.Children.Add(Table.At(1));
         }
 

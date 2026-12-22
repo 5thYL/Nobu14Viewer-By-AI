@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Windows;
 using Nobu14Viewer.Core;
 using Nobu14Viewer.Data;
@@ -68,10 +69,25 @@ namespace Nobu14Viewer.Ui.Pages
 
         protected PageBase(IShell shell) { Shell = shell; }
 
+        readonly List<Action> _resets = new List<Action>();
+        /// <summary>登记一个筛选开关 / 搜索框，重置时关掉 / 清空。</summary>
+        protected T Filter<T>(T control) where T : FrameworkElement
+        {
+            _resets.Add(() => { if (control is Parts.Chip c) c.Set(false); else if (control is System.Windows.Controls.TextBox b && b.Text.Length > 0) b.Text = ""; });
+            return control;
+        }
+        /// <summary>登记别的要还原的东西（折叠了的分段、分类页签…）。</summary>
+        protected void OnReset(Action act) => _resets.Add(act);
+        /// <summary>
+        /// 手动刷新时把筛选、排序、搜索、折叠、拖过的列宽还原。不动用户数据，也不动正在看什么（选中的城、配队，地图图层和位置）。
+        /// 只改状态，画面由随后的 Render 重画。
+        /// </summary>
+        public void Reset() { foreach (var a in _resets) a(); foreach (var t in Tables) t.Reset(); }
+
         /// <summary>按 state 画出页面。</summary>
         public abstract void Render(PageState s);
 
-        /// <summary>本页所有表格（标记同步、刷新清空排序用）。</summary>
+        /// <summary>本页所有表格，藏着的也算（标记同步、重置用）。</summary>
         public virtual IEnumerable<Table> Tables { get { yield break; } }
 
         /// <summary>键盘焦点放进本页主表（切页后可直接用方向键）。</summary>

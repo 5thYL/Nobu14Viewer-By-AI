@@ -51,16 +51,16 @@ namespace Nobu14Viewer
                         && st.Tables.Growths.All(g => g.Name.Length > 0 && g.Conds.Count > 0) && st.Tables.Tactics.All(t => t.Name.Length > 0),
                         $"专长 {st.Tables.Skills.Count}　成长类型 {st.Tables.Growths.Count}　条件 {st.Tables.Conditions.Count}　战法 {st.Tables.Tactics.Count}");
                     int rated = st.Tables.Skills.Count(k => k.Rate > 0 && k.Rate <= 100);
-                    Check("专长：读到发动率和分級（有发动率的 ≥ 40 条，衝鋒 20%，鬼 = A）", rated >= 40 && st.Tables.Skills.Count > 84
+                    Check("专长：读到发动率和分级（有发动率的 ≥ 40 条，冲锋 20%，鬼 = A）", rated >= 40 && st.Tables.Skills.Count > 84
                         && st.Tables.Skills[3].Rate == 20 && st.Tables.Skills[49].Grade == 4 && st.Tables.Skills.All(k => k.Grade <= 5), rated + " 条");
                     Check("城池：≥ 200 座，且都有名字", st.Castles.Count >= 200 && st.Castles.All(c => c.Name.Length > 0), st.Castles.Count + " 座");
                     var fac = st.Tables.Facilities;
                     var devd = st.Castles.SelectMany(c => c.Districts).Where(d => d.Kind >= 0).ToList();
                     Check("区块设施表：≥ 75 条都有名字，区块设施 ≥ 40 种", fac.Count >= 75 && fac.All(f => f.Name.Length > 0) && fac.Count(f => f.IsDistrictFacility) >= 40,
                         $"{fac.Count} 条，区块设施 {fac.Count(f => f.IsDistrictFacility)} 种");
-                    var ranch = fac.FirstOrDefault(f => f.Name == "牧場");
-                    Check("区块设施表：效果说明都读到（牧場 = 便宜军马）", fac.Where(f => f.IsDistrictFacility).All(f => f.Desc.Length > 0) && ranch != null && ranch.Effects.Any(e => e.Contains("軍馬")),
-                        ranch == null ? "没有牧場" : ranch.Desc.Replace("\n", " / "));
+                    var ranch = fac.FirstOrDefault(f => f.Name == "牧场");
+                    Check("区块设施表：效果说明都读到（牧场 = 便宜军马）", fac.Where(f => f.IsDistrictFacility).All(f => f.Desc.Length > 0) && ranch != null && ranch.Effects.Any(e => e.Contains("军马")),
+                        ranch == null ? "没有牧场" : ranch.Desc.Replace("\n", " / "));
                     int capOk = devd.Count(d => d.Cells > 0 && 3 * d.Cells * (d.Apt[d.Kind] + d.Inc[d.Kind] + 1) == d.Cap);
                     Check("区块上限：已开发的格全部 = 3 × 格数 × (适性 + 加成 + 1)", devd.Count >= 500 && capOk == devd.Count, $"{capOk}/{devd.Count}");
                     int planOk = st.Castles.Sum(c => { var p = new DevPlan(c.Districts, fac); return c.Districts.Count(d => d.Kind >= 0 && p.Cap(d.Slot) == d.Cap); });
@@ -153,7 +153,7 @@ string.Join("　", lg.TablesRead.Select(x => x.name + " " + x.count)));
                         Check("快照：导出后读回，城下区块逐字段一致", bc.Count == st.Castles.Count && bc.Zip(st.Castles, (x, y) => Df(x) == Df(y)).All(b => b));
                         Check("快照：导出后读回，武将逐字段一致", bo.Count == st.Offs.Count && bo.Zip(st.Offs, (x, y) => Of(x) == Of(y)).All(b => b), $"{bo.Count} 条 → {snap}");
                         Check("快照：导出后读回，城池逐字段一致", bc.Count == st.Castles.Count && bc.Zip(st.Castles, (x, y) => Cf(x) == Cf(y)).All(b => b), $"{bc.Count} 座");
-                        Check("快照：专长 / 成长类型 / 战法三张表读回一致", Json.Write(back.Tables().ToJson()) == Json.Write(st.Tables.ToJson()));
+                        Check("快照：专长 / 成长类型 / 战法三张表读回一致", Json.Write(back.Tables().ToJson()) == Json.Write(st.Source.Tables().ToJson()));
                         Check("快照：势力名 / 国人众 / 玩家势力 / 日期一致", back.Date == (st.CurrentYear, st.CurrentMonth)
                             && st.ForceNames.All(kv => back.ForceName(kv.Key) == kv.Value)
                             && Json.Write(back.KokujinHeads().OrderBy(k => k.Key).Select(k => (object)(k.Key + "=" + k.Value)).ToList()) == Json.Write(st.Source.KokujinHeads().OrderBy(k => k.Key).Select(k => (object)(k.Key + "=" + k.Value)).ToList())
