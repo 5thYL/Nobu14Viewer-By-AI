@@ -74,21 +74,21 @@ namespace Nobu14Viewer.Ui.Pages
             List.Status += Shell.Status;
             SiteList = new Table(new List<Col>
             {
-                new Col("name", "地点", 88, CellKind.Name, TextAlignment.Left) { Fill = true },
-                new Col("size", "区块", 50, CellKind.Text) { Numeric = true, Tip = "筑好后最多几块；前 3 块随城建成，其余靠人口扩张" },
-                new Col("area", "格数", 50, CellKind.Text) { Numeric = true, Tip = CastleListPage.CellsTip },
-                new Col("front", "兵商", 110, CellKind.Gauge) { SortKey = Whole, Tip = "最大开发，当前线用：兵舍优先，其次商业。数字 = 两项上限之和，蓝 = 兵舍，金 = 商业。相连加成已算，和详情页自动规划的结果一样" },
-                new Col("rear", "商农", 110, CellKind.Gauge) { SortKey = Whole, Tip = "最大开发，当后方用：商业优先，其次石高。数字 = 两项上限之和，金 = 商业，绿 = 石高。相连加成已算，和详情页自动规划的结果一样" },
-                new Col("rival", "互斥", 52, CellKind.Text) { Tip = "用地与这里重叠的其他地点数：筑了这里，那些就不能再筑", SortKey = v => long.TryParse((v ?? "").Split(' ')[0], out var x) ? x : 0L },
+                new Col("name", "地点", 78, CellKind.Name, TextAlignment.Left) { Fill = true },
+                new Col("size", "区块", 48, CellKind.Text) { Numeric = true, Tip = "筑好后最多几块；前 3 块随城建成，其余靠人口扩张" },
+                new Col("area", "格数", 48, CellKind.Text) { Numeric = true, Tip = CastleListPage.CellsTip },
+                new Col("front", "兵商", 98, CellKind.Gauge) { SortKey = Whole, Tip = "最大开发，当前线用：兵舍优先，其次商业。数字 = 兵舍（蓝）+ 商业（金）的上限，按合计排序。「撤除分城后可筑」一类下面写合计比要撤的城多 / 少多少。相连加成已算，和详情页自动规划的结果一样" },
+                new Col("rear", "商农", 98, CellKind.Gauge) { SortKey = Whole, Tip = "最大开发，当后方用：商业优先，其次石高。数字 = 商业（金）+ 石高（绿）的上限，按合计排序。「撤除分城后可筑」一类下面写合计比要撤的城多 / 少多少。相连加成已算，和详情页自动规划的结果一样" },
+                new Col("rival", "互斥", 90, CellKind.Text) { Tip = "用地与这里重叠的其他地点数：筑了这里，那些就不能再筑。「撤除分城后可筑」一类写的是占着用地、要先撤掉的城", SortKey = v => long.TryParse((v ?? "").Split(' ')[0], out var x) ? x : 0L },
             }) { EmptyText = "没有可筑城的地点" };
             SiteList.SelectionChanged += r => { if (r?.Tag is MapNode n && n != _site) { ShowSite(n); Map.Reveal(n); } };
-            SiteList.SectionClicked += r => Fold(r.Id);
+            SiteList.SectionClicked += r => Fold(r.Id); SiteList.KeepScroll = List.KeepScroll = true;   // 收起一类、刷新：停在原处，不跳到选中的那行
             SiteList.Activated += r => { if (r.Tag is MapNode n) PlanSite(n); };
             SiteList.Status += Shell.Status;
             _side = new Parts.Seg(ShowSide, ("castles", "城池"), ("todo", "待办"), ("site", "筑城")) { HorizontalAlignment = HorizontalAlignment.Left };
             var right = Kit.Rows(Kit.Auto, Kit.Px(10), Kit.Star); right.Background = Kit.B("Bg"); right.Children.Add(_side.At(0, 0)); right.Children.Add(List.At(2, 0)); right.Children.Add(SiteList.At(2, 0)); _root.Children.Add(right.At(0, 2));
             right.Children.Add(new ScrollViewer { Content = _todo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Margin = new Thickness(0, 0, -12, 0) }.At(2, 0));
-            _todo.Margin = new Thickness(0, 0, 14, 0);
+            _todo.Margin = new Thickness(0, 0, 14, 0); StickyHeads.Attach(Side, _todo);
             Drawer = new SideDrawer(_root, left, right, key, 470, Map.Spare); Map.Above.Add(right); Map.Above.Add(Drawer.Edge);
             Drawer.Starting += Map.Land; Drawer.Toggled += () => WindowPlacement.MapFolded = !Drawer.Open;
             Map.RoleOf = c => St.RoleOf(c);
@@ -127,33 +127,35 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>能筑出区块的地点，兵商能开发得高的在前（还没算完时先按格数）。</summary>
         void FillSites()
         {
-            var rows = new List<Row>(); var peaks = St.AllSites.Select(i => St.PeakOf(St.Geo.Node[i])).Where(p => p != null).ToList();
+            var rows = new List<Row>(); var peaks = St.AllSites.Concat(St.HeldSites.Keys).Select(i => St.PeakOf(St.Geo.Node[i])).Where(p => p != null).ToList();
             int top = peaks.Count == 0 ? 1 : Math.Max(1, peaks.Max(p => Math.Max(p.FrontSum, p.RearSum)));
-            foreach (var (id, title, l) in new[] { ("sec:now", "可筑城", St.SitesInScope()), ("sec:later", "招揽国人众后可筑", St.LaterSites.Select(i => St.Geo.Node[i]).Where(n => n.Size > 0).ToList()), ("sec:foe", "敌方领地，攻下后可筑", St.FoeSites.Select(i => St.Geo.Node[i]).ToList()) })
+            foreach (var (id, title, l) in new[] { ("sec:now", "可筑城", St.SitesInScope()), ("sec:later", "招揽国人众后可筑", St.LaterSites.Select(i => St.Geo.Node[i]).Where(n => n.Size > 0).ToList()), ("sec:held", "撤除分城后可筑", St.HeldSites.Keys.Select(i => St.Geo.Node[i]).ToList()), ("sec:foe", "敌方领地，攻下后可筑", St.FoeSites.Select(i => St.Geo.Node[i]).ToList()) })
             {
                 if (l.Count == 0) continue; bool shut = _shut.Contains(id); rows.Add(Row.Sec(id, (shut ? "▸ " : "▾ ") + title + $"　{l.Count} 处")); if (shut) continue;
-                rows.AddRange(l.OrderByDescending(n => St.PeakOf(n)?.FrontSum ?? 0).ThenByDescending(n => n.Cells).ThenByDescending(n => n.Size).Select(One));
+                // 要拿一座城去换的，换了多出来的多的在前
+                rows.AddRange(l.OrderByDescending(n => id == "sec:held" ? St.GainOf(n)?.front ?? int.MinValue : St.PeakOf(n)?.FrontSum ?? 0).ThenByDescending(n => n.Cells).ThenByDescending(n => n.Size).Select(One));
             }
             Row One(MapNode n)
             {
-                int rival = St.RivalsOf(n).Count; var p = St.PeakOf(n);
-                return new Row { Id = "site:" + n.Id, Tag = n, T = new[] { n.Name, n.Size.ToString(), n.Cells.ToString(), p?.FrontSum.ToString() ?? "", p?.RearSum.ToString() ?? "", rival > 0 ? rival + " 处" : "" }, K = new[] { null, null, null, "peak-front", "peak-rear", null },
-                    G = p == null ? null : new[] { null, null, null, $"{top},{p.Front[2]},{p.Front[1]}", $"{top},{p.Rear[1]},{p.Rear[0]}", null } };
+                var by = St.HeldSites.TryGetValue(n.Id, out var h) ? h : null; int rival = by != null ? 0 : St.RivalsOf(n).Count; var p = St.PeakOf(n); var gain = St.GainOf(n);
+                return new Row { Id = "site:" + n.Id, Tag = n, T = new[] { n.Name, n.Size.ToString(), n.Cells.ToString(), p?.FrontSum.ToString() ?? "", p?.RearSum.ToString() ?? "", by != null ? by[0].Name + (by.Count > 1 ? "等" + by.Count : "") : rival > 0 ? rival + " 处" : "" }, K = new[] { null, null, null, "peak-front", "peak-rear", null },
+                    G = p == null ? null : new[] { null, null, null, $"{top},{p.Front[2]},{p.Front[1]}" + (gain is (int gf, _) ? "," + gf : ""), $"{top},{p.Rear[1]},{p.Rear[0]}" + (gain is (_, int gr) ? "," + gr : ""), null } };
             }
             SiteList.SetRows(rows);
-            if (_site != null && _site.Size > 0) SiteList.Select("site:" + _site.Id);
+            if (_site != null && _site.Size > 0) SiteList.Select("site:" + _site.Id, false);
         }
         /// <summary>地图上画哪几种地点：右边收起的那种，地图上也不画。</summary>
         void ShowSites()
         {
             var none = new HashSet<int>(); Map.AllSites = St.AllSites;
             Map.Sites = _shut.Contains("sec:now") ? none : St.Sites; Map.LaterSites = _shut.Contains("sec:later") ? none : St.LaterSites; Map.FoeSites = _shut.Contains("sec:foe") ? none : St.FoeSites;
+            Map.HeldSites = _shut.Contains("sec:held") ? new Dictionary<int, List<int>>() : St.HeldSites.ToDictionary(x => x.Key, x => x.Value.Select(c => St.Geo.Map.Nodes.First(m => m.Castle == c.Idx).Id).ToList());
         }
         /// <summary>收起或展开一类地点。选中的那处被收起就取消选中。</summary>
         internal void Fold(string id)
         {
             if (!_shut.Remove(id)) _shut.Add(id);
-            ShowSites(); if (_site != null && !Map.Sites.Contains(_site.Id) && !Map.LaterSites.Contains(_site.Id) && !Map.FoeSites.Contains(_site.Id)) { ShowSite(null); Map.Site = null; }
+            ShowSites(); if (_site != null && !Map.Sites.Contains(_site.Id) && !Map.LaterSites.Contains(_site.Id) && !Map.FoeSites.Contains(_site.Id) && !Map.HeldSites.ContainsKey(_site.Id)) { ShowSite(null); Map.Site = null; }
             Map.Redraw(); FillSites();
         }
 
@@ -177,7 +179,8 @@ namespace Nobu14Viewer.Ui.Pages
                 L(new Border { Width = 5, Height = 5, CornerRadius = new CornerRadius(3), Background = Kit.B("Muted"), VerticalAlignment = VerticalAlignment.Center }, "能筑，但没有区块、不能发展");
                 L(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), BorderBrush = new SolidColorBrush(MapView.LaterC), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, "招揽国人众后可筑");
                 L(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), BorderBrush = new SolidColorBrush(MapView.FoeRim), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, "敌方领地，攻下后可筑");
-                L(Kit.Txt("✕", 13, "Alert", true), "与选中的地点用地重叠，只能筑一处");
+                if (St.HeldSites.Count > 0) L(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), BorderBrush = new SolidColorBrush(MapView.HeldC), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, "撤除分城后可筑");
+                L(Kit.Txt("✕", 13, "Alert", true), "与选中的地点用地重叠：只能筑一处，或要先撤掉的城");
                 L(new Border { Width = 8, Height = 8, Background = Kit.B("Dim"), VerticalAlignment = VerticalAlignment.Center }, "已有的城");
                 return;
             }
@@ -294,7 +297,7 @@ namespace Nobu14Viewer.Ui.Pages
             var g = Kit.Cols(Kit.Star, Kit.Auto);
             g.Children.Add(Kit.Row(10, Kit.Txt(title, 16, brush, true), Kit.Txt(right, 13, "Muted")).At(0, 0));
             if (more != null) { var b = Kit.Btn(moreText, more, "Btn.Ghost"); b.Height = 26; b.FontSize = 12.5; b.Padding = new Thickness(8, 0, 8, 0); g.Children.Add(b.At(0, 1)); }
-            _todo.Children.Add(g.Margin(2, _todo.Children.Count == 0 ? 0 : 20, 0, 8));
+            _todo.Children.Add(StickyHeads.Mark(new Border { Background = Kit.B("Bg"), Padding = new Thickness(2, _todo.Children.Count == 0 ? 0 : 8, 0, 8), Margin = new Thickness(0, _todo.Children.Count == 0 ? 0 : 12, 0, 0), Child = g }));   // 往下滚时停在顶上
         }
         Border Card(UIElement child, Action click, Castle hover = null)
         {
@@ -572,7 +575,7 @@ namespace Nobu14Viewer.Ui.Pages
             Map.PinTo(see, new Point(Math.Round(Math.Max(6, Math.Min(W - w - 6, p.X + 14))), Math.Round(p.Y + 20 + h <= H - 6 ? p.Y + 20 : Math.Max(6, p.Y - 20 - h))));
         }
         /// <summary>从城池页过来：换到「筑城」图层，把这个地点移到中间并选中。</summary>
-        public void GoSite(MapNode n) { if (_shut.Remove(St.FoeSites.Contains(n.Id) ? "sec:foe" : St.LaterSites.Contains(n.Id) ? "sec:later" : "sec:now")) ShowSites(); SetLayer("site"); ShowSite(n); Map.FocusSite(n); if (n.Size > 0) SiteList.Reveal("site:" + n.Id); }
+        public void GoSite(MapNode n) { if (_shut.Remove(St.HeldSites.ContainsKey(n.Id) ? "sec:held" : St.FoeSites.Contains(n.Id) ? "sec:foe" : St.LaterSites.Contains(n.Id) ? "sec:later" : "sec:now")) ShowSites(); SetLayer("site"); ShowSite(n); Map.FocusSite(n); if (n.Size > 0) SiteList.Reveal("site:" + n.Id); }
         void Unpin() { _picked = null; _site = null; Map.Selected = null; Map.Site = null; ShowCastle(null); }
         /// <summary>进这个地点的详情页，照筑好后的样子做区块规划。</summary>
         void PlanSite(MapNode n) { if (St.SiteCastle(n) is Castle c) Shell.ShowCastle(c); else Shell.Status($"{n.Name} 筑好也没有区块，没有可规划的"); }
@@ -592,6 +595,12 @@ namespace Nobu14Viewer.Ui.Pages
             {
                 yield return ($"兵商最大　兵舍 {me.Front[2]:N0} · 商业 {me.Front[1]:N0}", "Fg");
                 yield return ($"商农最大　商业 {me.Rear[1]:N0} · 石高 {me.Rear[0]:N0}", "Fg");
+            }
+            if (St.HeldSites.TryGetValue(n.Id, out var by))
+            {
+                var who = string.Join("、", by.Select(c => c.Name)); string D(int v) => (v >= 0 ? "+" : "−") + Math.Abs(v).ToString("N0");
+                if (St.GainOf(n) is (int gf, int gr)) yield return ($"比{who}{(by.Count > 1 ? "合计" : "")}　兵商 {D(gf)} · 商农 {D(gr)}", gf > 0 || gr > 0 ? "Live" : "Alert");
+                foreach (var c in by) yield return ($"{c.Name}现在　最大兵力 {c.Troops:N0} · 人口 {c.Population:N0} · 已开发 {c.Districts.Count(d => d.Kind >= 0)}/{c.Districts.Count} 块", "Muted");
             }
             if (n.Size > 0 && St.PlotPlanOf(St.SiteCastle(n)).Picks.Count is int made && made > 0) yield return ($"已规划 {made} 块", "Gold");
             var r = St.RivalsOf(n); if (r.Count == 0) yield break;

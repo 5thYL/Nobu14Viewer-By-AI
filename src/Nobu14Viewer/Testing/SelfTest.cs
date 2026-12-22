@@ -240,6 +240,7 @@ namespace Nobu14Viewer
                     var r0 = sdp.Members.Shown.FirstOrDefault();
                     Check("专长详情：武将表有「登场」「势力」列（同其他武将列表，在所属城池前）",
                         iSv > 0 && iCo == iSv + 1 && keys.IndexOf("castle") == iCo + 1 && r0?.Tag is Officer ro && r0.T[iSv] == ro.DebutText && r0.T[iCo] == ro.CorpsLabel);
+                    { double y0 = sdp.Members.TranslatePoint(new System.Windows.Point(), ps).Y; ps.ScrollToVerticalOffset(y0 + 300); await Idle(); double hy = sdp.Members.Slid + sdp.Members.TranslatePoint(new System.Windows.Point(), ps).Y; bool stick = sdp.Members.Slid > 100 && Math.Abs(hy) < 2; ps.ScrollToTop(); await Idle(); Check("详情页：整表展开的长表，往下滚时表头停在页面顶上", stick && sdp.Members.Slid == 0, $"{y0:0} → {hy:0.0}"); }
                     w.GoBack(); await Idle();
                 }
                 w.ShowGrowthOfOfficer(o); await Idle();
@@ -1290,7 +1291,7 @@ namespace Nobu14Viewer
                         var at0 = st.Geo; bool same = free.OrderByDescending(n => at0.Rivals(n, st.Sites).Count).Take(10).All(n => { var c4 = WorldMap.FromJson(wm.ToJson()); c4.Nodes.First(z => z.Id == n.Id).Kind = MapNode.CastleAt; var (a4, _) = new Geo(c4).BuildSites(i => st.CastleByIdx(i)?.Force == st.PlayerCid, a => st.AreaForce.TryGetValue(a, out var ff) && ff == st.PlayerCid); return st.Sites.Where(i => i != n.Id && !a4.Contains(i)).OrderBy(i => i).SequenceEqual(at0.Rivals(n, st.Sites).Select(m => m.Id).OrderBy(i => i)); });
                         Check("筑城图层：「互斥」列出的正是筑了以后不能再筑的地点", same, $"最多 {free.Max(n => at0.Rivals(n, st.Sites).Count)} 处");
                         await st.PeakTask; await Idle(); int FrontOf(MapNode n) => st.PeakOf(n)?.FrontSum ?? -1;
-                        Check("筑城图层：右边列出全部有区块的地点，兵商能开发得高的在前", free.All(n => FrontOf(n) > 0) && hs.SiteList.Rows.Select(r => r.Tag).OfType<MapNode>().Take(free.Count).Select(FrontOf).SequenceEqual(free.Select(FrontOf).OrderByDescending(x => x)) && hs.SiteList.Rows.Count(r => r.Tag is MapNode) == free.Count + st.LaterSites.Count(i => st.Geo.Node[i].Size > 0) + st.FoeSites.Count);
+                        Check("筑城图层：右边列出全部有区块的地点，兵商能开发得高的在前", free.All(n => FrontOf(n) > 0) && hs.SiteList.Rows.Select(r => r.Tag).OfType<MapNode>().Take(free.Count).Select(FrontOf).SequenceEqual(free.Select(FrontOf).OrderByDescending(x => x)) && hs.SiteList.Rows.Count(r => r.Tag is MapNode) == free.Count + st.LaterSites.Count(i => st.Geo.Node[i].Size > 0) + st.HeldSites.Count + st.FoeSites.Count);
                         {
                             // 敌方领地：拿下那块领地（本城归自己）以后，那些地点确实变成能筑；点标题收起，地图上也收起
                             bool foeOk = st.FoeSites.Count > 0 && !st.FoeSites.Overlaps(st.Sites) && !st.FoeSites.Overlaps(st.LaterSites);
@@ -1300,6 +1301,25 @@ namespace Nobu14Viewer
                                 foeOk &= ga.All(n => areaNow.Contains(n.Id) || areaLater.Contains(n.Id));
                             }
                             Check("筑城图层：敌方领地里列出的，攻下那块领地后都能筑", foeOk, st.FoeSites.Count + " 处");
+                            {
+                                // 被分城占着的：现在不能筑，把要撤的城撤掉就能筑；反过来，随便撤一座自己的分城，多出来能筑的都在这一类里
+                                HashSet<int> Without(IEnumerable<int> gone) { var c5 = WorldMap.FromJson(wm.ToJson()); foreach (var z in c5.Nodes.Where(z => gone.Contains(z.Castle)).ToList()) { z.Kind = MapNode.Empty; z.Castle = -1; } var (a5, b5) = new Geo(c5).BuildSites(i => st.CastleByIdx(i)?.Force == st.PlayerCid, a => st.AreaForce.TryGetValue(a, out var ff) && ff == st.PlayerCid); a5.UnionWith(b5); return a5; }
+                                var now = Without(new int[0]); bool heldOk = st.HeldSites.Count > 20 && st.HeldSites.Keys.All(i => !now.Contains(i)) && st.HeldSites.Values.All(l => l.All(c => !c.IsMain)) && st.HeldSites.Take(12).All(x => Without(x.Value.Select(c => c.Idx)).Contains(x.Key));
+                                foreach (var bc in st.Castles.Where(k => k.Force == st.PlayerCid && !k.IsMain).Take(10)) { int at5 = wm.Nodes.First(z => z.Castle == bc.Idx).Id; heldOk &= Without(new[] { bc.Idx }).Where(i => i != at5 && !now.Contains(i) && st.Geo.Node[i].Size > 0).All(i => st.HeldSites.TryGetValue(i, out var l) && l.Count == 1 && l[0] == bc); }
+                                Check("筑城图层：「撤除分城后可筑」列出的，撤掉写着的那座城就能筑；没有漏的", heldOk, st.HeldSites.Count + " 处");
+                                var hr5 = hs.SiteList.Rows.Where(r => r.Tag is MapNode m5 && st.HeldSites.ContainsKey(m5.Id)).ToList(); var g5 = hr5.Select(r => st.GainOf((MapNode)r.Tag)).ToList();
+                                Check("筑城图层：撤城换筑的写出比原来那座多多少，多的在前；选中一处，要撤的城打叉", g5.All(x => x != null) && g5.Select(x => x.Value.front).SequenceEqual(g5.Select(x => x.Value.front).OrderByDescending(x => x)) && hr5.All(r => r.T[5].StartsWith(st.HeldSites[((MapNode)r.Tag).Id][0].Name)), $"最多 {g5[0]?.front:+0;-0}：{hr5[0].T[0]} ← {hr5[0].T[5]}");
+                            }
+                            {
+                                // 分类标题吸顶：一开始藏着的表也要有；点它收起，画面停在这个标题上。「待办」各段的标题一样
+                                var sl = hs.SiteList; double rh = sl.RowHeight; int iFoe = sl.Shown.ToList().FindIndex(r => r.Id == "sec:foe"); sl.Scroller.ScrollToVerticalOffset((iFoe + 40) * rh); await Idle(); var s1 = sl.StickyRow?.Id; bool btn = sl.TopButton.ShouldShow; sl.PressSticky(); await Idle(); await Idle();
+                                bool stay = sl.Shown.Count > 0 && !sl.Shown.Any(r => r.Tag is MapNode m6 && st.FoeSites.Contains(m6.Id)) && sl.Scroller.VerticalOffset > (iFoe - 40) * rh; hs.Fold("sec:foe"); await Idle(); sl.Scroller.ScrollToVerticalOffset(0); await Idle();
+                                Check("筑城表：分类标题滚动时吸顶，点它收起、画面不跳；「回到顶部」也有", s1 == "sec:foe" && btn && stay && sl.StickyRow == null, $"{s1} {btn} {stay}");
+                                hs.ShowSide("todo"); await Idle(); var panel = (System.Windows.Controls.StackPanel)hs.Side.Content; var heads = panel.Children.OfType<System.Windows.Controls.Border>().Where(x => x.Tag != null && x.RenderTransform is System.Windows.Media.TranslateTransform).ToList();
+                                hs.Side.ScrollToVerticalOffset(260); await Idle(); int stuck = heads.Count(x => Math.Abs(x.TranslatePoint(new System.Windows.Point(), hs.Side).Y) < 1); hs.Side.ScrollToVerticalOffset(0); await Idle();
+                                Check("待办：滚到哪一段，那段的标题停在最上面", heads.Count > 1 && stuck == 1 && heads.All(x => ((System.Windows.Media.TranslateTransform)x.RenderTransform).Y == 0), $"{heads.Count} 段");
+                                hs.ShowSide("castles"); hs.ShowSide("site"); await Idle();
+                            }
                             int rowsAll = hs.SiteList.Rows.Count; hs.Fold("sec:foe"); bool folded = hs.Map.FoeSites.Count == 0 && hs.SiteList.Rows.Count == rowsAll - st.FoeSites.Count; hs.Fold("sec:foe");
                             Check("筑城图层：点标题收起一类，地图上也收起；再点恢复", folded && hs.Map.FoeSites.Count == st.FoeSites.Count && hs.SiteList.Rows.Count == rowsAll);
                         }

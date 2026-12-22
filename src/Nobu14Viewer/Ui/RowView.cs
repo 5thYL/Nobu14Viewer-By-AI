@@ -355,10 +355,17 @@ namespace Nobu14Viewer.Ui
                         // 最大开发：两项之和，下面一条按最好的那处比长短，两段 = 兵舍 + 商业 / 商业 + 石高
                         var g = r.G != null && _index < r.G.Length ? r.G[_index] : null; if (g == null) return;
                         var v = g.Split(',').Select(double.Parse).ToArray(); double all9 = Math.Min(W - 12, 104), u9 = all9 / v[0], x8 = Px((W - all9) / 2), w1 = Px(v[1] * u9), w2 = Px(v[2] * u9);
-                        var n9 = Text(now.ToString("N0"), Num, 14.5, FontWeights.SemiBold, Fg); double y9 = Px((H - n9.Height - 6) / 2), by9 = y9 + n9.Height + 2;
-                        Draw(dc, n9, Px((W - n9.Width) / 2), y9);
+                        // 写成「兵舍 + 商业」/「商业 + 石高」，颜色和下面的细条一致
+                        Brush c1 = kind == "peak-front" ? RearFg : Gold, c2 = kind == "peak-front" ? Gold : KokuFg; Txt a9 = Text(v[1].ToString("N0"), Num, 14.5, FontWeights.SemiBold, c1), p9 = Text("+", Num, 12.5, FontWeights.Normal, Muted), b9 = Text(v[2].ToString("N0"), Num, 14.5, FontWeights.SemiBold, c2);
+                        double wide = a9.Width + p9.Width + b9.Width + 8, y9 = Px((H - a9.Height - (v.Length > 3 ? 12 : 6)) / 2), by9 = y9 + a9.Height + 2, tx9 = Px((W - wide) / 2);
+                        Draw(dc, a9, tx9, y9); Draw(dc, p9, Px(tx9 + a9.Width + 4), Px(y9 + (a9.Height - p9.Height) / 2)); Draw(dc, b9, Px(tx9 + a9.Width + p9.Width + 8), y9);
+                        if (v.Length > 3)
+                        {
+                            // 要拿一座城去换的：下面不画条，写合计比那座城多（绿）还是少（红）
+                            var more = Text((v[3] >= 0 ? "+" : "−") + Math.Abs(v[3]).ToString("N0"), Num, 12, FontWeights.SemiBold, v[3] >= 0 ? Live : Alert); Draw(dc, more, Px((W - more.Width) / 2), Px(by9 - 4)); return;
+                        }
                         dc.DrawRoundedRectangle(BarTrack, null, new Rect(x8, by9, all9, 4), 1.5, 1.5);
-                        dc.DrawRectangle(kind == "peak-front" ? RearFg : Gold, null, new Rect(x8, by9, w1, 4)); if (w2 > 0) dc.DrawRectangle(kind == "peak-front" ? Gold : KokuFg, null, new Rect(x8 + w1 + 1, by9, Math.Max(1, w2 - 1), 4));
+                        dc.DrawRectangle(c1, null, new Rect(x8, by9, w1, 4)); if (w2 > 0) dc.DrawRectangle(c2, null, new Rect(x8 + w1 + 1, by9, Math.Max(1, w2 - 1), 4));
                         return;
                     }
                     if (kind == "plot")

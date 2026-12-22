@@ -139,6 +139,22 @@ namespace Nobu14Viewer.Core
             }
             return (now, later);
         }
+
+        /// <summary>
+        /// 只差用地被现有的城占着的地点（筑好会有区块的）→ 占着它的城在哪几个路口。这几座城都能撤（removable；游戏只能撤分城）、撤掉以后这里仍在能筑的范围内的才算。
+        /// </summary>
+        public Dictionary<int, List<int>> HeldSites(Func<int, bool> own, Func<int, bool> ownArea, Func<int, bool> removable)
+        {
+            var r = new Dictionary<int, List<int>>(); int count = Map.Nodes.Count(n => n.Castle >= 0 || n.Kind == MapNode.Building);
+            foreach (var n in Map.Nodes)
+            {
+                if (n.Sea || n.Size == 0 || n.Kind != MapNode.Empty && n.Kind != MapNode.Village || Always.Contains(n.Id)) continue;
+                var near = Around(n.Id, 2); var by = near.Where(m => (Node[m].Kind == MapNode.CastleAt || Node[m].Kind == MapNode.Building) && Overlap(n, Node[m])).ToList();
+                if (by.Count == 0 || count - by.Count >= MaxCastles || by.Any(m => Node[m].Castle < 0 || !removable(Node[m].Castle))) continue;
+                if (ownArea(n.Area) || near.Any(m => Node[m].Castle >= 0 && own(Node[m].Castle) && !by.Contains(m))) r[n.Id] = by;
+            }
+            return r;
+        }
     }
 
     /// <summary>
@@ -262,6 +278,8 @@ namespace Nobu14Viewer.Core
         public HashSet<int> FoeSites { get; private set; } = new HashSet<int>();
         /// <summary>三种地点合在一起，判断用地互斥用。</summary>
         public HashSet<int> AllSites { get; private set; } = new HashSet<int>();
+        /// <summary>撤掉一两座分城才能筑的地点 → 要撤的城。</summary>
+        public Dictionary<int, List<Castle>> HeldSites { get; private set; } = new Dictionary<int, List<Castle>>();
         Dictionary<int, int> _depth = new Dictionary<int, int>();
         void BuildGeo(WorldMap map)
         {
@@ -274,6 +292,8 @@ namespace Nobu14Viewer.Core
             FoeSites = new HashSet<int>();
             if (PlayerCid != null) { var (a1, a2) = Geo.BuildSites(_ => true, _ => true); FoeSites.UnionWith(a1.Concat(a2).Where(i => !Sites.Contains(i) && !LaterSites.Contains(i) && Geo.Node[i].Size > 0)); }
             AllSites = new HashSet<int>(Sites.Concat(LaterSites).Concat(FoeSites));
+            HeldSites = PlayerCid == null ? new Dictionary<int, List<Castle>>() : Geo.HeldSites(i => CastleByIdx(i)?.Force == PlayerCid, a => AreaForce.TryGetValue(a, out var f) && f == PlayerCid, i => CastleByIdx(i)?.IsMain == false)
+                .ToDictionary(x => x.Key, x => x.Value.Select(m => CastleByIdx(Geo.Node[m].Castle)).ToList());
             BuildFinds();
             _depth = Geo.Depth(i => PlayerCid != null && CastleByIdx(i)?.Force == PlayerCid);
             StartPeaks();
@@ -315,10 +335,10 @@ namespace Nobu14Viewer.Core
             return _siteCastle[n.Id] = c;
         }
         /// <summary>这个地点现在能不能筑、要先做什么，离哪座城近。</summary>
-        public string SiteText(MapNode n) => (FoeSites.Contains(n.Id) ? (AreaForce.TryGetValue(n.Area, out var f) ? ForceLabel(f) : "敌方") + "领地" + (n.Kind == MapNode.Village ? " · 国人众村庄" : "")
+        public string SiteText(MapNode n) => HeldSites.TryGetValue(n.Id, out var by) ? (by.All(c => c.Force == PlayerCid) ? "撤除 " : "攻下并撤除 ") + string.Join("、", by.Select(c => c.Name)) + (n.Kind == MapNode.Village ? "，招揽国人众" : "") + " 后可筑" : (FoeSites.Contains(n.Id) ? (AreaForce.TryGetValue(n.Area, out var f) ? ForceLabel(f) : "敌方") + "领地" + (n.Kind == MapNode.Village ? " · 国人众村庄" : "")
             : LaterSites.Contains(n.Id) ? "招揽国人众后可筑" : n.Kind == MapNode.Building ? "正在筑城" : "可筑城") + (Geo.Nearest.TryGetValue(n.Id, out int ci) && CastleByIdx(ci) is Castle c ? " · 近 " + c.Name : "");
         /// <summary>和它用地重叠、只能二选一的地点（没有区块的不算：本来就不值得筑）。</summary>
-        public List<MapNode> RivalsOf(MapNode n) => Geo.Rivals(n, AllSites).Where(m => m.Size > 0).ToList();
+        public List<MapNode> RivalsOf(MapNode n) => Geo.Rivals(n, HeldSites.ContainsKey(n.Id) ? new HashSet<int>(AllSites.Concat(HeldSites.Keys)) : AllSites).Where(m => m.Size > 0).ToList();
         /// <summary>出门就能走到的敌城（近的在前）。</summary>
         public List<(Castle c, int len)> Facing(Castle c) => c != null && Geo.Next.TryGetValue(c.Idx, out var l)
             ? l.Select(x => (CastleByIdx(x.castle), x.len)).Where(x => x.Item1 != null && x.Item1.Force != c.Force).ToList() : new List<(Castle, int)>();

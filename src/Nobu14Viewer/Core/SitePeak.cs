@@ -31,6 +31,16 @@ namespace Nobu14Viewer.Core
         string PeakKey(MapNode n) => string.Join(",", n.Plots) + "|" + string.Join(",", n.Links ?? new int[0]) + "|" + PlanGated + PlanLink;
         /// <summary>还没算完 = null。</summary>
         public SitePeak PeakOf(MapNode n) => n != null && n.Size > 0 && _peaks.TryGetValue(PeakKey(n), out var p) ? p : null;
+        static string PeakKey(Castle c, bool gated, bool link) => string.Join(";", c.Districts.Select(d => $"{d.Slot},{d.Cells},{d.Apt[0]},{d.Apt[1]},{d.Apt[2]},{d.ResId},{d.FacId},{string.Join("+", d.Links)}")) + "|" + gated + link;
+        /// <summary>现有的城按同样的排法最多能开发到多少（只算挡着别处筑城的那些）；还没算完 = null。</summary>
+        public SitePeak PeakOf(Castle c) => _peaks.TryGetValue(PeakKey(c, PlanGated, PlanLink), out var p) ? p : null;
+        /// <summary>撤掉挡着的城、在这里筑，兵商和商农的最大开发各多出多少；还没算完 = null。</summary>
+        public (int front, int rear)? GainOf(MapNode n)
+        {
+            if (!HeldSites.TryGetValue(n.Id, out var by) || !(PeakOf(n) is SitePeak p)) return null; int f = p.FrontSum, r = p.RearSum;
+            foreach (var c in by) { if (c.Districts.Count == 0) continue; if (!(PeakOf(c) is SitePeak q)) return null; f -= q.FrontSum; r -= q.RearSum; }
+            return (f, r);
+        }
         /// <summary>马上要用：没算过就当场算这一处（几毫秒）。</summary>
         public SitePeak PeakNow(MapNode n)
         {
@@ -49,10 +59,11 @@ namespace Nobu14Viewer.Core
         void StartPeaks()
         {
             var fac = Tables?.Facilities;
-            if (fac == null || AllSites.Count == 0) return;
+            if (fac == null || AllSites.Count + HeldSites.Count == 0) return;
             var basis = string.Join(";", fac.Select(f => $"{string.Join(",", f.Self)}/{string.Join(",", f.Adj)}/{f.Mask}/{f.Resource}/{f.Cond}/{f.Tier}")) + "|" + string.Join(",", Tables.Params?.NewApt ?? new int[0]);
             if (basis != _peakFor) { _peakFor = basis; _peaks.Clear(); }
-            var todo = AllSites.Select(i => Geo.Node[i]).Where(n => n.Size > 0 && PeakOf(n) == null).GroupBy(PeakKey).Select(g => (key: g.Key, ds: SiteCastle(g.First()).Districts)).ToList();
+            var todo = AllSites.Concat(HeldSites.Keys).Select(i => Geo.Node[i]).Where(n => n.Size > 0 && PeakOf(n) == null).GroupBy(PeakKey).Select(g => (key: g.Key, ds: SiteCastle(g.First()).Districts))
+                .Concat(HeldSites.Values.SelectMany(l => l).Distinct().Where(c => c.Districts.Count > 0 && c.Districts.All(d => d.Cells > 0) && PeakOf(c) == null).GroupBy(c => PeakKey(c, PlanGated, PlanLink)).Select(g => (key: g.Key, ds: g.First().Districts))).ToList();
             int run = ++_peakRun;
             if (todo.Count == 0 || SynchronizationContext.Current == null || !new DevPlan(todo[0].ds, fac).Usable) return;
             bool gated = PlanGated, link = PlanLink;

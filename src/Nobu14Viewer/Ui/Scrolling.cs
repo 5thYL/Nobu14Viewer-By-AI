@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -71,5 +72,23 @@ namespace Nobu14Viewer.Ui
         public bool ShouldShow => _sv != null && _sv.ViewportHeight > 0 && _sv.ExtentHeight >= Screens * _sv.ViewportHeight && _sv.VerticalOffset > 40;
 
         void Update() => Visibility = ShouldShow ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// 分段面板的吸顶标题：滚到哪一段，那段的标题就停在最上面，上面的按钮随时点得到；下一段的标题上来时把它顶走。表格里的分段标题由 Table 自己管。
+    /// </summary>
+    public static class StickyHeads
+    {
+        static readonly object Head = new object();
+        /// <summary>把一个标题标成要吸顶的（要有不透明的底色，盖得住下面滚过去的内容）。</summary>
+        public static FrameworkElement Mark(FrameworkElement head) { head.Tag = Head; head.RenderTransform = new TranslateTransform(); Panel.SetZIndex(head, 1); return head; }
+        public static void Attach(ScrollViewer sv, Panel panel) => sv.ScrollChanged += (s, e) => Update(sv, panel);
+        static void Update(ScrollViewer sv, Panel panel)
+        {
+            FrameworkElement last = null; double lastY = 0;
+            void Put(double next) { if (last != null) ((TranslateTransform)last.RenderTransform).Y = Math.Max(0, Math.Min(-lastY, next - lastY - last.ActualHeight)); }
+            foreach (var h in panel.Children.OfType<FrameworkElement>().Where(x => x.Tag == Head)) { double y = VisualTreeHelper.GetOffset(h).Y - sv.VerticalOffset; Put(y); last = h; lastY = y; }
+            Put(panel.ActualHeight - sv.VerticalOffset);
+        }
     }
 }

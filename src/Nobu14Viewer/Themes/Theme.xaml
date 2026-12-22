@@ -679,23 +679,26 @@
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="*"/>
                                     </Grid.RowDefinitions>
-                                    <Rectangle Grid.Row="0" Fill="{StaticResource Head}"/>
-                                    <ScrollViewer Grid.Row="0" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden">
-                                        <ScrollViewer.Template>
-                                            <ControlTemplate TargetType="ScrollViewer">
-                                                <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"/>
-                                            </ControlTemplate>
-                                        </ScrollViewer.Template>
-                                        <GridViewHeaderRowPresenter
+                                    <!-- 表头：整表展开、跟着页面滚的表，滚动时往下挪，停在页面顶上（Table.Follow） -->
+                                    <Grid Grid.Row="0" x:Name="heads" Panel.ZIndex="2">
+                                        <Rectangle Fill="{StaticResource Head}"/>
+                                        <ScrollViewer Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden">
+                                            <ScrollViewer.Template>
+                                                <ControlTemplate TargetType="ScrollViewer">
+                                                    <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"/>
+                                                </ControlTemplate>
+                                            </ScrollViewer.Template>
+                                            <GridViewHeaderRowPresenter
                                             Columns="{Binding TemplatedParent.View.Columns, RelativeSource={RelativeSource TemplatedParent}}"
                                             ColumnHeaderContainerStyle="{Binding TemplatedParent.View.ColumnHeaderContainerStyle, RelativeSource={RelativeSource TemplatedParent}}"
                                             ColumnHeaderTemplate="{Binding TemplatedParent.View.ColumnHeaderTemplate, RelativeSource={RelativeSource TemplatedParent}}"
                                             AllowsColumnReorder="False" SnapsToDevicePixels="True"/>
-                                    </ScrollViewer>
+                                        </ScrollViewer>
+                                    </Grid>
                                     <ScrollContentPresenter Grid.Row="1" x:Name="PART_ScrollContentPresenter" KeyboardNavigation.DirectionalNavigation="Local"
                                                             CanContentScroll="{TemplateBinding CanContentScroll}" CanHorizontallyScroll="False" CanVerticallyScroll="False"/>
                                     <!-- 吸顶段标题：滚动时当前所在段的标题贴在表头下面（Table.UpdateSticky 填内容）；放在滚动条下层，不挡滚动条 -->
-                                    <ContentControl Grid.Row="1" x:Name="sticky" VerticalAlignment="Top" Focusable="False" IsTabStop="False" Visibility="Collapsed" ClipToBounds="True"/>
+                                    <ContentControl Grid.Row="1" x:Name="sticky" Panel.ZIndex="1" VerticalAlignment="Top" Focusable="False" IsTabStop="False" Visibility="Collapsed" ClipToBounds="True"/>
                                     <ScrollBar Grid.Row="1" x:Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Margin="0,2,2,2"
                                                Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
                                                Value="{TemplateBinding VerticalOffset}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>

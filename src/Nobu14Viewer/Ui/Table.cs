@@ -313,10 +313,31 @@ namespace Nobu14Viewer.Ui
             g.Children.Add(List);
             g.Children.Add(_empty);
             g.Children.Add(TopButton);
-            List.Loaded += (s, e) => { if (!_fitAll && FindScroll() is ScrollViewer sv) TopButton.Attach(sv); };   // 整表展开的表不自己滚，按钮在页面上
+            // 有的表一开始藏着，加载时还没排版：等第一次看得见了再挂
+            List.Loaded += (s, e) => Hook(); List.IsVisibleChanged += (s, e) => { if (List.IsVisible) Hook(); };
             Child = g;
             UpdateHeaders();
         }
+
+        /// <summary>挂上跟滚动有关的东西：吸顶标题、「回到顶部」；整表展开的表不自己滚，跟着外面的页面走。可以重复调用。</summary>
+        void Hook()
+        {
+            if (!List.IsLoaded || !(FindScroll() is ScrollViewer sv)) return;
+            if (!_fitAll) { TopButton.Attach(sv); UpdateSticky(); return; }
+            var page = Up<ScrollViewer>(VisualTreeHelper.GetParent(this)); if (page == null || ReferenceEquals(page, _page)) return;
+            _page = page; page.ScrollChanged += (s, e) => { if (ReferenceEquals(page, _page)) Follow(); }; Follow();
+        }
+        ScrollViewer _page; double _slid;
+        /// <summary>整表展开的表：页面往下滚，表头（和当前那一段的标题）停在页面顶上，直到整张表滚完。</summary>
+        void Follow()
+        {
+            if (_page == null || !List.IsVisible || !(FindScroll() is ScrollViewer sv) || !(sv.Template?.FindName("heads", sv) is FrameworkElement heads) || !List.IsDescendantOf(_page)) return;
+            double y = List.TranslatePoint(new Point(), _page).Y; _slid = Math.Round(Math.Max(0, Math.Min(-y, List.ActualHeight - heads.ActualHeight - 2 * RowHeight)));
+            if (!(heads.RenderTransform is TranslateTransform t) || t.IsFrozen) heads.RenderTransform = t = new TranslateTransform(); t.Y = _slid;
+            UpdateSticky();
+        }
+        /// <summary>表头往下挪了多少（测试用）。</summary>
+        internal double Slid => _slid;
 
         bool _fitting;
         /// <summary>自己拖过的列宽：照用，不自动收。</summary>
@@ -550,7 +571,7 @@ namespace Nobu14Viewer.Ui
             _stickyView = new RowView { VerticalAlignment = VerticalAlignment.Center, Columns = _view.Columns };
             _sticky = new Border
             {
-                Height = 33, Child = _stickyView,   // 同行：32 + 底线 1 Cursor = Cursors.Hand, SnapsToDevicePixels = true,
+                Height = 33, Child = _stickyView, Cursor = Cursors.Hand, SnapsToDevicePixels = true,   // 同行：32 + 底线 1
                 Background = (Brush)Application.Current.FindResource("Head"),
                 BorderBrush = (Brush)Application.Current.FindResource("HeadLine"), BorderThickness = new Thickness(0, 0, 0, 1),
                 RenderTransform = new TranslateTransform(),
@@ -559,8 +580,7 @@ namespace Nobu14Viewer.Ui
             _sticky.MouseLeftButtonDown += (s, e) =>
             {
                 e.Handled = true;   // 点吸顶标题 = 点那一段的标题（折叠），不穿透到下面的行
-                if (_stickyRow == null) return;
-                if (e.ClickCount == 2) SectionActivated?.Invoke(_stickyRow); else SectionClicked?.Invoke(_stickyRow);
+                PressSticky(e.ClickCount == 2);
             };
             slot.Content = _sticky;
             _stickySv = sv;
@@ -568,17 +588,25 @@ namespace Nobu14Viewer.Ui
             return _sticky;
         }
 
+        internal void PressSticky(bool twice = false)
+        {
+            if (!(_stickyRow is Row r)) return; int rows = _shown.Count;
+            if (twice) { SectionActivated?.Invoke(r); return; } SectionClicked?.Invoke(r);
+            // 收起了：剩下的行上移，画面停在这个标题上，不跳到别的段去
+            if (_shown.Count < rows && !_fitAll) Dispatcher.BeginInvoke(new Action(() => { int i = _shown.FindIndex(x => x.Id == r.Id); if (i >= 0) _stickySv.ScrollToVerticalOffset(i * RowHeight); }), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+
         /// <summary>
         /// 顶上那行属于哪一段，就把那段的标题贴在表头下面；下一段标题滚上来时把它顶走（往上推出去，不重叠）。
-        /// 滚到最顶上时不显示（真的标题行本来就在那）；整表展开（FitAll）的表不在表内滚动，用不到。
+        /// 滚到最顶上时不显示（真的标题行本来就在那）；整表展开（FitAll）的表按页面滚过了多少算（Follow）。
         /// </summary>
         void UpdateSticky()
         {
-            if (_fitAll || !_shown.Any(r => r.IsSection)) { if (_sticky != null) ((FrameworkElement)_sticky.Parent).Visibility = Visibility.Collapsed; return; }
+            if (!_shown.Any(r => r.IsSection)) { if (_sticky != null) ((FrameworkElement)_sticky.Parent).Visibility = Visibility.Collapsed; return; }
             var box = Sticky();
-            if (box == null) { if (!_stickyHooked) { _stickyHooked = true; List.Loaded += (s, e) => UpdateSticky(); } return; }
+            if (box == null) return;   // 还没排版：看得见时 Hook 会再来
             var slot = (FrameworkElement)box.Parent;
-            double off = _stickySv.VerticalOffset, rowH = RowHeight;
+            double off = _fitAll ? _slid : _stickySv.VerticalOffset, rowH = RowHeight; if (_fitAll) slot.RenderTransform = new TranslateTransform(0, off);
             int top = (int)Math.Floor(off / rowH);
             Row sec = null; int at = Math.Min(top, _shown.Count - 1);
             for (int i = at; i >= 0; i--) if (_shown[i].IsSection) { sec = _shown[i]; break; }
@@ -598,8 +626,6 @@ namespace Nobu14Viewer.Ui
             _stickyView.InvalidateVisual();
             slot.Visibility = Visibility.Visible;
         }
-        bool _stickyHooked;
-
         /// <summary>吸顶标题现在显示的是哪一段（没显示 = null，自测用）。</summary>
         public Row StickyRow => _sticky != null && ((FrameworkElement)_sticky.Parent).Visibility == Visibility.Visible ? _stickyRow : null;
 
