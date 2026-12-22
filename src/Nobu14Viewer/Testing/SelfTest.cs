@@ -248,6 +248,24 @@ namespace Nobu14Viewer
                 Check("导航：返回 → 武将详情", w.Current.Page == "officer");
                 w.GoBack(); await Idle();
                 Check("导航：再返回 → 武将列表", w.Current.Page == "list");
+                {
+                    // 前进：原路回去，到头不动；后退再去别处，前进就没有了；弹窗开着时后退只关弹窗
+                    void Side(System.Windows.Input.MouseButton b) => w.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, b) { RoutedEvent = System.Windows.UIElement.MouseUpEvent });
+                    var fwd = System.Windows.Input.MouseButton.XButton2; var bak = System.Windows.Input.MouseButton.XButton1;
+                    Side(fwd); await Idle(); bool f1 = w.Current.Page == "officer" && w.Current.Officer == o;
+                    await w.RefreshAsync(true); await Idle();
+                    Side(fwd); await Idle(); bool f2 = w.Current.Page == "growth" && w.Current.Officer?.Idx == o.Idx;
+                    Side(fwd); await Idle(); bool f3 = w.Current.Page == "growth";
+                    Side(bak); await Idle(); bool f4 = w.Current.Page == "officer";
+                    w.ShowSkill(st.S.Skills[0].Id); await Idle(); Side(fwd); await Idle(); bool f5 = w.Current.Page == "skill";
+                    w.OpenSearch(); await Idle(); Side(bak); await Idle(); bool f6 = !w.Modal.IsOpen && w.Current.Page == "skill";
+                    Check("导航：鼠标前进键原路回去（刷新后也行）；去了别处就不再前进；弹窗开着时后退只关弹窗", f1 && f2 && f3 && f4 && f5 && f6, $"{f1} {f2} {f3} {f4} {f5} {f6}");
+                    // 直接从页签进的详情页后退到列表、调动明细后退到地图，也能前进回来
+                    w.OnTab("list"); w.ShowOfficer(st.ByIdx[o.Idx]); await Idle(); w.OnTab("castles"); w.OnTab("list"); await Idle(); w.GoBack(); await Idle(); bool g1 = w.Current.Page == "list"; w.GoForward(); await Idle(); g1 &= w.Current.Page == "officer";
+                    w.OnTab("dispatch"); await Idle(); w.GoBack(); await Idle(); bool g2 = w.Current.Page == "map"; w.GoForward(); await Idle(); g2 &= w.Current.Page == "dispatch"; w.GoBack(); await Idle(); g2 &= w.Current.Page == "map";
+                    Check("导航：没有记录、靠上一级后退的页也能前进回来", g1 && g2, $"{g1} {g2}");
+                    w.OnTab("list"); await Idle(); w.OnTab("list"); await Idle(); st.ByIdx.TryGetValue(o.Idx, out o);
+                }
                 w.ShowOfficer(o); await Idle();
                 w.OnTab("castles"); await Idle();
                 w.OnTab("list"); await Idle();

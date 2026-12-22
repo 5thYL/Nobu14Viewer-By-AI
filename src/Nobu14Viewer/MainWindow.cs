@@ -51,6 +51,8 @@ namespace Nobu14Viewer
         readonly Dictionary<string, RadioButton> _tabBtns = new Dictionary<string, RadioButton>();
         readonly Dictionary<string, PageState> _tabState = new Dictionary<string, PageState>();
         readonly List<PageState> _history = new List<PageState>();
+        /// <summary>后退离开的页，前进时原路回去；去了别的地方就清掉。</summary>
+        readonly List<PageState> _ahead = new List<PageState>();
         PageState _cur;
 
         readonly ComboBox _corps = new ComboBox { Width = 214 };
@@ -208,7 +210,7 @@ namespace Nobu14Viewer
 
             // ================= 页头：返回 + 标题 + 计数 + 操作 =================
             var sub = Kit.Cols(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto);
-            _back = new Button { Style = (Style)FindResource("Btn.Ghost"), Height = 32, Width = 32, Padding = new Thickness(0), Margin = new Thickness(-6, 0, 6, 0), ToolTip = "返回（Alt+←，鼠标侧键）" };
+            _back = new Button { Style = (Style)FindResource("Btn.Ghost"), Height = 32, Width = 32, Padding = new Thickness(0), Margin = new Thickness(-6, 0, 6, 0), ToolTip = "返回（Alt+←，鼠标后退键）；前进用 Alt+→ 或鼠标前进键" };
             _back.Content = new Path
             {
                 Data = Geometry.Parse("M10,3 L5,8 10,13"), Stroke = Kit.B("Fg"), StrokeThickness = 1.7, Width = 16, Height = 16,
@@ -275,6 +277,8 @@ namespace Nobu14Viewer
             InputBindings.Add(new KeyBinding(new Cmd(async () => await RefreshAsync()), Key.F5, ModifierKeys.None));
             InputBindings.Add(new KeyBinding(new Cmd(GoBack), Key.Left, ModifierKeys.Alt));
             InputBindings.Add(new KeyBinding(new Cmd(GoBack), Key.BrowserBack, ModifierKeys.None));
+            InputBindings.Add(new KeyBinding(new Cmd(GoForward), Key.Right, ModifierKeys.Alt));
+            InputBindings.Add(new KeyBinding(new Cmd(GoForward), Key.BrowserForward, ModifierKeys.None));
             InputBindings.Add(new KeyBinding(new Cmd(OpenSearch), Key.K, ModifierKeys.Control));
             InputBindings.Add(new KeyBinding(new Cmd(Undo), Key.Z, ModifierKeys.Control));
             for (int i = 0; i < Nav.Length; i++)
@@ -283,7 +287,7 @@ namespace Nobu14Viewer
                 InputBindings.Add(new KeyBinding(new Cmd(() => OnNav(key)), i == 9 ? Key.D0 : Key.D1 + i, ModifierKeys.Control));
                 InputBindings.Add(new KeyBinding(new Cmd(() => OnNav(key)), i == 9 ? Key.NumPad0 : Key.NumPad1 + i, ModifierKeys.Control));
             }
-            MouseUp += (s, e) => { if (e.ChangedButton == MouseButton.XButton1) { GoBack(); e.Handled = true; } };
+            MouseUp += (s, e) => { if (e.ChangedButton == MouseButton.XButton1) GoBack(); else if (e.ChangedButton == MouseButton.XButton2) GoForward(); else return; e.Handled = true; };
 
             _corps.IsEnabled = _star.IsEnabled = false;
             ShowEmpty("正在连接游戏…", "正在查找 NOBU14PK.exe 并定位内存里的数据（只读，不会修改游戏）。通常不到 1 秒。", loading: true);
@@ -501,7 +505,7 @@ namespace Nobu14Viewer
         readonly Dictionary<string, string> _navTab = new Dictionary<string, string>();
         static string NavOf(string tab) => Nav.First(x => x.tabs.Contains(tab)).key;
 
-        void OpenSearch()
+        internal void OpenSearch()
         {
             if (Store.Source == null) return;
             Pick("搜武将、城、专长、战法、配队、成长类型…", Find.All(this));
@@ -528,7 +532,7 @@ namespace Nobu14Viewer
         public void Navigate(PageState s)
         {
             Modal.Close();
-            if (_cur != null && !_cur.Same(s)) _history.Add(_cur);
+            if (_cur != null && !_cur.Same(s)) { _history.Add(_cur); _ahead.Clear(); }
             _cur = s;
             _tabState[s.Tab] = s;
             Render(s);
@@ -542,7 +546,7 @@ namespace Nobu14Viewer
             {
                 if (_cur.Page != root)
                 {
-                    _history.Clear();
+                    _history.Clear(); _ahead.Clear();
                     _cur = new PageState(key, root);
                     _tabState[key] = _cur;
                     Render(_cur);
@@ -550,7 +554,7 @@ namespace Nobu14Viewer
                 else SyncChrome();
                 return;
             }
-            _history.Clear();
+            _history.Clear(); _ahead.Clear();
             _cur = _tabState.TryGetValue(key, out var st) ? st : new PageState(key, root);
             Render(_cur);
             _pages[_cur.Page].FocusMain();
@@ -559,21 +563,36 @@ namespace Nobu14Viewer
         public void GoBack()
         {
             if (Store.Source == null) return;
+            if (Modal.IsOpen) { Modal.Close(); return; }   // 开着弹窗时，后退 = 关掉它，不动底下的页
+            var from = _cur;
             if (_history.Count > 0)
             {
+                _ahead.Add(from);
                 _cur = _history[_history.Count - 1];
                 _history.RemoveAt(_history.Count - 1);
                 _tabState[_cur.Tab] = _cur;
                 Render(_cur);
                 return;
             }
-            if (_cur != null && _cur.Page == "dispatch") { OnTab("map"); return; }
+            if (_cur != null && _cur.Page == "dispatch") { OnTab("map"); _ahead.Add(from); return; }
             if (_cur != null && _cur.Page != TabRoot(_cur.Tab))
             {
+                _ahead.Add(from);
                 _cur = new PageState(_cur.Tab, TabRoot(_cur.Tab));
                 _tabState[_cur.Tab] = _cur;
                 Render(_cur);
             }
+        }
+
+        /// <summary>回到刚才后退离开的那一页；没有就不动。</summary>
+        public void GoForward()
+        {
+            if (Store.Source == null || Modal.IsOpen || _ahead.Count == 0) return;
+            _history.Add(_cur);
+            _cur = _ahead[_ahead.Count - 1];
+            _ahead.RemoveAt(_ahead.Count - 1);
+            _tabState[_cur.Tab] = _cur;
+            Render(_cur);
         }
 
         /// <summary>按 idx / id 把状态里的实体换成最新数据（刷新后旧对象会过期）。</summary>
