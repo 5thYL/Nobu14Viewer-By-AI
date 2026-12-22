@@ -61,7 +61,7 @@ namespace Nobu14Viewer
 
         static Button SegBtn(string text, string tip)
         {
-            var b = new Button { Content = text, ToolTip = tip, Height = 26, MinWidth = 46, Padding = new Thickness(10, 0, 10, 0), FontSize = 12.5, BorderThickness = new Thickness(0) };
+            var b = new Button { Content = text, ToolTip = tip, Height = 26, MinWidth = 46, Padding = new Thickness(10, 0, 10, 0), FontSize = 13, BorderThickness = new Thickness(0) };
             b.Style = (Style)Application.Current.FindResource("Btn.Small");
             return b;
         }

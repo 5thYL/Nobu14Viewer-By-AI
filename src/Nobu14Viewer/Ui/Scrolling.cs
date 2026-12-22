@@ -46,9 +46,9 @@ namespace Nobu14Viewer.Ui
         public BackToTop()
         {
             Width = Height = 40;
-            HorizontalAlignment = HorizontalAlignment.Center;   // 靠右会压住表格最后的操作列
+            HorizontalAlignment = HorizontalAlignment.Right;
             VerticalAlignment = VerticalAlignment.Bottom;
-            Margin = new Thickness(0, 0, 0, 16);
+            Margin = new Thickness(0, 0, Side, Low);
             Visibility = Visibility.Collapsed;
             Focusable = false;
             Cursor = System.Windows.Input.Cursors.Hand;
@@ -71,7 +71,13 @@ namespace Nobu14Viewer.Ui
         /// <summary>长列表（内容 ≥ 3 屏）且离开顶部（滚过约一行）才显示。</summary>
         public bool ShouldShow => _sv != null && _sv.ViewportHeight > 0 && _sv.ExtentHeight >= Screens * _sv.ViewportHeight && _sv.VerticalOffset > 40;
 
-        void Update() => Visibility = ShouldShow ? Visibility.Visible : Visibility.Collapsed;
+        const double Side = 20, Low = 16;
+        /// <summary>会压住右边几行的操作列。中途滚一滚就露出来了；到底时没法再往下滚，自己让上去两行，最后几行照样点得到。</summary>
+        void Update()
+        {
+            Visibility = ShouldShow ? Visibility.Visible : Visibility.Collapsed; if (_sv == null) return;
+            double low = _sv.VerticalOffset >= _sv.ScrollableHeight - 1 ? Low + 80 : Low; if (Margin.Bottom != low) Margin = new Thickness(0, 0, Side, low);
+        }
     }
 
     /// <summary>

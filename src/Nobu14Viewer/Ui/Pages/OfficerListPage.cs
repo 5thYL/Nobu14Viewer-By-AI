@@ -31,7 +31,7 @@ namespace Nobu14Viewer.Ui.Pages
                 switch (x.Key)
                 {
                     case "name": x.Width = 114; break;
-                    case "growth": x.Width = 112; break;
+                    case "growth": x.Width = 126; break;
                     case "tactic": x.Width = 90; break;
                     case "service": x.Width = 64; break;
                     case "corps": x.Width = 88; break;

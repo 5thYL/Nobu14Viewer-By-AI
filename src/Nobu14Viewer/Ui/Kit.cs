@@ -17,10 +17,12 @@ namespace Nobu14Viewer.Ui
         public static FontFamily UiFont => (FontFamily)Application.Current.Resources["UiFont"];
         public static FontFamily GameFont => (FontFamily)Application.Current.Resources["GameFont"];
 
+        /// <summary>最小的字。繁体笔画多，再小就糊在一起。</summary>
+        public const double Least = 13;
         public static TextBlock Txt(string text, double size = 14, string brush = "Fg", bool bold = false, bool game = false)
             => new TextBlock
             {
-                Text = text, FontSize = size, Foreground = B(brush),
+                Text = text, FontSize = Math.Max(Least, size), Foreground = B(brush),
                 FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
                 FontFamily = game ? GameFont : UiFont, VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
@@ -133,7 +135,7 @@ namespace Nobu14Viewer.Ui
                 VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 12, 0), Child = _tag,
             };
             Grid.SetRowSpan(tagBox, 2);
-            _tag.Text = tag; _tag.FontSize = 12; _tag.Foreground = Kit.B("Gold");
+            _tag.Text = tag; _tag.FontSize = 13; _tag.Foreground = Kit.B("Gold");
             _name.FontFamily = Kit.GameFont; _name.FontSize = 16; _name.FontWeight = FontWeights.SemiBold; _name.Foreground = Kit.B("Gold");
             _desc.FontSize = 13.5; _desc.Foreground = Kit.B("Fg"); _desc.TextWrapping = TextWrapping.Wrap; _desc.LineHeight = 21;
             _desc.TextTrimming = TextTrimming.CharacterEllipsis;

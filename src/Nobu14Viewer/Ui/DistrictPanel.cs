@@ -178,7 +178,7 @@ namespace Nobu14Viewer.Ui
             foreach (var (text, tip, click) in items)
             {
                 var b = Kit.Btn(text, click, "Btn.Small", tip);
-                b.Height = 26; b.MinWidth = 46; b.FontSize = 12.5; b.BorderThickness = new Thickness(0);
+                b.Height = 26; b.MinWidth = 46; b.FontSize = 13; b.BorderThickness = new Thickness(0);
                 b.Margin = new Thickness(row.Children.Count == 0 ? 0 : 2, 0, 0, 0);
                 SegLook(b, false);
                 Buttons[key + text] = b;
@@ -202,7 +202,7 @@ namespace Nobu14Viewer.Ui
         Button Toggle(string key, string text, Func<bool> get, Action flip, string tip)
         {
             var b = Kit.Btn(text, () => { }, "Btn.Small", tip);
-            b.Height = 24; b.FontSize = 12; b.Padding = new Thickness(9, 0, 10, 0);
+            b.Height = 24; b.FontSize = 13; b.Padding = new Thickness(9, 0, 10, 0);
             void Look()
             {
                 bool on = get();
@@ -221,7 +221,7 @@ namespace Nobu14Viewer.Ui
         static Button SmallBtn(string text, Action click, string tip, string style = "Btn.Ghost")
         {
             var b = Kit.Btn(text, click, style, tip);
-            b.Height = 28; b.FontSize = 12.5; b.Padding = new Thickness(12, 0, 12, 0);
+            b.Height = 28; b.FontSize = 13; b.Padding = new Thickness(12, 0, 12, 0);
             return b;
         }
 
@@ -281,7 +281,7 @@ namespace Nobu14Viewer.Ui
             t2.Children.Add(Opt("铁炮·教会已传入", () => _st.PlanGated, () => _st.PlanGated = !_st.PlanGated));
             t2.Children.Add(Opt("兵舍不超过石高", () => _st.PlanLink, () => _st.PlanLink = !_st.PlanLink).Margin(6, 0, 0, 0));
             var clear = SmallBtn("清空规划", () => { _plan.Clear(); Anchors.Clear(); _lastOutcome = null; Changed(); }, null);
-            clear.Height = 24; clear.FontSize = 12; clear.Padding = new Thickness(10, 0, 10, 0); clear.Margin = new Thickness(8, 0, 0, 0);
+            clear.Height = 24; clear.FontSize = 13; clear.Padding = new Thickness(10, 0, 10, 0); clear.Margin = new Thickness(8, 0, 0, 0);
             clear.IsEnabled = _ds.Any(x => _plan.Picks[x.Slot].Kind >= 0) || Anchors.Count > 0;
             Buttons["清空规划"] = clear;
             t2.Children.Add(clear);
@@ -290,12 +290,12 @@ namespace Nobu14Viewer.Ui
                 foreach (var x in _ds) if (!Anchors.Contains(x.Slot)) _plan.Picks[x.Slot] = DevPlan.Pick.None;
                 _lastOutcome = null; Changed();
             }, null);
-            only.Height = 24; only.FontSize = 12; only.Padding = new Thickness(10, 0, 10, 0); only.Margin = new Thickness(6, 0, 0, 0);
+            only.Height = 24; only.FontSize = 13; only.Padding = new Thickness(10, 0, 10, 0); only.Margin = new Thickness(6, 0, 0, 0);
             only.IsEnabled = Anchors.Count > 0 && _ds.Any(x => !Anchors.Contains(x.Slot) && _plan.Picks[x.Slot].Kind >= 0);
             Buttons["只留锚定"] = only;
             t2.Children.Add(only);
             var reset = SmallBtn(NotBuilt ? "恢复完工时" : "恢复现状", () => { _plan.Reset(); Anchors.Clear(); Anchors.UnionWith(_plan.Built); _lastOutcome = null; Changed(); }, null);
-            reset.Height = 24; reset.FontSize = 12; reset.Padding = new Thickness(10, 0, 10, 0); reset.Margin = new Thickness(6, 0, 0, 0);
+            reset.Height = 24; reset.FontSize = 13; reset.Padding = new Thickness(10, 0, 10, 0); reset.Margin = new Thickness(6, 0, 0, 0);
             reset.IsEnabled = n > 0 || !Anchors.SetEquals(_plan.Built);
             Buttons["恢复现状"] = reset;
             t2.Children.Add(reset);
@@ -333,7 +333,7 @@ namespace Nobu14Viewer.Ui
             if (pinned.Count > 0)
             {
                 var un = SmallBtn("全部解除", () => { Anchors.Clear(); _lastOutcome = null; Changed(); }, null);
-                un.Height = 22; un.FontSize = 11.5; un.Padding = new Thickness(8, 0, 8, 0); un.Margin = new Thickness(2, 2, 0, 2);
+                un.Height = 22; un.FontSize = 13; un.Padding = new Thickness(8, 0, 8, 0); un.Margin = new Thickness(2, 2, 0, 2);
                 Buttons["全部解除"] = un;
                 wrap.Children.Add(un);
             }
@@ -657,7 +657,7 @@ namespace Nobu14Viewer.Ui
                 var cnt = Kit.Txt($"{tops.Count} 种", 12, "Dim").Margin(0, 4, 0, 0);
                 DockPanel.SetDock(cnt, Dock.Right); ch.Children.Add(cnt);
                 col.Children.Add(ch);
-                col.Children.Add(new Border { Height = 2, Background = Kit.B(KindLine[k]), CornerRadius = new CornerRadius(1), Margin = new Thickness(0, 0, 0, 8) });
+                col.Children.Add(new Border { Height = 2, Background = Kit.B(KindLine[k]), CornerRadius = new CornerRadius(1), Margin = new Thickness(0, 0, 0, 5) });
 
                 var opts = tops.Select(f => (f, sim: Simulate(slot, new DevPlan.Pick(k, f.Id))))
                     .OrderByDescending(x => x.f.Resource >= 0)   // 要特产的只有这一格能建：排最上面，好找
@@ -692,7 +692,7 @@ namespace Nobu14Viewer.Ui
             var scroll = new ScrollViewer
             {
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                Padding = new Thickness(28, 14, 20, 6), Content = cols,
+                Padding = new Thickness(28, 10, 20, 4), Content = cols,
             };
 
             // ---- 底部：怎么读 + 设为不开发 / 恢复此块 ----
@@ -720,7 +720,7 @@ namespace Nobu14Viewer.Ui
             foot.Children.Add(legend);
 
             var grid = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto, Kit.Auto);
-            grid.Children.Add(new Border { Padding = new Thickness(28, 16, 20, 12), Child = head }.At(0));
+            grid.Children.Add(new Border { Padding = new Thickness(28, 13, 20, 10), Child = head }.At(0));
             grid.Children.Add(new Border { Height = 1, Background = Kit.B("Line") }.At(1));
             grid.Children.Add(scroll.At(2));
             grid.Children.Add(new Border { Height = 1, Background = Kit.B("Line") }.At(3));
@@ -827,7 +827,7 @@ namespace Nobu14Viewer.Ui
             l1.Children.Add(left);
 
             // 第二行：效果 | 本块 · 费用
-            var l2 = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 4, 0, 0) };
+            var l2 = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 2, 0, 0) };
             var nums = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(12, 0, 0, 0) };
             nums.Children.Add(Kit.Txt("本块", 11.5, "Dim").Margin(0, 1, 4, 0));
             nums.Children.Add(Kit.Txt(sim.cap.ToString("N0"), 12.5, "Fg", true));
@@ -999,7 +999,7 @@ namespace Nobu14Viewer.Ui
             var u = Up(d); var p = _st.Tables.Params;
             var g = Kit.Cols(Kit.Auto, Kit.Star);
             g.Children.Add(Kit.Txt(u.Text.Length > 0 ? u.Text : "", 12, u.Top ? "Dim" : u.Building ? "DirtyFg" : "Live", u.Left > 0 && !u.Building).At(0, 0));
-            g.Children.Add(new TextBlock { Text = u.Percent + "%", FontFamily = Parts.NumFont, FontSize = 12.5, Foreground = Kit.B(u.Left > 0 ? "Fg" : "Dim"), HorizontalAlignment = HorizontalAlignment.Right }.At(0, 1));
+            g.Children.Add(new TextBlock { Text = u.Percent + "%", FontFamily = Parts.NumFont, FontSize = 13, Foreground = Kit.B(u.Left > 0 ? "Fg" : "Dim"), HorizontalAlignment = HorizontalAlignment.Right }.At(0, 1));
             var bar = new Grid { Height = 5, Margin = new Thickness(0, 3, 0, 0) };
             bar.Children.Add(new Border { Height = 3, CornerRadius = new CornerRadius(1.5), Background = Kit.B("BarTrack") });
             var fill = new Border { Height = 3, CornerRadius = new CornerRadius(1.5), Background = Kit.B(u.Left > 0 ? "Live" : "BorderB"), HorizontalAlignment = HorizontalAlignment.Left };

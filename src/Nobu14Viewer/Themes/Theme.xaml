@@ -4,42 +4,43 @@
                     xmlns:u="clr-namespace:Nobu14Viewer.Ui;assembly=Nobu14Viewer">
 
     <!-- ===== 配色 =====
-         墨蓝底、暖白字。颜色各有一个意思，不混用：
+         近黑底、暖白字。底色压得很黑，字色就要跟着提亮：正文对比度 13 以上，各种颜色的字 9 以上，次要文字 7.5 以上，最淡的也有 5。
+         颜色各有一个意思，不混用：
            Gold  = 选中 / 主要操作 / 很高的数值（不再用在标题、计数、表头上，免得到处是重点）
            Alert = 要你处理的（朱红）；Live = 完成；Rear* = 在路上 / 后方 / 兵舍（蓝）
            Koku* / Com* / Rear* = 石高 / 商业 / 兵舍；Res* = 特产（紫） -->
     <Color x:Key="C.Bg">#0B0C0E</Color>
     <SolidColorBrush x:Key="Bg" Color="#0B0C0E"/>
-    <SolidColorBrush x:Key="Bg2" Color="#111316"/>
+    <SolidColorBrush x:Key="Bg2" Color="#14161A"/>
     <SolidColorBrush x:Key="Hidden" Color="#E08FD6"/>
-    <SolidColorBrush x:Key="Bg3" Color="#1C1F24"/>
-    <SolidColorBrush x:Key="Bg4" Color="#16181C"/>
-    <SolidColorBrush x:Key="Fg" Color="#C9CBD0"/>
-    <SolidColorBrush x:Key="Gold" Color="#C9A157"/>
-    <SolidColorBrush x:Key="Dim" Color="#6A707B"/>
-    <SolidColorBrush x:Key="Muted" Color="#8A8F99"/>
+    <SolidColorBrush x:Key="Bg3" Color="#20242A"/>
+    <SolidColorBrush x:Key="Bg4" Color="#1B1E24"/>
+    <SolidColorBrush x:Key="Fg" Color="#E2DFD8"/>
+    <SolidColorBrush x:Key="Gold" Color="#E6C36C"/>
+    <SolidColorBrush x:Key="Dim" Color="#8B8880"/>
+    <SolidColorBrush x:Key="Muted" Color="#B0ACA3"/>
     <SolidColorBrush x:Key="Sel" Color="#1D2531"/>
-    <SolidColorBrush x:Key="Head" Color="#131519"/>
+    <SolidColorBrush x:Key="Head" Color="#171A1F"/>
     <SolidColorBrush x:Key="HeadA" Color="#232B39"/>
     <SolidColorBrush x:Key="HeadLine" Color="#323A49"/>
     <SolidColorBrush x:Key="RearBg" Color="#111E29"/>
     <SolidColorBrush x:Key="RearBgA" Color="#162836"/>
-    <SolidColorBrush x:Key="RearFg" Color="#7BA3C2"/>
+    <SolidColorBrush x:Key="RearFg" Color="#A3C3DA"/>
     <SolidColorBrush x:Key="BorderB" Color="#2A2E35"/>
     <SolidColorBrush x:Key="Line" Color="#1C1F24"/>
-    <SolidColorBrush x:Key="RowLine" Color="#16181C"/>
+    <SolidColorBrush x:Key="RowLine" Color="#1B1E23"/>
     <SolidColorBrush x:Key="Tb" Color="#08090B"/>
     <SolidColorBrush x:Key="SubBg" Color="#0B0C0E"/>
     <SolidColorBrush x:Key="PopBg" Color="#131518"/>
-    <SolidColorBrush x:Key="CondFg" Color="#A6ABB5"/>
-    <SolidColorBrush x:Key="Tier3" Color="#D6B062"/>
-    <SolidColorBrush x:Key="Tier2" Color="#BDB08D"/>
+    <SolidColorBrush x:Key="CondFg" Color="#BDB7A8"/>
+    <SolidColorBrush x:Key="Tier3" Color="#F0CF70"/>
+    <SolidColorBrush x:Key="Tier2" Color="#DDD0A4"/>
     <SolidColorBrush x:Key="BarTrack" Color="#1F2228"/>
-    <SolidColorBrush x:Key="Live" Color="#6FA77B"/>
+    <SolidColorBrush x:Key="Live" Color="#8FC78A"/>
     <SolidColorBrush x:Key="DirtyBg" Color="#2A1C10"/>
-    <SolidColorBrush x:Key="DirtyFg" Color="#CC8C54"/>
+    <SolidColorBrush x:Key="DirtyFg" Color="#EBAF72"/>
     <SolidColorBrush x:Key="DirtyLine" Color="#46301C"/>
-    <SolidColorBrush x:Key="Alert" Color="#D0736A"/>
+    <SolidColorBrush x:Key="Alert" Color="#E88E84"/>
     <SolidColorBrush x:Key="AlertBg" Color="#2A1618"/>
     <SolidColorBrush x:Key="AlertLine" Color="#452528"/>
     <SolidColorBrush x:Key="Ink" Color="#E3C27F"/>
@@ -47,11 +48,11 @@
     <SolidColorBrush x:Key="ComLine" Color="#3D3218"/>
     <!-- 城下区块：类型胶囊（石高绿、商业金、兵舍蓝、未开发灰）和特产胶囊（紫） -->
     <SolidColorBrush x:Key="KokuBg" Color="#12201A"/>
-    <SolidColorBrush x:Key="KokuFg" Color="#77A986"/>
+    <SolidColorBrush x:Key="KokuFg" Color="#A2CB9A"/>
     <SolidColorBrush x:Key="KokuLine" Color="#20362A"/>
     <SolidColorBrush x:Key="RearLine" Color="#1F3242"/>
     <SolidColorBrush x:Key="ResBg" Color="#1C182C"/>
-    <SolidColorBrush x:Key="ResFg" Color="#A394C8"/>
+    <SolidColorBrush x:Key="ResFg" Color="#C6B2E4"/>
     <SolidColorBrush x:Key="ResLine" Color="#30294C"/>
     <LinearGradientBrush x:Key="HeroBg" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#17191E" Offset="0"/>
@@ -566,7 +567,7 @@
         <Setter Property="Background" Value="{StaticResource Head}"/>
         <Setter Property="Foreground" Value="{StaticResource Muted}"/>
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
-        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="FontSize" Value="13.5"/>
         
         <Setter Property="Height" Value="36"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -629,10 +630,10 @@
                         </DataTrigger>
                         <!-- 配队页已标记武将：已在别的配队 / 已部署的整行变暗（四维等格子没有删除线，用透明度） -->
                         <DataTrigger Binding="{Binding Style}" Value="dim">
-                            <Setter TargetName="b" Property="Opacity" Value="0.45"/>
+                            <Setter TargetName="b" Property="Opacity" Value="0.74"/>
                         </DataTrigger>
                         <DataTrigger Binding="{Binding Style}" Value="dim-done">
-                            <Setter TargetName="b" Property="Opacity" Value="0.45"/>
+                            <Setter TargetName="b" Property="Opacity" Value="0.74"/>
                         </DataTrigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="b" Property="Opacity" Value="1"/>
@@ -656,7 +657,7 @@
         <Setter Property="Foreground" Value="{StaticResource Fg}"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="FontFamily" Value="{StaticResource GameFont}"/>
-        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="FontSize" Value="16"/>
         <Setter Property="SelectionMode" Value="Single"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="ItemContainerStyle" Value="{StaticResource TableRow}"/>

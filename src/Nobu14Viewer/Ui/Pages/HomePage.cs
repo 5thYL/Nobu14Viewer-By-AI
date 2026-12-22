@@ -60,13 +60,13 @@ namespace Nobu14Viewer.Ui.Pages
             _root.Children.Add(left.At(0, 0));
             List = new Table(new List<Col>
             {
-                new Col("name", "城池", 94, CellKind.Name, TextAlignment.Left) { Fill = true },
+                new Col("name", "城池", 92, CellKind.Name, TextAlignment.Left) { Fill = true },
                 new Col("kind", "种类", 47, CellKind.Text),
                 new Col("troops", "兵力", 56, CellKind.Text) { Numeric = true, Tip = "最大兵力" },
-                new Col("pop", "人口", 59, CellKind.Text) { Numeric = true, Tip = "决定可扩张的区块数和领民兵人数" },
+                new Col("pop", "人口", 64, CellKind.Text) { Numeric = true, Tip = "决定可扩张的区块数和领民兵人数" },
                 new Col("up", "可升级", 60, CellKind.Text) { Tip = "设施尚未满级的区块数，继续开发即可升级" },
                 new Col("depth", "距敌", 60, CellKind.Text) { SortKey = CastleListPage.DepthKey, Tip = "经陆路到最近敌城所隔的城数；接敌 = 与敌城直接相邻" },
-                new Col("plan", "部署", 87, CellKind.Plan) { SortKey = DeployPage.PlanSortKey, Tip = "部署到这座城的第一支配队，+N = 其余配队数；散 = 散将。红 = 有人未到位" },
+                new Col("plan", "部署", 84, CellKind.Plan) { SortKey = DeployPage.PlanSortKey, Tip = "部署到这座城的第一支配队，+N = 其余配队数；散 = 散将。红 = 有人未到位" },
             }) { EmptyText = "当前势力没有城池" };
             List.SectionClicked += r => { if (!_shut.Remove(r.Id)) _shut.Add(r.Id); FillList(); };
             List.SelectionChanged += r => { if (r?.Tag is Castle k && k != _picked) { _picked = k; Map.Reveal(k); ShowCastle(k); } };
@@ -79,7 +79,7 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("area", "格数", 48, CellKind.Text) { Numeric = true, Tip = CastleListPage.CellsTip },
                 new Col("front", "兵商", 98, CellKind.Gauge) { SortKey = Whole, Tip = "最大开发，当前线用：兵舍优先，其次商业。数字 = 兵舍（蓝）+ 商业（金）的上限，按合计排序。「撤除分城后可筑」一类下面写合计比要撤的城多 / 少多少。相连加成已算，和详情页自动规划的结果一样" },
                 new Col("rear", "商农", 98, CellKind.Gauge) { SortKey = Whole, Tip = "最大开发，当后方用：商业优先，其次石高。数字 = 商业（金）+ 石高（绿）的上限，按合计排序。「撤除分城后可筑」一类下面写合计比要撤的城多 / 少多少。相连加成已算，和详情页自动规划的结果一样" },
-                new Col("rival", "互斥", 90, CellKind.Text) { Tip = "用地与这里重叠的其他地点数：筑了这里，那些就不能再筑。「撤除分城后可筑」一类写的是占着用地、要先撤掉的城", SortKey = v => long.TryParse((v ?? "").Split(' ')[0], out var x) ? x : 0L },
+                new Col("rival", "互斥", 94, CellKind.Text) { Tip = "用地与这里重叠的其他地点数：筑了这里，那些就不能再筑。「撤除分城后可筑」一类写的是占着用地、要先撤掉的城", SortKey = v => long.TryParse((v ?? "").Split(' ')[0], out var x) ? x : 0L },
             }) { EmptyText = "没有可筑城的地点" };
             SiteList.SelectionChanged += r => { if (r?.Tag is MapNode n && n != _site) { ShowSite(n); Map.Reveal(n); } };
             SiteList.SectionClicked += r => Fold(r.Id); SiteList.KeepScroll = List.KeepScroll = true;   // 收起一类、刷新：停在原处，不跳到选中的那行
@@ -296,7 +296,7 @@ namespace Nobu14Viewer.Ui.Pages
         {
             var g = Kit.Cols(Kit.Star, Kit.Auto);
             g.Children.Add(Kit.Row(10, Kit.Txt(title, 16, brush, true), Kit.Txt(right, 13, "Muted")).At(0, 0));
-            if (more != null) { var b = Kit.Btn(moreText, more, "Btn.Ghost"); b.Height = 26; b.FontSize = 12.5; b.Padding = new Thickness(8, 0, 8, 0); g.Children.Add(b.At(0, 1)); }
+            if (more != null) { var b = Kit.Btn(moreText, more, "Btn.Ghost"); b.Height = 26; b.FontSize = 13; b.Padding = new Thickness(8, 0, 8, 0); g.Children.Add(b.At(0, 1)); }
             _todo.Children.Add(StickyHeads.Mark(new Border { Background = Kit.B("Bg"), Padding = new Thickness(2, _todo.Children.Count == 0 ? 0 : 8, 0, 8), Margin = new Thickness(0, _todo.Children.Count == 0 ? 0 : 12, 0, 0), Child = g }));   // 往下滚时停在顶上
         }
         Border Card(UIElement child, Action click, Castle hover = null)
@@ -484,7 +484,7 @@ namespace Nobu14Viewer.Ui.Pages
                     var row = Kit.Cols(Kit.Px(96), Kit.Star, Kit.Auto);
                     row.Children.Add(Name(o).At(0, 0));
                     row.Children.Add(Kit.Txt($"{St.S.SkillName(g.Skill)} · 「{q.Name}」的目标", 12.5, "Muted").At(0, 1));
-                    var b = Kit.Btn("编入当前", () => Acts.Join(Shell, q, "current", o), "Btn.Small"); b.Height = 24; b.FontSize = 12; row.Children.Add(b.At(0, 2));
+                    var b = Kit.Btn("编入当前", () => Acts.Join(Shell, q, "current", o), "Btn.Small"); b.Height = 24; b.FontSize = 13; row.Children.Add(b.At(0, 2));
                     st.Children.Add(row.Margin(0, 2, 0, 2));
                 }
                 _todo.Children.Add(Card(st, null));
@@ -520,7 +520,7 @@ namespace Nobu14Viewer.Ui.Pages
                 for (int k = 0; k < 4; k++) { int v = o.Shown(k); var n = Parts.Num(v.ToString(), 14, v >= 90 ? "Tier3" : v >= 80 ? "Tier2" : "Muted", v >= 80); n.Width = 32; ns.Children.Add(n); }
                 row.Children.Add(ns.At(0, 1));
                 row.Children.Add(Kit.Txt(o.TacticName + "　" + o.CastleText, 12.5, "Muted").At(0, 2));
-                var b = Kit.Btn("编队…", () => Acts.PickSquadFor(Shell, o, "bench"), "Btn.Ghost"); b.Height = 24; b.FontSize = 12; b.Padding = new Thickness(8, 0, 8, 0); row.Children.Add(b.At(0, 3));
+                var b = Kit.Btn("编队…", () => Acts.PickSquadFor(Shell, o, "bench"), "Btn.Ghost"); b.Height = 24; b.FontSize = 13; b.Padding = new Thickness(8, 0, 8, 0); row.Children.Add(b.At(0, 3));
                 st.Children.Add(row.Margin(0, 1, 0, 1));
             }
             _todo.Children.Add(Card(st, null));
@@ -550,9 +550,9 @@ namespace Nobu14Viewer.Ui.Pages
         TipLayer.Sheet DrawTip(Castle c) => DrawTip(c.Name, KindText(c), Nums(c), Facts(c));
         TipLayer.Sheet DrawTip(string name, string kind, (string, string)[] nums, IEnumerable<(string text, string fg)> facts)
         {
-            var l = new List<List<TipLayer.Run>> { new List<TipLayer.Run> { new TipLayer.Run { Text = name, Size = 18, Fg = "Fg", Bold = true, Game = true }, new TipLayer.Run { Text = kind, Size = 12.5, Fg = "Muted", Gap = 8 } }, new List<TipLayer.Run>() };
-            foreach (var (k, v) in nums) { l[1].Add(new TipLayer.Run { Text = k, Size = 12, Fg = "Dim", Gap = l[1].Count > 0 ? 14 : 0 }); l[1].Add(new TipLayer.Run { Text = v, Size = 14, Fg = "Fg", Bold = true, Num = v.All(ch => ch < 128), Gap = 5 }); }
-            foreach (var (s, fg) in facts) l.Add(new List<TipLayer.Run> { new TipLayer.Run { Text = s, Size = 12.5, Fg = fg } });
+            var l = new List<List<TipLayer.Run>> { new List<TipLayer.Run> { new TipLayer.Run { Text = name, Size = 18, Fg = "Fg", Bold = true, Game = true }, new TipLayer.Run { Text = kind, Size = 13.5, Fg = "Muted", Gap = 8 } }, new List<TipLayer.Run>() };
+            foreach (var (k, v) in nums) { l[1].Add(new TipLayer.Run { Text = k, Size = 13, Fg = "Dim", Gap = l[1].Count > 0 ? 14 : 0 }); l[1].Add(new TipLayer.Run { Text = v, Size = 14, Fg = "Fg", Bold = true, Num = v.All(ch => ch < 128), Gap = 5 }); }
+            foreach (var (s, fg) in facts) l.Add(new List<TipLayer.Run> { new TipLayer.Run { Text = s, Size = 13.5, Fg = fg } });
             return TipLayer.Draw(l, VisualTreeHelper.GetDpi(Map).PixelsPerDip);
         }
         /// <summary>选中的城下面（让开名字）；放不下就换到上面。城拖出画面就先藏起来。</summary>

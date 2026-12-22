@@ -97,6 +97,7 @@ namespace Nobu14Viewer
                     bool shown = list.TopButton.Visibility == System.Windows.Visibility.Visible;
                     double thumbY = thumb.TranslatePoint(new System.Windows.Point(0, 0), bar).Y;
                     list.TopButton.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Idle();
+                    { sv.ScrollToEnd(); await Idle(); var tb = list.TopButton; var pt = tb.TranslatePoint(new System.Windows.Point(tb.ActualWidth, tb.ActualHeight), list); Check("回到顶部：在列表右下角；滚到底时让开最后两行，操作列点得到", list.ActualWidth - pt.X < 30 && list.ActualHeight - pt.Y > 2 * list.RowHeight, $"距右 {list.ActualWidth - pt.X:0} 距底 {list.ActualHeight - pt.Y:0}"); sv.ScrollToTop(); await Idle(); }
                     Check("回到顶部：长列表在顶部不显示，往下滚出现，点了回到顶部又隐藏", hidAtTop && shown && sv.VerticalOffset == 0 && list.TopButton.Visibility != System.Windows.Visibility.Visible,
                         $"{hidAtTop} / {shown} / {sv.VerticalOffset:0}");
                     Check("滚动条：滑块位置跟着滚动走（放大滑块后位置换算没乱）", thumbY > 0 && thumbY + thumb.ActualHeight <= bar.ActualHeight + 0.5, $"滑块顶 {thumbY:0}");
@@ -715,8 +716,8 @@ namespace Nobu14Viewer
 
                 // ---------- 部署 + 对账 ----------
                 w.OnTab("deploy"); await Idle();
-                Check("部署页：城池表列为 城池/种类/兵力/距敌/计划，总宽不超过 327",
-                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/种类/兵力/距敌/计划" && dep.Cols.Sum(c => c.Width) <= 327,
+                Check("部署页：城池表列为 城池/种类/兵力/距敌/计划，总宽不超过 334",
+                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/种类/兵力/距敌/计划" && dep.Cols.Sum(c => c.Width) <= 334,
                     string.Join("/", dep.Cols.Select(c => c.Title)) + " = " + dep.Cols.Sum(c => c.Width));
                 Check("部署页：城池表没有横向滚动", dep.Scroller != null && dep.Scroller.ScrollableWidth <= 0.5,
                     dep.Scroller == null ? "no scroller" : "scrollableWidth=" + dep.Scroller.ScrollableWidth);
@@ -1072,9 +1073,9 @@ namespace Nobu14Viewer
                 var used = st.TeamStrike("bench");
                 var mine = new HashSet<int>(st.ActiveSquad.All());
                 Check("配队页：已标记武将不含本队成员，练成标绿、已入别队 / 已部署变暗，两者叠加", team.Pool.Rows.Count > 0 &&
-                    team.Pool.Rows.All(r => !mine.Contains(((Officer)r.Tag).Idx) && r.Style == TeamPage.PoolStyle(used.Contains(((Officer)r.Tag).Idx), st.GoalOf((Officer)r.Tag)?.Ok == true)) &&
+                    team.Pool.Rows.Where(r => !r.IsSection).All(r => !mine.Contains(((Officer)r.Tag).Idx) && r.Style == TeamPage.PoolStyle(used.Contains(((Officer)r.Tag).Idx), st.GoalOf((Officer)r.Tag)?.Ok == true)) &&
                     TeamPage.PoolStyle(true, true) == "dim-done" && TeamPage.PoolStyle(false, true) == "done");
-                Check("配队页：变暗的沉底", team.Pool.Shown.SkipWhile(r => r.Style == null || !r.Style.StartsWith("dim")).All(r => r.Style != null && r.Style.StartsWith("dim")));
+                Check("配队页：变暗的沉底", team.Pool.Shown.Where(r => !r.IsSection).SkipWhile(r => r.Style == null || !r.Style.StartsWith("dim")).All(r => r.Style != null && r.Style.StartsWith("dim")));
                 var asq = st.ActiveSquad;
                 var tgtLeft = asq.Target.Where(i => !asq.Current.Contains(i)).ToList();
                 int tgtIn = asq.Target.Count - tgtLeft.Count;
@@ -1110,7 +1111,7 @@ namespace Nobu14Viewer
                 team.Lineups.ClearSortAndFilters(); await Idle();
                 {
                     // 行内「当前 / 目标 / 候补」：点 = 加入并亮起，亮着再点 = 移出，每次都立即存档
-                    var pr = team.Pool.Rows.FirstOrDefault(r => r.Style == null || r.Style == "done");
+                    var pr = team.Pool.Rows.Where(r => !r.IsSection).FirstOrDefault(r => r.Style == null || r.Style == "done");
                     if (pr != null)
                     {
                         var po = (Officer)pr.Tag;
@@ -1124,7 +1125,7 @@ namespace Nobu14Viewer
                 }
                 {
                     // 撤销：加入目标 → 提示条带「撤销」→ 撤销后存档逐字节回到之前；再点一次不会乱退别的键
-                    var ur = team.Pool.Rows.FirstOrDefault(r => r.Style == null || r.Style == "done");
+                    var ur = team.Pool.Rows.Where(r => !r.IsSection).FirstOrDefault(r => r.Style == null || r.Style == "done");
                     if (ur != null)
                     {
                         var uo = (Officer)ur.Tag;
@@ -1152,10 +1153,10 @@ namespace Nobu14Viewer
                 {
                     w.OnTab("team"); await Idle();
                     // 「移除标记」：下表那行消失，选中下一个；本队的人移除标记后还在队里。不为它占一列
-                    var teamP = (TeamPage)w.Page("team"); var file1 = Disk(); var pool = teamP.Pool.Shown.ToList();
+                    var teamP = (TeamPage)w.Page("team"); var file1 = Disk(); var pool = teamP.Pool.Shown.Where(r => !r.IsSection).ToList();
                     void Press() => teamP.UnmarkBtn.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-                    var gone = (Officer)pool[1].Tag; var nextId = pool[2].Id; teamP.Pool.Select(pool[1].Id); Press(); await Idle(); bool dropped = !st.Marked.Contains(gone.Idx) && !new Store().Marked.Contains(gone.Idx) && teamP.Pool.Shown.Count == pool.Count - 1 && teamP.Pool.Selected?.Id == nextId;
-                    w.UndoLast(); await Idle(); bool undone = teamP.Pool.Shown.Count == pool.Count && Disk() == file1;
+                    var gone = (Officer)pool[1].Tag; var nextId = pool[2].Id; teamP.Pool.Select(pool[1].Id); Press(); await Idle(); bool dropped = !st.Marked.Contains(gone.Idx) && !new Store().Marked.Contains(gone.Idx) && teamP.Pool.Shown.Count(r => !r.IsSection) == pool.Count - 1 && teamP.Pool.Selected?.Id == nextId;
+                    w.UndoLast(); await Idle(); bool undone = teamP.Pool.Shown.Count(r => !r.IsSection) == pool.Count && Disk() == file1;
                     var mate = teamP.Lineups.Shown.First(r => r.Tag is Officer x && st.Marked.Contains(x.Idx)); var who = (Officer)mate.Tag; teamP.Lineups.Select(mate.Id); Press(); await Idle();
                     bool stays = st.ActiveSquad.All().Contains(who.Idx) && !st.Marked.Contains(who.Idx) && !teamP.UnmarkBtn.IsEnabled; w.UndoLast(); await Idle();
                     Check("配队页：「移除标记」按钮，那行消失、接着选中下一个；本队的人不会因此离队；能撤销；不占一列", teamP.Pool.ColIndex("mark") < 0 && dropped && undone && stays && Disk() == file1, $"{gone.Name} / {who.Name}");
@@ -1163,12 +1164,12 @@ namespace Nobu14Viewer
                     bool ways = true; string seen = "";
                     foreach (var dest in new[] { "current", "target", "bench" })
                     {
-                        teamP.SetDest(dest); await Idle(); var strike = st.TeamStrike(dest); var shown = teamP.Pool.Shown.ToList();
+                        teamP.SetDest(dest); await Idle(); var strike = st.TeamStrike(dest); var shown = teamP.Pool.Shown.Where(r => !r.IsSection).ToList();
                         bool dims = shown.All(r => (r.Style ?? "").StartsWith("dim") == strike.Contains(((Officer)r.Tag).Idx)) && shown.SkipWhile(r => !(r.Style ?? "").StartsWith("dim")).All(r => r.Style.StartsWith("dim")); seen += $" {dest} 变暗 {shown.Count(r => (r.Style ?? "").StartsWith("dim"))}";
                         var one = shown.First(r => !(r.Style ?? "").StartsWith("dim")); var oo2 = (Officer)one.Tag; teamP.Pool.DoubleClick(one); await Idle(); bool joined = st.ActiveSquad.Lineup(dest).Contains(oo2.Idx) && new Store().ActiveSquad.Lineup(dest).Contains(oo2.Idx);
                         var lr2 = teamP.Lineups.Shown.First(r => r.Tag == oo2); bool stay2 = w.Current.Page == "team"; teamP.Lineups.DoubleClick(lr2); await Idle(); ways &= dims && joined && stay2 && !st.ActiveSquad.All().Contains(oo2.Idx) && teamP.Pool.Shown.Any(r => r.Tag == oo2) && w.Current.Page == "team";
                     }
-                    var ent = teamP.Pool.Shown.First(); teamP.Pool.PressEnter(ent); await Idle(); bool det = w.Current.Page == "officer" && w.Current.Officer == ent.Tag; w.GoBack(); await Idle();
+                    var ent = teamP.Pool.Shown.First(r => !r.IsSection); teamP.Pool.PressEnter(ent); await Idle(); bool det = w.Current.Page == "officer" && w.Current.Officer == ent.Tag; w.GoBack(); await Idle();
                     Check("配队页：双击编入选定的一段 / 移出，回车看详情；下表按选定的一段变暗沉底", ways && det && Disk() == file1, seen.Trim());
                 }
                 }
@@ -1597,7 +1598,7 @@ namespace Nobu14Viewer
                 // ---------- 全部表格：1580×900 下列不出界，顺便报每张表还剩多宽（加列前看这里） ----------
                 {
                     var widths = new List<string>();
-                    var bad = new List<string>();
+                    var bad = new List<string>(); var cut = new List<string>();
                     var probe = st.CorpsMembers().First();
                     var nav = new List<(string key, Action go)>
                     {
@@ -1612,6 +1613,7 @@ namespace Nobu14Viewer
                     {
                         go(); await Idle();
                         int ti = 0;
+                        if (w.Page(key) is TeamPage tpc) cut.AddRange(tpc.SquadTable.CutNames().Select(x => "配队列表 " + x)); if (w.Page(key) is DeployPage dpc) cut.AddRange(dpc.CastleTable.CutNames().Select(x => "部署城池 " + x)); if (w.Page(key) is HomePage hpc) { hpc.ShowSide("site"); await Idle(); cut.AddRange(hpc.SiteList.CutNames().Select(x => "筑城表 " + x)); hpc.ShowSide("castles"); hpc.SetLayer("role"); await Idle(); }
                         foreach (var t in w.Page(key).Tables)
                         {
                             ti++;
@@ -1619,12 +1621,14 @@ namespace Nobu14Viewer
                             double need = 0;
                             for (int i = 0; i < gv.Columns.Count && i < t.Cols.Count; i++) need += t.Cols[i].Fill ? t.Cols[i].Width : gv.Columns[i].Width;
                             double slack = t.List.ActualWidth - need - 6;
+                            cut.AddRange(t.CutNames().Select(x => $"{key}#{ti} {x}"));
                             widths.Add($"{key}#{ti}{(t.Cols.Any(c => c.Key == "tactic") ? "(战法)" : "")} {slack:0}");
                             if (slack < -0.5) bad.Add($"{key}#{ti} 超出 {-slack:0}");
                         }
                     }
                     var noTactic = widths.Where(x => x.StartsWith("skill#2") || x.StartsWith("dispatch#1") || x.StartsWith("train#3")).Where(x => !x.Contains("(战法)")).ToList();
                     Check("战法列：有空间的武将表都带（专长详情能练成的武将、调动明细、培养进度也加上）", noTactic.Count == 0, string.Join("，", noTactic));
+                    Check("全部表格：名称都写得全，不缩字", cut.Count == 0, string.Join("；", cut));
                     Check("全部表格：列总宽都在表宽以内（1580×900 不出横向滚动）", bad.Count == 0, (bad.Count > 0 ? string.Join("，", bad) + "；" : "") + "余宽 " + string.Join(" · ", widths));
                     // 每张表 × 看自己 / 看全部势力 × 带不带没登场的：都不许出横向滚动条（出了就会把最右边的操作列挤出去）
                     var corps0 = st.CurCorps; var over = new List<string>(); var tight = new List<string>(); int looked = 0; var lp = (OfficerListPage)w.Page("list");

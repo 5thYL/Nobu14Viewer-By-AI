@@ -39,7 +39,7 @@ namespace Nobu14Viewer.Ui
         Button Btn(string key, string text, Action act, string style = "Btn.Small")
         {
             var b = Kit.Btn(text, act, style);
-            b.Height = 26; b.FontSize = 12.5; b.Padding = new Thickness(10, 0, 10, 0);
+            b.Height = 26; b.FontSize = 13; b.Padding = new Thickness(10, 0, 10, 0);
             Buttons[key] = b;
             return b;
         }
@@ -197,11 +197,11 @@ namespace Nobu14Viewer.Ui
             foreach (var t in tiles.OrderBy(t => t.PickLit ? 0 : t.Tone == 0 ? 2 : 1).ThenBy(t => t.Tone == 0 ? 0 : t.Exp))
             {
                 bool ok = t.Tone == 0;
-                var g = Kit.Cols(Kit.Px(30), Kit.Star, Kit.Auto);
+                var g = Kit.Cols(Kit.Px(30), Kit.Star, Kit.Auto); g.RowDefinitions.Add(new RowDefinition()); g.RowDefinitions.Add(new RowDefinition());
                 var rank = new Border { Width = 22, Height = 19, CornerRadius = new CornerRadius(4), Background = (Brush)new RankConv(true).Convert(t.Rank, null, null, null), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) };
                 var rt = Kit.Txt(t.Rank, 12, "Fg", true); rt.Foreground = (Brush)new RankConv(false).Convert(t.Rank, null, null, null); rt.HorizontalAlignment = HorizontalAlignment.Center; rank.Child = rt;
                 if (t.Rank.Length > 0) g.Children.Add(rank.At(0, 0));
-                var mid = new StackPanel(); var needs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 1, 0, 1) };
+                var below = new StackPanel(); var needs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 1, 0, 1) };
                 var line = Kit.Row(8, Kit.Txt(t.Name, 14.5, ok ? "Live" : "Fg", true, true));
                 if (ok) line.Children.Add(Kit.Txt("✓", 12.5, "Live").Margin(6, 0, 0, 0));
                 else if (t.Need != null)
@@ -209,17 +209,17 @@ namespace Nobu14Viewer.Ui
                         if (t.Need[k] > 0 && many > 2)   // 三项以上名字后面放不下，另起一行只写数字
                             needs.Children.Add(Kit.Row(4, Kit.Txt("统武智政".Substring(k, 1), 11.5, "Dim"), Parts.Num(t.Have[k] + "/" + t.Need[k], 12.5, t.Have[k] >= t.Need[k] ? "Live" : "Tier2")).Margin(0, 0, 8, 0));
                         else if (t.Need[k] > 0) line.Children.Add(Kit.Row(4, Kit.Txt("统武智政".Substring(k, 1), 11.5, "Dim"), Parts.Num(t.Have[k] + "/" + t.Need[k], 12.5, t.Have[k] >= t.Need[k] ? "Live" : "Tier2"), Parts.Bar(t.StatFrac[k], 26, t.Have[k] >= t.Need[k] ? "Live" : "Gold", 3)).Margin(10, 1, 0, 0));
-                mid.Children.Add(line);
-                if (needs.Children.Count > 0) mid.Children.Add(needs);
+                if (needs.Children.Count > 0) below.Children.Add(needs);
                 var eff = t.Effect.Length > 0 ? t.Effect : t.Desc;
-                if (eff.Length > 0) mid.Children.Add(Kit.Txt(eff, 12, "Muted").Margin(0, 1, 0, 0));
-                var hit = new Border { Child = mid }; hit.Cursor = Cursors.Hand; hit.Background = Brushes.Transparent; hit.MouseLeftButtonUp += (s, e) => _sh.ShowSkill(t.Sid);
-                g.Children.Add(hit.At(0, 1));
+                if (eff.Length > 0) below.Children.Add(Kit.Txt(eff, 12, "Muted").Margin(0, 1, 0, 0));
+                // 第二行起占满整宽：四维要求和效果不被右边的按钮挤掉
+                Border Hit(UIElement x) { var h = new Border { Child = x, Cursor = Cursors.Hand, Background = Brushes.Transparent }; h.MouseLeftButtonUp += (s, e) => _sh.ShowSkill(t.Sid); return h; }
+                g.Children.Add(Hit(line).At(0, 1)); var low = Hit(below).At(1, 1); Grid.SetColumnSpan(low, 2); g.Children.Add(low);
                 if (o.Force == St.PlayerCid)
                 {
                     var pb = Btn("目标:" + t.Sid, t.PickLit ? t.Pick : "设为目标", () => { var msg = PlanKit.PickForOfficer(_sh, o, t); _sh.Redraw(); Refresh(); _sh.Status(msg); }, "Btn.Ghost");
                     if (t.PickLit) { pb.Foreground = Kit.B("Gold"); pb.Background = Kit.B("HeadA"); }
-                    pb.Padding = new Thickness(8, 0, 8, 0); pb.Height = 24; pb.FontSize = 12; pb.VerticalAlignment = VerticalAlignment.Center;
+                    pb.Padding = new Thickness(8, 0, 8, 0); pb.Height = 24; pb.FontSize = 13; pb.VerticalAlignment = VerticalAlignment.Center;
                     if (!ok || t.PickLit) g.Children.Add(pb.At(0, 2));
                 }
                 st.Children.Add(new Border { Child = g, Padding = new Thickness(0, 6, 0, 6), BorderBrush = Kit.B("RowLine"), BorderThickness = new Thickness(0, 0, 0, 1) });

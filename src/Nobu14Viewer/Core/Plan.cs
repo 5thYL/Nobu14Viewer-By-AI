@@ -530,20 +530,20 @@ namespace Nobu14Viewer.Core
             return (c, c != null && (DestOf(o) ?? CastleOfOfficer(o))?.Idx == c.Idx);
         }
 
-        /// <summary>武将在计划里的一句话；where = 带上配队部署的城（旁边没有「部署到」列时用）。</summary>
+        /// <summary>武将在计划里的一句话（配队名和「候补」之间不用间隔点：夹在两个汉字中间看着像删除线）；where = 带上配队部署的城（旁边没有「部署到」列时用）。</summary>
         public string PlanText(Officer o, bool where = false)
         {
             var parts = new List<string>();
             string At(Squad s) => where && SquadCastle(s) is int at ? "@" + (CastleByIdx(at)?.Name ?? "城#" + at) : "";
             foreach (var s in Squads)
             {
-                if (s.Current.Contains(o.Idx)) parts.Add(s.Name + "·当前" + (s.Target.Contains(o.Idx) ? "+目标" : "") + At(s));
-                else if (s.Target.Contains(o.Idx)) parts.Add(s.Name + "·目标");
-                else if (s.Bench.Contains(o.Idx)) parts.Add(s.Name + "·候补" + At(s));
+                if (s.Current.Contains(o.Idx)) parts.Add(s.Name + " 当前" + (s.Target.Contains(o.Idx) ? "+目标" : "") + At(s));
+                else if (s.Target.Contains(o.Idx)) parts.Add(s.Name + " 目标");
+                else if (s.Bench.Contains(o.Idx)) parts.Add(s.Name + " 候补" + At(s));
             }
             foreach (var (ci, sq) in PlacesOf(o.Idx))
                 if (sq == null) parts.Add(where ? "散将@" + (CastleByIdx(ci)?.Name ?? "城#" + ci) : "散将");
-            return string.Join("　", parts);
+            return string.Join("、", parts);
         }
     }
 }

@@ -47,7 +47,7 @@ namespace Nobu14Viewer.Ui
                 {
                     var k = key;
                     var b = Kit.Btn(text, () => pick(k), "Btn.Small");
-                    b.Height = 26; b.FontSize = 12.5; b.Padding = new Thickness(11, 0, 11, 0); b.BorderThickness = new Thickness(0);
+                    b.Height = 26; b.FontSize = 13; b.Padding = new Thickness(11, 0, 11, 0); b.BorderThickness = new Thickness(0);
                     _items.Add((key, b));
                     row.Children.Add(b);
                 }
@@ -87,7 +87,7 @@ namespace Nobu14Viewer.Ui
             {
                 _text = text;
                 Style = (Style)Application.Current.Resources["Btn.Small"];
-                Height = 30; FontSize = 12.5; Padding = new Thickness(12, 0, 12, 0); Content = text;
+                Height = 30; FontSize = 13; Padding = new Thickness(12, 0, 12, 0); Content = text;
                 AutomationProperties.SetName(this, text);
                 Click += (s, e) => { Set(!On); changed(On); };
                 Set(false);

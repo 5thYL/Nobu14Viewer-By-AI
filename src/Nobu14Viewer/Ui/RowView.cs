@@ -90,6 +90,8 @@ namespace Nobu14Viewer.Ui
         // ---------------- 资源与缓存 ----------------
         static Brush R(string k) => (Brush)Application.Current.FindResource(k);
         static FontFamily _ui;
+        /// <summary>平常的数字细一档：这套数字字体本来就粗，和笔画细的人名、城名放一起会把名字压下去。</summary>
+        static readonly FontWeight Slim = FontWeight.FromOpenTypeWeight(350);
         static FontFamily _num;
         static FontFamily Num => _num ?? (_num = (FontFamily)Application.Current.FindResource("NumFont"));
         static FontFamily Ui => _ui ?? (_ui = (FontFamily)Application.Current.FindResource("UiFont"));
@@ -233,9 +235,9 @@ namespace Nobu14Viewer.Ui
         {
             switch (_kind)
             {
-                case CellKind.Muted: case CellKind.Cond: case CellKind.Squad: return 13.5;
+                case CellKind.Muted: case CellKind.Cond: case CellKind.Squad: return 14;
                 case CellKind.Status: case CellKind.Need: case CellKind.Gauge: return 13;
-                case CellKind.Plan: return 12;
+                case CellKind.Plan: return 13;
                 default: return (double)GetValue(FontSizeProperty);
             }
         }
@@ -281,13 +283,13 @@ namespace Nobu14Viewer.Ui
             if (title != null && (title.StartsWith("▸") || title.StartsWith("▾")))   // 能折叠的段：自带三角，不再画小方块
             {
                 var tri = Text(title.Substring(0, 1), Ui, 11, FontWeights.Normal, color);
-                var tt = Text(title.Substring(1).TrimStart(), Ui, 13.5, FontWeights.SemiBold, color);
+                var tt = Text(title.Substring(1).TrimStart(), Ui, 14.5, FontWeights.SemiBold, color);
                 dc.PushOpacity(0.7); Draw(dc, tri, 10, Px((H - tri.Height) / 2)); dc.Pop();
                 Draw(dc, tt, Px(10 + tri.Width + 6), Px((H - tt.Height) / 2));
                 return;
             }
             var dia = Text("■", (FontFamily)GetValue(FontFamilyProperty), 7, FontWeights.Normal, color);
-            var t = Text(title ?? "", Ui, 13.5, FontWeights.SemiBold, color);
+            var t = Text(title ?? "", Ui, 14.5, FontWeights.SemiBold, color);
             dc.PushOpacity(0.7);
             Draw(dc, dia, 14, Px((H - dia.Height) / 2));
             dc.Pop();
@@ -310,7 +312,7 @@ namespace Nobu14Viewer.Ui
                 {
                     if (string.IsNullOrEmpty(s)) return;
                     bool bold = int.TryParse(s, out int n) && n >= 90;
-                    var v = Text(s, Num, size + 0.5, bold ? FontWeights.SemiBold : FontWeights.Normal, Conv(StatBrush, s) ?? fg);
+                    var v = Text(s, Num, size + 0.5, bold ? FontWeights.SemiBold : Slim, Conv(StatBrush, s) ?? fg);
                     string g = r.G != null && _index < r.G.Length ? r.G[_index] : null;
                     double x0 = (W - 55) / 2;   // [值 28 右对齐][3][成长 24]
                     Draw(dc, v, Px(x0 + 28 - v.Width), Px((H - v.Height) / 2));
@@ -437,7 +439,7 @@ namespace Nobu14Viewer.Ui
                     double total = 0;
                     for (int k = 0; k < parts.Length; k++)
                     {
-                        ts[k] = Text(parts[k], Ui, 12, FontWeights.Normal, bad.Contains(k.ToString()) ? StatusConv.BadFg : StatusConv.PlainFg);
+                        ts[k] = Text(parts[k], Ui, 13, FontWeights.Normal, bad.Contains(k.ToString()) ? StatusConv.BadFg : StatusConv.PlainFg);
                         total += Math.Ceiling(ts[k].Width) + 2 * pad + (k > 0 ? gap : 0);
                     }
                     double px = Px(Math.Max(0, (W - total) / 2));
@@ -497,7 +499,7 @@ namespace Nobu14Viewer.Ui
                     {
                         var nm = Fit(Text(s, f2, sz, wt, b), W, f2, sz, wt, b); Draw(dc, nm, 0, Px((H - nm.Height) / 2));
                         double room = W - nm.Width - 8; if (room < 24) return;
-                        var side = Fit(Text(after, Ui, 12, FontWeights.Normal, Dim), room, Ui, 12, FontWeights.Normal, Dim); Draw(dc, side, Px(nm.Width + 8), Px((H - side.Height) / 2 + 1));
+                        var side = Fit(Text(after, Ui, 13, FontWeights.Normal, Dim), room, Ui, 13, FontWeights.Normal, Dim); Draw(dc, side, Px(nm.Width + 8), Px((H - side.Height) / 2 + 1));
                         return;
                     }
                     string plus = _numeric && _kind == CellKind.Text && r.G != null && _index < r.G.Length ? r.G[_index] : null;
@@ -508,6 +510,7 @@ namespace Nobu14Viewer.Ui
                         Draw(dc, nt, nx, Px((H - nt.Height) / 2)); Draw(dc, pt, Px(nx + nt.Width + 4), Px(1 + (H - pt.Height) / 2));
                         return;
                     }
+                    if (f2 == Num && wt == FontWeights.Normal) wt = Slim;
                     var t = Fit(Text(s, f2, sz, wt, b), W, f2, sz, wt, b);
                     Draw(dc, t, Px(AlignX(t.Width, W)), Px((H - t.Height) / 2));
                     return;

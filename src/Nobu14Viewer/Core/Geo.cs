@@ -176,7 +176,7 @@ namespace Nobu14Viewer.Core
         public string Text => Building ? Left > 0 ? "建设中，完成后仍可升级" : "建设中，完成后满级" : Top ? "已满级" : Ready ? $"开发度已足，可升{Han(Level + 1)}级"
             : Need > 0 ? $"再开发 {Gap:N0} → {(Level == 0 ? "自动建" : "")}{Han(Level + 1)}级" : "";
         /// <summary>「商·市 差 26 → 二级」。</summary>
-        public string Brief(District d) => "石商兵".Substring(Math.Max(0, d.Kind), 1) + "·" + (d.Facility.Length > 0 ? d.Facility : "空") + (Building ? " 建设中" : Ready ? " 可升" + Han(Level + 1) + "级" : $" 差 {Gap:N0}→{Han(Level + 1)}级");
+        public string Brief(District d) => "石商兵".Substring(Math.Max(0, d.Kind), 1) + " " + (d.Facility.Length > 0 ? d.Facility : "空") + (Building ? " 建设中" : Ready ? " 可升" + Han(Level + 1) + "级" : $" 差 {Gap:N0}→{Han(Level + 1)}级");
         public static string Han(int n) => n == 1 ? "一" : n == 2 ? "二" : n == 3 ? "三" : n.ToString();
 
         public static UpState Of(District d, List<RawFacility> facs, GameParams p, bool allowCond, ISet<int> condMet = null)

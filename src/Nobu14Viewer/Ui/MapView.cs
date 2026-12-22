@@ -338,7 +338,7 @@ namespace Nobu14Viewer.Ui
         (FormattedText name, FormattedText num) Words(Node n, Painter pt)
         {
             string s = pt.Number(n, true);
-            return (_uiText.Plain(n.Name, 13, Kit.B("Fg"), true), s.Length > 0 ? _uiText.Plain(s, 13, pt.NumFg(n), true, true) : null);
+            return (_uiText.Plain(n.Name, 14, Kit.B("Fg"), true), s.Length > 0 ? _uiText.Plain(s, 13.5, pt.NumFg(n), true, true) : null);
         }
         /// <summary>空闲时先把名牌的字排好。</summary>
         internal void Warm(Castle c) { if (_byIdx.TryGetValue(c.Idx, out var n) && ActualWidth > 50) Words(n, Brushy()); }
@@ -491,13 +491,15 @@ namespace Nobu14Viewer.Ui
         }
         /// <summary>捷径、未探明的东西、金山、银山。</summary>
         public static readonly Color ShortC = C(0xD9, 0xD3, 0xC4), SeaC = C(0x52, 0x7A, 0x9A), HideC = C(0xE0, 0x8F, 0xD6), GoldC = C(0xF2, 0xC1, 0x3D), SilverC = C(0xC9, 0xD3, 0xE0), LaterC = C(0xB9, 0x9B, 0xD6), HeldC = C(0x62, 0xB4, 0xA6), FoeRim = C(0xD0, 0x62, 0x5C);
+        /// <summary>字和标记用的颜色铺成大片会刺眼：地面、区块用暗一档的。</summary>
+        static Color Deep(Color c) => C((byte)(c.R * 0.86), (byte)(c.G * 0.86), (byte)(c.B * 0.86));
         static Color FrontC => Res("Gold"); static Color RearC => Res("RearFg");
         /// <summary>其他势力：暗红。和前线的金、后方的蓝是三个不同色系；要分是哪一家看「势力」图层。</summary>
         public static readonly Color FoeC = C(0xA8, 0x4C, 0x48);
         /// <summary>自己的、但没标前线也没标后方的城：中性灰。</summary>
         public static readonly Color NoneC = C(0xA6, 0xAB, 0xB5);
         static readonly Brush Back = A(Ground); static readonly Pen Edge = Pen(C(0x3A, 0x3F, 0x48), 1, 1); static readonly Pen Ring = Pen(C(0xE6, 0xE4, 0xDE), 1, 1.8);
-        static readonly Brush FoeFg = A(C(0xA0, 0x74, 0x70));
+        static readonly Brush FoeFg = A(C(0xC2, 0x94, 0x8E));
         static Color ForceColor(int force, int? player) => force == player ? Res("Gold") : force < 0 ? C(0x3A, 0x3E, 0x46) : Others[force % Others.Length];
         /// <summary>城的底色（测试用）。</summary>
         public Color LandOf(Castle c) => Brushy().Land(c);
@@ -587,13 +589,13 @@ namespace Nobu14Viewer.Ui
             {
                 if (c == null) return Soil;
                 bool own = Own(c);
-                if (d.Layer == "force") return Mix(Soil, ForceColor(c.Force), own ? 0.27 : 0.5);
-                if (d.Layer == "troops") return Mix(Soil, own ? FrontC : FoeC, 0.04 + 0.60 * Math.Pow(Math.Min(1, c.Troops / d.Max), 0.9));
-                if (d.Layer == "build") return own && Ready(c) > 0 ? Mix(Soil, Res("Live"), Math.Min(0.6, 0.22 + 0.1 * Ready(c))) : Mix(Soil, C(0x60, 0x66, 0x70), own ? 0.18 : 0.04);
+                if (d.Layer == "force") return Mix(Soil, own ? Deep(ForceColor(c.Force)) : ForceColor(c.Force), own ? 0.27 : 0.5);
+                if (d.Layer == "troops") return Mix(Soil, own ? Deep(FrontC) : FoeC, 0.04 + 0.60 * Math.Pow(Math.Min(1, c.Troops / d.Max), 0.9));
+                if (d.Layer == "build") return own && Ready(c) > 0 ? Mix(Soil, Deep(Res("Live")), Math.Min(0.6, 0.22 + 0.1 * Ready(c))) : Mix(Soil, C(0x60, 0x66, 0x70), own ? 0.18 : 0.04);
                 if (d.Layer == "site") return own ? Mix(Soil, C(0x80, 0x84, 0x8C), 0.16) : Mix(Soil, FoeC, 0.15);
                 if (!own) return Mix(Soil, FoeC, 0.20 + 0.06 * (c.Force % 3));   // 深浅略有别，看得出换了一家
                 var r = Role(c);
-                return r == "front" ? Mix(Soil, FrontC, 0.27) : r == "rear" ? Mix(Soil, RearC, 0.27) : Mix(Soil, NoneC, 0.27);   // 没标的和前后方一样亮，只是没有颜色；再暗就像背景了
+                return r == "front" ? Mix(Soil, Deep(FrontC), 0.27) : r == "rear" ? Mix(Soil, Deep(RearC), 0.27) : Mix(Soil, NoneC, 0.27);   // 没标的和前后方一样亮，只是没有颜色；再暗就像背景了
             }
 
             /// <summary>图上的字和各自的左上角。整张地图一起排，互相让开；names 记下每座城的名字放在哪（相对城）。</summary>
@@ -647,7 +649,7 @@ namespace Nobu14Viewer.Ui
                             {
                                 if (q.Poly.Count < 3) continue; bool any = false; foreach (var z in q.Poly) any |= g.Sees(z.x * s, z.y * s, 4000 * s); if (!any) continue;
                                 town.Add((q, d.Layer != "site" && n.Ups != null && n.Ups.Contains(q))); foreach (var z in q.Poly) g.Point(z.x * s, z.y * s);
-                                var dk = Res(q.Kind == District.Koku ? "KokuFg" : q.Kind == District.Commerce ? "Gold" : q.Kind == District.Barrack ? "RearFg" : "Dim"); g.Close(q.Poly.Count, Rgb(d.Layer == "site" ? Mix(Soil, Ground, 0.4) : Mix(Soil, dk, q.Kind < 0 ? 0.12 : 0.36)));   // 看筑城时已有的城只表示「这里占了」
+                                var dk = Deep(Res(q.Kind == District.Koku ? "KokuFg" : q.Kind == District.Commerce ? "Gold" : q.Kind == District.Barrack ? "RearFg" : "Dim")); g.Close(q.Poly.Count, Rgb(d.Layer == "site" ? Mix(Soil, Ground, 0.4) : Mix(Soil, dk, q.Kind < 0 ? 0.12 : 0.36)));   // 看筑城时已有的城只表示「这里占了」
                             }
                     foreach (bool up in new[] { false, true })
                     {
@@ -776,7 +778,7 @@ namespace Nobu14Viewer.Ui
                 // 「?」都放好了再写字：右、左、上、下、四个斜角，挑压到标记和城最少的地方
                 foreach (var (text, p, q) in say)
                 {
-                    var s = _text.Cached(text, 12.5, A(HideC), true); double w = s.t.Width, h = s.t.Height;
+                    var s = _text.Cached(text, 13.5, A(HideC), true); double w = s.t.Width, h = s.t.Height;
                     double r = p.X + q + 5, l = p.X - q - 5 - w, m = p.X - w / 2, up = p.Y - q - 2 - h, dn = p.Y + q + 2, mid = p.Y - h / 2;
                     var go = new[] { (r, mid), (l, mid), (m, up), (m, dn), (r, up), (r, dn), (l, up), (l, dn) }.Select(z => new Rect(z.Item1, z.Item2, w, h))
                         .OrderBy(z => 100 * _marks.Count(k => k.IntersectsWith(z)) + d.Nodes.Count(n => Rect.Inflate(z, 4, 4).Contains(At(n.P)))).First().TopLeft;   // 一样好就按前后顺序
@@ -812,10 +814,10 @@ namespace Nobu14Viewer.Ui
                     var p = At(n.P); bool spot = n.C == null; double off = spot ? Math.Max(8, Radius(n) + 3) : 11;
                     bool own = Own(n.C), front = own && Role(n.C) == "front", rear = own && Role(n.C) == "rear";
                     var fg = spot ? Kit.B(k == 1 ? "Fg" : "Muted") : d.Layer == "site" ? Kit.B("Dim") : !own ? d.Layer == "role" || d.Layer == "troops" ? FoeFg : Kit.B("Dim") : front ? Kit.B("Fg") : rear ? Kit.B("RearFg") : Kit.B("Muted");
-                    var tc = _text.Cached(n.Name, k <= 1 ? 13 : front && !Calm ? 12 : 11, fg, k <= 1 || front && !Calm); var t = tc.t;
+                    var tc = _text.Cached(n.Name, k <= 1 ? 14 : front && !Calm ? 13.5 : 12.5, fg, k <= 1 || front && !Calm); var t = tc.t;
                     // 数字：可升级图层写几格，其余写最大兵力
                     string num = spot ? n.M.Cells.ToString() : Number(n, k <= 3 || d.Layer == "troops" || Zoom >= 3.4);
-                    var uc = num.Length > 0 ? _text.Cached(num, k <= 1 ? 13 : 11.5, NumFg(n), front, num: true) : null; var u = uc?.t;
+                    var uc = num.Length > 0 ? _text.Cached(num, k <= 1 ? 13.5 : 12.5, NumFg(n), front, num: true) : null; var u = uc?.t;
                     double tw = t.Width + (u != null ? u.Width + 4 : 0), th = t.Height;
                     // 部署到这里的配队写在城名下面；和名字一起找地方，实在放不下就只写名字
                     var tag = n.Tag.text.Length > 0 && !Calm ? _text.Tag(n.Tag.text, Kit.B(n.Tag.bad ? "Alert" : "Fg")) : null;

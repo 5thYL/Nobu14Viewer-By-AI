@@ -385,6 +385,17 @@ namespace Nobu14Viewer.Ui
             for (int i = 0; i < n; i++) if (!(Math.Abs(_view.Columns[i].Width - w[i]) < 0.01)) _view.Columns[i].Width = w[i];
             _fitting = false;
         }
+        /// <summary>名称列里字放不下、会被省略的（测试用）：人名、城名、成长类型、战法、配队名认不全就没法用。</summary>
+        internal IEnumerable<string> CutNames()
+        {
+            for (int i = 0; i < Cols.Count; i++)
+            {
+                var c = Cols[i]; if (_hidden.Contains(c.Key) || c.Kind != CellKind.Text && c.Kind != CellKind.Name) continue; double have = _view.Columns[i].Width;
+                // 数字按千分位算：兵力、人口少一位就看错了
+                double Need(string s) => s.Any(char.IsDigit) ? c.Numeric && long.TryParse(s, out long v) ? v.ToString("N0").Sum(ch => ch == ',' ? 4.5 : 9.1) + 13 + c.Indent : 0 : Wide(s, 16) + 12 + c.Indent;
+                foreach (var r in _shown) if (!r.IsSection && r.T != null && i < r.T.Length && Need(r.T[i]) > have + 0.5) { yield return $"{c.Title} {have:0} < {Need(r.T[i]):0} {r.T[i]}"; break; }
+            }
+        }
         /// <summary>内容是文字、可以收的列。</summary>
         static bool Bends(Col c) => c.Kind == CellKind.Text || c.Kind == CellKind.Name || c.Kind == CellKind.Muted || c.Kind == CellKind.Cond || c.Kind == CellKind.Stat || c.Kind == CellKind.Action || c.Kind == CellKind.Status;
         /// <summary>按字数估：汉字一个字宽，其余大约半个。</summary>
@@ -396,7 +407,7 @@ namespace Nobu14Viewer.Ui
             foreach (var r in _rows)
             {
                 if (r.IsSection || r.T == null || i >= r.T.Length) continue;
-                double y = Wide(r.T[i], 15) + 16 + c.Indent + (r.G != null && i < r.G.Length && !string.IsNullOrEmpty(r.G[i]) ? Wide(r.G[i], 11.5) + 3 : 0) + (c.Kind == CellKind.Action || c.Kind == CellKind.Status || r.K != null && i < r.K.Length && !string.IsNullOrEmpty(r.K[i]) ? 12 : 0);
+                double y = Wide(r.T[i], 16) + 16 + c.Indent + (r.G != null && i < r.G.Length && !string.IsNullOrEmpty(r.G[i]) ? Wide(r.G[i], 11.5) + 3 : 0) + (c.Kind == CellKind.Action || c.Kind == CellKind.Status || r.K != null && i < r.K.Length && !string.IsNullOrEmpty(r.K[i]) ? 12 : 0);
                 if (y > x) x = y;
             }
             return Math.Ceiling(x);
@@ -1158,7 +1169,7 @@ namespace Nobu14Viewer.Ui
     {
         static Brush F(byte r, byte g, byte b) => ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(r, g, b)));
         static readonly Brush[] Bg = { F(0x12, 0x1C, 0x16), F(0x15, 0x1A, 0x20), F(0x23, 0x15, 0x17), F(0x1F, 0x19, 0x12), F(0x1D, 0x1F, 0x25), F(0x19, 0x1B, 0x1F) };
-        static readonly Brush[] Fg = { F(0x80, 0xBA, 0x90), F(0x85, 0xAB, 0xC8), F(0xD7, 0x78, 0x6D), F(0xCF, 0xA1, 0x66), F(0xC1, 0xAF, 0x7E), F(0x84, 0x8A, 0x98) };
+        static readonly Brush[] Fg = { F(0x97, 0xCF, 0x9F), F(0xA3, 0xC3, 0xDA), F(0xF0, 0x93, 0x88), F(0xE6, 0xB5, 0x7A), F(0xD8, 0xC6, 0x93), F(0xA8, 0xA6, 0x9E) };
         readonly bool _bg;
         public StatusConv(bool bg) { _bg = bg; }
         /// <summary>「待办」那档（红）的胶囊配色，给不是状态文字、但要标红的格子用（Row.K = bad）。</summary>

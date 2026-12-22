@@ -18,7 +18,7 @@ namespace Nobu14Viewer.Ui.Pages
     /// </summary>
     public sealed class TeamPage : PageBase
     {
-        readonly Grid _root = Kit.Cols(Kit.Px(248), Kit.Px(12), Kit.Star, Kit.Px(12), Kit.Px(364));
+        readonly Grid _root = Kit.Cols(Kit.Px(262), Kit.Px(10), Kit.Star, Kit.Px(10), Kit.Px(356));
         public readonly Table SquadTable;
         /// <summary>本队三段（当前 / 目标 / 候补）。</summary>
         public readonly Table Lineups;
@@ -43,7 +43,7 @@ namespace Nobu14Viewer.Ui.Pages
         Recon _r = new Recon();
         bool _shown;   // 第一次 Render 之前 Store 还没数据，不画
 
-        const string SecCur = "sc", SecTgt = "st", SecBench = "sb";
+        const string SecCur = "sc", SecTgt = "st", SecBench = "sb", SecOpen = "po", SecUsed = "pu";
 
         public TeamPage(IShell shell) : base(shell)
         {
@@ -51,8 +51,8 @@ namespace Nobu14Viewer.Ui.Pages
             var left = Kit.Rows(Kit.Star, Kit.Auto);
             SquadTable = new Table(new List<Col>
             {
-                new Col("name", "配队", 78, CellKind.Name, TextAlignment.Left) { Sortable = false, Filterable = false, Fill = true },   // 4 字
-                new Col("castle", "部署于", 90, CellKind.Text, TextAlignment.Left) { Sortable = false, Filterable = false },   // 5 字
+                new Col("name", "配队", 82, CellKind.Name, TextAlignment.Left) { Sortable = false, Filterable = false, Fill = true },   // 4 字
+                new Col("castle", "部署于", 98, CellKind.Text, TextAlignment.Left) { Sortable = false, Filterable = false },   // 5 字
                 new Col("status", "状态", 74, CellKind.Status) { Sortable = false, Filterable = false },
             }) { DragSelect = true };
             _frame = new PageKit.FrameRefresh(RefreshRight);
@@ -106,7 +106,7 @@ namespace Nobu14Viewer.Ui.Pages
             Pool = new Table(TeamCols(St)) { KeepScroll = true };
             Pool.HeaderHidden = true;
             Pool.Follow(Lineups);
-            Pool.GroupKey = r => r.Style != null && r.Style.StartsWith("dim") ? 1 : 0;
+            Pool.SectionClicked += r => ToggleSection(r.Id);
             Pool.Activated += r => { if (r.Tag is Officer o) JoinTo(_dest, o); };
             Pool.EnterPressed += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Pool.LineupClicked += ClickLineup;
@@ -122,7 +122,7 @@ namespace Nobu14Viewer.Ui.Pages
             Parts.FoldSide(_root, Panel, 1520);
         }
 
-        static Button Small(string text, Action act) { var b = Kit.Btn(text, act, "Btn.Small"); b.FontSize = 12.5; return b; }
+        static Button Small(string text, Action act) { var b = Kit.Btn(text, act, "Btn.Small"); b.FontSize = 13; return b; }
 
         public override FrameworkElement View => _root;
         public override FrameworkElement HeadBar => _squadCount;
@@ -141,10 +141,10 @@ namespace Nobu14Viewer.Ui.Pages
                 switch (x.Key)
                 {
                     case "name": x.Width = 96; break;
-                    case "growth": x.Width = 126; break;
+                    case "growth": x.Width = 128; break;
                     case "tactic": x.Width = 84; break;
-                    case "castle": x.Width = 90; x.Title = "所在城"; x.Fill = false; break;   // 城名最长 5 字
-                    default: x.Width = 62; break;
+                    case "castle": x.Width = 96; x.Title = "所在城"; x.Fill = false; break;   // 城名最长 5 字
+                    default: x.Width = 60; break;
                 }
             l.Add(new Col("plan", "编制 / 状态", 106, CellKind.Muted, TextAlignment.Left) { Fill = true });
             l.Add(new Col("lu", "编入", 130, CellKind.Lineup) { Sortable = false, Filterable = false });
@@ -251,8 +251,12 @@ namespace Nobu14Viewer.Ui.Pages
                     pool.Add(PoolRow(po));
                 }
             Pool.EmptyText = St.Marked.Count == 0 ? "尚未标记武将\n在「武将」页点标记，或按 Ctrl+K 搜索后标记" : all == 0 ? "已标记的武将均已在本配队中" : "没有符合的武将";
+            // 能直接编入的和已经被占用的分两段写明，不只靠深浅去分
+            int shownN = pool.Count; var open = pool.Where(r => !used.Contains(((Officer)r.Tag).Idx)).ToList(); var taken = pool.Where(r => used.Contains(((Officer)r.Tag).Idx)).ToList(); pool = new List<Row>();
+            void Part(string id, string title, List<Row> l) { if (l.Count == 0) return; bool shut = _collapsed.Contains(id); pool.Add(new Row { Id = id, Section = (shut ? "▸ " : "▾ ") + title + $"　{l.Count} 人", T = new string[0], Style = "plain" }); if (!shut) pool.AddRange(l); }
+            Part(SecOpen, "未被占用", open); Part(SecUsed, _dest == "target" ? "已在别队的目标 / 候补" : _dest == "current" ? "已在别队的当前 / 候补，或是散将" : "已在别队，或是散将", taken);
             Pool.SetRows(pool);
-            _poolCount.Text = pool.Count == all ? $"已标记 {all} 人" : $"{pool.Count} / {all} 人";
+            _poolCount.Text = shownN == all ? $"已标记 {all} 人" : $"{shownN} / {all} 人";
             var sel = _selIdx ?? s.Current.Concat(s.Bench).Concat(s.Target).Select(i => (int?)i).FirstOrDefault();
             var who = sel.HasValue && St.ByIdx.TryGetValue(sel.Value, out var so) ? so : null;
             if (SquadTable.Dragging) Panel.ShowSoon(who); else Panel.Show(who);
@@ -324,7 +328,7 @@ namespace Nobu14Viewer.Ui.Pages
         public void Unmark(Row r)
         {
             if (!(r?.Tag is Officer o) || !St.Marked.Contains(o.Idx)) return;
-            var l = Pool.Shown.ToList(); int at = l.FindIndex(x => ReferenceEquals(x.Tag, o));
+            var l = Pool.Shown.Where(x => !x.IsSection).ToList(); int at = l.FindIndex(x => ReferenceEquals(x.Tag, o));
             if (at >= 0) _selIdx = ((at + 1 < l.Count ? l[at + 1] : at > 0 ? l[at - 1] : null)?.Tag as Officer)?.Idx;
             Shell.ToggleMark(o);
             if (at >= 0 && _selIdx is int next) Pool.Select("p" + next, scroll: false);

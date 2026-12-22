@@ -189,7 +189,7 @@ namespace Nobu14Viewer.Ui.Pages
                 Content = content;
                 Host = new Grid();
                 Host.Children.Add(this);
-                Top = new BackToTop { Margin = new Thickness(0, 0, 24, 20) };
+                Top = new BackToTop();
                 Host.Children.Add(Top);
                 Top.Attach(this);
             }
@@ -749,7 +749,7 @@ namespace Nobu14Viewer.Ui.Pages
                 Rows.C("name", "武将", 108, CellKind.Name, TextAlignment.Left),
                 Rows.C("lead", "统率", 70, CellKind.Stat, num: true), Rows.C("valor", "武勇", 70, CellKind.Stat, num: true),
                 Rows.C("intel", "智略", 70, CellKind.Stat, num: true), Rows.C("politics", "政治", 70, CellKind.Stat, num: true),
-                Rows.C("growth", "成长类型", 104), Rows.C("tactic", "战法", 88),
+                Rows.C("growth", "成长类型", 126), Rows.C("tactic", "战法", 88),
                 Rows.C("cond", "条件", 96, CellKind.Cond, TextAlignment.Left),
                 new Col("prog", "进度", 104, CellKind.Status) { SortKey = t => t.StartsWith("已") ? (object)0L : long.TryParse(new string(t.Where(char.IsDigit).ToArray()), out var v) ? (object)v : t },
                 // 条件拆成四维「已有成长点 / 需要」分列（同武将详情专长表）：金 = 尚缺，绿 = 够了，不要求的那维留空

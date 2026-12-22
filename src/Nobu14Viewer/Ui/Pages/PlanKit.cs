@@ -136,7 +136,7 @@ namespace Nobu14Viewer.Ui.Pages
         {
             var b = Kit.Btn(text, click, "Btn.Small", tip);
             b.Padding = new Thickness(8, 0, 8, 0);
-            b.FontSize = 12.5;
+            b.FontSize = 13;
             return b;
         }
 

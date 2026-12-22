@@ -81,7 +81,7 @@ namespace Nobu14Viewer.Ui.Pages
                 PlanKit.Small("单独设为所选专长", SetOwn, "所选武将改用上方选中的专长作为目标（覆盖类型默认）"), 16).At(2));
             Members = new Table(new List<Col>
             {
-                new Col("name", "武将", 96, CellKind.Name, TextAlignment.Left),
+                new Col("name", "武将", 110, CellKind.Name, TextAlignment.Left),
                 new Col("tactic", "战法", 88),
                 // 四维换成目标专长的「已有成长点 / 需要」（同专长详情）：金 = 尚缺，绿 = 够了，目标不要求的那维留空。
                 // 培养页关心的是差在哪一维；原四维在武将列表 / 详情里看。
