@@ -376,14 +376,14 @@ namespace Nobu14Viewer.Core
             return (o.Status == OfficerStatus.Hostage ? $"在{by}为人质" : $"被{by}俘虏") + (c == null ? "" : unit ? $"，部队属{c.Name}，{o.UnitText}" : "，囚于" + c.Name);
         }
         /// <summary>
-        /// 地图上写的部署：配队名和散将人数，「三好 +1　2散」。all = 配队全写出来（「部署」图层），否则只写第一支，+N = 其余几支。bad = 有人未到位。
+        /// 地图上写的部署：配队名和散将人数，「三好 +1 | 2散」。all = 配队全写出来（「部署」图层），否则只写第一支，+N = 其余几支。bad = 有人未到位。
         /// </summary>
         public (string text, bool bad) DeployTag(Castle c, Recon r, bool all)
         {
             if (!Plan.TryGetValue(c.Idx, out var p) || p.IsEmpty) return ("", false);
             var l = p.Squads.Select(SquadById).Where(s => s != null).ToList();
             var t = l.Count == 0 ? "" : all ? string.Join("、", l.Select(s => s.Name)) : l[0].Name + (l.Count > 1 ? $" +{l.Count - 1}" : "");
-            if (p.Loose.Count > 0) t += (t.Length > 0 ? "　" : "") + p.Loose.Count + "散";
+            if (p.Loose.Count > 0) t += (t.Length > 0 ? " | " : "") + p.Loose.Count + "散";
             return (t, l.SelectMany(s => s.Deployed()).Concat(p.Loose).Any(i => r.Planned.TryGetValue(i, out var it) && it.IsIssue));
         }
         /// <summary>待在这座城的浪人（没有势力，自己的城里的可以登用）。</summary>

@@ -50,13 +50,21 @@ namespace Nobu14Viewer.Ui.Pages
             MoveChip = new Parts.Chip("调动线", on => { World(); Legend(); }); MoveChip.Height = 32; MoveChip.ToolTip = "以箭头显示计划中武将的调动路线；红 = 需调动，蓝 = 调动中";
             _hidden = Tool("", NextFind); _hidden.Foreground = Kit.B("Hidden");
             var over = Kit.Row(8, _layer, MoveChip, Tool("本势力", () => Map.FitOwn()), Tool("全国", () => Map.FitAll()), _hidden);
-            over.HorizontalAlignment = HorizontalAlignment.Left; over.VerticalAlignment = VerticalAlignment.Top; over.Margin = new Thickness(12);
+            _over = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(12) }; _over.Children.Add(over); _over.Children.Add(_sieve);
+            // 每组里只亮一个，再点一下 = 不筛；几组一起亮就是都要满足
+            foreach (var group in Sieves)
+                foreach (var (id, text, tip) in group)
+                {
+                    var c = Filter(new Parts.Chip(text, on => { if (on) foreach (var o in group) if (o.key != id) Sieve[o.key].Set(false); Sift(); }) { Height = 28, MinWidth = 52 + 13 * text.Length, ToolTip = tip });   // 按三位数留宽：数变了旁边的不挪
+                    Sieve[id] = c; _sieve.Children.Add(c.Margin(0, 6, id == group.Last().key ? 14 : 4, 0));
+                }
+            Map.Pass = Passes;
             var key = new Border { Child = _key, Background = Kit.B("Bg2"), BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 5, 12, 6),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12), IsHitTestVisible = false };
             var left = new Grid();
-            left.Children.Add(Map); left.Children.Add(over); left.Children.Add(key);
+            left.Children.Add(Map); left.Children.Add(_over); left.Children.Add(key);
             var float0 = new Grid { ClipToBounds = true }; float0.Children.Add(Pin); float0.Children.Add(Tip); left.Children.Add(float0);
-            Map.Tip = Tip; Map.Pin = Pin; Map.Above.Add(key); Map.Above.AddRange(over.Children.OfType<FrameworkElement>());
+            Map.Tip = Tip; Map.Pin = Pin; Map.Above.Add(key); Map.Above.AddRange(over.Children.OfType<FrameworkElement>().Concat(Sieve.Values));
             left.MouseWheel += (s, e) => { if (e.Handled) return; Map.ZoomAt(e.GetPosition(Map), e.Delta); e.Handled = true; };   // 鼠标在卡片、图例上滚也照样缩放
             _root.Children.Add(left.At(0, 0));
             List = new Table(new List<Col>
@@ -109,6 +117,39 @@ namespace Nobu14Viewer.Ui.Pages
             OnReset(() => { _shut.Clear(); if (St.Source != null) ShowSites(); });
             ShowSide("castles"); Drawer.Go(!WindowPlacement.MapFolded, still: true);
         }
+        // ================= 筛选：只看哪些城 =================
+        static readonly (string key, string text, string tip)[][] Sieves =
+        {
+            new[] { ("main", "本城", (string)null), ("sub", "分城", null) },
+            new[] { ("front", "前线", (string)null), ("rear", "后方", null) },
+            new[] { ("squad", "有配队", "部署了配队的城（可能还有散将）"), ("loose", "仅散将", "只部署了散将，没有配队"), ("bare", "未部署", "没有部署配队，也没有部署散将"), ("away", "未到位", "有部署，但还有人没到") },
+        };
+        /// <summary>筛选开关：本城 / 分城，前线 / 后方，有配队 / 仅散将 / 未部署 / 未到位。</summary>
+        public readonly Dictionary<string, Parts.Chip> Sieve = new Dictionary<string, Parts.Chip>();
+        readonly WrapPanel _sieve = new WrapPanel(); readonly StackPanel _over;
+        bool Fits(Castle c, string key)
+        {
+            var p = St.Plan.TryGetValue(c.Idx, out var x) ? x : null; bool squad = p != null && p.Squads.Any(i => St.SquadById(i) != null), loose = p != null && p.Loose.Count > 0;
+            switch (key)
+            {
+                case "main": return c.IsMain; case "sub": return !c.IsMain;
+                case "front": case "rear": return St.RoleOf(c) == key;
+                case "squad": return squad; case "loose": return loose && !squad; case "bare": return !squad && !loose;
+                default: return St.DeployTag(c, _r, true).bad;
+            }
+        }
+        bool Sifting => Map.Layer != "site" && Sieve.Values.Any(x => x.On);
+        /// <summary>过不过得了筛选。skip = 这一组不算（数「点了会剩几座」用）。没开筛选时都过；开了以后其他势力的城一律退到后面。</summary>
+        bool Passes(Castle c, (string key, string text, string tip)[] skip) => c.Force == St.PlayerCid && Sieves.All(g => g == skip || g.All(x => !Sieve[x.key].On || Fits(c, x.key)));
+        bool Passes(Castle c) => !Sifting || Passes(c, null);
+        void Sift() { if (_picked != null && !Passes(_picked)) Unpin(); World(); FillSide(); Legend(); Counts(); }
+        /// <summary>开关上的数 = 点了它会剩几座。</summary>
+        void Counts()
+        {
+            _sieve.Visibility = St.PlayerCid == null || Map.Layer == "site" ? Visibility.Collapsed : Visibility.Visible; if (_sieve.Visibility != Visibility.Visible) return;
+            foreach (var g in Sieves) { var l = St.Castles.Where(c => Passes(c, g)).ToList(); foreach (var x in g) Sieve[x.key].Count(l.Count(c => Fits(c, x.key))); }
+        }
+
         /// <summary>右边看城池、待办还是筑城。点「筑城」时地图也换到筑城图层。</summary>
         public void ShowSide(string k)
         {
@@ -165,7 +206,7 @@ namespace Nobu14Viewer.Ui.Pages
         {
             Map.Layer = k; _layer.Select(k); MoveChip.Visibility = k == "site" ? Visibility.Collapsed : Visibility.Visible;
             if (k != "site" && _site != null) { ShowSite(null); Map.Site = null; }
-            Map.Redraw(); Legend(); if (k == "site") Side0("site"); else if (_tab == "site") Side0(_before);
+            Map.Redraw(); Legend(); Counts(); if (k == "site") Side0("site"); else if (_tab == "site") Side0(_before);
         }
         void Legend()
         {
@@ -184,6 +225,7 @@ namespace Nobu14Viewer.Ui.Pages
                 L(new Border { Width = 8, Height = 8, Background = Kit.B("Dim"), VerticalAlignment = VerticalAlignment.Center }, "已有的城");
                 return;
             }
+            if (Sifting) { var l = St.Castles.Where(Passes).ToList(); L(Kit.Txt("符合筛选", 12, "Gold", true), $"{l.Count} 城 · 兵力 {l.Sum(c => c.Troops):N0}"); }
             if (Map.Layer == "plan")
             {
                 var mine = St.Castles.Where(c => c.Force == St.PlayerCid).ToList(); bool Has(Castle c) => St.Plan.TryGetValue(c.Idx, out var p) && !p.IsEmpty; int bare = mine.Count(c => St.RoleOf(c) == "front" && !Has(c));
@@ -224,15 +266,15 @@ namespace Nobu14Viewer.Ui.Pages
             if (_site != null) { _site = St.Geo.Node.TryGetValue(_site.Id, out var again) && St.AllSites.Contains(again.Id) ? again : null; if (_site == null) Map.Site = null; }   // 刚筑成城了，就不再是地点
             _tips.Clear(); ShowTip(null, null); if (_site != null) ShowSite(_site); else ShowCastle(_picked); Warm();
             FillSide();
-            Legend();
+            Legend(); Counts();
         }
         /// <summary>把数据交给地图；和上次一样就不会重画。</summary>
         void World()
         {
             Map.Player = St.PlayerCid;
             ShowSites(); Map.Finds = St.Finds;
-            Map.Moves = MoveChip.On ? _moves : new List<MapView.Move>();
-            long stamp = St.PlayerCid ?? -1;
+            Map.Moves = MoveChip.On ? _moves.Where(m => Passes(m.From) || Passes(m.To)).ToList() : new List<MapView.Move>();
+            long stamp = St.PlayerCid ?? -1; foreach (var x in Sieve.Values) stamp = stamp * 2 + (x.On ? 1 : 0);
             foreach (var c in St.Castles) stamp = stamp * 31 + (St.RoleOf(c) == "front" ? 1 : St.RoleOf(c) == "rear" ? 2 : 0) * 100 + (_ready.TryGetValue(c.Idx, out var rn) ? rn : 0) + (St.DeployTag(c, _r, true) is var tag && tag.text.Length > 0 ? tag.GetHashCode() : 0);
             foreach (var m in Map.Moves) stamp = stamp * 31 + m.From.Idx * 100003L + m.To.Idx * 211L + m.N * 2 + (m.Going ? 1 : 0);
             Map.SetWorld(St.Geo, St.Castles, St.AreaForce, stamp);
@@ -259,7 +301,7 @@ namespace Nobu14Viewer.Ui.Pages
         void FillList()
         {
             var rows = new List<Row>();
-            var mine = St.PlayerCid == null ? new List<Castle>() : St.Castles.Where(c => c.Force == St.PlayerCid).ToList();
+            var mine = St.PlayerCid == null ? new List<Castle>() : St.Castles.Where(c => c.Force == St.PlayerCid && Passes(c)).ToList(); List.EmptyText = Sifting ? "没有符合筛选的城" : "当前势力没有城池";
             foreach (var role in new[] { "front", null, "rear" })
             {
                 var cs = mine.Where(c => St.RoleOf(c) == role).OrderByDescending(c => c.Troops).ToList();
@@ -539,7 +581,7 @@ namespace Nobu14Viewer.Ui.Pages
         void PlacePin()
         {
             if (_picked == null && _site == null || Pin.Content == null) { Map.PinTo(false, new Point()); return; }
-            var p = _site != null ? Map.PointOf(_site) : Map.PointOf(_picked); double w = Pin.ActualWidth, h = Pin.ActualHeight, W = Map.ActualWidth, H = Map.ActualHeight;
+            var p = _site != null ? Map.PointOf(_site) : Map.PointOf(_picked); double w = Pin.ActualWidth, h = Pin.ActualHeight, W = Map.ActualWidth, H = Map.ActualHeight, top = _over.ActualHeight + 20;
             bool see = p.X >= 0 && p.Y >= 0 && p.X <= W && p.Y <= H;
             if (see && _site != null)
             {
@@ -547,13 +589,13 @@ namespace Nobu14Viewer.Ui.Pages
                 var area = Map.FootprintOf(_site); var wide = area; foreach (var m in St.RivalsOf(_site)) wide.Union(Map.PointOf(m));
                 foreach (var b in new[] { wide, area })
                 {
-                    double y = Math.Max(52, Math.Min(H - h - 6, p.Y - h / 2)), x = Math.Max(6, Math.Min(W - w - 6, p.X - w / 2));
-                    Point? at = b.Right + 12 + w <= W - 6 ? new Point(b.Right + 12, y) : b.Left - 12 - w >= 6 ? new Point(b.Left - 12 - w, y) : b.Bottom + 12 + h <= H - 6 ? new Point(x, b.Bottom + 12) : b.Top - 12 - h >= 52 ? new Point(x, b.Top - 12 - h) : (Point?)null;
+                    double y = Math.Max(top, Math.Min(H - h - 6, p.Y - h / 2)), x = Math.Max(6, Math.Min(W - w - 6, p.X - w / 2));
+                    Point? at = b.Right + 12 + w <= W - 6 ? new Point(b.Right + 12, y) : b.Left - 12 - w >= 6 ? new Point(b.Left - 12 - w, y) : b.Bottom + 12 + h <= H - 6 ? new Point(x, b.Bottom + 12) : b.Top - 12 - h >= top ? new Point(x, b.Top - 12 - h) : (Point?)null;
                     if (at is Point q) { Map.PinTo(true, new Point(Math.Round(q.X), Math.Round(q.Y))); return; }
                 }
             }
             // 上下都放不下（窗口矮）就放左右，按钮那一排始终露着
-            const double top = 52; if (see && p.Y + 20 + h > H - 6 && p.Y - 20 - h < top && (p.X + 24 + w <= W - 6 || p.X - 24 - w >= 6)) { Map.PinTo(true, new Point(Math.Round(p.X - 24 - w >= 6 && p.X + 24 + w > W - 6 ? p.X - 24 - w : p.X + 24), Math.Round(Math.Max(top, Math.Min(H - h - 6, p.Y - h / 2))))); return; }
+            if (see && p.Y + 20 + h > H - 6 && p.Y - 20 - h < top && (p.X + 24 + w <= W - 6 || p.X - 24 - w >= 6)) { Map.PinTo(true, new Point(Math.Round(p.X - 24 - w >= 6 && p.X + 24 + w > W - 6 ? p.X - 24 - w : p.X + 24), Math.Round(Math.Max(top, Math.Min(H - h - 6, p.Y - h / 2))))); return; }
             Map.PinTo(see, new Point(Math.Round(Math.Max(6, Math.Min(W - w - 6, p.X + 14))), Math.Round(p.Y + 20 + h <= H - 6 ? p.Y + 20 : Math.Max(top, p.Y - 20 - h))));
         }
         /// <summary>从城池页过来：换到「筑城」图层，把这个地点移到中间并选中。</summary>
@@ -562,6 +604,7 @@ namespace Nobu14Viewer.Ui.Pages
         public void GoCastle(Castle c)
         {
             if (Map.Layer == "site" || Map.Layer == "build") SetLayer("role");
+            if (c.Force == St.PlayerCid && !Passes(c)) { foreach (var x in Sieve.Values) x.Set(false); Sift(); }   // 要看的城被筛掉了：筛选让路
             if (_shut.Remove("sec:" + (St.RoleOf(c) ?? "none"))) FillList();
             _picked = c; Map.Focus(c); ShowCastle(c); if (_tab == "castles" && List.Shown.Any(r => r.Id == c.Id)) List.Reveal(c.Id);
         }

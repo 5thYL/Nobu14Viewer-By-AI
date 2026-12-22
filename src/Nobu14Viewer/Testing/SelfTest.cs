@@ -1263,6 +1263,23 @@ namespace Nobu14Viewer
                     Check("地图：城名旁边写部署到这里的配队和散将人数，「部署」图层配队写全", tag0.text.StartsWith(st.SquadById(squadAt.Value.Squads[0]).Name) && squadAt.Value.Squads.All(i => tagAll.text.Contains(st.SquadById(i).Name)) && st.Plan.Where(p => p.Value.Loose.Count > 0).All(p => st.DeployTag(st.CastleByIdx(p.Key), hr2, true).text.EndsWith(p.Value.Loose.Count + "散"))
                         && st.Castles.Where(k => !st.Plan.ContainsKey(k.Idx)).All(k => st.DeployTag(k, hr2, true).text == ""), tag0.text + " / " + tagAll.text);
                     {
+                        // 筛选：本城 / 分城、前线 / 后方、部署情况；同组只亮一个，几组叠加；图、右边的表、开关上的数是同一批城
+                        void Tick(string k8) => hm.Sieve[k8].RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                        bool Sq(Castle c) => st.Plan.TryGetValue(c.Idx, out var p8) && p8.Squads.Count > 0; bool Lo(Castle c) => st.Plan.TryGetValue(c.Idx, out var p8) && p8.Loose.Count > 0; var own8 = st.Castles.Where(c => c.Force == st.PlayerCid).ToList(); var bad8 = new List<string>();
+                        w.OnTab("map"); hm.SetLayer("role"); hm.ShowSide("castles"); await Idle(); hm.Map.FitOwn(); int all8 = hm.Map.Said().Count; long face0 = hm.Map.Shot(true).px.Aggregate(17L, (h8, v8) => h8 * 31 + v8);
+                        foreach (var (keys, want8) in new (string[], Func<Castle, bool>)[] { (new[] { "main" }, c => c.IsMain), (new[] { "sub" }, c => !c.IsMain), (new[] { "squad" }, Sq), (new[] { "loose" }, c => Lo(c) && !Sq(c)), (new[] { "bare" }, c => !Lo(c) && !Sq(c)), (new[] { "main", "front", "bare" }, c => c.IsMain && st.RoleOf(c) == "front" && !Lo(c) && !Sq(c)) })
+                        {
+                            foreach (var k8 in keys) Tick(k8); await Idle(); var set8 = own8.Where(want8).ToList(); var listed = hm.List.Rows.Where(r => !r.IsSection).Select(r => ((Castle)r.Tag).Idx).ToList();
+                            if (!listed.OrderBy(x => x).SequenceEqual(set8.Select(c => c.Idx).OrderBy(x => x))) bad8.Add($"{string.Join("+", keys)} 表 {listed.Count} / {set8.Count}");
+                            if (!((string)hm.Sieve[keys.Last()].Content).EndsWith(" " + set8.Count)) bad8.Add($"{keys.Last()} 写着 {hm.Sieve[keys.Last()].Content}，应是 {set8.Count}");
+                            foreach (var layer8 in new[] { "role", "plan" }) { hm.SetLayer(layer8); var said8 = hm.Map.Said().Select(x => x.text).ToList(); var not8 = st.Castles.Where(c => !set8.Contains(c)).Select(c => c.Name).Except(set8.Select(c => c.Name)).ToList(); var leak = said8.Where(not8.Contains).ToList(); if (leak.Count > 0) bad8.Add($"{string.Join("+", keys)} {layer8} 还写着 {leak[0]}"); }
+                            hm.SetLayer("role"); foreach (var k8 in keys) Tick(k8);
+                        }
+                        Tick("squad"); Tick("bare"); bool single = !hm.Sieve["squad"].On && hm.Sieve["bare"].On; hm.GoCastle(own8.First(Sq)); bool gave = hm.Sieve.Values.All(x => !x.On) && hm.Map.Selected != null; Tick("main"); hm.Reset(); hm.Render(null); hm.Map.Selected = null; hm.Map.FitOwn(); await Idle();
+                        bool same8 = hm.Map.Said().Count == all8 && hm.Map.Shot(true).px.Aggregate(17L, (h8, v8) => h8 * 31 + v8) == face0;
+                        Check("地图筛选：本城 / 分城、前线 / 后方、部署情况能叠加，图和表是同一批城，数对得上；要看的城被筛掉时自动取消；重置后和原来一样", bad8.Count == 0 && single && gave && same8, $"{string.Join("；", bad8)} {single} {gave} {same8}");
+                    }
+                    {
                         // 三十座城都有部署，挤在一起也要写得下
                         var keepPlan = st.Plan; st.Plan = st.Castles.Where(c => c.Force == st.PlayerCid).OrderByDescending(c => c.Troops).Take(30).Select((c, i) => (c, i)).ToDictionary(x => x.c.Idx, x => { var cp0 = new CastlePlan(); if (x.i < st.Squads.Count) cp0.Squads.Add(st.Squads[x.i].Id); if (x.i >= st.Squads.Count || x.i % 4 == 0) cp0.Loose.Add(-5 - x.i); return cp0; });
                         hm.Render(null); hm.SetLayer("role"); hm.Map.FitOwn(); await Idle(); var said0 = hm.Map.Said().Select(x => x.text).ToList(); int lost = st.Plan.Keys.Count(i => !said0.Contains(st.DeployTag(st.CastleByIdx(i), hr2, false).text));

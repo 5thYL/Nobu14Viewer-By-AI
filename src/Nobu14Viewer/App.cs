@@ -128,6 +128,10 @@ namespace Nobu14Viewer
                 ((Palette)w.Modal.Card).Box.Text = "ss"; await Snap("00b_search"); w.Modal.Close();
                 { Acts.PickSquadFor(w, st.CorpsMembers().First(x => x.Name == "松永久秀"), "bench"); var pk = (Palette)w.Modal.Card; await Snap("00r_pick_squad"); pk.Scroller.ScrollToEnd(); await Snap("00s_pick_squad_end"); w.Modal.Close(); }
                 { var mp = ((HomePage)w.Page("map")).Map; mp.FitAll(); await Snap("00c_home_all"); var zc = st.Castles.First(x => x.Name == "石山御坊"); mp.Focus(zc, 9); mp.Pick(zc); await Snap("00d_home_zoom"); mp.FitOwn(); }
+                {
+                    var ms = (HomePage)w.Page("map"); w.OnTab("map"); ms.SetLayer("role"); ms.ShowSide("castles"); ms.Map.FitOwn(); void Sv(params string[] ks) { foreach (var x in ms.Sieve) if (x.Value.On != ks.Contains(x.Key)) x.Value.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); }
+                    Sv("front", "bare"); await Snap("00t_sieve_bare"); Sv("squad"); await Snap("00u_sieve_squad"); ms.SetLayer("plan"); Sv("main", "bare"); await Snap("00v_sieve_plan"); Sv(); ms.SetLayer("role");
+                }
                 w.OnTab("list"); await Snap("01_list");
                 {   // 列最多的样子
                     var lp0 = (OfficerListPage)w.Page("list"); lp0.Absent.Set(true); w.Reload(); await Snap("01b_list_absent"); lp0.Absent.Set(false); w.Reload();
