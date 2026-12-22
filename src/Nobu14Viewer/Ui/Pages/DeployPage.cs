@@ -19,6 +19,7 @@ namespace Nobu14Viewer.Ui.Pages
         readonly Grid _root = Kit.Cols(Kit.Px(336), Kit.Px(12), Kit.Star, Kit.Px(12), Kit.Px(335));
         public readonly Table CastleTable, PlanTable;
         public readonly OfficerPanel Panel;
+        public readonly SaveBar Saves;
         /// <summary>城池表筛选：all 全部 / plan 有计划 / issue 未到位。</summary>
         string _filter = "all", _q = "";
         readonly Parts.Seg _seg, _role;
@@ -63,7 +64,7 @@ namespace Nobu14Viewer.Ui.Pages
             left.Children.Add(CastleTable.At(1));
 
             // ---- 中：计划 vs 实际 ----
-            var mid = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Star);
+            var mid = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto);
             _role = new Parts.Seg(SetRole, ("front", "前线"), ("none", "未标"), ("rear", "后方"));
             var add1 = Kit.Btn("＋ 配队", () => { if (Active != null) Acts.PickSquadTo(Shell, Active); }, "Btn.Primary");
             var add2 = Kit.Btn("＋ 散将", () => { if (Active != null) Acts.PickLooseTo(Shell, Active); }, "Btn.Small");
@@ -101,8 +102,7 @@ namespace Nobu14Viewer.Ui.Pages
             Panel = new OfficerPanel(shell);
             _root.Children.Add(left.At(0, 0));
             _root.Children.Add(mid.At(0, 2));
-            _root.Children.Add(Panel.At(0, 4));
-            Parts.FoldSide(_root, Panel, 1520);
+            Saves = new SaveBar(shell); Saves.Dock(_root, Panel, mid, 3, 1520);
         }
 
         static readonly string[] PlanOfficerKeys = { "name", "lead", "valor", "intel", "politics", "tactic", "castle", "action" };
@@ -202,6 +202,7 @@ namespace Nobu14Viewer.Ui.Pages
             if (Active != null) CastleTable.Select(Active.Id);
             RefreshRight();
             Panel.Prepare(shown.Select(r => FirstOf((Castle)r.Tag)));
+            Saves.Refresh();
         }
 
         /// <summary>换到这座城时右边先看谁：计划里的第一个，没有就现属此城的第一个（和右表的顺序一致）。</summary>

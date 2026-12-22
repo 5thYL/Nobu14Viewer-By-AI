@@ -64,7 +64,7 @@ namespace Nobu14Viewer.Ui
         }
 
         /// <summary>三栏页：窗口窄到主表放不下时收起右侧面板（列宽 0），宽了再出来。need = 不收面板时整页至少要多宽。</summary>
-        public static void FoldSide(Grid root, FrameworkElement side, double need)
+        public static void FoldSide(Grid root, FrameworkElement side, double need, Action<bool> shown = null)
         {
             int col = Grid.GetColumn(side);
             var w = root.ColumnDefinitions[col].Width; var gap = root.ColumnDefinitions[col - 1].Width;
@@ -75,6 +75,7 @@ namespace Nobu14Viewer.Ui
                 side.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
                 root.ColumnDefinitions[col].Width = show ? w : new GridLength(0);
                 root.ColumnDefinitions[col - 1].Width = show ? gap : new GridLength(0);
+                shown?.Invoke(show);
             };
         }
 

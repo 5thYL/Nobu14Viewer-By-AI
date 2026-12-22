@@ -205,6 +205,49 @@ namespace Nobu14Viewer.Core
             return a && b;
         }
 
+        // ---- 保存点 ----
+        // 每次改动都已经自动存盘，「保存」多做两件事：和磁盘上的文件核对一遍，把现在的配队和部署记成可以回来的一点。「重置」回到那一点。
+        static readonly string[] PointKeys = { "squads", "deploy_plan" };
+        Dictionary<string, string> _point;
+        /// <summary>上次点「保存」的时间；null = 这次打开后还没点过，那一点是打开程序时的样子。</summary>
+        public DateTime? PointAt { get; private set; }
+        /// <summary>有改动没写进文件（文件夹写不了、文件被占用）。</summary>
+        public bool PlanUnsaved => TeamDirty || DeployDirty;
+
+        void SetPoint(DateTime? at) { _point = PointKeys.ToDictionary(k => k, k => UserDataObj.Has(k) ? Json.Write(UserDataObj[k]) : null); PointAt = at; }
+
+        /// <summary>「保存」：不管有没有改动都和文件核对，不一致就写；存上了才记下这一点。</summary>
+        public bool SavePoint()
+        {
+            if (!(PersistSquads() & PersistDeployPlan())) return false;
+            SetPoint(DateTime.Now);
+            return true;
+        }
+
+        /// <summary>和保存点比，几个配队、几座城的部署不一样（增、删、改都算）。</summary>
+        public (int squads, int castles) SincePoint()
+        {
+            var a = Json.Parse(_point["squads"] ?? "[]") as List<object> ?? new List<object>();
+            var was = a.OfType<JObj>().GroupBy(o => o.Str("id", "")).ToDictionary(g => g.Key, g => Json.Write(g.First()));
+            var now = (UserDataObj.Arr("squads") ?? new List<object>()).OfType<JObj>().GroupBy(o => o.Str("id", "")).ToDictionary(g => g.Key, g => Json.Write(g.First()));
+            int Diff(Dictionary<string, string> x, Dictionary<string, string> y) => x.Keys.Union(y.Keys).Count(k => !x.TryGetValue(k, out var p) || !y.TryGetValue(k, out var q) || p != q);
+            Dictionary<string, string> Castles(JObj o) => o == null ? new Dictionary<string, string>() : o.Keys.ToDictionary(k => k, k => Json.Write(o[k]));
+            int squads = Diff(was, now);
+            if (squads == 0 && !was.Keys.SequenceEqual(now.Keys)) squads = 1;   // 只挪了次序
+            return (squads, Diff(Castles(Json.Parse(_point["deploy_plan"] ?? "{}") as JObj), Castles(UserDataObj.Obj("deploy_plan"))));
+        }
+
+        /// <summary>「重置」：配队和部署回到保存点，别的（标记、定位、培养、区块规划）不动。算一步，能撤销。</summary>
+        public bool ResetToPoint()
+        {
+            var active = ActiveSquadId;
+            _undoAt = default(DateTime);   // 单独算一步，不和紧挨着的上一次改动并在一起
+            if (!Persist(d => { foreach (var k in PointKeys) if (_point[k] == null) d.Remove(k); else d[k] = Json.Parse(_point[k]); })) return false;
+            LoadSquads(UserDataObj); LoadDeployPlan(UserDataObj);
+            if (SquadById(active) != null) ActiveSquadId = active;
+            return true;
+        }
+
         public void ResetSquadsFromDisk()
         {
             var d = FileData();

@@ -36,6 +36,7 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>拖动换配队期间缓存的已标记武将行（键 = 武将序号），松手 / 任何别的刷新即作废。</summary>
         Dictionary<int, Row> _poolRows;
         readonly Grid _mid;
+        public readonly SaveBar Saves;
         readonly HashSet<string> _collapsed = new HashSet<string>();
         public readonly Parts.Chip Free, Ready;
         string _q = "";
@@ -72,7 +73,7 @@ namespace Nobu14Viewer.Ui.Pages
             left.Children.Add(Kit.Row(6, Small("＋ 新配队", Add), Small("上移", () => Move(-1)), Small("下移", () => Move(1)), Small("删除", Del)).Margin(0, 10, 0, 0).At(1));
 
             // ---- 中：本队 + 可编入的武将 ----
-            _mid = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star);
+            _mid = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto);
             _title = Kit.Btn("", () => Rename(St.ActiveSquad), "Btn.Ghost", "改名（F2）");
             _title.FontSize = 20; _title.FontFamily = Kit.GameFont; _title.FontWeight = FontWeights.SemiBold; _title.Foreground = Kit.B("Fg");
             _title.Padding = new Thickness(6, 0, 6, 0); _title.Margin = new Thickness(-6, 0, 0, 0);
@@ -118,8 +119,7 @@ namespace Nobu14Viewer.Ui.Pages
             Panel = new OfficerPanel(shell);
             _root.Children.Add(left.At(0, 0));
             _root.Children.Add(_mid.At(0, 2));
-            _root.Children.Add(Panel.At(0, 4));
-            Parts.FoldSide(_root, Panel, 1520);
+            Saves = new SaveBar(shell); Saves.Dock(_root, Panel, _mid, 4, 1520);
         }
 
         static Button Small(string text, Action act) { var b = Kit.Btn(text, act, "Btn.Small"); b.FontSize = 13; return b; }
@@ -177,6 +177,7 @@ namespace Nobu14Viewer.Ui.Pages
             RefreshSquads();
             RefreshRight();
             Panel.Prepare(St.Squads.Select(FirstOf));
+            Saves.Refresh();
         }
 
         /// <summary>换到这个配队时右边先看谁。</summary>
@@ -238,7 +239,8 @@ namespace Nobu14Viewer.Ui.Pages
             Row PoolRow(Officer o)
             {
                 if (_poolRows != null && _poolRows.TryGetValue(o.Idx, out var hit)) return hit.Copy();   // 表格会借用行对象，缓存里留原件
-                var r = OfficerRow(o, "p" + o.Idx, Rows.PlanCell(St, o), PoolStyle(used.Contains(o.Idx), St.GoalOf(o)?.Ok == true));
+                // 这里要看的是被哪一队占着；队去哪座城左边的配队表写着，再写一遍会把队名挤掉。只是散将的，才写去哪
+                var r = OfficerRow(o, "p" + o.Idx, St.Squads.Any(q => q.All().Contains(o.Idx)) ? St.PlanText(o) : Rows.PlanCell(St, o), PoolStyle(used.Contains(o.Idx), St.GoalOf(o)?.Ok == true));
                 if (_poolRows != null) { _poolRows[o.Idx] = r; return r.Copy(); }
                 return r;
             }

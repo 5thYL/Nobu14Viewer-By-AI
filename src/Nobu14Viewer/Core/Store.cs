@@ -91,6 +91,7 @@ namespace Nobu14Viewer.Core
             LoadCastlePlan(UserDataObj);
             LoadSquads(UserDataObj);
             LoadDeployPlan(UserDataObj);
+            if (_point == null) SetPoint(null);   // 还没点过「保存」：重置 = 回到打开程序时的样子
             LoadTraining(UserDataObj);
             LoadPlanOptions(UserDataObj);
             LoadPlotPlans(UserDataObj);
@@ -382,6 +383,9 @@ namespace Nobu14Viewer.Core
 
         void Remember(string before, JObj after)
         {
+            var old = (JObj)Json.Parse(before);
+            var moved = old.Keys.Concat(after.Keys).Distinct().Select(k => (k, was: old.Has(k) ? Json.Write(old[k]) : null, now: after.Has(k) ? Json.Write(after[k]) : null)).Where(x => x.was != x.now).ToList();
+            if (moved.All(x => x.k == "active_squad")) return;   // 只是换了正在看的配队：不算一步，否则按一次撤销什么也没发生
             var now = DateTime.UtcNow;
             bool same = _undo.Count > 0 && (now - _undoAt).TotalMilliseconds < 60;
             _undoAt = now;
@@ -392,12 +396,7 @@ namespace Nobu14Viewer.Core
                 UndoStamp++;
             }
             var step = _undo[_undo.Count - 1];
-            var old = (JObj)Json.Parse(before);
-            foreach (var k in old.Keys.Concat(after.Keys).Distinct().ToList())
-            {
-                var was = old.Has(k) ? Json.Write(old[k]) : null;
-                if (!step.ContainsKey(k) && was != (after.Has(k) ? Json.Write(after[k]) : null)) step[k] = was;   // null = 原来没有这个键
-            }
+            foreach (var x in moved) if (!step.ContainsKey(x.k)) step[x.k] = x.was;   // null = 原来没有这个键
         }
 
         /// <summary>退回上一步并重新读进来。没有可退的 / 写不了 = false。</summary>

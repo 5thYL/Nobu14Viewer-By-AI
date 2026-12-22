@@ -1158,6 +1158,34 @@ namespace Nobu14Viewer
                         var backTo = teamP.SquadTable.Rows.First(r => r.Id == st.ActiveSquadId); foreach (var r in walk.Concat(Enumerable.Reverse(walk)).Append(backTo)) { teamP.SquadTable.DragTo(r); PageKit.FrameRefresh.FlushAll(); var tq = (Squad)r.Tag; inStep &= teamP.Panel.Current?.Idx == tq.Current.Concat(tq.Bench).Concat(tq.Target).First(st.ByIdx.ContainsKey) && teamP.Panel.Buttons.ContainsKey("标记"); }
                         teamP.SquadTable.EndDragForTest(); await Idle(); Check("配队页：拖动换配队时右侧面板跟着每一步变，不等停手", inStep && made0 >= Math.Min(5, walk.Count), $"备好 {made0} 个，走了 {walk.Count * 2} 步"); file1 = Disk();
                     }
+                    {
+                        // 右下角：保存 = 核对并记下这一点，重置 = 回到那一点；不点也已经存盘
+                        void Click(System.Windows.Controls.Button b) => b.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                        string Plans() { var d = DiskObj(); return Json.Write(d["squads"]) + (d.Has("deploy_plan") ? Json.Write(d["deploy_plan"]) : ""); }
+                        var bar = teamP.Saves; Click(bar.Save); await Idle(); bool same0 = Disk() == file1 && !bar.Reset.IsEnabled && bar.StateText.StartsWith("已保存"); var at0 = Plans();
+                        var victim = st.Squads.First(q => st.SquadCastle(q) != null && q.Deployed().Any()); var vc = st.CastleByIdx(st.SquadCastle(victim).Value); string vid = victim.Id;
+                        Acts.Unplace(w, victim); await Idle(); st.Squads.Remove(st.SquadById(vid)); st.TeamDirty = true; Acts.Commit(w, "删除"); await Idle();
+                        bool auto = Plans() != at0 && !DiskObj().Arr("squads").OfType<JObj>().Any(x => x.Str("id") == vid) && bar.Reset.IsEnabled; var gone0 = Plans(); string says = bar.StateText + " / " + bar.Reset.ToolTip;
+                        Click(bar.Reset); await Idle(); bool back0 = Plans() == at0 && st.SquadCastle(st.SquadById(vid)) == vc.Idx && !bar.Reset.IsEnabled && Json.Write(new Store().UserDataObj["squads"]) == Json.Write(st.UserDataObj["squads"]);
+                        w.UndoLast(); await Idle(); bool undo0 = Plans() == gone0 && bar.Reset.IsEnabled; Click(bar.Save); await Idle(); bool kept = !bar.Reset.IsEnabled && Plans() == gone0;
+                        for (int i = 0; i < 2 && Plans() != at0; i++) { w.UndoLast(); await Idle(); } Click(bar.Save); await Idle();
+                        Check("右下角「保存」「重置」：改动照样自动存盘；重置回到上次保存，配队和部署都回来，还能撤销；没改动时「重置」点不了", same0 && auto && back0 && undo0 && kept && Plans() == at0, $"{same0} {auto} {back0} {undo0} {kept} {Plans() == at0}　{says}");
+                        file1 = Disk();
+                        // 窗口窄到右侧面板收起时，两个按钮挪到中间那栏底下，仍在页面右下角
+                        double wide0 = w.Width; var spots = new List<string>(); bool corner = true;
+                        foreach (var width in new[] { 1300.0, wide0 })
+                        {
+                            w.Width = width; await Idle();
+                            foreach (var key in new[] { "deploy", "team" })
+                            {
+                                w.OnTab(key); await Idle(); var saveBar = key == "team" ? teamP.Saves : ((DeployPage)w.Page(key)).Saves; var pg = (System.Windows.FrameworkElement)w.Page(key).View;
+                                if (!saveBar.IsVisible) { corner = false; spots.Add($"{width:0} {key} 看不见"); continue; }
+                                var p1 = saveBar.Save.TranslatePoint(new System.Windows.Point(saveBar.Save.ActualWidth, saveBar.Save.ActualHeight), pg); double dx = pg.ActualWidth - p1.X, dy = pg.ActualHeight - p1.Y;
+                                corner &= dx >= -0.5 && dx < 24 && dy >= -0.5 && dy < 24; spots.Add($"{width:0} {key} 距右 {dx:0} 距底 {dy:0}");
+                            }
+                        }
+                        Check("右下角「保存」「重置」：窗口宽窄都在页面右下角", corner && Math.Abs(w.Width - wide0) < 1, string.Join("，", spots));
+                    }
                     // 旧版的习惯：下表双击 = 编入选定的那段，上表双击 = 移出，回车 = 详情；选哪段，下表就按哪段变暗沉底
                     bool ways = true; string seen = "";
                     foreach (var dest in new[] { "current", "target", "bench" })
