@@ -33,6 +33,8 @@ namespace Nobu14Viewer.Ui
             public Castle C; public MapNode M; public Point P; public string Role; public int Depth, Ready; public HashSet<District> Ups; public (string text, bool bad) Tag = ("", false);
             /// <summary>收拢国人众以后才能筑。</summary>
             public bool Later;
+            /// <summary>在其他势力的领地里，攻下以后才能筑。</summary>
+            public bool Foe;
             public int Key => C != null ? C.Idx : -1 - M.Id; public string Name => C != null ? C.Name : M.Name;
         }
 
@@ -48,7 +50,9 @@ namespace Nobu14Viewer.Ui
         /// <summary>城 → 能升级的区块数；距敌几座城（1 = 接敌）。</summary>
         public Func<Castle, int> ReadyOf = c => 0, DepthOf = c => 0;
         public Func<Castle, District, bool> CanUp = (c, d) => false;
-        public HashSet<int> Sites = new HashSet<int>(), LaterSites = new HashSet<int>();
+        public HashSet<int> Sites = new HashSet<int>(), LaterSites = new HashSet<int>(), FoeSites = new HashSet<int>();
+        /// <summary>全部可能筑城的地点，判断互斥用（不管现在显示哪几种）。</summary>
+        public HashSet<int> AllSites = new HashSet<int>();
         /// <summary>巡察能找到的东西（捷径、矿山）。</summary>
         public List<Clue> Finds = new List<Clue>();
         public int? Player;
@@ -61,7 +65,7 @@ namespace Nobu14Viewer.Ui
             set { if (_site == value) return; _site = value; if (value != null) _sel = null; if (_data != null) { _data.Site = value; _data.Rivals = RivalsNow(); } _listKey = default; _mapKey = default; Top(); Frame(); }
         }
         MapNode _site;
-        HashSet<int> RivalsNow() => new HashSet<int>(_site == null ? new List<int>() : _geo.Rivals(_site, Sites).Select(n => n.Id));
+        HashSet<int> RivalsNow() => new HashSet<int>(_site == null ? new List<int>() : _geo.Rivals(_site, AllSites).Select(n => n.Id));
 
         double _zoom = 1; Point _center; bool _fitted;
         /// <summary>自己拖过、缩放过或跳到了某座城：不再自动对准。_all = 现在停在「全国」。</summary>
@@ -286,8 +290,8 @@ namespace Nobu14Viewer.Ui
         }
         void Spots()
         {
-            _spots = Layer != "site" ? new List<Node>() : Sites.Concat(LaterSites).Select(i => _geo.Node.TryGetValue(i, out var m) ? new Node { M = m, P = new Point(m.X, m.Y), Later = LaterSites.Contains(i) } : null).Where(n => n != null)
-                .OrderBy(n => n.Later ? 0 : 1).ThenBy(n => n.M.Size).ThenBy(n => n.M.Plots?.Sum() ?? 0).ToList();
+            _spots = Layer != "site" ? new List<Node>() : Sites.Concat(LaterSites).Concat(FoeSites).Select(i => _geo.Node.TryGetValue(i, out var m) ? new Node { M = m, P = new Point(m.X, m.Y), Later = LaterSites.Contains(i), Foe = FoeSites.Contains(i) } : null).Where(n => n != null)
+                .OrderBy(n => n.Later || n.Foe ? 0 : 1).ThenBy(n => n.M.Size).ThenBy(n => n.M.Cells).ToList();
         }
         Painter Brushy() => new Painter(Data(), _uiText ?? (_uiText = new Texts(Dpi)), _zoom, S);
         Node _markOn, _overOn; readonly Dictionary<int, DirectBlit.Art> _plates = new Dictionary<int, DirectBlit.Art>();
@@ -378,7 +382,7 @@ namespace Nobu14Viewer.Ui
         /// <summary>这个地点在画面上占的地方：圆和旁边的名牌；放大到看得见用地时连整片用地。卡片要让开它。</summary>
         public Rect FootprintOf(MapNode n)
         {
-            var p = PointOf(n); var r = new Rect(p.X - 14, p.Y - 14, 134, 28);   // 右边连着名牌
+            var p = PointOf(n); var r = new Rect(p.X - 14, p.Y - 14, 184, 28);   // 右边连着名牌
             if (n.Shapes != null && 6000 * S >= 44) foreach (var q in n.Shapes) for (int i = 0; i + 1 < q.Length; i += 2) r.Union(At(new Point(q[i], q[i + 1])));
             return r;
         }
@@ -474,7 +478,7 @@ namespace Nobu14Viewer.Ui
             p.Freeze(); return p;
         }
         /// <summary>捷径、未探明的东西、金山、银山。</summary>
-        public static readonly Color ShortC = C(0xD9, 0xD3, 0xC4), HideC = C(0xE0, 0x8F, 0xD6), GoldC = C(0xF2, 0xC1, 0x3D), SilverC = C(0xC9, 0xD3, 0xE0), LaterC = C(0xB9, 0x9B, 0xD6);
+        public static readonly Color ShortC = C(0xD9, 0xD3, 0xC4), HideC = C(0xE0, 0x8F, 0xD6), GoldC = C(0xF2, 0xC1, 0x3D), SilverC = C(0xC9, 0xD3, 0xE0), LaterC = C(0xB9, 0x9B, 0xD6), FoeRim = C(0xD0, 0x62, 0x5C);
         static Color FrontC => Res("Gold"); static Color RearC => Res("RearFg");
         /// <summary>其他势力：暗红。和前线的金、后方的蓝是三个不同色系；要分是哪一家看「势力」图层。</summary>
         public static readonly Color FoeC = C(0xA8, 0x4C, 0x48);
@@ -706,14 +710,14 @@ namespace Nobu14Viewer.Ui
             }
             static void Center(Ink g, double k, Texts.Word w, double x, double y) { var a = w.Raster(k); g.Put(a, (int)Math.Round(x + (a.Box.X - w.t.Width / 2) * k), (int)Math.Round(y + (a.Box.Y - w.t.Height / 2) * k)); }
 
-            /// <summary>能筑城的地点：圆里的数字 = 最多几块。8 块以上实心金，5–7 块金圈，3–4 块灰圈，没有区块的一个小点；要先收拢国人众的描紫边。和选中的只能二选一的打叉。</summary>
+            /// <summary>能筑城的地点：圆里的数字 = 最多几块。8 块以上实心金，5–7 块金圈，3–4 块灰圈，没有区块的一个小点；要先收拢国人众的描紫边，在其他势力领地里的描红边。和选中的只能二选一的打叉。</summary>
             void SpotMark(Ink g, double k, Node n)
             {
                 double x = n.P.X * S * k, y = n.P.Y * S * k, r = Radius(n); int size = n.M.Size; uint dark = Rgb(Ground); bool lost = d.Rivals.Contains(n.M.Id);
                 if (size == 0) { g.Put(Ink.Form.Disc, x, y, r * k, Rgb(n.Later ? C(0x7E, 0x6A, 0x96) : C(0x70, 0x75, 0x7F)), 1, dark, 0.8, 1 * k); return; }
-                var gold = Res("Gold"); var rim = lost ? Res("Alert") : n.Later ? LaterC : size >= 5 ? gold : C(0x86, 0x8B, 0x95); bool full = size >= 8 && !n.Later && !lost;
+                var gold = Res("Gold"); var rim = lost ? Res("Alert") : n.Foe ? FoeRim : n.Later ? LaterC : size >= 5 ? gold : C(0x86, 0x8B, 0x95); bool full = size >= 8 && !n.Later && !n.Foe && !lost;
                 g.Put(Ink.Form.Disc, x, y, r * k, full ? Rgb(gold) : Rgb(C(0x14, 0x16, 0x1A)), 1, full ? dark : Rgb(rim), 1, (full ? 1.4 : 1.6) * k);
-                Center(g, k, _text.Bare(size.ToString(), size >= 8 ? 12 : 10.5, full ? A(Ground) : A(size >= 5 && !n.Later && !lost ? gold : C(0xB4, 0xB8, 0xC0))), x, y);
+                Center(g, k, _text.Bare(size.ToString(), size >= 8 ? 12 : 10.5, full ? A(Ground) : A(size >= 5 && !lost ? gold : C(0xB4, 0xB8, 0xC0))), x, y);
                 if (lost) { var cross = g.Layer(Rgb(Res("Alert")), 0.95, 1.8 * k); double q = r * 1.05 * k; cross.Add(x - q, y - q, x + q, y + q); cross.Add(x - q, y + q, x + q, y - q); }
             }
             void CastleMark(Ink g, double k, Node n)
@@ -768,7 +772,7 @@ namespace Nobu14Viewer.Ui
                     put.Add((s, go)); _marks.Add(new Rect(go.X, go.Y, w, h));
                 }
             }
-            public string Number(Node n, bool room) => n.C == null ? n.M.Size > 0 ? "最多 " + n.M.Size + " 块" : "没有区块" : d.Layer == "site" ? "" : d.Layer == "build" ? Own(n.C) && n.Ready > 0 ? n.Ready + " 格" : "" : room ? n.C.Troops.ToString("N0") : "";
+            public string Number(Node n, bool room) => n.C == null ? n.M.Size > 0 ? $"最多 {n.M.Size} 块 · {n.M.Cells} 格" : "没有区块" : d.Layer == "site" ? "" : d.Layer == "build" ? Own(n.C) && n.Ready > 0 ? n.Ready + " 块" : "" : room ? n.C.Troops.ToString("N0") : "";
             public Brush NumFg(Node n)
             {
                 if (n.C == null) return Kit.B(n.M.Size >= 5 ? "Gold" : "Muted");
@@ -782,7 +786,7 @@ namespace Nobu14Viewer.Ui
                 var ends = new HashSet<int>(d.Moves.Where(m => m.To != null).Select(m => m.To.Idx));
                 int Rank(Node n)
                 {
-                    if (n.C == null) return n.M.Size >= 8 && !n.Later ? 1 : n.M.Size >= 5 ? 2 : n.M.Size > 0 ? 7 : 99;   // 没有区块的不写名字，鼠标停上去才说
+                    if (n.C == null) return n.M.Size >= 8 && !n.Later && !n.Foe ? 1 : n.M.Size >= (n.Foe ? 8 : 5) ? 2 : n.M.Size >= 5 ? 5 : n.M.Size > 0 ? 7 : 99;   // 没有区块的不写名字，鼠标停上去才说
                     if (d.Layer == "site") return n.C.IsMain ? 6 : Own(n.C) ? 7 : 8;
                     if (ends.Contains(n.C.Idx) || n.Tag.text.Length > 0 && !Calm) return 1;
                     if (!Own(n.C)) return n.C.IsMain ? 5 : 8;
@@ -791,7 +795,7 @@ namespace Nobu14Viewer.Ui
                 }
                 var used = new List<Rect>(_marks);
                 foreach (var n in d.Spots) if (n.M.Size > 0) { double q = Radius(n); var p = At(n.P); used.Add(new Rect(p.X - q, p.Y - q, 2 * q, 2 * q)); }   // 名字让开圆里的数字
-                foreach (var (n, k) in d.Nodes.Concat(d.Spots).Select(n => (n, k: Rank(n))).OrderBy(x => x.k).ThenByDescending(x => x.n.C?.Troops ?? x.n.M.Size * 1000L + (x.n.M.Plots?.Sum() ?? 0)))
+                foreach (var (n, k) in d.Nodes.Concat(d.Spots).Select(n => (n, k: Rank(n))).OrderBy(x => x.k).ThenByDescending(x => x.n.C?.Troops ?? x.n.M.Cells))
                 {
                     if (k == 99 || k >= 7 && Zoom < (k == 7 ? 2.8 : k == 8 ? 3.4 : 4)) continue;
                     var p = At(n.P); bool spot = n.C == null; double off = spot ? Math.Max(8, Radius(n) + 3) : 11;
@@ -799,7 +803,7 @@ namespace Nobu14Viewer.Ui
                     var fg = spot ? Kit.B(k == 1 ? "Fg" : "Muted") : d.Layer == "site" ? Kit.B("Dim") : !own ? d.Layer == "role" || d.Layer == "troops" ? FoeFg : Kit.B("Dim") : front ? Kit.B("Fg") : rear ? Kit.B("RearFg") : Kit.B("Muted");
                     var tc = _text.Cached(n.Name, k <= 1 ? 13 : front && !Calm ? 12 : 11, fg, k <= 1 || front && !Calm); var t = tc.t;
                     // 数字：可升级图层写几格，其余写最大兵力
-                    string num = spot ? "" : Number(n, k <= 3 || d.Layer == "troops" || Zoom >= 3.4);
+                    string num = spot ? n.M.Cells.ToString() : Number(n, k <= 3 || d.Layer == "troops" || Zoom >= 3.4);
                     var uc = num.Length > 0 ? _text.Cached(num, k <= 1 ? 13 : 11.5, NumFg(n), front, num: true) : null; var u = uc?.t;
                     double tw = t.Width + (u != null ? u.Width + 4 : 0), th = t.Height;
                     // 部署到这里的配队写在城名下面；和名字一起找地方，实在放不下就只写名字

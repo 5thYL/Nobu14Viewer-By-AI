@@ -54,7 +54,7 @@ namespace Nobu14Viewer.Core
     /// <summary>
     /// 城下区块开发规划：每格选一个设施（设施决定类型）或不开发，算出各格和全城的开发值上限。
     /// 公式（2026-12-21 用全部 961 个已开发区块验证，见 docs/02）：
-    /// 上限 = 3 × 格数 × (基础适性 + 本格设施的本区画加成 + 相连各格设施的邻接区画加成之和 + 1)。
+    /// 上限 = 3 × 格数 × (基础适性 + 本块设施的本区画加成 + 相连各格设施的邻接区画加成之和 + 1)。
     /// 规划只在界面里用、不保存；不写游戏。
     /// </summary>
     public sealed class DevPlan
@@ -104,7 +104,7 @@ namespace Nobu14Viewer.Core
         /// <summary>全部设施（界面列「缺特产建不了」用）。</summary>
         public IReadOnlyList<RawFacility> AllFacilities => _fac;
 
-        /// <summary>第 slot 格在规划下的设施加成（本格 + 相连各格）。</summary>
+        /// <summary>第 slot 格在规划下的设施加成（本块 + 相连各格）。</summary>
         public int Bonus(int slot, int kind)
         {
             if (kind < 0) return 0;
@@ -163,7 +163,7 @@ namespace Nobu14Viewer.Core
             /// <summary>搜了多少步（结果总是精确最优，没有搜索上限）。</summary>
             public long Nodes;
             public double Ms;
-            /// <summary>做不到而放弃的要求（如「每种至少一格」在不改类型时凑不齐）。</summary>
+            /// <summary>做不到而放弃的要求（如「每种至少一块」在不改类型时凑不齐）。</summary>
             public List<string> Dropped = new List<string>();
         }
 
@@ -216,7 +216,7 @@ namespace Nobu14Viewer.Core
         /// 自动规划：没锚定的格自动补全，锚定的格（自己在弹窗里选的）不动。目标按顺序比：
         /// ① 第一优先（封顶 9999，溢出的不算）；② 第二优先；③ 剩下的（见 <see cref="DevAim"/>）；④ 负面效果少（降低創造性之类）；⑤ 费用低（<see cref="CostOf"/>）；⑥ 改动的格少。
         /// 设施的正面效果（马价、米价……游戏里全局有上限）不算分：要哪个特殊设施，自己在那一格选上（锚定），其余的交给算法。
-        /// 必须满足：石高 / 商业 / 兵舍每种至少一格（锚定的也算）；做不到就放弃并写进结果。
+        /// 必须满足：石高 / 商业 / 兵舍每种至少一块（锚定的也算）；做不到就放弃并写进结果。
         ///
         /// 解法见 <see cref="DevSolver"/>：类型定了以后各格选设施互不影响，所以只搜类型组合，结果是精确最优。
         /// </summary>
@@ -226,7 +226,7 @@ namespace Nobu14Viewer.Core
             var outc = new Outcome();
             bool needKinds = Districts.Count >= 3;
             bool ok = Search(aim, allowCond, anchored, needKinds, outc);
-            if (!ok && needKinds) { outc.Dropped.Add("每种至少一格"); Search(aim, allowCond, anchored, false, outc); }
+            if (!ok && needKinds) { outc.Dropped.Add("每种至少一块"); Search(aim, allowCond, anchored, false, outc); }
             outc.Ms = sw.Elapsed.TotalMilliseconds;
             return outc;
         }
@@ -238,7 +238,7 @@ namespace Nobu14Viewer.Core
         public void Clear() { foreach (var d in Districts) Picks[d.Slot] = Pick.None; }
 
         /// <summary>
-        /// 按自动规划的标准给现在的整个规划打分（逐格从头算，测试拿它对照）；不满足「每种至少一格」= null。
+        /// 按自动规划的标准给现在的整个规划打分（逐格从头算，测试拿它对照）；不满足「每种至少一块」= null。
         /// </summary>
         public long? Evaluate(DevAim aim, bool needKinds)
         {

@@ -245,6 +245,10 @@ namespace Nobu14Viewer.Core
         /// <summary>能筑城的路口；收拢国人众以后能筑的村庄。</summary>
         public HashSet<int> Sites { get; private set; } = new HashSet<int>();
         public HashSet<int> LaterSites { get; private set; } = new HashSet<int>();
+        /// <summary>其他势力领地里、攻下那块领地后就能筑的路口（含那边的国人众村庄），只列筑好后有区块的。规则同上，当全国都是自己的再算一遍，减去现在就能筑的。</summary>
+        public HashSet<int> FoeSites { get; private set; } = new HashSet<int>();
+        /// <summary>三种地点合在一起，判断用地互斥用。</summary>
+        public HashSet<int> AllSites { get; private set; } = new HashSet<int>();
         Dictionary<int, int> _depth = new Dictionary<int, int>();
         void BuildGeo(WorldMap map)
         {
@@ -254,6 +258,9 @@ namespace Nobu14Viewer.Core
             AreaForce = Geo.Map.Nodes.Where(n => n.Castle >= 0).Select(n => (n.Area, c: CastleByIdx(n.Castle))).Where(x => x.c != null && x.c.IsMain).GroupBy(x => x.Area).ToDictionary(g => g.Key, g => g.First().c.Force);
             (Sites, LaterSites) = PlayerCid == null ? (new HashSet<int>(), new HashSet<int>())
                 : Geo.BuildSites(i => CastleByIdx(i)?.Force == PlayerCid, a => AreaForce.TryGetValue(a, out var f) && f == PlayerCid);
+            FoeSites = new HashSet<int>();
+            if (PlayerCid != null) { var (a1, a2) = Geo.BuildSites(_ => true, _ => true); FoeSites.UnionWith(a1.Concat(a2).Where(i => !Sites.Contains(i) && !LaterSites.Contains(i) && Geo.Node[i].Size > 0)); }
+            AllSites = new HashSet<int>(Sites.Concat(LaterSites).Concat(FoeSites));
             BuildFinds();
             _depth = Geo.Depth(i => PlayerCid != null && CastleByIdx(i)?.Force == PlayerCid);
         }

@@ -18,7 +18,7 @@ namespace Nobu14Viewer.Ui
     /// 城池详情的「城下区块」：标题行（各类型几格、特产、现状 / 规划切换）+ 左边区块地图 + 右边每格一张卡片（5 列）。
     /// 鼠标停在地图或卡片上，两边同时高亮这一格和相连的格。
     /// 规划模式：上面一张汇总卡（建完后三项上限、改动和费用、自动规划和要保留的设施效果）；
-    /// 点地图上的格或卡片 = 弹出这一格的设施选择（窗口内模态：三栏设施块，加成、效果、换上后本格上限和全城增减，点一块就换上）。
+    /// 点地图上的区块或卡片 = 弹出这一格的设施选择（窗口内模态：三栏设施块，加成、效果、换上后本块上限和全城增减，点一块就换上）。
     /// 规划只在这次运行里按城记住，不保存、不写游戏。
     /// </summary>
     public sealed class DistrictPanel : StackPanel
@@ -58,7 +58,7 @@ namespace Nobu14Viewer.Ui
         public double LastBuildMs { get; private set; }
         /// <summary>弹窗卡片（开着时）。</summary>
         public Border PickerCard { get; private set; }
-        /// <summary>按钮（测试按名字找）：现状、规划、四个自动目标、两个开关、一:X / 二:X（优先顺序）、自动规划、其他方案、清空规划、恢复现状、全部解除；弹窗里 设为不开发、恢复此格、解除锚定、上一格、下一格、关闭。</summary>
+        /// <summary>按钮（测试按名字找）：现状、规划、四个自动目标、两个开关、一:X / 二:X（优先顺序）、自动规划、其他方案、清空规划、恢复现状、全部解除；弹窗里 设为不开发、恢复此块、解除锚定、上一块、下一块、关闭。</summary>
         public readonly Dictionary<string, Button> Buttons = new Dictionary<string, Button>();
 
         readonly Castle _me;
@@ -123,13 +123,13 @@ namespace Nobu14Viewer.Ui
             var dock = new DockPanel { Margin = new Thickness(0, 0, 10, 10), LastChildFill = true };
             if (_plan.Usable)
             {
-                var seg = Segment(new (string, string, Action)[] { ("现状", "查看游戏中当前的区块", () => SetMode(false)), ("规划", "为每格选择设施，计算建成后的开发值上限（不保存，不写入游戏）", () => SetMode(true)) });
+                var seg = Segment(new (string, string, Action)[] { ("现状", "查看游戏中当前的区块", () => SetMode(false)), ("规划", "为每块选择设施，计算建成后的开发值上限（不保存，不写入游戏）", () => SetMode(true)) });
                 SegLook(Buttons["现状"], !_planMode); SegLook(Buttons["规划"], _planMode);
                 DockPanel.SetDock(seg, Dock.Right);
                 dock.Children.Add(seg);
                 if (_planMode)
                 {
-                    var hint = Kit.Txt("点地图上的格或右边的卡片 = 选设施", 12, "Dim").Margin(0, 5, 12, 0);
+                    var hint = Kit.Txt("点地图上的区块或右边的卡片 = 选设施", 12, "Dim").Margin(0, 5, 12, 0);
                     DockPanel.SetDock(hint, Dock.Right);
                     dock.Children.Add(hint);
                 }
@@ -137,7 +137,7 @@ namespace Nobu14Viewer.Ui
             var head = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             // 和页面其它小标题一个样子：标题 + 金色计数，后面每类几格（类型色）、特产
             head.Children.Add(Kit.Txt("城下区块", 15, "Fg", true));
-            head.Children.Add(Kit.Txt($"{_ds.Count} 格", 13.5, "Muted").Margin(10, 1, 6, 0));
+            head.Children.Add(Kit.Txt($"{_ds.Count} 块 · {_me.Cells} 格", 13.5, "Muted").Margin(10, 1, 6, 0));
             foreach (int k in new[] { District.Koku, District.Commerce, District.Barrack, District.Undeveloped })
             {
                 int n = _ds.Count(x => x.Kind == k);
@@ -153,7 +153,7 @@ namespace Nobu14Viewer.Ui
                 foreach (var r in res.Distinct()) head.Children.Add(ResPill("◆ " + r + (res.Count(x => x == r) > 1 ? " ×" + res.Count(x => x == r) : "")).Margin(0, 0, 4, 0));
             }
             int open = _planMode ? 0 : _ds.Count(x => Up(x).Left > 0);
-            if (!_planMode) head.Children.Add((open > 0 ? Kit.Pill($"{open} 格可升级", "KokuBg", "Live", "KokuLine") : Kit.Pill("现有区块均已满级")).Margin(14, 1, 0, 0));
+            if (!_planMode) head.Children.Add((open > 0 ? Kit.Pill($"{open} 块可升级", "KokuBg", "Live", "KokuLine") : Kit.Pill("现有区块均已满级")).Margin(14, 1, 0, 0));
             var room = _st.RoomOf(_me);
             if (room.OpenNow > 0) head.Children.Add(Kit.Pill($"人口已足，可扩张 {room.OpenNow} 块", "ComBg", "Gold", "ComLine").Margin(8, 1, 0, 0));
             if (room.PopGap > 0) head.Children.Add(Kit.Txt($"扩张第 {_ds.Count - room.Empty + room.OpenNow + 1} 块需人口 {room.NextPop:N0}，尚缺 {room.PopGap:N0}", 12.5, "Muted").Margin(10, 1, 0, 0));
@@ -239,9 +239,9 @@ namespace Nobu14Viewer.Ui
             ch.Children.Add(Kit.Txt("改动", 12, "Muted"));
             var big = new StackPanel { Orientation = Orientation.Horizontal };
             big.Children.Add(Kit.Txt(n.ToString(), 22, n > 0 ? "DirtyFg" : "Dim", true, true));
-            big.Children.Add(Kit.Txt(" 格", 13, "Muted").Margin(2, 6, 0, 0));
+            big.Children.Add(Kit.Txt(" 块", 13, "Muted").Margin(2, 6, 0, 0));
             ch.Children.Add(big);
-            ch.Children.Add(Kit.Txt(n == 0 ? "与游戏现状一致" : $"总费用 {cost:N0}" + (rezone > 0 ? $" · 扩张 / 改类型 {rezone} 格" : ""), 11.5, "Dim"));
+            ch.Children.Add(Kit.Txt(n == 0 ? "与游戏现状一致" : $"总费用 {cost:N0}" + (rezone > 0 ? $" · 扩张 / 改类型 {rezone} 块" : ""), 11.5, "Dim"));
             // 规划开的地比现在的人口能开的多：写明要涨到多少人口
             int plots = _ds.Count(d => _plan.Picks[d.Slot].Kind >= 0), need = _st.Tables.Params?.PopFor(plots) ?? 0;
             if (plots > _ds.Count(d => d.Kind >= 0)) ch.Children.Add(Kit.Txt(need <= _me.Population ? $"扩张到 {plots} 块，人口已足" : $"扩张到 {plots} 块需人口 {need:N0}，尚缺 {need - _me.Population:N0}", 11.5, need <= _me.Population ? "Live" : "DirtyFg").Margin(0, 2, 0, 0));
@@ -336,7 +336,7 @@ namespace Nobu14Viewer.Ui
                 Buttons["全部解除"] = un;
                 wrap.Children.Add(un);
             }
-            else wrap.Children.Add(Kit.Txt("自动规划会重排所有未锚定的格。保留现有设施：点「恢复现状」；指定设施：点该格自行选择。两者都会锚定。", 12, "Dim"));
+            else wrap.Children.Add(Kit.Txt("自动规划会重排所有未锚定的块。保留现有设施：点「恢复现状」；指定设施：点该块自行选择。两者都会锚定。", 12, "Dim"));
             row2.Children.Add(wrap);
 
             var outer = new StackPanel();
@@ -355,7 +355,7 @@ namespace Nobu14Viewer.Ui
         string OutcomeText()
         {
             var o = _lastOutcome;
-            if (Anchors.Count == _ds.Count) return "所有格均已锚定，没有可重排的区块：请先解除锚定，或「清空规划」";
+            if (Anchors.Count == _ds.Count) return "所有区块均已锚定，没有可重排的区块：请先解除锚定，或「清空规划」";
             if (o == null) return SavedAim.ContainsKey(_castle) || _role == null ? "" : $"{(_role == "front" ? "前线" : "后方")}默认 {DevAim.Name(Aim.First)} → {DevAim.Name(Aim.Second)}";
             if (Stale) return "优先顺序或选项已更改，点「自动规划」重新计算";
             var s = $"已是最优 · {o.Ms:0.#} ms";
@@ -569,12 +569,12 @@ namespace Nobu14Viewer.Ui
             int idx = _ds.IndexOf(d);
             var nowFac = _plan.Fac(cur.Fac);
 
-            // ---- 头部第一行：第几格 + 规划类型 + 特产 + 格数 / 适性；右边 上一格 / 下一格 / 关闭 ----
+            // ---- 头部第一行：第几格 + 规划类型 + 特产 + 格数 / 适性；右边 上一块 / 下一块 / 关闭 ----
             var row1 = new DockPanel { LastChildFill = true };
             var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var nav = Segment(new (string, string, Action)[] { ("‹ 上一格", null, () => OpenPicker(_ds[(idx + _ds.Count - 1) % _ds.Count].Slot)),
-                              ("下一格 ›", null, () => OpenPicker(_ds[(idx + 1) % _ds.Count].Slot)) });
-            Buttons["上一格"] = Buttons["‹ 上一格"]; Buttons["下一格"] = Buttons["下一格 ›"];
+            var nav = Segment(new (string, string, Action)[] { ("‹ 上一块", null, () => OpenPicker(_ds[(idx + _ds.Count - 1) % _ds.Count].Slot)),
+                              ("下一块 ›", null, () => OpenPicker(_ds[(idx + 1) % _ds.Count].Slot)) });
+            Buttons["上一块"] = Buttons["‹ 上一块"]; Buttons["下一块"] = Buttons["下一块 ›"];
             right.Children.Add(nav);
             var close = new Button { Width = 32, Height = 32, Margin = new Thickness(10, 0, 0, 0), Style = (Style)Application.Current.Resources["Btn.Top"] };
             close.Click += (s, e) => ClosePicker();
@@ -584,7 +584,7 @@ namespace Nobu14Viewer.Ui
             DockPanel.SetDock(right, Dock.Right);
             row1.Children.Add(right);
             var title = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            title.Children.Add(Kit.Txt($"第 {d.Slot + 1} 格", 24, "Fg", true, true).Margin(0, 0, 14, 0));
+            title.Children.Add(Kit.Txt($"第 {d.Slot + 1} 块", 24, "Fg", true, true).Margin(0, 0, 14, 0));
             title.Children.Add(KindPill(cur.Kind).Margin(0, 3, 6, 0));
             if (d.Resource.Length > 0) title.Children.Add(ResPill("◆ " + d.Resource).Margin(0, 3, 6, 0));
             title.Children.Add(Divider());
@@ -593,10 +593,10 @@ namespace Nobu14Viewer.Ui
             for (int k = 0; k < 3; k++) title.Children.Add(AptChip(k, d.Apt[k]).Margin(0, 2, 4, 0));
             row1.Children.Add(title);
 
-            // ---- 第二行：规划 → 游戏里；本格上限 ----
+            // ---- 第二行：规划 → 游戏里；本块上限 ----
             var row2 = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
             row2.Children.Add(Fact("规划", cur.Kind < 0 ? "不开发" : nowFac?.Name ?? "无设施", cur.Kind >= 0 && nowFac != null ? "Gold" : "Muted", true));
-            if (cur.Kind >= 0) row2.Children.Add(Fact("本格上限", _plan.Cap(slot).ToString("N0"), "Fg").Margin(22, 0, 0, 0));
+            if (cur.Kind >= 0) row2.Children.Add(Fact("本块上限", _plan.Cap(slot).ToString("N0"), "Fg").Margin(22, 0, 0, 0));
             row2.Children.Add(Fact("游戏里", d.Kind < 0 ? "未开发" : (d.Facility.Length > 0 ? d.Facility : "无设施") + $" · {d.Cap:N0}", "Muted", true).Margin(22, 0, 0, 0));
 
             // ---- 第三行：相连的格各给这一格什么 ----
@@ -628,7 +628,7 @@ namespace Nobu14Viewer.Ui
                 row3.Children.Add(tot);
             }
             var head = new StackPanel();
-            // 第二行：规划 / 本格上限 / 游戏里，竖线，相连各格（一行放下，不够再折）
+            // 第二行：规划 / 本块上限 / 游戏里，竖线，相连各格（一行放下，不够再折）
             row2.Margin = new Thickness(0, 2, 0, 0);
             row3.Margin = new Thickness(0, 0, 0, 0);
             var row23 = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 12, 0, 0) };
@@ -652,7 +652,7 @@ namespace Nobu14Viewer.Ui
                 chl.Children.Add(Kit.Txt(District.KindName(k), 16, KindFg[k], true));
                 int nb = d.Links.Sum(j => _plan.Fac(_plan.Picks.TryGetValue(j, out var q2) ? q2.Fac : -1)?.Adj[k] ?? 0);
                 chl.Children.Add(Kit.Txt($"适性 {d.Apt[k]}", 12.5, "Muted").Margin(12, 3, 0, 0));
-                chl.Children.Add(Kit.Txt(nb > 0 ? $"邻格 +{nb}" : "邻格 +0", 12.5, nb > 0 ? KindFg[k] : "Dim").Margin(10, 3, 0, 0));
+                chl.Children.Add(Kit.Txt(nb > 0 ? $"邻块 +{nb}" : "邻块 +0", 12.5, nb > 0 ? KindFg[k] : "Dim").Margin(10, 3, 0, 0));
                 ch.Children.Add(chl);
                 var cnt = Kit.Txt($"{tops.Count} 种", 12, "Dim").Margin(0, 4, 0, 0);
                 DockPanel.SetDock(cnt, Dock.Right); ch.Children.Add(cnt);
@@ -695,18 +695,18 @@ namespace Nobu14Viewer.Ui
                 Padding = new Thickness(28, 14, 20, 6), Content = cols,
             };
 
-            // ---- 底部：怎么读 + 设为不开发 / 恢复此格 ----
+            // ---- 底部：怎么读 + 设为不开发 / 恢复此块 ----
             var foot = new DockPanel { LastChildFill = true };
             var fr = new StackPanel { Orientation = Orientation.Horizontal };
             var none = SmallBtn("设为不开发", () => Choose(DevPlan.Pick.None), null);
-            var back = SmallBtn("恢复此格" + (d.Kind < 0 ? "（未开发）" : d.Facility.Length > 0 ? $"（{d.Facility}）" : ""), () => Choose(DevPlan.Current(d)), null);
+            var back = SmallBtn("恢复此块" + (d.Kind < 0 ? "（未开发）" : d.Facility.Length > 0 ? $"（{d.Facility}）" : ""), () => Choose(DevPlan.Current(d)), null);
             back.Margin = new Thickness(8, 0, 0, 0);
             var free = SmallBtn("解除锚定", () => { Anchors.Remove(slot); _lastOutcome = null; ClosePicker(); Changed(); }, null);
             free.Margin = new Thickness(8, 0, 0, 0);
             none.IsEnabled = cur.Kind >= 0 || !Anchors.Contains(slot);
             back.IsEnabled = _plan.Changed(slot) || !Anchors.Contains(slot);
             free.IsEnabled = Anchors.Contains(slot);
-            Buttons["设为不开发"] = none; Buttons["恢复此格"] = back; Buttons["解除锚定"] = free;
+            Buttons["设为不开发"] = none; Buttons["恢复此块"] = back; Buttons["解除锚定"] = free;
             fr.Children.Add(none); fr.Children.Add(back); fr.Children.Add(free);
             DockPanel.SetDock(fr, Dock.Right);
             foot.Children.Add(fr);
@@ -714,7 +714,7 @@ namespace Nobu14Viewer.Ui
             void Leg(string mark, string markFg, string text) => legend.Children.Add(Kit.Row(0, Kit.Txt(mark, 12, markFg, true).Margin(0, 0, 5, 0), Kit.Txt(text, 12, "Dim").Margin(0, 0, 18, 0)));   // 一条一块，换行不拆开
             Leg("+369", "KokuFg", "更换后全城三项上限（各封顶 9999）合计的变化");
             Leg("最优", "Gold", Aim.First == DevAim.Sum ? "按合计" : $"按 {DevAim.Name(Aim.First)} → {DevAim.Name(Aim.Second)}");
-            Leg("已选 = 锚定", "Gold", "自动规划予以保留，只补全其余的格");
+            Leg("已选 = 锚定", "Gold", "自动规划予以保留，只补全其余的块");
             Leg("▼", "DirtyFg", "负面效果");
             Leg("›", "Muted", "逐级建造，亮色步骤需花费：扩张 / 改类型 3,000，每级 500 / 1,000 / 1,500，更换路线先退回一级");
             foot.Children.Add(legend);
@@ -732,7 +732,7 @@ namespace Nobu14Viewer.Ui
                 Background = Kit.B("PopBg"), BorderBrush = Kit.B("BorderB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14),
                 Child = grid, ClipToBounds = false,
             };
-            AutomationProperties.SetName(card, $"第 {d.Slot + 1} 格设施");
+            AutomationProperties.SetName(card, $"第 {d.Slot + 1} 块设施");
             return card;
         }
 
@@ -778,8 +778,8 @@ namespace Nobu14Viewer.Ui
 
         /// <summary>
         /// 一个设施（一行，不靠悬停，信息都摆出来；一栏竖着排下来，1580×900 不用滚动就能看完一格的全部设施）：
-        /// 第一行 名字（游戏字体）+ 现 / 升级 / 最优 + 加成胶囊（本格、邻格、特产、条件）+ 右边换上后全城合计的变化（大字）；
-        /// 第二行 游戏里的效果（▼ 负面）+ 右边本格上限 · 从现状做到它总共花多少；
+        /// 第一行 名字（游戏字体）+ 现 / 升级 / 最优 + 加成胶囊（本块、邻块、特产、条件）+ 右边换上后全城合计的变化（大字）；
+        /// 第二行 游戏里的效果（▼ 负面）+ 右边本块上限 · 从现状做到它总共花多少；
         /// 第三行（有才显示）升级线（现在建着的 / 已选的标出来）+ 右边各项上限的变化。
         /// </summary>
         Border Tile(District d, int kind, RawFacility f, (int cap, int total, int[] totals) sim, int[] baseT, int baseTotal, bool isBest)
@@ -806,12 +806,12 @@ namespace Nobu14Viewer.Ui
             if (upgradeOfChosen) left.Children.Add(Badge("升级", "Bg3", "Gold", "HeadLine"));
             if (isBest) left.Children.Add(Badge("最优", "HeadA", "Gold", "HeadLine"));
             var chips = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            if (f.Self[kind] > 0) chips.Children.Add(Chip($"本格 +{f.Self[kind]}", KindBg[kind], KindFg[kind], KindLine[kind]));
+            if (f.Self[kind] > 0) chips.Children.Add(Chip($"本块 +{f.Self[kind]}", KindBg[kind], KindFg[kind], KindLine[kind]));
             if (f.Adj.Any(v => v > 0))
             {
-                // 给相连各格的加成合成一个胶囊：「邻格 石+1 商+1」，每项用类型色
+                // 给相连各格的加成合成一个胶囊：「邻块 石+1 商+1」，每项用类型色
                 var adj = new StackPanel { Orientation = Orientation.Horizontal };
-                adj.Children.Add(Kit.Txt("邻格", 11.5, "Muted"));
+                adj.Children.Add(Kit.Txt("邻块", 11.5, "Muted"));
                 for (int t = 0; t < 3; t++)
                     if (f.Adj[t] > 0) adj.Children.Add(Kit.Txt($"{Short[t]}+{f.Adj[t]}", 11.5, KindFg[t], true).Margin(5, 0, 0, 0));
                 chips.Children.Add(new Border
@@ -826,10 +826,10 @@ namespace Nobu14Viewer.Ui
             left.Children.Add(chips);
             l1.Children.Add(left);
 
-            // 第二行：效果 | 本格 · 费用
+            // 第二行：效果 | 本块 · 费用
             var l2 = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 4, 0, 0) };
             var nums = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(12, 0, 0, 0) };
-            nums.Children.Add(Kit.Txt("本格", 11.5, "Dim").Margin(0, 1, 4, 0));
+            nums.Children.Add(Kit.Txt("本块", 11.5, "Dim").Margin(0, 1, 4, 0));
             nums.Children.Add(Kit.Txt(sim.cap.ToString("N0"), 12.5, "Fg", true));
             nums.Children.Add(Kit.Txt("费用", 11.5, "Dim").Margin(10, 1, 4, 0));
             nums.Children.Add(Kit.Txt(_plan.CostOf(d, pick).ToString("N0"), 12.5, "Fg", true));
@@ -924,7 +924,7 @@ namespace Nobu14Viewer.Ui
             Child = Kit.Txt($"{Short[k]} {v}", 12.5, KindFg[k]), VerticalAlignment = VerticalAlignment.Center,
         };
 
-        /// <summary>弹窗里点了一个设施 / 设为不开发 / 恢复此格：这一格换上它并锚定（自动规划不再动它），关掉弹窗。</summary>
+        /// <summary>弹窗里点了一个设施 / 设为不开发 / 恢复此块：这一格换上它并锚定（自动规划不再动它），关掉弹窗。</summary>
         public void Choose(DevPlan.Pick p)
         {
             if (_sel is int slot && (!_plan.Picks[slot].Equals(p) || !Anchors.Contains(slot)))
@@ -959,7 +959,7 @@ namespace Nobu14Viewer.Ui
                     int cap = _plan.Cap(d.Slot), diff = cap - d.Cap;
                     c.Kind.Content = KindPill(p.Kind);
                     c.Cap.Text = cap > 0 ? cap.ToString("N0") : "";
-                    // 和现状比：同类型写增减（相邻格换设施也会变）；新开发 / 换类型 / 不开发了写一个字
+                    // 和现状比：同类型写增减（相邻块换设施也会变）；新开发 / 换类型 / 不开发了写一个字
                     c.Delta.Text = p.Kind < 0 ? (d.Kind >= 0 ? "撤" : "") : d.Kind < 0 ? "新" : p.Kind != d.Kind ? "改" : diff == 0 ? "" : diff.ToString("+#,0;−#,0");
                     c.Delta.Foreground = Kit.B(p.Kind == d.Kind && diff < 0 || p.Kind < 0 ? "DirtyFg" : "KokuFg");
                     var pf = _plan.Fac(p.Fac);

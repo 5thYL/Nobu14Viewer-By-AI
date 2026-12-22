@@ -56,7 +56,7 @@ namespace Nobu14Viewer.Ui
         public string[] T { get; set; }
         /// <summary>四维格的成长小字；名字格 = 名字后面的灰色小字（与 T 对齐，可为 null）。</summary>
         public string[] G { get; set; }
-        /// <summary>每格的配色类别（与 T 对齐，可为 null）：CellKind.Squad 用它区分 当前 / 候补 / 目标；CellKind.Text 填 bad = 这格画成红色胶囊（平时是普通文字，只有待办时才醒目）、main = 金色粗体、dim = 灰字、new = 蓝字；CellKind.Gauge 填 plot = 一块一段（总长 = 最多几块）；
+        /// <summary>每格的配色类别（与 T 对齐，可为 null）：CellKind.Squad 用它区分 当前 / 候补 / 目标；CellKind.Text 填 bad = 这格画成红色胶囊（平时是普通文字，只有待办时才醒目）、main = 金色粗体、dim = 灰字、new = 蓝字；CellKind.Gauge 填 plot = 一块一段（总长 = 最多几块）、cells = 总长是格数，G 写「满刻度:各块格数」；
         /// CellKind.Plan 填要标红的段号（「1队 2散」按空格分段，每段一个胶囊：平常灰、标了的红；"0" / "1" / "01"）。</summary>
         public string[] K { get; set; }
         /// <summary>CellKind.Need 每格的进度 0..1（与 T 对齐，可为 null；有值时优先于从整数文字算出的比例）。</summary>

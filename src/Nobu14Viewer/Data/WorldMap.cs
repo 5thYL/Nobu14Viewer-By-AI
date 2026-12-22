@@ -26,6 +26,8 @@ namespace Nobu14Viewer.Data
         public int[][] Shapes;
         /// <summary>在这里筑城最多能有几块区块。</summary>
         public int Size => Plots?.Length ?? 0;
+        /// <summary>格数：各块小格合计，决定上限能做到多高（见 Castle.Cells）。</summary>
+        public int Cells => Plots?.Sum() ?? 0;
     }
 
     /// <summary>两个节点之间的一段路。Len = 游戏里的路程长度。</summary>

@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 
 namespace Nobu14Viewer.Data
 {
@@ -80,8 +81,10 @@ namespace Nobu14Viewer.Data
         public long MaxLevy, MaxStanding, LevyBase, StandingBase;
         public int F8, F9, P11, P12, P45, PolicyModStand;
         public List<(string name, int v8, int v9)> FacilityDetail = new List<(string, int, int)>();
-        /// <summary>城下区块（游戏「建設」画面里城周围的地块，每城最多 10 格），按格号排。</summary>
+        /// <summary>城下区块（游戏「建設」画面里城周围的地块，每城最多 10 块），按块号排。</summary>
         public List<District> Districts = new List<District>();
+        /// <summary>格数：全部区块的小格合计（没开发的也算）。每块上限 = 3 × 格数 × (适性 + 设施 + 1)，所以它定了城能长多强。</summary>
+        public int Cells => Districts.Sum(d => d.Cells);
 
         // 刷新后绑定
         public List<int> Officers = new List<int>();
