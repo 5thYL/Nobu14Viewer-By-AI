@@ -18,7 +18,7 @@ namespace Nobu14Viewer.Ui.Pages
     /// </summary>
     public sealed class TeamPage : PageBase
     {
-        readonly Grid _root = Kit.Cols(Kit.Px(260), Kit.Px(8), Kit.Star, Kit.Px(8), Kit.Px(280));
+        readonly Grid _root = Kit.Cols(Kit.Px(260), Kit.Px(8), Kit.Star, Kit.Px(8), Kit.Px(OfficerPanel.W));
         public readonly Table SquadTable;
         /// <summary>本队三段（当前 / 目标 / 候补）。</summary>
         public readonly Table Lineups;
@@ -121,7 +121,7 @@ namespace Nobu14Viewer.Ui.Pages
             Panel = new OfficerPanel(shell);
             _root.Children.Add(left.At(0, 0));
             _root.Children.Add(_mid.At(0, 2));
-            Saves = new SaveBar(shell); Saves.Dock(_root, Panel, _mid, 4, 1520);
+            Saves = new SaveBar(shell); Saves.Dock(_root, Panel, _mid, 4, 1480);
         }
 
         /// <summary>到部署页 / 地图上看这队部署的城；没部署就没有。</summary>

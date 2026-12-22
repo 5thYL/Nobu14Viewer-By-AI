@@ -16,7 +16,7 @@ namespace Nobu14Viewer.Ui.Pages
     /// </summary>
     public sealed class DeployPage : PageBase
     {
-        readonly Grid _root = Kit.Cols(Kit.Px(322), Kit.Px(12), Kit.Star, Kit.Px(12), Kit.Px(335));
+        readonly Grid _root = Kit.Cols(Kit.Px(322), Kit.Px(12), Kit.Star, Kit.Px(12), Kit.Px(OfficerPanel.W));
         public readonly Table CastleTable, PlanTable;
         public readonly OfficerPanel Panel;
         public readonly SaveBar Saves;
@@ -103,7 +103,7 @@ namespace Nobu14Viewer.Ui.Pages
             Panel = new OfficerPanel(shell);
             _root.Children.Add(left.At(0, 0));
             _root.Children.Add(mid.At(0, 2));
-            Saves = new SaveBar(shell); Saves.Dock(_root, Panel, mid, 3, 1520);
+            Saves = new SaveBar(shell); Saves.Dock(_root, Panel, mid, 3, 1470);
         }
 
         static readonly string[] PlanOfficerKeys = { "name", "lead", "valor", "intel", "politics", "tactic", "castle", "action" };

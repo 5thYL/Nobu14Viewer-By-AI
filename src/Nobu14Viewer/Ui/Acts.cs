@@ -129,14 +129,14 @@ namespace Nobu14Viewer.Ui
 
         // ---------------- 先挑再做 ----------------
         public static void PickSquadFor(IShell sh, Officer o, string dest) =>
-            sh.Pick($"把 {o.Name} 加入配队：选择{Squad.LineupText(dest)}", Find.Squads(St(sh), s => Join(sh, s, dest, o)));
+            sh.Pick($"选择配队，把 {o.Name} 加入{Squad.LineupText(dest)}", Find.Squads(St(sh), s => Join(sh, s, dest, o)));
         public static void PickCastleFor(IShell sh, Officer o) =>
-            sh.Pick($"把 {o.Name} 作为散将部署：选择城池", Find.OwnCastles(St(sh), c => AddLoose(sh, c, o)));
+            sh.Pick($"选择城池，把 {o.Name} 作为散将部署", Find.OwnCastles(St(sh), c => AddLoose(sh, c, o)));
         public static void PickCastleFor(IShell sh, Squad s) =>
-            sh.Pick($"把「{s.Name}」部署：选择城池", Find.OwnCastles(St(sh), c => Place(sh, s, c)));
+            sh.Pick($"选择城池，部署「{s.Name}」", Find.OwnCastles(St(sh), c => Place(sh, s, c)));
         public static void PickSquadTo(IShell sh, Castle c) =>
-            sh.Pick($"部署配队到 {c.Name}：选择配队", Find.Squads(St(sh), s => Place(sh, s, c)));
+            sh.Pick($"选择配队，部署到 {c.Name}", Find.Squads(St(sh), s => Place(sh, s, c)));
         public static void PickLooseTo(IShell sh, Castle c) =>
-            sh.Pick($"部署散将到 {c.Name}：选择武将", Find.Officers(St(sh), St(sh).Offs.Where(o => o.Force == St(sh).PlayerCid && o.InPlay).OrderByDescending(o => St(sh).Marked.Contains(o.Idx)), o => AddLoose(sh, c, o)));
+            sh.Pick($"选择武将，作为散将部署到 {c.Name}", Find.Officers(St(sh), St(sh).Offs.Where(o => o.Force == St(sh).PlayerCid && o.InPlay).OrderByDescending(o => St(sh).Marked.Contains(o.Idx)), o => AddLoose(sh, c, o)));
     }
 }

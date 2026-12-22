@@ -1631,6 +1631,17 @@ namespace Nobu14Viewer
                         Check("搜索：人名首字母完整对上的排第一", ps.Hits.Count > 0 && ps.Hits[0].Name == "松永久秀", string.Join(" ", ps.Hits.Take(3).Select(x => x.Name)));
                         w.Modal.Close(); await Idle();
                     }
+                    {
+                        // 挑配队 / 挑城：全列出来能滚，方向键走到的那行总在画面里；打成员的名字也找得到那一队；「共 N 个」点开只看这一类
+                        var manned = st.Squads.First(x => x.Deployed().Count() > 0); var mate = st.ByIdx[manned.Deployed().Last()];
+                        Acts.PickSquadFor(w, who, "bench"); await Idle(); var pq = (Palette)w.Modal.Card; int nq = pq.Hits.Count; double roll = pq.Scroller.ScrollableHeight;
+                        void Key6(System.Windows.Input.Key k6) => pq.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, System.Windows.PresentationSource.FromVisual(w), 0, k6) { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent });
+                        Key6(System.Windows.Input.Key.Up); await Idle(); bool atEnd = Math.Abs(pq.Scroller.VerticalOffset - roll) < 1; Key6(System.Windows.Input.Key.Down); await Idle(); bool atTop6 = pq.Scroller.VerticalOffset < 1;
+                        pq.Box.Text = mate.Name; await Idle(); bool byMate = pq.Hits.Any(x => x.Name == manned.Name) && pq.Hits.First(x => x.Name == manned.Name).SubFor(mate.Name).Contains(mate.Name); w.Modal.Close();
+                        w.Pick("测试", all); await Idle(); pq = (Palette)w.Modal.Card; pq.Box.Text = "ss"; await Idle(); int some = pq.Hits.Count(x => x.Kind == "武将"); pq.Only("武将"); await Idle();
+                        bool allOf = pq.Hits.All(x => x.Kind == "武将") && pq.Hits.Count == all.Count(x => x.Kind == "武将" && x.Score("ss") > 0) && pq.Hits.Count > some; pq.Box.Text = "s"; await Idle(); bool mixed = pq.Hits.Select(x => x.Kind).Distinct().Count() > 1; w.Modal.Close(); await Idle();
+                        Check("挑选列表：全部列出、能滚动，方向键选到的总在画面里；打成员名找得到配队；「共 N 个」能展开这一类", nq == st.Squads.Count && roll > 0 && atEnd && atTop6 && byMate && allOf && mixed, $"{nq} 队 滚 {roll:0} {atEnd} {atTop6} {byMate} {allOf} {mixed}");
+                    }
                     string went = null;
                     w.Pick("测试", all.Where(x => x.Kind == "城池").Select(x => new FindItem { Kind = x.Kind, Name = x.Name, Sub = x.Sub, Weight = x.Weight, Go = () => went = x.Name })); await Idle();
                     var pal = w.Modal.Card as Palette;

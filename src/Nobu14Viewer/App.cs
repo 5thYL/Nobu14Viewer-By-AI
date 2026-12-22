@@ -126,6 +126,7 @@ namespace Nobu14Viewer
                 w.OnTab("map"); { var mp1 = (HomePage)w.Page("map"); mp1.ShowSide("todo"); mp1.MoveChip.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); mp1.Map.FitOwn(); } await Snap("00_home");
                 w.Pick("搜武将、城、专长、战法、配队、成长类型…", Find.All(w)); await Task.Delay(300);
                 ((Palette)w.Modal.Card).Box.Text = "ss"; await Snap("00b_search"); w.Modal.Close();
+                { Acts.PickSquadFor(w, st.CorpsMembers().First(x => x.Name == "松永久秀"), "bench"); var pk = (Palette)w.Modal.Card; await Snap("00r_pick_squad"); pk.Scroller.ScrollToEnd(); await Snap("00s_pick_squad_end"); w.Modal.Close(); }
                 { var mp = ((HomePage)w.Page("map")).Map; mp.FitAll(); await Snap("00c_home_all"); var zc = st.Castles.First(x => x.Name == "石山御坊"); mp.Focus(zc, 9); mp.Pick(zc); await Snap("00d_home_zoom"); mp.FitOwn(); }
                 w.OnTab("list"); await Snap("01_list");
                 {   // 列最多的样子

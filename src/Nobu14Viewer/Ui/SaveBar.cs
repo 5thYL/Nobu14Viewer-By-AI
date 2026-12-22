@@ -20,7 +20,7 @@ namespace Nobu14Viewer.Ui
         {
             _sh = sh; LastChildFill = true; Margin = new Thickness(0, 10, 0, 0);
             Save = Kit.Btn("保存", () => Acts.Save(_sh), "Btn.Primary"); Reset = Kit.Btn("重置", () => Acts.Reset(_sh), "Btn.Small");
-            foreach (var b in new[] { Save, Reset }) { b.Height = 32; b.MinWidth = 72; b.FontSize = 14; b.Margin = new Thickness(8, 0, 0, 0); SetDock(b, System.Windows.Controls.Dock.Right); ToolTipService.SetShowOnDisabled(b, true); Children.Add(b); }
+            foreach (var b in new[] { Save, Reset }) { b.Height = 32; b.MinWidth = 60; b.FontSize = 14; b.Margin = new Thickness(8, 0, 0, 0); SetDock(b, System.Windows.Controls.Dock.Right); ToolTipService.SetShowOnDisabled(b, true); Children.Add(b); }
             _state.VerticalAlignment = VerticalAlignment.Center; _state.TextTrimming = TextTrimming.CharacterEllipsis; _state.TextAlignment = TextAlignment.Right; _state.Margin = new Thickness(0, 0, 4, 0);
             Children.Add(_state);
         }
@@ -45,7 +45,8 @@ namespace Nobu14Viewer.Ui
         public void Refresh()
         {
             var st = _sh.Store; var (q, c) = st.SincePoint(); bool moved = q + c > 0, bad = st.PlanUnsaved;
-            _state.Text = bad ? "没存上，请点「保存」" : moved ? "有改动，已自动存盘" : st.PointSaved ? $"已保存 {When(st.PointAt)}" : "已保存";
+            _state.Text = bad ? "保存失败" : moved ? "已自动存盘" : st.PointSaved && st.PointAt.Date == System.DateTime.Today ? $"已保存 {When(st.PointAt)}" : "已保存";
+            _state.ToolTip = bad ? "没有写进存档文件，点「保存」再试一次" : moved ? "有改动，已自动存盘；点「保存」记下这一点" : null;
             _state.Foreground = Kit.B(bad ? "Alert" : moved ? "Fg" : "Muted");
             Reset.IsEnabled = moved;
             Reset.ToolTip = moved ? $"配队和部署回到{PointText(st)}的样子（{DiffText(q, c)}会变）。可撤销" : $"和{PointText(st)}一样，没有可重置的";

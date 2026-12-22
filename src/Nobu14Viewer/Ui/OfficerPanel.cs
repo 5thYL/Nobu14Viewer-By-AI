@@ -25,6 +25,9 @@ namespace Nobu14Viewer.Ui
         /// <summary>面板里的按钮（测试按名字找）。</summary>
         public Dictionary<string, Button> Buttons { get; private set; } = new Dictionary<string, Button>();
 
+        /// <summary>配队、部署页里面板多宽，省下来的都给表格。</summary>
+        public const double W = 240;
+
         public OfficerPanel(IShell sh)
         {
             _sh = sh;
@@ -103,13 +106,13 @@ namespace Nobu14Viewer.Ui
         {
             var g = Kit.Cols(Kit.Star, Kit.Auto);
             var left = new StackPanel();
-            left.Children.Add(Links.Officer(_sh, o, o.Name.Length > 5 ? 20 : 23, bold: true));
+            left.Children.Add(Kit.Txt(o.Name + " ›", o.Name.Length > 5 ? 20 : 23, "Fg", true, true).To(() => _sh.ShowOfficer(o)));
             var chip = Btn("成长类型", o.GrowthName + " ›", () => _sh.ShowGrowthOfOfficer(o), "Btn.Ghost");
             chip.HorizontalAlignment = HorizontalAlignment.Left; chip.Padding = new Thickness(0); chip.Height = 22; chip.FontFamily = Kit.GameFont; chip.FontSize = 13.5;
             left.Children.Add(chip);
             g.Children.Add(left.At(0, 0));
             bool m = St.Marked.Contains(o.Idx);
-            var act = Kit.Row(6, Btn("标记", m ? "★ 已标记" : "☆ 标记", () => { _sh.ToggleMark(o); Refresh(); }), Btn("详情", "详情", () => _sh.ShowOfficer(o)));
+            var act = Btn("标记", m ? "★ 已标记" : "☆ 标记", () => { _sh.ToggleMark(o); Refresh(); });
             if (m) Buttons["标记"].Foreground = Kit.B("Gold");
             act.VerticalAlignment = VerticalAlignment.Top; act.Margin = new Thickness(0, 4, 0, 0);
             g.Children.Add(act.At(0, 1));
@@ -130,28 +133,19 @@ namespace Nobu14Viewer.Ui
             return st;
         }
 
-        /// <summary>四维：基准实心、成长亮一截，满格 = 120；右边写成长和离下一点差多少。</summary>
+        /// <summary>四维：数值、成长、离下一点还差多少。不画条：长短就是前面那个数，白占宽度。</summary>
         UIElement Stats(Officer o)
         {
             var st = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
             for (int k = 0; k < 4; k++)
             {
-                int bs = o.Base(k), gr = o.Grow(k), v = o.Shown(k);
-                var g = Kit.Cols(Kit.Px(38), Kit.Px(40), Kit.Star, Kit.Px(104));
-                g.Height = 27;
+                int gr = o.Grow(k), v = o.Shown(k);
+                var g = Kit.Cols(Kit.Px(38), Kit.Px(38), Kit.Px(34), Kit.Star);
+                g.Height = 25;
                 g.Children.Add(Kit.Txt(SkillBoard.StatNames[k], 13, "Muted").At(0, 0));
                 g.Children.Add(Parts.Num(v.ToString(), 18, v >= 90 ? "Tier3" : v >= 80 ? "Tier2" : v < 60 ? "Muted" : "Fg", v >= 80).At(0, 1));
-                var track = new Grid { Height = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 12, 0) };
-                track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(bs, GridUnitType.Star) });
-                track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(gr, GridUnitType.Star) });
-                track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0, 120 - bs - gr), GridUnitType.Star) });
-                var bg = new Border { Background = Kit.B("BarTrack"), CornerRadius = new CornerRadius(3) }; Grid.SetColumnSpan(bg, 3); track.Children.Add(bg);
-                track.Children.Add(new Border { Background = Kit.B(v >= 80 ? "BarFill" : "HeadLine"), CornerRadius = new CornerRadius(3) }.At(0, 0));
-                if (gr > 0) track.Children.Add(new Border { Background = Kit.B("Live"), CornerRadius = new CornerRadius(3), Margin = new Thickness(1, 0, 0, 0) }.At(0, 1));
-                g.Children.Add(track.At(0, 2));
-                var gt = Kit.Row(6, gr > 0 ? Parts.Num("+" + gr, 13.5, "Live", true) : null, o.Exp[k] > 0 ? Kit.Txt(gr >= Officer.MaxGrow ? "已满" : $"再 {o.ToNext(k)} 升", 11.5, "Dim") : null);
-                gt.HorizontalAlignment = HorizontalAlignment.Right;
-                g.Children.Add(gt.At(0, 3));
+                if (gr > 0) g.Children.Add(Parts.Num("+" + gr, 13.5, "Live", true).At(0, 2));
+                if (o.Exp[k] > 0) { var t = Kit.Txt(gr >= Officer.MaxGrow ? "已满" : $"再 {o.ToNext(k)} 升", 11.5, "Dim"); t.HorizontalAlignment = HorizontalAlignment.Right; g.Children.Add(t.At(0, 3)); }
                 st.Children.Add(g);
             }
             return st;
@@ -188,7 +182,7 @@ namespace Nobu14Viewer.Ui
                 var what = p.Squad == null ? Kit.Row(8, Kit.Txt("散将", 14, "Fg", true), where)
                     : Kit.Row(8, Links.Squad(_sh, p.Squad, 14, p.Which == "current" ? "Gold" : p.Which == "bench" ? "RearFg" : "Muted", true), Kit.Txt(r.T[1], 12.5, "Muted"), where);
                 g.Children.Add(what.Margin(0, 5, 8, 5).At(0, 0));
-                var b = Btn("移出:" + r.Id, "移出", () => Acts.Drop(_sh, p, o), "Btn.Ghost");
+                var b = Btn("移出:" + r.Id, "移出", () => Acts.Drop(_sh, p, o), "Btn.Ghost"); b.Padding = new Thickness(4, 0, 0, 0);
                 g.Children.Add(b.At(0, 1));
                 st.Children.Add(g.Margin(0, 3, 0, 0));
             }
@@ -205,8 +199,8 @@ namespace Nobu14Viewer.Ui
             st.Children.Add(Rule());
             var head = Kit.Cols(Kit.Star, Kit.Auto);
             head.Children.Add(Label($"专长　已练成 {tiles.Count(t => t.Tone == 0)} / {tiles.Count}").At(0, 0));
-            if (goal != null && !goal.Ok && goal.Reachable) head.Children.Add(Kit.Txt($"目标差 {goal.Points} 点 · {goal.Exp:N0} 经验", 12, "Gold").At(0, 1));
             st.Children.Add(head);
+            if (goal != null && !goal.Ok && goal.Reachable) st.Children.Add(Kit.Txt($"目标差 {goal.Points} 点 · {goal.Exp:N0} 经验", 12, "Gold").Margin(0, 3, 0, 0));
             // 目标排最前，然后是尚缺得少的，已练成的在后
             foreach (var t in tiles.OrderBy(t => t.PickLit ? 0 : t.Tone == 0 ? 2 : 1).ThenBy(t => t.Tone == 0 ? 0 : t.Exp))
             {
@@ -215,14 +209,12 @@ namespace Nobu14Viewer.Ui
                 var rank = new Border { Width = 22, Height = 19, CornerRadius = new CornerRadius(4), Background = (Brush)new RankConv(true).Convert(t.Rank, null, null, null), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) };
                 var rt = Kit.Txt(t.Rank, 12, "Fg", true); rt.Foreground = (Brush)new RankConv(false).Convert(t.Rank, null, null, null); rt.HorizontalAlignment = HorizontalAlignment.Center; rank.Child = rt;
                 if (t.Rank.Length > 0) g.Children.Add(rank.At(0, 0));
-                var below = new StackPanel(); var needs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 1, 0, 1) };
+                var below = new StackPanel(); var needs = new WrapPanel { Margin = new Thickness(0, 1, 0, 1) };
                 var line = Kit.Row(8, Kit.Txt(t.Name, 14.5, ok ? "Live" : "Fg", true, true));
                 if (ok) line.Children.Add(Kit.Txt("✓", 12.5, "Live").Margin(6, 0, 0, 0));
                 else if (t.Need != null)
-                    for (int k = 0, many = t.Need.Count(x => x > 0); k < 4; k++)
-                        if (t.Need[k] > 0 && many > 1)   // 两项以上名字后面放不下，另起一行只写数字
-                            needs.Children.Add(Kit.Row(4, Kit.Txt("统武智政".Substring(k, 1), 11.5, "Dim"), Parts.Num(t.Have[k] + "/" + t.Need[k], 12.5, t.Have[k] >= t.Need[k] ? "Live" : "Tier2")).Margin(0, 0, 8, 0));
-                        else if (t.Need[k] > 0) line.Children.Add(Kit.Row(4, Kit.Txt("统武智政".Substring(k, 1), 11.5, "Dim"), Parts.Num(t.Have[k] + "/" + t.Need[k], 12.5, t.Have[k] >= t.Need[k] ? "Live" : "Tier2"), Parts.Bar(t.StatFrac[k], 26, t.Have[k] >= t.Need[k] ? "Live" : "Gold", 3)).Margin(10, 1, 0, 0));
+                    for (int k = 0; k < 4; k++)
+                        if (t.Need[k] > 0) needs.Children.Add(Kit.Row(4, Kit.Txt("统武智政".Substring(k, 1), 11.5, "Dim"), Parts.Num(t.Have[k] + "/" + t.Need[k], 12.5, t.Have[k] >= t.Need[k] ? "Live" : "Tier2")).Margin(0, 0, 8, 0));
                 if (needs.Children.Count > 0) below.Children.Add(needs);
                 var eff = t.Effect.Length > 0 ? t.Effect : t.Desc;
                 if (eff.Length > 0) below.Children.Add(Kit.Txt(eff, 12, "Muted").Wrap().Margin(0, 1, 0, 0));

@@ -11,7 +11,7 @@ namespace Nobu14Viewer.Ui.Pages
     /// <summary>武将：左 列表（边打边找、按标记 / 编队 / 闲忙筛）· 右 武将面板，点谁看谁。</summary>
     public sealed class OfficerListPage : PageBase
     {
-        readonly Grid _root = Kit.Cols(Kit.Star, Kit.Px(14), Kit.Px(400));
+        readonly Grid _root = Kit.Cols(Kit.Star, Kit.Px(14), Kit.Px(290));   // 够放四个筛选按钮
         readonly StackPanel _bar;
         public readonly Table Table;
         public readonly OfficerPanel Panel;
@@ -38,7 +38,7 @@ namespace Nobu14Viewer.Ui.Pages
             _root.Children.Add(Table.At(0, 0)); Grid.SetRowSpan(Table, 2);
             _root.Children.Add(_bar.At(0, 2));
             _root.Children.Add(Panel.At(1, 2));
-            Parts.FoldSide(_root, Panel, 1420);
+            Parts.FoldSide(_root, Panel, 1310);
             Panel.IsVisibleChanged += (s, e) => { bool wide = Panel.Visibility == Visibility.Visible; _bar.At(0, wide ? 2 : 0); Table.At(wide ? 0 : 1, 0); Grid.SetRowSpan(Table, wide ? 2 : 1); };
         }
 
