@@ -84,7 +84,7 @@ namespace Nobu14Viewer
                 sb.AppendLine($"【从头画一幅地图】（缩放、拖动每一帧都要做的事；目标 P99 ≤ {Frame160 * 0.8:0.0} ms，给别的活留两成）");
                 w.OnTab("map"); await Idle(); var hp = (HomePage)w.Page("map"); var mv = hp.Map; await Task.Delay(1500);
                 double P(List<double> l, double q) { var o = l.OrderBy(x => x).ToList(); return o[Math.Min(o.Count - 1, (int)(o.Count * q))]; }
-                void Tap() => hp.MoveChip.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Tap(); mv.ShowSites = true; mv.Redraw(); await Task.Delay(1000);   // 能画的都打开
+                void Tap() => hp.MoveChip.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Tap(); mv.Redraw(); await Task.Delay(1000);   // 能画的都打开
                 var spots = w.Store.Castles.Where(k => k.Force == w.Store.PlayerCid).Where((k, i) => i % 20 == 0).ToList(); var all = new List<double>();
                 mv.FitAll(); var firsts = new List<double>();
                 foreach (int n in new[] { 0, 2, 4, 6, 8, 10, 12, 14 })
@@ -113,7 +113,7 @@ namespace Nobu14Viewer
                     mv.FitAll(); mv.DragFrom(new Point(400, 300)); for (int i = 0; i < 200; i++) { mv.DragTo(new Point(410 + i % 50, 300)); show.Add(DirectBlit.MsShow); } mv.DragEnd();
                     sb.AppendLine($"  机械下限（{W}×{H} = {W * H / 1e6:0.00} 百万像素）：每个像素写一次 {P(fill, 0.5):0.00} ms（分给 12 个线程 {P(many, 0.5):0.00}，其中分活收活 {P(fork, 0.5):0.00}）　整幅搬一次 {P(copy, 0.5):0.00}　送进窗口 {P(show, 0.5):0.00} ms");
                 }
-                Tap(); mv.ShowSites = false; mv.Redraw();
+                Tap(); mv.Redraw();
             }
             // 地图：每一帧动一次鼠标，让它真的画出来，读两条线程这一帧用掉的 CPU 周期：
             //   界面 = 处理鼠标 + 排版 + 提交；渲染 = 合成、把像素写进窗口。两段加起来就是这一帧要算多久，不含等屏幕刷新，和显示器、远程桌面的刷新率无关。

@@ -340,14 +340,15 @@ namespace Nobu14Viewer.Ui
                     int cut = s.IndexOf('/');
                     long.TryParse(cut < 0 ? s : s.Substring(0, cut), out long now); long.TryParse(cut < 0 ? s : s.Substring(cut + 1), out long max);
                     string kind = r.K != null && _index < r.K.Length ? r.K[_index] : null;
-                    if (kind == "plot")
+                    if (kind == "plot" || kind == "size")
                     {
                         if (max == 0) { var no = Text("无", fam, 13, FontWeights.Normal, Muted); Draw(dc, no, Px((W - no.Width) / 2), Px((H - no.Height) / 2)); return; }
                         // 一块一段：段数 = 最多几块，亮的 = 已开发，一眼看出城能长多大
-                        var pa = Text(now.ToString(), Num, 14, FontWeights.SemiBold, Fg); var pm = Text(" / " + max, Num, 14, FontWeights.Normal, max >= 8 ? Gold : Muted);
-                        double pt = Px((H - pa.Height - 6) / 2), px = Px((W - pa.Width - pm.Width) / 2), sw = 7, step = 9, sx = Px((W - (max * step - (step - sw))) / 2);
+                        bool only = kind == "size";   // 还没筑的地点只写最多几块
+                        var pa = Text(only ? "" : now.ToString(), Num, 14, FontWeights.SemiBold, Fg); var pm = Text((only ? "" : " / ") + max, Num, 14, FontWeights.Normal, max >= 8 ? Gold : Muted);
+                        double pt = Px((H - pm.Height - 6) / 2), px = Px((W - pa.Width - pm.Width) / 2), sw = 7, step = 9, sx = Px((W - (max * step - (step - sw))) / 2);
                         Draw(dc, pa, px, pt); Draw(dc, pm, px + pa.Width, pt);
-                        for (int i = 0; i < max; i++) dc.DrawRoundedRectangle(i < now ? Gold : PlotOff, null, new Rect(sx + i * step, pt + pa.Height + 2, sw, 4), 1, 1);
+                        for (int i = 0; i < max; i++) dc.DrawRoundedRectangle(i < now ? Gold : PlotOff, null, new Rect(sx + i * step, pt + pm.Height + 2, sw, 4), 1, 1);
                         return;
                     }
                     Brush bar = kind == "koku" ? KokuFg : kind == "com" ? Gold : kind == "rear" ? RearFg : Muted;

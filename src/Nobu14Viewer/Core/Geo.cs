@@ -104,6 +104,9 @@ namespace Nobu14Viewer.Core
             return Math.Max(L(a), L(b)) < Math.Min(R(a), R(b)) && Math.Max(T(a), T(b)) < Math.Min(B(a), B(b));
         }
 
+        /// <summary>在 n 筑城以后，sites 里哪些地点因为用地重叠不能再筑（筑城判断的第 4 条，正反都一样）。</summary>
+        public List<MapNode> Rivals(MapNode n, ICollection<int> sites) => Around(n.Id, 2).Where(m => sites.Contains(m) && !Always.Contains(m) && Overlap(n, Node[m])).Select(m => Node[m]).OrderByDescending(m => m.Size).ToList();
+
         /// <summary>
         /// 可筑城的路口，和收拢国人众以后才能筑的村庄。规则是从游戏自己的判断里读出来的（2026-12-21 用 1543 年的局面和「築城」画面的可选路口逐个对过，301 个全中）：
         /// 在自己的领地里，或离自己某座城两段路以内；是空的陆上路口；预设用地和两段路以内的城（含正在筑的）都不重叠；全国不到 350 座城。
@@ -266,7 +269,7 @@ namespace Nobu14Viewer.Core
             return _siteDepth[n.Id] = near.Any(c => c.Force != PlayerCid) ? 1 : own.Count > 0 ? own.Min() + 1 : 0;
         }
         /// <summary>可筑城、筑好后有区块的路口（只有自己能筑，看别家时没有）。筑了也没有区块的不算：花 8000 金只得一座不能发展的城（实筑芝生：石高、商业、兵舍、常备兵都是 0，民兵 430）。</summary>
-        public List<MapNode> SitesInScope() => PlayerCid == null || CurCorps != null && CurCorps != PlayerCid ? new List<MapNode>() : Sites.Select(i => Geo.Node[i]).Where(n => n.Plots != null).ToList();
+        public List<MapNode> SitesInScope() => PlayerCid == null || CurCorps != null && CurCorps != PlayerCid ? new List<MapNode>() : Sites.Select(i => Geo.Node[i]).Where(n => n.Size > 0).ToList();
         /// <summary>出门就能走到的敌城（近的在前）。</summary>
         public List<(Castle c, int len)> Facing(Castle c) => c != null && Geo.Next.TryGetValue(c.Idx, out var l)
             ? l.Select(x => (CastleByIdx(x.castle), x.len)).Where(x => x.Item1 != null && x.Item1.Force != c.Force).ToList() : new List<(Castle, int)>();

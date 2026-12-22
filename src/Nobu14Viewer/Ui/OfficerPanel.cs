@@ -207,7 +207,7 @@ namespace Nobu14Viewer.Ui
                 else if (t.Need != null)
                     for (int k = 0, many = t.Need.Count(x => x > 0); k < 4; k++)
                         if (t.Need[k] > 0 && many > 2)   // 三项以上名字后面放不下，另起一行只写数字
-                            needs.Children.Add(Kit.Row(4, Kit.Txt("统武智政".Substring(k, 1), 11.5, "Dim"), Parts.Num(t.Have[k] + "/" + t.Need[k], 12.5, t.Have[k] >= t.Need[k] ? "Live" : "Tier2")).Margin(0, 0, 12, 0));
+                            needs.Children.Add(Kit.Row(4, Kit.Txt("统武智政".Substring(k, 1), 11.5, "Dim"), Parts.Num(t.Have[k] + "/" + t.Need[k], 12.5, t.Have[k] >= t.Need[k] ? "Live" : "Tier2")).Margin(0, 0, 8, 0));
                         else if (t.Need[k] > 0) line.Children.Add(Kit.Row(4, Kit.Txt("统武智政".Substring(k, 1), 11.5, "Dim"), Parts.Num(t.Have[k] + "/" + t.Need[k], 12.5, t.Have[k] >= t.Need[k] ? "Live" : "Tier2"), Parts.Bar(t.StatFrac[k], 26, t.Have[k] >= t.Need[k] ? "Live" : "Gold", 3)).Margin(10, 1, 0, 0));
                 mid.Children.Add(line);
                 if (needs.Children.Count > 0) mid.Children.Add(needs);

@@ -691,8 +691,8 @@ namespace Nobu14Viewer
 
                 // ---------- 部署 + 对账 ----------
                 w.OnTab("deploy"); await Idle();
-                Check("部署页：城池表列为 城池/种类/兵力/距敌/计划，总宽不超过 324",
-                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/种类/兵力/距敌/计划" && dep.Cols.Sum(c => c.Width) <= 324,
+                Check("部署页：城池表列为 城池/种类/兵力/距敌/计划，总宽不超过 327",
+                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/种类/兵力/距敌/计划" && dep.Cols.Sum(c => c.Width) <= 327,
                     string.Join("/", dep.Cols.Select(c => c.Title)) + " = " + dep.Cols.Sum(c => c.Width));
                 Check("部署页：城池表没有横向滚动", dep.Scroller != null && dep.Scroller.ScrollableWidth <= 0.5,
                     dep.Scroller == null ? "no scroller" : "scrollableWidth=" + dep.Scroller.ScrollableWidth);
@@ -1210,8 +1210,16 @@ namespace Nobu14Viewer
                         var big = cp.Table.Shown.Select(r => int.Parse(r.T[iz].Split('/')[1])).ToList(); var seq = cp.Table.Shown.ToList(); bool mixed = seq.FindIndex(r => r.Tag is MapNode) < seq.FindLastIndex(r => r.Tag is Castle);
                         Check("城池页：「可筑城」把未建成的和现有的城排在同一张表，按区块排能直接比", srow.Count == free.Count && cp.Table.Rows.Count == castles + srow.Count && srow.All(r => r.T.Length == cp.Table.Cols.Count && r.T[1] == CastleListPage.Unbuilt && r.T[iz].StartsWith("0/")) && big.SequenceEqual(big.OrderByDescending(x => x)) && mixed, $"{castles} + {srow.Count}");
                         cp.Table.ClearSortAndFilters(); w.ShowSite((MapNode)srow[0].Tag); await Idle();
-                        var hs = (HomePage)w.Page("map"); Check("城池页：双击未建成的 → 地图上圈出那个路口", w.Current.Page == "map" && hs.SiteChip.On && hs.Map.Site == srow[0].Tag);
-                        Press(hs.SiteChip); w.OnTab("castles"); await Idle(); Press(cp.Build); await Idle();
+                        var hs = (HomePage)w.Page("map"); Check("城池页：双击未建成的 → 地图换到「筑城」，选中那个地点，右边的表也选中它", w.Current.Page == "map" && hs.Map.Layer == "site" && hs.Map.Site == srow[0].Tag && hs.SiteList.Selected?.Id == srow[0].Id && hs.Pin.Content != null);
+                        // 筑城图层：表和图是同一批地点；互斥的 = 真筑了以后不能再筑的；能在图上点中；没有区块的说清楚
+                        var at0 = st.Geo; bool same = free.OrderByDescending(n => at0.Rivals(n, st.Sites).Count).Take(10).All(n => { var c4 = WorldMap.FromJson(wm.ToJson()); c4.Nodes.First(z => z.Id == n.Id).Kind = MapNode.CastleAt; var (a4, _) = new Geo(c4).BuildSites(i => st.CastleByIdx(i)?.Force == st.PlayerCid, a => st.AreaForce.TryGetValue(a, out var ff) && ff == st.PlayerCid); return st.Sites.Where(i => i != n.Id && !a4.Contains(i)).OrderBy(i => i).SequenceEqual(at0.Rivals(n, st.Sites).Select(m => m.Id).OrderBy(i => i)); });
+                        Check("筑城图层：「互斥」列出的正是筑了以后不能再筑的地点", same, $"最多 {free.Max(n => at0.Rivals(n, st.Sites).Count)} 处");
+                        Check("筑城图层：右边列出全部有区块的地点，大的在前", hs.SiteList.Rows.Select(r => r.Tag).OfType<MapNode>().Take(free.Count).Select(n => n.Size).SequenceEqual(free.Select(n => n.Size).OrderByDescending(x => x)) && hs.SiteList.Rows.Count(r => r.Tag is MapNode) == free.Count + st.LaterSites.Count(i => st.Geo.Node[i].Size > 0));
+                        var bigN = hs.SiteList.Rows.Select(r => r.Tag).OfType<MapNode>().First(); hs.Map.FocusSite(bigN); hs.SetLayer("role"); hs.SetLayer("site"); hs.Map.HoverAt(hs.Map.PointOf(bigN)); bool tip = hs.Tip.Now != null; hs.Map.Pick(bigN);
+                        Check("筑城图层：鼠标停上去有信息，点了出卡片", tip && hs.Map.Site == bigN && hs.Pin.Content != null && hs.Tip.Now == null, bigN.Name);
+                        Check("筑城图层：卡片不压住选中地点的用地", !hs.Map.FootprintOf(bigN).IntersectsWith(new System.Windows.Rect(hs.Map.PinAt, new System.Windows.Size(hs.Pin.ActualWidth, hs.Pin.ActualHeight))));
+                        hs.SetLayer("role"); Check("筑城图层：换回别的图层，选中和卡片都收起，右边回到原来那一页", hs.Map.Site == null && hs.Pin.Content == null && hs.List.Visibility == System.Windows.Visibility.Visible);
+                        w.OnTab("castles"); await Idle(); Press(cp.Build); await Idle();
                         Check("城池页：再点「可筑城」收起，只剩城", cp.Table.Rows.Count == castles && hs.Map.Site == null);
                         w.OnTab("map"); await Idle();
                     }

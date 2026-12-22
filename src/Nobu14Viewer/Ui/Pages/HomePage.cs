@@ -13,7 +13,8 @@ namespace Nobu14Viewer.Ui.Pages
 {
     /// <summary>
     /// 地图：局面、待办、调动都在这一页。左边是地图，打开「调动线」就画出谁要从哪到哪；
-    /// 右边在「城池」（前线、未标、后方各有哪些城）和「待办」（要调谁、哪些区块快能升级、谁即将练成）之间切换。
+    /// 右边在「城池」（前线、未标、后方各有哪些城）、「待办」（要调谁、哪些区块快能升级、谁即将练成）和「筑城」（哪里能筑、最多几块）之间切换。
+    /// 「筑城」是一个图层：地图上每个能筑的地点写最多几块，右边是同一批地点的表，两边互相对着选。
     /// 点地图上的城 = 城边出这座城的卡片，能直接改定位、去部署。
     /// </summary>
     public sealed class HomePage : PageBase
@@ -28,24 +29,24 @@ namespace Nobu14Viewer.Ui.Pages
         readonly Button _hidden;   // 「未探明 5」：一座座跳过去
         /// <summary>地图页右边的城池表（前线 / 未标 / 后方分段）。</summary>
         public readonly Table List;
-        public readonly Parts.Chip SiteChip, MoveChip;
-        readonly Parts.Seg _side; bool _onTodo;
+        /// <summary>「筑城」：能筑出区块的地点。</summary>
+        public readonly Table SiteList;
+        public readonly Parts.Chip MoveChip;
+        readonly Parts.Seg _side; string _tab = "castles", _before = "castles"; bool _onTodo => _tab == "todo";
         List<MapView.Move> _moves = new List<MapView.Move>();
         readonly WrapPanel _key = new WrapPanel();
         Recon _r = new Recon();
-        Castle _picked, _tipOf;
+        Castle _picked, _tipOf; MapNode _site;
         /// <summary>待办卡片（测试用）：目的城 → 要来的人。</summary>
         public readonly Dictionary<int, List<ReconItem>> Cards = new Dictionary<int, List<ReconItem>>();
 
         public HomePage(IShell shell) : base(shell)
         {
-            _layer = new Parts.Seg(SetLayer, ("role", "前线 / 后方"), ("troops", "最大兵力"), ("build", "可升级"), ("force", "势力"));
-            _layer.Select("role");
-            SiteChip = new Parts.Chip("可筑城的路口", on => { Map.ShowSites = on; if (!on) Map.Site = null; Map.Redraw(); Legend(); });
-            SiteChip.Height = 32;
+            _layer = new Parts.Seg(SetLayer, ("role", "前线 / 后方"), ("troops", "最大兵力"), ("build", "可升级"), ("force", "势力"), ("site", "筑城"));
+            _layer["site"].ToolTip = "哪里能筑城、筑好后最多能有几块区块"; _layer.Select("role");
             MoveChip = new Parts.Chip("调动线", on => { World(); Legend(); }); MoveChip.Height = 32; MoveChip.ToolTip = "以箭头显示计划中武将的调动路线；红 = 需调动，蓝 = 调动中";
             _hidden = Tool("", NextFind); _hidden.Foreground = Kit.B("Hidden");
-            var over = Kit.Row(8, _layer, MoveChip, SiteChip, Tool("本势力", () => Map.FitOwn()), Tool("全国", () => Map.FitAll()), _hidden);
+            var over = Kit.Row(8, _layer, MoveChip, Tool("本势力", () => Map.FitOwn()), Tool("全国", () => Map.FitAll()), _hidden);
             over.HorizontalAlignment = HorizontalAlignment.Left; over.VerticalAlignment = VerticalAlignment.Top; over.Margin = new Thickness(12);
             var key = new Border { Child = _key, Background = Kit.B("Bg2"), BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 5, 12, 6),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12), IsHitTestVisible = false };
@@ -58,19 +59,31 @@ namespace Nobu14Viewer.Ui.Pages
             List = new Table(new List<Col>
             {
                 new Col("name", "城池", 94, CellKind.Name, TextAlignment.Left) { Fill = true },
-                new Col("kind", "种类", 44, CellKind.Text),
+                new Col("kind", "种类", 47, CellKind.Text),
                 new Col("troops", "兵力", 56, CellKind.Text) { Numeric = true, Tip = "最大兵力" },
                 new Col("pop", "人口", 59, CellKind.Text) { Numeric = true, Tip = "决定可扩张的区块数和领民兵人数" },
                 new Col("up", "可升级", 60, CellKind.Text) { Tip = "设施尚未满级的区块数，继续开发即可升级" },
                 new Col("depth", "距敌", 60, CellKind.Text) { SortKey = CastleListPage.DepthKey, Tip = "经陆路到最近敌城所隔的城数；接敌 = 与敌城直接相邻" },
-                new Col("plan", "部署", 90, CellKind.Plan) { SortKey = DeployPage.PlanSortKey, Tip = "部署到这座城的第一支配队，+N = 其余配队数；散 = 散将。红 = 有人未到位" },
+                new Col("plan", "部署", 87, CellKind.Plan) { SortKey = DeployPage.PlanSortKey, Tip = "部署到这座城的第一支配队，+N = 其余配队数；散 = 散将。红 = 有人未到位" },
             }) { EmptyText = "当前势力没有城池" };
             List.SectionClicked += r => { if (!_shut.Remove(r.Id)) _shut.Add(r.Id); FillList(); };
             List.SelectionChanged += r => { if (r?.Tag is Castle k && k != _picked) { _picked = k; Map.Reveal(k); ShowCastle(k); } };
             List.Activated += r => { if (r.Tag is Castle k) Shell.ShowCastle(k); };
             List.Status += Shell.Status;
-            _side = new Parts.Seg(ShowSide, ("castles", "城池"), ("todo", "待办")) { HorizontalAlignment = HorizontalAlignment.Left };
-            var right = Kit.Rows(Kit.Auto, Kit.Px(10), Kit.Star); right.Children.Add(_side.At(0, 0)); right.Children.Add(List.At(2, 0)); _root.Children.Add(right.At(0, 2));
+            SiteList = new Table(new List<Col>
+            {
+                new Col("name", "地点", 90, CellKind.Name, TextAlignment.Left) { Fill = true },
+                new Col("size", "最多区块", 98, CellKind.Gauge) { SortKey = CastleListPage.SizeKey, Tip = "筑好后最多几块；前 3 块随城建成，其余靠人口扩张" },
+                new Col("area", "用地", 58, CellKind.Text) { Numeric = true, Tip = "全部区块的小格数合计；块数相同时，用地大的上限更高" },
+                new Col("depth", "距敌", 64, CellKind.Text) { SortKey = CastleListPage.DepthKey, Tip = "在这里筑城后，经陆路到最近敌城所隔的城数；接敌 = 与敌城直接相邻" },
+                new Col("near", "最近的城", 92, CellKind.Text) { Tip = "按路程最近的城" },
+                new Col("rival", "互斥", 58, CellKind.Text) { Tip = "用地与这里重叠的其他地点数：筑了这里，那些就不能再筑", SortKey = v => long.TryParse((v ?? "").Split(' ')[0], out var x) ? x : 0L },
+            }) { EmptyText = "没有可筑城的地点" };
+            SiteList.SelectionChanged += r => { if (r?.Tag is MapNode n && n != _site) { ShowSite(n); Map.Reveal(n); } };
+            SiteList.SectionClicked += r => { if (!_shut.Remove(r.Id)) _shut.Add(r.Id); FillSites(); };
+            SiteList.Status += Shell.Status;
+            _side = new Parts.Seg(ShowSide, ("castles", "城池"), ("todo", "待办"), ("site", "筑城")) { HorizontalAlignment = HorizontalAlignment.Left };
+            var right = Kit.Rows(Kit.Auto, Kit.Px(10), Kit.Star); right.Children.Add(_side.At(0, 0)); right.Children.Add(List.At(2, 0)); right.Children.Add(SiteList.At(2, 0)); _root.Children.Add(right.At(0, 2));
             right.Children.Add(new ScrollViewer { Content = _todo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Margin = new Thickness(0, 0, -12, 0) }.At(2, 0));
             _todo.Margin = new Thickness(0, 0, 14, 0);
             Map.RoleOf = c => St.RoleOf(c);
@@ -85,25 +98,69 @@ namespace Nobu14Viewer.Ui.Pages
             Map.ViewMoved += PlacePin;
             Map.Cleared += Unpin;
             Pin.SizeChanged += (s, e) => { PlacePin(); Map.PinChanged(); };
-            Map.Picked += c => { _picked = c; ShowCastle(c); if (!_onTodo && List.Shown.Any(r => r.Id == c.Id)) List.Reveal(c.Id); };
+            Map.Picked += c => { _picked = c; _site = null; ShowCastle(c); if (!_onTodo && List.Shown.Any(r => r.Id == c.Id)) List.Reveal(c.Id); };
+            Map.SitePicked += n => { ShowSite(n); if (_tab == "site" && n.Size > 0) SiteList.Reveal("site:" + n.Id); };
             Map.Opened += c => Shell.ShowCastle(c);
             ShowSide("castles");
         }
-        /// <summary>右边看城池还是看待办。</summary>
+        /// <summary>右边看城池、待办还是筑城。点「筑城」时地图也换到筑城图层。</summary>
         public void ShowSide(string k)
         {
-            _onTodo = k == "todo"; _side.Select(k); List.Visibility = _onTodo ? Visibility.Collapsed : Visibility.Visible; Side.Visibility = _onTodo ? Visibility.Visible : Visibility.Collapsed;
+            if (k == "site" && Map.Layer != "site") { SetLayer("site"); return; }
+            Side0(k);
+        }
+        void Side0(string k)
+        {
+            _tab = k; _side.Select(k); if (k != "site") _before = k;
+            List.Visibility = k == "castles" ? Visibility.Visible : Visibility.Collapsed; Side.Visibility = k == "todo" ? Visibility.Visible : Visibility.Collapsed; SiteList.Visibility = k == "site" ? Visibility.Visible : Visibility.Collapsed;
             if (St.Source != null) FillSide();
         }
-        void FillSide() { if (_onTodo) Todo(); else FillList(); }
+        void FillSide() { if (_tab == "todo") Todo(); else if (_tab == "site") FillSites(); else FillList(); }
+        /// <summary>能筑出区块的地点：大的在前，一样大的看用地。</summary>
+        void FillSites()
+        {
+            var rows = new List<Row>();
+            foreach (var (id, title, l) in new[] { ("sec:now", "可筑城", St.SitesInScope()), ("sec:later", "招揽国人众后可筑", St.LaterSites.Select(i => St.Geo.Node[i]).Where(n => n.Size > 0).ToList()) })
+            {
+                if (l.Count == 0) continue; bool shut = _shut.Contains(id); rows.Add(Row.Sec(id, (shut ? "▸ " : "▾ ") + title + $"　{l.Count} 处")); if (shut) continue;
+                rows.AddRange(l.OrderByDescending(n => n.Size).ThenByDescending(n => n.Plots.Sum()).Select(One));
+            }
+            Row One(MapNode n)
+            {
+                int d = St.DepthOf(n), rival = Rivals(n).Count;
+                return new Row { Id = "site:" + n.Id, Tag = n, T = new[] { n.Name, "0/" + n.Size, n.Plots.Sum().ToString(), Store.DepthText(d), NearOf(n), rival > 0 ? rival + " 处" : "" }, K = new[] { null, "size", null, d == 1 ? "bad" : null, null, null } };
+            }
+            SiteList.SetRows(rows);
+            if (_site != null && _site.Size > 0) SiteList.Select("site:" + _site.Id);
+        }
+        /// <summary>和它用地重叠、只能二选一的地点（没有区块的不算：本来就不值得筑）。</summary>
+        List<MapNode> Rivals(MapNode n) => St.Geo.Rivals(n, St.Sites).Where(m => m.Size > 0).ToList();
+        string NearOf(MapNode n) => St.Geo.Nearest.TryGetValue(n.Id, out int ci) ? St.CastleByIdx(ci)?.Name ?? "" : "";
 
         readonly HashSet<string> _shut = new HashSet<string>();
         Dictionary<int, int> _ready = new Dictionary<int, int>();
-        public void SetLayer(string k) { Map.Layer = k; _layer.Select(k); Map.Redraw(); Legend(); }
+        public void SetLayer(string k)
+        {
+            Map.Layer = k; _layer.Select(k); MoveChip.Visibility = k == "site" ? Visibility.Collapsed : Visibility.Visible;
+            if (k != "site" && _site != null) { ShowSite(null); Map.Site = null; }
+            Map.Redraw(); Legend(); if (k == "site") Side0("site"); else if (_tab == "site") Side0(_before);
+        }
         void Legend()
         {
             _key.Children.Clear();
             void L(FrameworkElement mark, string text) { _key.Children.Add(Kit.Row(6, mark, Kit.Txt(text, 12, "Muted")).Margin(0, 2, 14, 2)); }
+            if (Map.Layer == "site")
+            {
+                FrameworkElement Ball(string n, double d, string fill, string rim, string fg) => new Border { Width = d, Height = d, CornerRadius = new CornerRadius(d / 2), Background = Kit.B(fill), BorderBrush = Kit.B(rim), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = n, FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Kit.B(fg), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+                var l = St.Source == null ? new List<MapNode>() : St.SitesInScope(); int none = St.Source == null ? 0 : St.Sites.Count - l.Count;
+                L(Kit.Txt("数字 = 筑好后最多几块", 12, "Fg"), "");
+                L(Ball("8", 18, "Gold", "Gold", "Bg"), $"8–10 块　{l.Count(n => n.Size >= 8)} 处"); L(Ball("5", 17, "Bg", "Gold", "Gold"), $"5–7 块　{l.Count(n => n.Size >= 5 && n.Size < 8)} 处"); L(Ball("3", 16, "Bg", "Muted", "Muted"), $"3–4 块　{l.Count(n => n.Size < 5)} 处");
+                L(new Border { Width = 5, Height = 5, CornerRadius = new CornerRadius(3), Background = Kit.B("Muted"), VerticalAlignment = VerticalAlignment.Center }, $"能筑，但没有区块、不能发展　{none} 处");
+                L(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), BorderBrush = new SolidColorBrush(MapView.LaterC), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, "招揽国人众后可筑");
+                L(Kit.Txt("✕", 13, "Alert", true), "与选中的地点用地重叠，只能筑一处");
+                L(new Border { Width = 8, Height = 8, Background = Kit.B("Dim"), VerticalAlignment = VerticalAlignment.Center }, "已有的城");
+                return;
+            }
             if (Map.Layer == "build") L(Dot("Live"), "有可升级的区块（数字 = 区块数）");
             else
             {
@@ -115,12 +172,6 @@ namespace Nobu14Viewer.Ui.Pages
             L(Tx("- -", MapView.ShortC), "捷径"); L(Tx("?", MapView.HideC), "未探明的捷径"); L(Tx("◆", MapView.GoldC), "金山"); L(Tx("◆", MapView.SilverC), "银山");
             if (MoveChip.On) { L(Kit.Txt("➜", 13, "Alert", true), "需调动"); L(Kit.Txt("➜", 13, "RearFg", true), "调动中"); }
             if (Map.Layer != "build") L(new Border { Child = Kit.Txt("队", 10.5, "Fg"), Background = Kit.B("Bg4"), BorderBrush = Kit.B("BorderB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center }, "部署的配队（红 = 有人未到位）");
-            if (Map.ShowSites)
-            {
-                L(new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(5), Background = Kit.B("Fg"), VerticalAlignment = VerticalAlignment.Center }, $"可筑城 {St.SitesInScope().Count}");
-                L(new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = Kit.B("Muted"), VerticalAlignment = VerticalAlignment.Center }, $"可筑城，但没有区块 {St.Sites.Count - St.SitesInScope().Count}");
-                L(new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(5), BorderBrush = Kit.B("ResFg"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, $"招揽国人众后可筑 {St.LaterSites.Count}");
-            }
         }
 
         static Button Tool(string text, Action act) { var b = Kit.Btn(text, act, "Btn.Small"); b.Height = 32; b.Background = Kit.B("Bg2"); b.BorderBrush = Kit.B("Line"); return b; }
@@ -129,8 +180,8 @@ namespace Nobu14Viewer.Ui.Pages
 
         public override FrameworkElement View => _root;
         public override FrameworkElement HeadBar => _kpi;
-        public override IEnumerable<Table> Tables { get { if (!_onTodo) yield return List; } }
-        public override void FocusMain() { if (!_onTodo) List.FocusSelectedOrList(); }
+        public override IEnumerable<Table> Tables { get { if (_tab == "castles") yield return List; else if (_tab == "site") yield return SiteList; } }
+        public override void FocusMain() { if (!_onTodo) (_tab == "site" ? SiteList : List).FocusSelectedOrList(); }
         /// <summary>右栏滚动区（截图用）。</summary>
         public ScrollViewer Side => (ScrollViewer)_todo.Parent;
 
@@ -143,7 +194,8 @@ namespace Nobu14Viewer.Ui.Pages
             MoveChip.Count(moves.Count); _side["todo"].Content = _r.Issues > 0 ? $"待办 {_r.Issues}" : "待办";
             Kpi(); World();
             if (_picked != null) _picked = St.CastleById(_picked.Id);
-            _tips.Clear(); ShowTip(null); ShowCastle(_picked); Warm();
+            if (_site != null) { _site = St.Geo.Node.TryGetValue(_site.Id, out var again) && (St.Sites.Contains(again.Id) || St.LaterSites.Contains(again.Id)) ? again : null; if (_site == null) Map.Site = null; }   // 刚筑成城了，就不再是地点
+            _tips.Clear(); ShowTip(null, null); if (_site != null) ShowSite(_site); else ShowCastle(_picked); Warm();
             FillSide();
             Legend();
         }
@@ -441,32 +493,60 @@ namespace Nobu14Viewer.Ui.Pages
         int _warm;
         /// <summary>信息框都备好了（测试用）。</summary>
         public bool Warmed => _tips.Count >= St.Castles.Count;
-        void ShowTip(Castle c)
+        void ShowTip(Castle c, MapNode n)
         {
             _tipOf = c != null && c != _picked ? c : null;
-            Tip.Show(_tipOf == null ? null : SheetOf(_tipOf));
+            Tip.Show(n != null && n != _site ? DrawTip(n.Name, SiteKind(n), SiteNums(n), SiteFacts(n)) : _tipOf == null ? null : SheetOf(_tipOf));
         }
-        TipLayer.Sheet DrawTip(Castle c)
+        TipLayer.Sheet DrawTip(Castle c) => DrawTip(c.Name, KindText(c), Nums(c), Facts(c));
+        TipLayer.Sheet DrawTip(string name, string kind, (string, string)[] nums, IEnumerable<(string text, string fg)> facts)
         {
-            var l = new List<List<TipLayer.Run>> { new List<TipLayer.Run> { new TipLayer.Run { Text = c.Name, Size = 18, Fg = "Fg", Bold = true, Game = true }, new TipLayer.Run { Text = KindText(c), Size = 12.5, Fg = "Muted", Gap = 8 } }, new List<TipLayer.Run>() };
-            foreach (var (k, v) in Nums(c)) { l[1].Add(new TipLayer.Run { Text = k, Size = 12, Fg = "Dim", Gap = l[1].Count > 0 ? 14 : 0 }); l[1].Add(new TipLayer.Run { Text = v, Size = 14, Fg = "Fg", Bold = true, Num = !v.EndsWith("人"), Gap = 5 }); }
-            foreach (var (s, fg) in Facts(c)) l.Add(new List<TipLayer.Run> { new TipLayer.Run { Text = s, Size = 12.5, Fg = fg } });
+            var l = new List<List<TipLayer.Run>> { new List<TipLayer.Run> { new TipLayer.Run { Text = name, Size = 18, Fg = "Fg", Bold = true, Game = true }, new TipLayer.Run { Text = kind, Size = 12.5, Fg = "Muted", Gap = 8 } }, new List<TipLayer.Run>() };
+            foreach (var (k, v) in nums) { l[1].Add(new TipLayer.Run { Text = k, Size = 12, Fg = "Dim", Gap = l[1].Count > 0 ? 14 : 0 }); l[1].Add(new TipLayer.Run { Text = v, Size = 14, Fg = "Fg", Bold = true, Num = v.All(ch => ch < 128), Gap = 5 }); }
+            foreach (var (s, fg) in facts) l.Add(new List<TipLayer.Run> { new TipLayer.Run { Text = s, Size = 12.5, Fg = fg } });
             return TipLayer.Draw(l, VisualTreeHelper.GetDpi(Map).PixelsPerDip);
         }
         /// <summary>选中的城下面（让开名字）；放不下就换到上面。城拖出画面就先藏起来。</summary>
         void PlacePin()
         {
-            if (_picked == null || Pin.Content == null) { Map.PinTo(false, new Point()); return; }
-            var p = Map.PointOf(_picked); double w = Pin.ActualWidth, h = Pin.ActualHeight, W = Map.ActualWidth, H = Map.ActualHeight;
+            if (_picked == null && _site == null || Pin.Content == null) { Map.PinTo(false, new Point()); return; }
+            var p = _site != null ? Map.PointOf(_site) : Map.PointOf(_picked); double w = Pin.ActualWidth, h = Pin.ActualHeight, W = Map.ActualWidth, H = Map.ActualHeight;
             bool see = p.X >= 0 && p.Y >= 0 && p.X <= W && p.Y <= H;
+            if (see && _site != null)
+            {
+                // 可筑城的地点：卡片放在用地旁边，不压住用地；放得下就连打叉的那几处也让开
+                var area = Map.FootprintOf(_site); var wide = area; foreach (var m in Rivals(_site)) wide.Union(Map.PointOf(m));
+                foreach (var b in new[] { wide, area })
+                {
+                    double y = Math.Max(52, Math.Min(H - h - 6, p.Y - h / 2)), x = Math.Max(6, Math.Min(W - w - 6, p.X - w / 2));
+                    Point? at = b.Right + 12 + w <= W - 6 ? new Point(b.Right + 12, y) : b.Left - 12 - w >= 6 ? new Point(b.Left - 12 - w, y) : b.Bottom + 12 + h <= H - 6 ? new Point(x, b.Bottom + 12) : b.Top - 12 - h >= 52 ? new Point(x, b.Top - 12 - h) : (Point?)null;
+                    if (at is Point q) { Map.PinTo(true, new Point(Math.Round(q.X), Math.Round(q.Y))); return; }
+                }
+            }
             Map.PinTo(see, new Point(Math.Round(Math.Max(6, Math.Min(W - w - 6, p.X + 14))), Math.Round(p.Y + 20 + h <= H - 6 ? p.Y + 20 : Math.Max(6, p.Y - 20 - h))));
         }
-        /// <summary>从城池页过来：打开「可筑城的路口」，把这个路口移到中间、圈出来写上名字。</summary>
-        public void GoSite(MapNode n) { SiteChip.Set(true); Map.ShowSites = true; Legend(); _picked = null; ShowCastle(null); Map.FocusSite(n); }
-        void Unpin() { _picked = null; Map.Selected = null; ShowCastle(null); }
+        /// <summary>从城池页过来：换到「筑城」图层，把这个地点移到中间并选中。</summary>
+        public void GoSite(MapNode n) { SetLayer("site"); ShowSite(n); Map.FocusSite(n); if (n.Size > 0) SiteList.Reveal("site:" + n.Id); }
+        void Unpin() { _picked = null; _site = null; Map.Selected = null; Map.Site = null; ShowCastle(null); }
+        /// <summary>选中一个可筑城的地点（null = 不选）：旁边出卡片。</summary>
+        void ShowSite(MapNode n)
+        {
+            _site = n; if (n != null) { _picked = null; ShowTip(null, null); }
+            Pin.Content = n == null ? null : CardBox(CardBody(n.Name, SiteKind(n), SiteNums(n), SiteFacts(n))); PlacePin(); Map.PinChanged();
+        }
+        string SiteKind(MapNode n) => (St.LaterSites.Contains(n.Id) ? "招揽国人众后可筑" : "可筑城") + (NearOf(n) is var c && c.Length > 0 ? " · 近 " + c : "");
+        (string, string)[] SiteNums(MapNode n) => n.Size == 0 ? new[] { ("区块", "无"), ("距敌", Store.DepthText(St.DepthOf(n))) } : new[] { ("最多", n.Size + " 块"), ("用地", n.Plots.Sum() + " 格"), ("距敌", Store.DepthText(St.DepthOf(n))) };
+        IEnumerable<(string text, string fg)> SiteFacts(MapNode n)
+        {
+            if (n.Size == 0) yield return ("筑好也没有区块：石高、商业、兵舍都是 0，只有人口带来的几百民兵", "Alert");
+            var r = Rivals(n); if (r.Count == 0) yield break;
+            var better = r.Where(m => m.Size > n.Size).ToList();
+            yield return ("筑了这里就不能再筑　" + string.Join("、", r.Take(5).Select(m => $"{m.Name}（{m.Size} 块）")) + (r.Count > 5 ? $" 等 {r.Count} 处" : ""), better.Count > 0 ? "Alert" : "Muted");
+        }
         void ShowCastle(Castle c)
         {
-            if (_tipOf != null && _tipOf == c) ShowTip(null);
+            if (c != null) _site = null;
+            if (_tipOf != null && _tipOf == c) ShowTip(null, null);
             Pin.Content = c == null ? null : CastleCard(c); PlacePin(); Map.PinChanged();
         }
         string KindText(Castle c) => c.Kind + (c.Force == St.PlayerCid ? "" : " · " + St.ForceLabel(c.Force));
@@ -492,22 +572,29 @@ namespace Nobu14Viewer.Ui.Pages
         }
         FrameworkElement CastleCard(Castle c)
         {
-            var st = new StackPanel { MinWidth = 300, MaxWidth = 340 };
-            var h = Kit.Cols(Kit.Star, Kit.Auto);
-            h.Children.Add(Kit.Row(8, Kit.Txt(c.Name, 18, "Fg", true, true), Kit.Txt(KindText(c), 12.5, "Muted")).At(0, 0));
-            var x = Kit.Btn("×", Unpin, "Btn.Small"); x.Height = 24; x.Width = 26; x.Padding = new Thickness(0); h.Children.Add(x.At(0, 1));
-            st.Children.Add(h);
-            var nums = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 0) };
-            foreach (var (k, v) in Nums(c)) nums.Children.Add(Kit.Row(5, Kit.Txt(k, 12, "Dim"), Parts.Num(v, 14, "Fg", true)).Margin(0, 0, 16, 0));
-            st.Children.Add(nums);
-            foreach (var (s, fg) in Facts(c)) st.Children.Add(Kit.Txt(s, 12.5, fg).Wrap().Margin(0, 5, 0, 0));
+            var st = CardBody(c.Name, KindText(c), Nums(c), Facts(c));
             if (c.Force == St.PlayerCid)
             {
                 var seg = new Parts.Seg(k => { var msg = St.SetRole(c, k == "none" ? null : k); if (msg == null) return; Shell.RolesChanged(); Render(null); Shell.Status(msg); }, ("front", "前线"), ("none", "未标"), ("rear", "后方"));
                 seg.Select(St.RoleOf(c) ?? "none");
                 st.Children.Add(Kit.Row(8, seg, Tool("部署", () => Shell.ShowDeploy(c)), Tool("城池详情", () => Shell.ShowCastle(c))).Margin(0, 9, 0, 0));
             }
-            return new Border { Background = Kit.B("PopBg"), BorderBrush = Kit.B("BorderB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 11, 16, 13), Child = st };
+            return CardBox(st);
+        }
+        static Border CardBox(UIElement child) => new Border { Background = Kit.B("PopBg"), BorderBrush = Kit.B("BorderB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 11, 16, 13), Child = child };
+        /// <summary>卡片上半：名字、种类、几个数、几句要紧话。城和可筑城的地点一个样子。</summary>
+        StackPanel CardBody(string name, string kind, (string, string)[] nums0, IEnumerable<(string text, string fg)> facts)
+        {
+            var st = new StackPanel { MinWidth = 300, MaxWidth = 340 };
+            var h = Kit.Cols(Kit.Star, Kit.Auto);
+            h.Children.Add(Kit.Row(8, Kit.Txt(name, 18, "Fg", true, true), Kit.Txt(kind, 12.5, "Muted")).At(0, 0));
+            var x = Kit.Btn("×", Unpin, "Btn.Small"); x.Height = 24; x.Width = 26; x.Padding = new Thickness(0); h.Children.Add(x.At(0, 1));
+            st.Children.Add(h);
+            var nums = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 0) };
+            foreach (var (k, v) in nums0) nums.Children.Add(Kit.Row(5, Kit.Txt(k, 12, "Dim"), Parts.Num(v, 14, "Fg", true)).Margin(0, 0, 16, 0));
+            st.Children.Add(nums);
+            foreach (var (s, fg) in facts) st.Children.Add(Kit.Txt(s, 12.5, fg).Wrap().Margin(0, 5, 0, 0));
+            return st;
         }
     }
 }

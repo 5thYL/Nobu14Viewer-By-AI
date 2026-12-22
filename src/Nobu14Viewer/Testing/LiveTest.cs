@@ -93,6 +93,14 @@ namespace Nobu14Viewer
                         && roads.Nodes.Where(n => n.Castle >= 0).GroupBy(n => n.Area).All(g => g.Count(n => st.CastleByIdx(n.Castle)?.IsMain == true) == 1), $"路口 {roads.Nodes.Count}　街道 {roads.Roads.Count}　能筑城 {st.Sites.Count}　收拢后能筑 {st.LaterSites.Count}");
                     var at = roads.Nodes.Where(n => n.Castle >= 0).ToDictionary(n => n.Castle);
                     Check("筑城：预先画好的地块和每座城现有的区块一致，能筑出区块的地点读得到", st.Castles.All(c => (at[c.Idx].Plots ?? new int[0]).SequenceEqual(c.Districts.OrderBy(d => d.Slot).Select(d => d.Cells))) && st.Sites.Any(i => st.Geo.Node[i].Plots != null), $"{st.Castles.Count} 座城　可筑城且有区块 {st.Sites.Count(i => st.Geo.Node[i].Plots != null)} / {st.Sites.Count}");
+                    {
+                        // 预设地块的大致形状和游戏完工后算出来的边界对一对：中心落在同一块地里，面积差不多
+                        (double a, double x, double y) Heart(List<(double x, double y)> q) { double a = 0, x = 0, y = 0; var (ox, oy) = q[0]; for (int i = 0, j = q.Count - 1; i < q.Count; j = i++) { double z = (q[j].x - ox) * (q[i].y - oy) - (q[i].x - ox) * (q[j].y - oy); a += z; x += z * (q[j].x + q[i].x - 2 * ox); y += z * (q[j].y + q[i].y - 2 * oy); } return (Math.Abs(a / 2), ox + x / (3 * a), oy + y / (3 * a)); }
+                        var ratio = new List<double>(); int far = 0; string odd = "";
+                        foreach (var c in st.Castles) { var sh = at[c.Idx].Shapes; if (sh == null) { if (c.Districts.Count > 0) far += 99; continue; } foreach (var q in c.Districts.Where(x => x.Poly.Count >= 3 && x.Slot >= 0 && x.Slot < sh.Length)) { var h = Enumerable.Range(0, sh[q.Slot].Length / 2).Select(i => ((double)sh[q.Slot][2 * i], (double)sh[q.Slot][2 * i + 1])).ToList(); var g = q.Poly.Select(z => ((double)z.x, (double)z.y)).ToList();
+                            var (ha, hx, hy) = Heart(h); var (ga, gx, gy) = Heart(g); ratio.Add(ha / Math.Max(1, ga)); if (Math.Abs(hx - gx) + Math.Abs(hy - gy) > 600) { far++; if (odd.Length < 900) odd += $" {c.Name}{q.Slot}:{hx - gx:0},{hy - gy:0}/{ha / ga:0.00}/c{q.Cells}"; } } }
+                        ratio.Sort(); Check("筑城：预设地块的形状和筑好以后的区块对得上", ratio.Count > 1000 && far <= 5 && ratio[ratio.Count / 2] > 0.8 && ratio[ratio.Count / 2] < 1.25, $"{ratio.Count} 块　面积比 中位 {ratio[ratio.Count / 2]:0.00}　5% {ratio[ratio.Count / 20]:0.00}　95% {ratio[ratio.Count * 19 / 20]:0.00}　偏远 {far}{odd}");
+                    }
                     var gm = roads;
                     Check("捷径：标志只有 1 / 3 / 0x11 三种；未探明和本局没有的都没修过路", gm.Roads.All(r => r.Flag == 0 || r.Flag == 1 || r.Flag == 3 || r.Flag == 0x11) && gm.Roads.Where(r => r.Hidden || r.Absent).All(r => r.Type <= 1 || r.Terrain >= 3),
                         $"已探明 {gm.Roads.Count(r => r.Shortcut && !r.Hidden && !r.Absent)}　未探明 {gm.Roads.Count(r => r.Hidden)}　本局没有 {gm.Roads.Count(r => r.Absent)}");

@@ -116,7 +116,7 @@ namespace Nobu14Viewer
             {
                 await Snap("00_map");
                 { var mp0 = (HomePage)w.Page("map"); foreach (var (ly, nm0) in new[] { ("troops", "00f_map_troops"), ("build", "00g_map_build"), ("force", "00h_map_force") }) { mp0.SetLayer(ly); await Snap(nm0); } mp0.SetLayer("role");
-                  mp0.SiteChip.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); mp0.Map.Focus(st.Castles.First(x => x.Name == "本山城"), 5); mp0.Map.Pick(st.Castles.First(x => x.Name == "白地城")); await Snap("00i_map_sites");
+                  mp0.SetLayer("site"); await Snap("00i_map_sites"); mp0.GoSite(st.SitesInScope().OrderByDescending(x => st.Geo.Rivals(x, st.Sites).Count(m => m.Size > 0)).First()); await Snap("00l_map_site_pick"); mp0.SetLayer("role");
                 foreach (var (cn, fn) in new[] { ("臼杵城", "00j_map_usuki"), ("三刀屋城", "00k_map_clue") }) if (st.Castles.FirstOrDefault(x => x.Name == cn) is Data.Castle fc) { mp0.Map.Focus(fc, 7); mp0.Map.Pick(fc); await Snap(fn); } }
                 w.OnTab("map"); { var mp1 = (HomePage)w.Page("map"); mp1.ShowSide("todo"); mp1.MoveChip.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); mp1.Map.FitOwn(); } await Snap("00_home");
                 w.Pick("搜武将、城、专长、战法、配队、成长类型…", Find.All(w)); await Task.Delay(300);
@@ -148,7 +148,8 @@ namespace Nobu14Viewer
                     var cl = (CastleListPage)w.Page("allcastles"); cl.Build.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Snap("07b_castles_sites");
                     cl.Table.ToggleSort("size"); await Snap("07c_castles_size"); cl.Table.ClearSortAndFilters(); cl.Build.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                     w.ShowSite(st.Sites.Select(i => st.Geo.Node[i]).OrderByDescending(n => n.Plots?.Sum() ?? 0).First()); await Snap("07d_site_map");
-                    var hs = (HomePage)w.Page("map"); hs.SiteChip.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); w.OnTab("castles");
+                    { var mz = (HomePage)w.Page("map"); mz.Map.ZoomAt(mz.Map.PointOf(mz.Map.Site), 240); await Snap("07e_site_zoom"); }
+                    ((HomePage)w.Page("map")).SetLayer("role"); w.OnTab("castles");
                 }
                 var c = st.CastlesInScope().OrderByDescending(x => x.NOfficers).FirstOrDefault();
                 if (c != null) { w.ShowCastle(c); await Snap("08_castle"); }
