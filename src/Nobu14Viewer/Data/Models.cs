@@ -2,30 +2,41 @@
 
 namespace Nobu14Viewer.Data
 {
+    /// <summary>武将的身份。编号和名字都是游戏自己的（游戏里有一张同样顺序的文字表：未出生、元服前、未發現、浪人、俘虜、人質、公主、一般、－）。</summary>
+    public enum OfficerStatus : byte { Unborn = 0, Child = 1, Unfound = 2, Ronin = 3, Captive = 4, Hostage = 5, Princess = 6, Serving = 7, Absent = 8 }
+
     /// <summary>一条武将记录（字段与快照一致）。</summary>
     public sealed class Officer
     {
-        public long Addr;
+        /// <summary>武将编号 = 在游戏武将表里排第几，每局都一样；存档里存的就是它。</summary>
+        public int Idx = -1;
         public string Name = "";
         public int Lead, Valor, Intel, Politics;
         public int Growth;
-        /// <summary>四维成长经验（统·武·智·政，0..2000；每 100 = +1，上限 +20）。快照/内存没有这项时全 0。</summary>
+        /// <summary>四维成长经验（统·武·智·政，0..2000；每 100 = +1，上限 +20）。</summary>
         public int[] Exp = new int[4];
-        public long ForcePtr, LocPtr, CastlePtr;
-        public string Castle = "";
         public int Birth, Debut, Death;
-        public long State;
-        public int ExtraFlag, AppearStatus, Service;
-        public int Idx = -1;
-        public bool IsDaimyo, Blank;
-        public int Force;
+        public OfficerStatus Status = OfficerStatus.Absent;
+        /// <summary>势力编号；没有势力 = -1（0 号是真的势力）。</summary>
+        public int Force = -1;
+        /// <summary>所在的城（编号）；在部队里、路上 = 出发的城；没有 = -1。</summary>
+        public int CastleIdx = -1;
+        public string Castle = "";
         public int? TacticId;
         public string Action = "";
         public string Kokujin = "";
 
+        /// <summary>登场了、能用：在势力里任职，或是浪人。</summary>
+        public bool InPlay => Status == OfficerStatus.Serving || Status == OfficerStatus.Ronin;
+        /// <summary>人还在，只是暂时用不了：被俘，或在别家当人质。名单里照常显示，免得以为人没了。</summary>
+        public bool Held => Status == OfficerStatus.Captive || Status == OfficerStatus.Hostage;
+        /// <summary>特典武将：生年 1400、没年 1700 是游戏里的占位（游戏自己也用这两个数认）。</summary>
+        public bool Bonus => Birth == 1400 && Death == 1700;
+
         // ---- 刷新后算好的显示值（避免每次重绘都重算）----
         public string GrowthName = "";
         public string TacticName = "";
+        /// <summary>「登场」列：是 / 浪人 / 俘虏 …；还没登场的写元服年。见 Store.DebutOf。</summary>
         public string DebutText = "—";
         public string CorpsLabel = "—";
         public string CastleText => string.IsNullOrEmpty(Castle) ? "—" : Castle;
@@ -48,7 +59,6 @@ namespace Nobu14Viewer.Data
     {
         public string Id = "";
         public int Idx;
-        public long Addr;
         public string Name = "", Kind = "";
         public bool IsMain;
         public int Force;
@@ -81,8 +91,6 @@ namespace Nobu14Viewer.Data
         public int Cur;
         /// <summary>已建设施、正在建的设施、特产（游戏原文）；没有 = ""。</summary>
         public string Facility = "", Building = "", Resource = "";
-        /// <summary>有特产但还没发现（巡察这座城能发现）。</summary>
-        public bool ResHidden;
         /// <summary>相连的区块格号（游戏里悬停区块时画的连线）。</summary>
         public List<int> Links = new List<int>();
         /// <summary>边界多边形（游戏地图坐标：x 向东、y 向南，同一城的各格在同一坐标系里）。</summary>

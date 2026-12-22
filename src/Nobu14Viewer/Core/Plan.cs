@@ -84,7 +84,7 @@ namespace Nobu14Viewer.Core
                 case ReconKind.Ok: return "已就位";
                 case ReconKind.Moving: return "调动中";
                 case ReconKind.Off: return "需调动";
-                case ReconKind.Missing: return "失踪";
+                case ReconKind.Missing: return "用不了";
                 case ReconKind.Extra: return "计划外";
                 default: return "冲突";
             }
@@ -278,7 +278,9 @@ namespace Nobu14Viewer.Core
         }
 
         public Castle CastleByIdx(int idx) => _castleByIdx.TryGetValue(idx, out var c) ? c : null;
-        public Castle CastleOfOfficer(Officer o) => o != null && o.CastlePtr != 0 && _castleByAddr.TryGetValue(o.CastlePtr, out var c) ? c : null;
+        static string AbsentNote(Officer o) => o.Status == OfficerStatus.Captive ? "被俘了，要回来才能调" : o.Status == OfficerStatus.Hostage ? "在别家当人质"
+            : o.Status == OfficerStatus.Unborn || o.Status == OfficerStatus.Child ? $"还没元服（{o.DebutText} 年）" : $"现在用不了（{o.DebutText}）";
+        public Castle CastleOfOfficer(Officer o) => o != null && _castleByIdx.TryGetValue(o.CastleIdx, out var c) ? c : null;
 
         public HashSet<int> InAnySquad() { var s = new HashSet<int>(); foreach (var q in Squads) s.UnionWith(q.All()); return s; }
 
@@ -420,8 +422,8 @@ namespace Nobu14Viewer.Core
                     it.Note = "同时计划在：" + string.Join("、", places.Select(p => CName(p.castle) + (p.squad != null ? "（" + p.squad.Name + "）" : "（散将）")));
                 }
                 else if (o == null) { it.Kind = ReconKind.Missing; it.Note = "找不到这名武将"; }
-                else if (!Mine(o)) { it.Kind = ReconKind.Missing; it.Note = o.Force == 0 ? "已不属于任何势力" : "现属 " + o.CorpsLabel; }
-                else if (o.DebutText != "是") { it.Kind = ReconKind.Missing; it.Note = "未登场"; }
+                else if (!Mine(o)) { it.Kind = ReconKind.Missing; it.Note = o.Force < 0 ? "已不属于任何势力" : "现属 " + o.CorpsLabel; }
+                else if (!o.InPlay) { it.Kind = ReconKind.Missing; it.Note = AbsentNote(o); }
                 else if (it.Dest != null && it.Plan != null && it.Dest.Idx == it.Plan.Idx) { it.Kind = ReconKind.Moving; it.Note = "正在前往，到了就算就位"; }
                 else if (it.Dest != null)
                 {
@@ -467,7 +469,7 @@ namespace Nobu14Viewer.Core
                     .Concat(coming[c.Idx]).Distinct();
                 foreach (var idx in here)
                 {
-                    if (!ByIdx.TryGetValue(idx, out var o) || o.DebutText != "是" || !Mine(o)) continue;
+                    if (!ByIdx.TryGetValue(idx, out var o) || !o.InPlay || !Mine(o)) continue;
                     if (planned.TryGetValue(idx, out var pl) && pl.Any(p => p.castle == kv.Key)) continue;
                     var it = new ReconItem { Kind = ReconKind.Extra, Idx = idx, O = o, Plan = c, Actual = CastleOfOfficer(o), Dest = DestOf(o) };
                     string onWay = it.Dest != null ? "正在前往这里，" : "";

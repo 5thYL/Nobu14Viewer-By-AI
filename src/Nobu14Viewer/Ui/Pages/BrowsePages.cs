@@ -492,7 +492,7 @@ namespace Nobu14Viewer.Ui.Pages
 
             var same = St.CorpsMembers().Where(x => x.Growth == o.Growth).ToList();
             _sameCount.Text = same.Count + " 人";
-            Table.SetRows(same.Select(x => Rows.Officer(St, x, x.Addr.ToString(), true)));
+            Table.SetRows(same.Select(x => Rows.Officer(St, x, x.Idx.ToString(), true)));
         }
     }
 
@@ -531,7 +531,7 @@ namespace Nobu14Viewer.Ui.Pages
         public override void Render(PageState s)
         {
             var gs = St.S.GrowthTypes;
-            var mine = St.CorpsMembers().Where(o => o.DebutText == "是").ToLookup(o => o.Growth);
+            var mine = St.CorpsMembers().Where(o => o.InPlay).ToLookup(o => o.Growth);
             Table.SetRows(gs.Where(g => PageKit.Hit(_q, new[] { g.Name }.Concat(g.Skills.Select(e => St.S.SkillName(e.skill))).ToArray())).Select(g => new Row
             {
                 Id = g.Id.ToString(), Tag = g,
@@ -654,7 +654,7 @@ namespace Nobu14Viewer.Ui.Pages
             _first = tiles.FirstOrDefault(x => x.PickLit) ?? tiles.FirstOrDefault(x => x.Tone != 0) ?? tiles.FirstOrDefault();
             PageKit.ShowTile(_skill, _first);
             Board.Set("专长", sub, tiles);
-            Table.SetRows(members.Select(x => Rows.Officer(St, x, x.Addr.ToString(), true)));
+            Table.SetRows(members.Select(x => Rows.Officer(St, x, x.Idx.ToString(), true)));
         }
     }
 
@@ -698,7 +698,7 @@ namespace Nobu14Viewer.Ui.Pages
         public override void Render(PageState s)
         {
             var have = new Dictionary<int, int>(); var can = new Dictionary<int, int>();
-            foreach (var o in St.CorpsMembers().Where(o => o.DebutText == "是"))
+            foreach (var o in St.CorpsMembers().Where(o => o.InPlay))
                 if (St.S.GrowthById.TryGetValue(o.Growth, out var g))
                     foreach (var (sid, val) in g.Skills) { var to = StaticData.Progress(o, val).ok ? have : can; to[sid] = (to.TryGetValue(sid, out int n) ? n : 0) + 1; }
             string N(Dictionary<int, int> d, int id) => (d.TryGetValue(id, out int n) ? n : 0).ToString();
@@ -833,7 +833,7 @@ namespace Nobu14Viewer.Ui.Pages
                 var need = StaticData.NeedOf(val);
                 if (need != null)
                     for (int k = 0; k < 4; k++) frac[9 + k] = StaticData.Fraction(o, need[k], k);
-                rows.Add(new Row { Id = "o" + o.Addr, Tag = o, T = t, K = look, Frac = frac, HasMark = true, Marked = m, G = Rows.Grows(o, t.Length, 1) });
+                rows.Add(new Row { Id = "o" + o.Idx, Tag = o, T = t, K = look, Frac = frac, HasMark = true, Marked = m, G = Rows.Grows(o, t.Length, 1) });
             }
             _mCount.Text = $"{members.Count} 人 · 已练成 {got}";
             if (Members.SortStack.Count == 0) Members.SortStack.Add(("prog", false));

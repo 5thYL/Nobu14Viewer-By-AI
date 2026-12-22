@@ -36,12 +36,12 @@ namespace Nobu14Viewer
                 Check("连接：读的是正在运行的游戏（不是快照）", live, st.Source?.SourceLabel ?? "未连接　" + w.StatusText);
                 if (live)
                 {
-                    var offs = st.Offs.Where(o => !o.Blank).ToList();
+                    var offs = st.Offs;
                     Check("武将：有效记录 ≥ 2000", offs.Count >= 2000, offs.Count + " 人");
                     Check("武将：原四维都在 1..120", offs.All(o => Enumerable.Range(0, 4).All(k => o.Base(k) >= 1 && o.Base(k) <= 120)));
                     Check("成长经验：全部在 0..2000，成长 ≤ 20", offs.All(o => o.Exp.All(e => e >= 0 && e <= 2000)));
                     // 覆盖率断言：两套实现对比抓不到「两边一起读空」，每个间接读取的字段都要有绝对下限
-                    var debuted = offs.Where(o => o.DebutText == "是").ToList();
+                    var debuted = offs.Where(o => o.InPlay).ToList();
                     int withTac = debuted.Count(o => o.TacticId != null);
                     Check("战法：已登场武将 ≥ 95% 读到战法", withTac >= debuted.Count * 0.95, $"{withTac}/{debuted.Count}");
                     int withExp = offs.Count(o => o.Exp.Any(e => e > 0));
@@ -66,13 +66,17 @@ namespace Nobu14Viewer
                     int planOk = st.Castles.Sum(c => { var p = new DevPlan(c.Districts, fac); return c.Districts.Count(d => d.Kind >= 0 && p.Cap(d.Slot) == d.Cap); });
                     Check("区块加成：按设施表（本格 + 相连格）重算的上限全部和游戏一致", planOk == devd.Count, $"{planOk}/{devd.Count}");
                     Check("势力：识别出玩家势力", st.PlayerCid != null, st.PlayerCid?.ToString() ?? "");
-                    var mine = st.CorpsMembers().Where(o => o.DebutText == "是").ToList();
+                    var mine = st.CorpsMembers().Where(o => o.InPlay).ToList();
                     int placed = mine.Count(o => st.CastleOfOfficer(o) != null || o.Action.Length > 0);
                     Check("所在城：本势力已登场武将都能定位到城或命令", placed == mine.Count, $"{placed}/{mine.Count}");
-                    var marching = offs.Where(o => o.State == 5).ToList();
-                    int nBack = marching.Count(o => o.Action == "返回"), nMove = marching.Count(o => o.Action.StartsWith("去"));
-                    Check("命令：任務中的武将都按命令类认出「返回」或「去某城」", nBack + nMove == marching.Count,
-                        $"返回 {nBack}　去某城 {nMove}　认不出 {string.Join("、", marching.Where(o => o.Action != "返回" && !o.Action.StartsWith("去")).Select(o => o.Name + "=" + o.Action).Take(5))}");
+                    var going = offs.Where(o => o.Action.StartsWith("去") || o.Action == "移动").ToList();
+                    Check("命令：在路上的都读得出去哪座城", going.All(o => o.Action != "移动" && st.DestOf(o) != null), $"去某城 {going.Count}　返回 {offs.Count(o => o.Action == "返回")}　读不出 {string.Join("、", going.Where(o => st.DestOf(o) == null).Select(o => o.Name + "=" + o.Action).Take(5))}");
+                    var by = offs.GroupBy(o => o.Status).ToDictionary(g => g.Key, g => g.Count()); int Num(OfficerStatus s) => by.TryGetValue(s, out var n) ? n : 0;
+                    Check("日期：年、月都读到", st.CurrentYear >= 1500 && st.CurrentYear <= 1700 && st.CurrentMonth >= 1 && st.CurrentMonth <= 12, $"{st.CurrentYear} 年 {st.CurrentMonth} 月");
+                    Check("身份：只有游戏里那几种；在任的都有势力或是国人众头领，都已出生、没过没年", by.Keys.All(k => k <= OfficerStatus.Absent) && Num(OfficerStatus.Serving) > 300
+                        && offs.Where(o => o.Status == OfficerStatus.Serving).All(o => (o.Force >= 0 || o.Kokujin.Length > 0) && o.Birth <= st.CurrentYear), string.Join("　", by.OrderBy(k => k.Key).Select(k => k.Key + " " + k.Value)));
+                    Check("身份：没出生、没元服的都不算登场，写元服年", offs.Where(o => o.Status <= OfficerStatus.Child).All(o => !o.InPlay && o.DebutText == o.Debut.ToString()));
+                    Check("势力：每座城的势力都有名字（0 号势力也算）", st.Castles.All(c => c.Force < 0 || st.ForceNames[c.Force].Length > 0), string.Join("、", st.Castles.GroupBy(c => c.Force).Select(g => st.ForceLabel(g.Key) + " " + g.Count())));
 
                     foreach (var tab in new[] { "list", "allgrowth", "allskill", "castles", "train", "team", "deploy", "dispatch" })
                     {
@@ -94,24 +98,27 @@ namespace Nobu14Viewer
                     Check("对账：在真实数据上能跑", r != null, $"{r.Items.Count} 条，要处理 {r.Issues}");
 
                     if (st.Source is LiveGame lg)
-                        Check("定位：首次定位各表都成功", lg.LocateMs.Count >= 4,
-                            string.Join(" · ", lg.LocateMs.Select(kv => $"{kv.Key} {kv.Value} ms")) + $"　其中扫描内存 {lg.LocateMs["扫描内存"]} ms（算在武将里），合计 {lg.LocateMs.Values.Sum() - lg.LocateMs["扫描内存"]} ms");
+                        Check("表：都从游戏的总管理对象拿到", lg.TablesRead.Count() >= 10,
+string.Join("　", lg.TablesRead.Select(x => x.name + " " + x.count)));
+                    var sw = System.Diagnostics.Stopwatch.StartNew(); int pid = ((LiveGame)st.Source).Pid;
+                    var fresh = await Task.Run(() => Store.ReadAll(() => new LiveGame(pid))); sw.Stop(); fresh.Source.Dispose();
+                    Check("连接：重新打开进程、读完全部数据不到半秒，人数和城数一样", sw.ElapsedMilliseconds < 500 && fresh.Offs.Count == offs.Count && fresh.Castles.Count == st.Castles.Count, sw.ElapsedMilliseconds + " ms");
                     var first = st.Source;
                     var t0 = DateTime.Now;
                     await w.RefreshAsync(); await Idle();
                     double ms = (DateTime.Now - t0).TotalMilliseconds;
-                    Check("刷新：第二次 F5 沿用已定位的表、不再扫内存", ReferenceEquals(first, st.Source) && ms < 1500, $"{ms:0} ms");
-                    Check("刷新：第二次读到的人数不变", st.Offs.Count(o => !o.Blank) == offs.Count);
+                    Check("刷新：第二次 F5 沿用同一个连接", ReferenceEquals(first, st.Source) && ms < 1500, $"{ms:0} ms");
+                    Check("刷新：第二次读到的人数不变", st.Offs.Count == offs.Count);
 
                     var snap = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(report)) ?? ".", "live_snapshot.json");
                     SnapshotGame.Export(st, snap);
                     using (var back = new SnapshotGame(snap))
                     {
-                        string Of(Officer o) => Json.Write(new List<object> { o.Addr, o.Name, (long)o.Lead, (long)o.Valor, (long)o.Intel, (long)o.Politics,
-                            string.Join(",", o.Exp), (long)o.Growth, o.ForcePtr, o.LocPtr, o.CastlePtr, o.Castle, (long)o.Birth, (long)o.Debut, (long)o.Death,
-                            o.State, (long)o.ExtraFlag, (long)o.AppearStatus, (long)o.Service, (long)o.Idx, o.IsDaimyo, o.Blank, (long)o.Force,
+                        string Of(Officer o) => Json.Write(new List<object> { (long)o.Idx, o.Name, (long)o.Lead, (long)o.Valor, (long)o.Intel, (long)o.Politics,
+                            string.Join(",", o.Exp), (long)o.Growth, (long)o.CastleIdx, o.Castle, (long)o.Birth, (long)o.Debut, (long)o.Death,
+                            (long)o.Status, (long)o.Force,
                             o.TacticId.HasValue ? (object)(long)o.TacticId.Value : null, o.Action });
-                        string Cf(Castle c) => Json.Write(new List<object> { c.Id, (long)c.Idx, c.Addr, c.Name, c.Kind, c.IsMain, (long)c.Force, c.Population,
+                        string Cf(Castle c) => Json.Write(new List<object> { c.Id, (long)c.Idx, c.Name, c.Kind, c.IsMain, (long)c.Force, c.Population,
                             (long)c.CurrentSoldiers, (long)c.Loyalty, (long)c.Commercial, (long)c.Koku, (long)c.Barrack, (long)c.CommercialMax, (long)c.KokuMax,
                             (long)c.BarrackMax, c.MaxLevy, c.MaxStanding, c.LevyBase, c.StandingBase, (long)c.PolicyModStand, (long)c.F8, (long)c.F9,
                             (long)c.P11, (long)c.P12, (long)c.P45, string.Join(";", c.FacilityDetail.Select(f => f.name + "/" + f.v8 + "/" + f.v9)) });
@@ -122,7 +129,7 @@ namespace Nobu14Viewer
                         Check("快照：导出后读回，武将逐字段一致", bo.Count == st.Offs.Count && bo.Zip(st.Offs, (x, y) => Of(x) == Of(y)).All(b => b), $"{bo.Count} 条 → {snap}");
                         Check("快照：导出后读回，城池逐字段一致", bc.Count == st.Castles.Count && bc.Zip(st.Castles, (x, y) => Cf(x) == Cf(y)).All(b => b), $"{bc.Count} 座");
                         Check("快照：专长 / 成长类型 / 战法三张表读回一致", Json.Write(back.Tables().ToJson()) == Json.Write(st.Tables.ToJson()));
-                        Check("快照：势力名 / 国人众 / 玩家势力 / 年份一致", back.CurrentYear == st.CurrentYear
+                        Check("快照：势力名 / 国人众 / 玩家势力 / 日期一致", back.Date == (st.CurrentYear, st.CurrentMonth)
                             && st.ForceNames.All(kv => back.ForceName(kv.Key) == kv.Value)
                             && Json.Write(back.KokujinHeads().OrderBy(k => k.Key).Select(k => (object)(k.Key + "=" + k.Value)).ToList()) == Json.Write(st.Source.KokujinHeads().OrderBy(k => k.Key).Select(k => (object)(k.Key + "=" + k.Value)).ToList())
                             && back.FindPlayerForce()?.Idx == st.Source.FindPlayerForce()?.Idx);

@@ -675,35 +675,34 @@ namespace Nobu14Viewer.Ui
 
             readonly List<Rect> _marks = new List<Rect>();   // 矿山和「?」占的地方，城名让开
             /// <summary>
-            /// 已经发现的矿山只留个小点，不用管它。要紧的是没发现的：自己的城能找到的画实心大「?」，任何缩放都写明巡察哪座城；
+            /// 已经发现的矿山只留个小点，不用管它。要紧的是没发现的：自己的城能找到的画实心大标记（捷径「?」、矿山「金」「银」），任何缩放都写明是什么、巡察哪座城；
             /// 别家地盘上的现在动不了，画空心小「?」。
             /// </summary>
             void Treasure(DrawingContext dc, Rect see)
             {
                 _marks.Clear();
                 foreach (var m in d.Geo.Map.Mines.Where(m => m.Found)) { var p = At(new Point(m.X, m.Y)); if (see.Contains(p)) Diamond(dc, p, Math.Min(4.5, 2.6 + Zoom * 0.2), A(m.Silver ? SilverC : GoldC, 0.6), null); }
-                var halo = Pen(Ground, 0.85, 3); var said = new HashSet<int>(); var say = new List<(string name, Point p, double q)>();
+                var halo = Pen(Ground, 0.85, 3); var said = new HashSet<(int, string)>(); var say = new List<(string text, Point p, double q)>();
                 foreach (var f in d.Finds.Where(f => f.Castle != null).OrderBy(f => Own(f.Castle) ? 1 : 0))
                 {
-                    bool own = Own(f.Castle); if (f.Slot != null && !own) continue;
-                    var home = d.ByIdx.TryGetValue(f.Castle.Idx, out var hn) ? At(hn.P) : (Point?)null; Point p;
-                    if (f.Road != null) p = At(new Point(f.Road.X, f.Road.Y)); else if (f.Mine != null) p = At(new Point(f.Mine.X, f.Mine.Y));
-                    else if (f.Slot.Poly.Count > 2 && 6000 * S >= 44) p = At(new Point(f.Slot.Poly.Average(z => (double)z.x), f.Slot.Poly.Average(z => (double)z.y)));
-                    else if (home != null && !said.Contains(f.Castle.Idx)) p = home.Value + new Vector(-13, -11); else continue;   // 缩小时区块挤成一点：城旁边标一个就够
+                    bool own = Own(f.Castle);
+                    var p = f.Road != null ? At(new Point(f.Road.X, f.Road.Y)) : At(new Point(f.Mine.X, f.Mine.Y));
                     if (!see.Contains(p)) continue;
                     double q = own ? Math.Min(9, 7 + Zoom * 0.2) : 5;
                     var ring = f.Mine != null ? f.Mine.Silver ? SilverC : GoldC : HideC;
                     if (f.Mine != null) Diamond(dc, p, q + 3.5, A(own ? ring : Ground), Pen(own ? Ground : ring, 0.9, 1.4)); else dc.DrawEllipse(A(own ? HideC : Ground), Pen(own ? Ground : HideC, own ? 0.95 : 0.7, own ? 1.6 : 1.1), p, q, q);
-                    var t = _text.Cached("?", own ? 13 : 9.5, A(own ? Ground : ring), true); dc.DrawText(t.t, new Point(p.X - t.t.Width / 2, p.Y - t.t.Height / 2));
+                    var t = _text.Cached(f.Mine != null && own ? f.Mine.Name.Substring(0, 1) : "?", own ? f.Mine != null ? 11.5 : 13 : 9.5, A(own ? Ground : ring), true); dc.DrawText(t.t, new Point(p.X - t.t.Width / 2, p.Y - t.t.Height / 2));
                     _marks.Add(new Rect(p.X - q, p.Y - q, 2 * q, 2 * q));
-                    if (own && (said.Add(f.Castle.Idx) || Zoom >= 5)) say.Add((f.Castle.Name, p, q));
+                    string what = f.Mine?.Name ?? "捷径";
+                    if (own && (said.Add((f.Castle.Idx, what)) || Zoom >= 5)) say.Add((what + " · 巡察 " + f.Castle.Name, p, q));
                 }
-                // 「?」都放好了再写字：右、左、上、下，哪边不压到别的就放哪边
-                foreach (var (name, p, q) in say)
+                // 「?」都放好了再写字：右、左、上、下、四个斜角，挑压到标记和城最少的地方
+                foreach (var (text, p, q) in say)
                 {
-                    var s = _text.Cached("巡察 " + name, 12.5, A(HideC), true); double w = s.t.Width, h = s.t.Height;
-                    var at = new[] { new Point(p.X + q + 5, p.Y - h / 2), new Point(p.X - q - 5 - w, p.Y - h / 2), new Point(p.X - w / 2, p.Y - q - 2 - h), new Point(p.X - w / 2, p.Y + q + 2) };
-                    var ok = at.Where(z => !_marks.Any(m => m.IntersectsWith(new Rect(z.X, z.Y, w, h)))).ToList(); var go = ok.Count > 0 ? ok[0] : at[0];
+                    var s = _text.Cached(text, 12.5, A(HideC), true); double w = s.t.Width, h = s.t.Height;
+                    double r = p.X + q + 5, l = p.X - q - 5 - w, m = p.X - w / 2, up = p.Y - q - 2 - h, dn = p.Y + q + 2, mid = p.Y - h / 2;
+                    var go = new[] { (r, mid), (l, mid), (m, up), (m, dn), (r, up), (r, dn), (l, up), (l, dn) }.Select(z => new Rect(z.Item1, z.Item2, w, h))
+                        .OrderBy(z => 100 * _marks.Count(k => k.IntersectsWith(z)) + d.Nodes.Count(n => Rect.Inflate(z, 4, 4).Contains(At(n.P)))).First().TopLeft;   // 一样好就按前后顺序
                     Texts.Draw(dc, s, halo, go); _marks.Add(new Rect(go.X, go.Y, w, h));
                 }
             }

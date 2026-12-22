@@ -101,7 +101,7 @@ namespace Nobu14Viewer.Ui.Pages
                 if (!_report) L(Dash("Alert"), "通敌的路");
             }
             FrameworkElement Tx(string s, Color c) { var x = Kit.Txt(s, 13, "Fg", true); x.Foreground = new SolidColorBrush(c); return x; }
-            L(Tx("- -", MapView.ShortC), "捷径"); L(Tx("?", MapView.HideC), "没探明"); L(Tx("◆", MapView.GoldC), "金山"); L(Tx("◆", MapView.SilverC), "银山");
+            L(Tx("- -", MapView.ShortC), "捷径"); L(Tx("?", MapView.HideC), "没探明的捷径"); L(Tx("◆", MapView.GoldC), "金山"); L(Tx("◆", MapView.SilverC), "银山");
             if (_report) { L(Dash("Alert"), "要你去调"); L(Dash("RearFg"), "在路上"); }
             if (Map.ShowSites)
             {
@@ -157,7 +157,7 @@ namespace Nobu14Viewer.Ui.Pages
                 _kpi.Children.Add(p.Margin(_kpi.Children.Count == 0 ? 6 : 24, 0, 0, 0));
             }
             var mine = St.PlayerCid == null ? St.Castles : St.Castles.Where(c => c.Force == St.PlayerCid).ToList();
-            var offs = St.Offs.Where(o => (St.PlayerCid == null || o.Force == St.PlayerCid) && o.DebutText == "是").ToList();
+            var offs = St.Offs.Where(o => (St.PlayerCid == null || o.Force == St.PlayerCid) && o.InPlay).ToList();
             if (_report)
             {
                 var goals = offs.Select(St.GoalOf).Where(g => g != null).ToList();
@@ -327,7 +327,7 @@ namespace Nobu14Viewer.Ui.Pages
             _todo.Children.Add(Card(st, null));
         }
 
-        /// <summary>值得巡察的城：捷径、矿山、特产还藏着没找到的。</summary>
+        /// <summary>值得巡察的城：还有捷径、金山、银山没探明的。</summary>
         void Patrol()
         {
             var l = Patrols();
@@ -346,7 +346,7 @@ namespace Nobu14Viewer.Ui.Pages
 
         void Training()
         {
-            var mine = St.Offs.Where(o => o.Force == St.PlayerCid && o.DebutText == "是").Select(o => (o, g: St.GoalOf(o))).Where(x => x.g != null && x.g.Reachable).ToList();
+            var mine = St.Offs.Where(o => o.Force == St.PlayerCid && o.InPlay).Select(o => (o, g: St.GoalOf(o))).Where(x => x.g != null && x.g.Reachable).ToList();
             // 练成了、在某个配队的目标里、还没进当前：可以换上了
             var ready = mine.Where(x => x.g.Ok).SelectMany(x => St.Squads.Where(q => q.Target.Contains(x.o.Idx) && !q.Current.Contains(x.o.Idx)).Select(q => (x.o, x.g, q))).ToList();
             if (ready.Count > 0)
@@ -382,7 +382,7 @@ namespace Nobu14Viewer.Ui.Pages
         void Idle()
         {
             var busy = St.InAnySquad(); foreach (var p in St.Plan.Values) busy.UnionWith(p.Loose);
-            var idle = St.Offs.Where(o => o.Force == St.PlayerCid && o.DebutText == "是" && !busy.Contains(o.Idx)).OrderByDescending(o => Math.Max(o.Now(0), Math.Max(o.Now(1), o.Now(2))) * 3 + o.Now(0) + o.Now(1) + o.Now(2) + o.Now(3)).ToList();
+            var idle = St.Offs.Where(o => o.Force == St.PlayerCid && o.InPlay && !busy.Contains(o.Idx)).OrderByDescending(o => Math.Max(o.Now(0), Math.Max(o.Now(1), o.Now(2))) * 3 + o.Now(0) + o.Now(1) + o.Now(2) + o.Now(3)).ToList();
             if (idle.Count == 0) return;
             Head("没编队的强将", $"共 {idle.Count} 人没编队", "Fg", () => Shell.Navigate(new PageState("list", "list")), "全部武将 ›");
             var st = new StackPanel();

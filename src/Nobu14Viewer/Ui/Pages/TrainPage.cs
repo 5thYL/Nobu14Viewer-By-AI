@@ -120,7 +120,7 @@ namespace Nobu14Viewer.Ui.Pages
 
         public override void Render(PageState s) => RefreshAll();
 
-        List<Officer> Mine() => St.CorpsMembers().Where(o => o.DebutText == "是" && St.Marked.Contains(o.Idx)).ToList();
+        List<Officer> Mine() => St.CorpsMembers().Where(o => o.InPlay && St.Marked.Contains(o.Idx)).ToList();
 
         public void RefreshAll()
         {

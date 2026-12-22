@@ -12,7 +12,8 @@ namespace Nobu14Viewer.Data
     {
         bool IsSnapshot { get; }
         string SourceLabel { get; }
-        int CurrentYear { get; }
+        /// <summary>游戏里现在的年、月。</summary>
+        (int year, int month) Date { get; }
         List<Officer> Officers();
         List<Castle> Castles();
         Dictionary<int, string> KokujinHeads();
@@ -33,19 +34,19 @@ namespace Nobu14Viewer.Data
         public string Path { get; }
         public bool IsSnapshot => true;
         public string SourceLabel => "游戏快照";
-        public int CurrentYear { get; }
+        public (int year, int month) Date { get; }
+        const string Schema = "nobu14pk-viewer-snapshot-v2";
 
         public SnapshotGame(string path)
         {
             Path = System.IO.Path.GetFullPath(path);
             _snap = (JObj)Json.Parse(File.ReadAllText(Path, Encoding.UTF8));
+            if (_snap.Obj("_meta")?.Str("schema") != Schema) throw new InvalidOperationException("这份快照是旧版导出的，格式不一样，请重新导出");
             if (_snap.Obj("kokujin_heads") is JObj k)
                 foreach (var key in k.Keys) if (int.TryParse(key, out int i)) _kokujin[i] = Convert.ToString(k[key]);
             if (_snap.Obj("force_names") is JObj f)
                 foreach (var key in f.Keys) if (int.TryParse(key, out int i)) _forceNames[i] = Convert.ToString(f[key]);
-            int y = _snap.Int("current_year");
-            if (y == 0 && _snap.Obj("_meta") is JObj m) y = m.Int("current_year");
-            CurrentYear = y;
+            Date = (_snap.Int("year"), _snap.Int("month"));
         }
 
         public List<Officer> Officers()
@@ -56,15 +57,12 @@ namespace Nobu14Viewer.Data
                 var tid = o["tactic_id"];
                 outp.Add(new Officer
                 {
-                    Addr = o.Long("addr"), Name = o.Str("name"),
+                    Idx = o.Int("idx", -1), Name = o.Str("name"),
                     Lead = o.Int("lead"), Valor = o.Int("valor"), Intel = o.Int("intel"), Politics = o.Int("politics"),
-                    Growth = o.Int("growth"), ForcePtr = o.Long("force_ptr"), LocPtr = o.Long("loc_ptr"),
-                    Castle = o.Str("castle"), Birth = o.Int("birth"), Debut = o.Int("debut"), Death = o.Int("death"),
-                    State = o.Long("state"), ExtraFlag = o.Int("extra_flag"), AppearStatus = o.Int("appear_status"),
-                    Service = o.Int("service"), Idx = o.Int("idx", -1), IsDaimyo = o.Bool("is_daimyo"),
-                    Blank = o.Bool("blank"), Force = o.Int("force"),
+                    Growth = o.Int("growth"), Birth = o.Int("birth"), Debut = o.Int("debut"), Death = o.Int("death"),
+                    Status = (OfficerStatus)o.Int("status"), Force = o.Int("force", -1), CastleIdx = o.Int("castle_idx", -1), Castle = o.Str("castle"),
                     TacticId = tid == null ? (int?)null : (int)Json.ToLong(tid),
-                    CastlePtr = o.Long("castle_ptr"), Action = o.Str("action"),
+                    Action = o.Str("action"),
                     Exp = new[] { o.Int("lead_exp"), o.Int("valor_exp"), o.Int("intel_exp"), o.Int("politics_exp") },
                 });
             }
@@ -78,8 +76,8 @@ namespace Nobu14Viewer.Data
             {
                 var x = new Castle
                 {
-                    Id = Convert.ToString(c["id"]), Idx = c.Int("idx"), Addr = c.Long("addr"),
-                    Name = c.Str("name"), Kind = c.Str("kind"), IsMain = c.Bool("is_main"), Force = c.Int("force"),
+                    Id = Convert.ToString(c["id"]), Idx = c.Int("idx"),
+                    Name = c.Str("name"), Kind = c.Str("kind"), IsMain = c.Bool("is_main"), Force = c.Int("force", -1),
                     Population = c.Long("population"), CurrentSoldiers = c.Int("current_soldiers"), Loyalty = c.Int("loyalty"),
                     Commercial = c.Int("commercial"), Koku = c.Int("koku"), Barrack = c.Int("barrack"),
                     CommercialMax = c.Int("commercial_max"), KokuMax = c.Int("koku_max"), BarrackMax = c.Int("barrack_max"),
@@ -99,7 +97,7 @@ namespace Nobu14Viewer.Data
                     x.Districts.Add(new District
                     {
                         Slot = q.Int("slot"), Kind = q.Int("kind"), Cap = q.Int("cap"), Cur = q.Int("cur"),
-                        Facility = q.Str("facility"), Building = q.Str("building"), Resource = q.Str("resource"), ResHidden = q.Int("res_hidden") == 1,
+                        Facility = q.Str("facility"), Building = q.Str("building"), Resource = q.Str("resource"),
                         FacId = q.Int("fac_id", -1), ResId = q.Int("res_id", -1), Cells = q.Int("cells"),
                         Apt = Three(q.Arr("apt")), Inc = Three(q.Arr("inc")),
                         Links = (q.Arr("links") ?? new List<object>()).Select(v => (int)Json.ToLong(v)).ToList(),
@@ -131,32 +129,30 @@ namespace Nobu14Viewer.Data
         {
             long L(int v) => v;
             var meta = new JObj();
-            meta["schema"] = "nobu14pk-viewer-snapshot-v1";
+            meta["schema"] = Schema;
             meta["generated_at"] = DateTime.Now.ToString("yyyy-MM-ddTHH:mm:sszzz");
             meta["source"] = st.Source?.SourceLabel ?? "";
             meta["officers"] = (long)st.Offs.Count;
             meta["castles"] = (long)st.Castles.Count;
             var root = new JObj();
             root["_meta"] = meta;
-            root["current_year"] = L(st.CurrentYear);
+            root["year"] = L(st.CurrentYear); root["month"] = L(st.CurrentMonth);
             root["officers"] = st.Offs.Select(o =>
             {
                 var j = new JObj();
-                j["addr"] = o.Addr; j["name"] = o.Name;
+                j["idx"] = L(o.Idx); j["name"] = o.Name;
                 j["lead"] = L(o.Lead); j["valor"] = L(o.Valor); j["intel"] = L(o.Intel); j["politics"] = L(o.Politics);
                 j["lead_exp"] = L(o.Exp[0]); j["valor_exp"] = L(o.Exp[1]); j["intel_exp"] = L(o.Exp[2]); j["politics_exp"] = L(o.Exp[3]);
-                j["growth"] = L(o.Growth); j["force_ptr"] = o.ForcePtr; j["loc_ptr"] = o.LocPtr; j["castle"] = o.Castle;
+                j["growth"] = L(o.Growth); j["status"] = L((int)o.Status); j["force"] = L(o.Force); j["castle_idx"] = L(o.CastleIdx); j["castle"] = o.Castle;
                 j["birth"] = L(o.Birth); j["debut"] = L(o.Debut); j["death"] = L(o.Death);
-                j["state"] = o.State; j["extra_flag"] = L(o.ExtraFlag); j["appear_status"] = L(o.AppearStatus); j["service"] = L(o.Service);
-                j["idx"] = L(o.Idx); j["is_daimyo"] = o.IsDaimyo; j["blank"] = o.Blank; j["force"] = L(o.Force);
                 j["tactic_id"] = o.TacticId.HasValue ? (object)(long)o.TacticId.Value : null;
-                j["castle_ptr"] = o.CastlePtr; j["action"] = o.Action;
+                j["action"] = o.Action;
                 return (object)j;
             }).ToList();
             root["castles"] = st.Castles.Select(c =>
             {
                 var j = new JObj();
-                j["id"] = c.Id; j["idx"] = L(c.Idx); j["addr"] = c.Addr; j["name"] = c.Name; j["kind"] = c.Kind; j["is_main"] = c.IsMain;
+                j["id"] = c.Id; j["idx"] = L(c.Idx); j["name"] = c.Name; j["kind"] = c.Kind; j["is_main"] = c.IsMain;
                 j["force"] = L(c.Force); j["population"] = c.Population; j["current_soldiers"] = L(c.CurrentSoldiers); j["loyalty"] = L(c.Loyalty);
                 j["commercial"] = L(c.Commercial); j["koku"] = L(c.Koku); j["barrack"] = L(c.Barrack);
                 j["commercial_max"] = L(c.CommercialMax); j["koku_max"] = L(c.KokuMax); j["barrack_max"] = L(c.BarrackMax);
@@ -169,7 +165,7 @@ namespace Nobu14Viewer.Data
                 {
                     var q = new JObj();
                     q["slot"] = L(x.Slot); q["kind"] = L(x.Kind); q["cap"] = L(x.Cap); q["cur"] = L(x.Cur);
-                    q["facility"] = x.Facility; q["building"] = x.Building; q["resource"] = x.Resource; if (x.ResHidden) q["res_hidden"] = L(1);
+                    q["facility"] = x.Facility; q["building"] = x.Building; q["resource"] = x.Resource;
                     q["fac_id"] = L(x.FacId); q["res_id"] = L(x.ResId); q["cells"] = L(x.Cells);
                     q["apt"] = x.Apt.Select(v => (object)L(v)).ToList(); q["inc"] = x.Inc.Select(v => (object)L(v)).ToList();
                     q["links"] = x.Links.Select(v => (object)L(v)).ToList();

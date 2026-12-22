@@ -45,7 +45,7 @@ namespace Nobu14Viewer.Ui
     {
         public static IEnumerable<FindItem> Officers(Store st, IEnumerable<Officer> list, Action<Officer> go) => list.Where(o => o.Name.Trim().Length > 0).Select(o => new FindItem
         {
-            Kind = "武将", Name = o.Name, Color = o.Force == st.PlayerCid ? "Gold" : "Muted", Weight = (o.Force == st.PlayerCid ? 60 : 0) + (st.Marked.Contains(o.Idx) ? 30 : 0) + (o.DebutText == "是" ? 10 : 0) + (o.Shown(0) + o.Shown(1) + o.Shown(2) + o.Shown(3)) / 20,
+            Kind = "武将", Name = o.Name, Color = o.Force == st.PlayerCid ? "Gold" : "Muted", Weight = (o.Force == st.PlayerCid ? 60 : 0) + (st.Marked.Contains(o.Idx) ? 30 : 0) + (o.InPlay ? 10 : 0) + (o.Shown(0) + o.Shown(1) + o.Shown(2) + o.Shown(3)) / 20,
             Sub = $"{o.Shown(0)} {o.Shown(1)} {o.Shown(2)} {o.Shown(3)}　{o.TacticName}　{(o.Force == st.PlayerCid ? o.CastleText + (st.DeployOf(o) is var dp && dp.castle != null && !dp.there ? " → 部署 " + dp.castle.Name : "") : o.CorpsLabel)}", Go = () => go(o),
         });
         public static IEnumerable<FindItem> OwnCastles(Store st, Action<Castle> go) => st.Castles.Where(c => c.Force == st.PlayerCid).Select(c => Castle(st, c, go));

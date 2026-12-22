@@ -493,7 +493,7 @@ namespace Nobu14Viewer.Ui
             DockPanel.SetDock(c.Was, Dock.Right); facRow.Children.Add(c.Was);
             if (d.Resource.Length > 0)
             {
-                var rp = ResPill("◆ " + d.Resource + (d.ResHidden ? "（没发现）" : "")).Margin(6, 0, 0, 0);
+                var rp = ResPill("◆ " + d.Resource).Margin(6, 0, 0, 0);
                 DockPanel.SetDock(rp, Dock.Right); facRow.Children.Add(rp);
             }
             if (d.Building.Length > 0 && !PlanMode)
@@ -586,7 +586,7 @@ namespace Nobu14Viewer.Ui
             var title = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             title.Children.Add(Kit.Txt($"第 {d.Slot + 1} 格", 24, "Fg", true, true).Margin(0, 0, 14, 0));
             title.Children.Add(KindPill(cur.Kind).Margin(0, 3, 6, 0));
-            if (d.Resource.Length > 0) title.Children.Add(ResPill("◆ " + d.Resource + (d.ResHidden ? "（没发现，先巡察）" : "")).Margin(0, 3, 6, 0));
+            if (d.Resource.Length > 0) title.Children.Add(ResPill("◆ " + d.Resource).Margin(0, 3, 6, 0));
             title.Children.Add(Divider());
             title.Children.Add(Fact("格数", $"{d.Cells}"));
             title.Children.Add(Kit.Txt("基础适性", 12.5, "Muted").Margin(18, 4, 8, 0));

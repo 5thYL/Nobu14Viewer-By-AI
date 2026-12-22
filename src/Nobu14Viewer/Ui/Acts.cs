@@ -112,6 +112,6 @@ namespace Nobu14Viewer.Ui
         public static void PickSquadTo(IShell sh, Castle c) =>
             sh.Pick($"把哪个配队部署到 {c.Name}", Find.Squads(St(sh), s => Place(sh, s, c)));
         public static void PickLooseTo(IShell sh, Castle c) =>
-            sh.Pick($"把谁作为散将部署到 {c.Name}", Find.Officers(St(sh), St(sh).Offs.Where(o => o.Force == St(sh).PlayerCid && o.DebutText == "是").OrderByDescending(o => St(sh).Marked.Contains(o.Idx)), o => AddLoose(sh, c, o)));
+            sh.Pick($"把谁作为散将部署到 {c.Name}", Find.Officers(St(sh), St(sh).Offs.Where(o => o.Force == St(sh).PlayerCid && o.InPlay).OrderByDescending(o => St(sh).Marked.Contains(o.Idx)), o => AddLoose(sh, c, o)));
     }
 }

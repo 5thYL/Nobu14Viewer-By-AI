@@ -107,7 +107,7 @@ namespace Nobu14Viewer.Ui
             Fact("在", o.CastleText);
             if (St.DeployOf(o) is var dp && dp.castle != null) Fact("部署到", dp.castle.Name + (dp.there ? "" : "（还没到）"), dp.there ? "Live" : "Alert");
             Fact("命令", o.ActionText, "RearFg");
-            if (o.DebutText != "是") Fact("登场", o.DebutText, "DirtyFg");
+            if (!o.InPlay) Fact("登场", o.DebutText, "DirtyFg");
             int b = St.MetaYear(o, true), d = St.MetaYear(o, false);
             if (b != 0) Fact("生卒", $"{b}–{(d != 0 ? d.ToString() : "?")}");
             st.Children.Add(line);

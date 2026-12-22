@@ -127,7 +127,7 @@ namespace Nobu14Viewer.Ui
 
         public static string Describe(District d) =>
             $"第 {d.Slot + 1} 格 · {d.KindText}" + (d.Cap > 0 ? $" 上限 {d.Cap:N0}" : "") + Formula(d) + (d.Facility.Length > 0 ? $"\n设施：{d.Facility}" : "")
-            + (d.Building.Length > 0 ? $"\n建设中：{d.Building}" : "") + (d.Resource.Length > 0 ? $"\n特产：{d.Resource}" + (d.ResHidden ? "（没发现，巡察能找到）" : "") : "")
+            + (d.Building.Length > 0 ? $"\n建设中：{d.Building}" : "") + (d.Resource.Length > 0 ? $"\n特产：{d.Resource}" : "")
             + "\n" + (d.Links.Count == 0 ? "不和其它区块相连" : "相连：第 " + string.Join("、", d.Links.Select(j => j + 1)) + " 格");
 
         /// <summary>「上限 = 3 × 格数 × (适性 + 加成 + 1)」那一行；没有格数（旧快照）= 空。未开发的格列三种基础适性。</summary>

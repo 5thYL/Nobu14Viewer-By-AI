@@ -23,7 +23,7 @@ namespace Nobu14Viewer.Core
         public List<Castle> Castles;
         public Dictionary<int, string> ForceNames;
         public PlayerForce GamePlayer;
-        public int CurrentYear;
+        public int CurrentYear, CurrentMonth;
         public GameTables Tables;
         public WorldMap Map;
     }
@@ -41,15 +41,13 @@ namespace Nobu14Viewer.Core
         public IGameSource Source;
         public List<Officer> Offs = new List<Officer>();
         public Dictionary<int, Officer> ByIdx = new Dictionary<int, Officer>();
-        public Dictionary<long, Officer> ByAddr = new Dictionary<long, Officer>();
         public List<Castle> Castles = new List<Castle>();
         Dictionary<string, Castle> _castleById = new Dictionary<string, Castle>();
         Dictionary<int, Castle> _castleByIdx = new Dictionary<int, Castle>();
-        Dictionary<long, Castle> _castleByAddr = new Dictionary<long, Castle>();
         /// <summary>城名 → 城（命令「去 X」只有名字）。同名的不收：宁可认不出，也不认错。</summary>
         Dictionary<string, Castle> _castleByName = new Dictionary<string, Castle>();
         public Dictionary<int, string> ForceNames = new Dictionary<int, string>();
-        public int CurrentYear = 1539;
+        public int CurrentYear, CurrentMonth;
 
         public List<CorpsItem> CorpsList = new List<CorpsItem>();
         public int? CurCorps;
@@ -98,28 +96,19 @@ namespace Nobu14Viewer.Core
         }
 
         // ======================= 刷新 =======================
-        /// <summary>后台线程：打开数据源并读出全部数据。</summary>
+        /// <summary>后台线程：打开数据源并读出全部数据。哪张表读不到就整个报错，不拿空的顶上（空城池列表会被当成真的）。</summary>
         public static Snapshot ReadAll(Func<IGameSource> open)
         {
             var src = open();
-            var offs = src.Officers().Where(o => !o.Blank).ToList();
-            Dictionary<int, string> heads;
-            try { heads = src.KokujinHeads(); } catch { heads = new Dictionary<int, string>(); }
+            var offs = src.Officers();
+            var heads = src.KokujinHeads();
             foreach (var o in offs) o.Kokujin = heads.TryGetValue(o.Idx, out var k) ? k : "";
-            var names = new Dictionary<int, string>();
-            foreach (var fid in offs.Where(o => o.Force != 0).Select(o => o.Force).Distinct())
-            {
-                var nm = src.ForceName(fid);
-                names[fid] = string.IsNullOrEmpty(nm) ? "势力" + fid : nm;
-            }
-            List<Castle> castles;
-            try { castles = src.Castles(); } catch { castles = new List<Castle>(); }
-            PlayerForce pf = null;
-            try { pf = src.FindPlayerForce(); } catch { }
+            var castles = src.Castles();
+            var names = offs.Select(o => o.Force).Concat(castles.Select(c => c.Force)).Where(f => f >= 0).Distinct().ToDictionary(f => f, f => src.ForceName(f));
+            var pf = src.FindPlayerForce();
             var tables = src.Tables();
-            WorldMap map;
-            try { map = src.Map(); } catch { map = new WorldMap(); }
-            return new Snapshot { Source = src, Offs = offs, Castles = castles, ForceNames = names, GamePlayer = pf, CurrentYear = src.CurrentYear, Tables = tables, Map = map };
+            var map = src.Map();
+            return new Snapshot { Source = src, Offs = offs, Castles = castles, ForceNames = names, GamePlayer = pf, CurrentYear = src.Date.year, CurrentMonth = src.Date.month, Tables = tables, Map = map };
         }
 
         /// <summary>UI 线程：提交刷新结果并重算派生值。</summary>
@@ -136,14 +125,12 @@ namespace Nobu14Viewer.Core
             Offs = snap.Offs;
             ForceNames = snap.ForceNames;
             _gamePlayer = snap.GamePlayer;
-            if (snap.CurrentYear > 1000 && snap.CurrentYear < 2200) CurrentYear = snap.CurrentYear;
+            CurrentYear = snap.CurrentYear; CurrentMonth = snap.CurrentMonth;
 
             ByIdx = new Dictionary<int, Officer>();
-            ByAddr = new Dictionary<long, Officer>();
             foreach (var o in Offs)
             {
-                if (o.Idx >= 0) ByIdx[o.Idx] = o;
-                ByAddr[o.Addr] = o;
+                ByIdx[o.Idx] = o;
             }
             foreach (var o in Offs)
             {
@@ -151,6 +138,7 @@ namespace Nobu14Viewer.Core
                 o.TacticName = TacticName(o);
                 if (o.TacticName.Length == 0) o.TacticName = "—";
                 o.DebutText = DebutOf(o);
+                if (o.Status == OfficerStatus.Captive) o.Action = "被俘";   // 跟着抓他的部队走，那支部队的去向不是他的命令
                 o.CorpsLabel = !string.IsNullOrEmpty(o.Kokujin) ? o.Kokujin : ForceLabel(o.Force);
             }
 
@@ -166,22 +154,20 @@ namespace Nobu14Viewer.Core
             Castles = snap.Castles;
             _castleById = new Dictionary<string, Castle>();
             _castleByIdx = new Dictionary<int, Castle>();
-            _castleByAddr = new Dictionary<long, Castle>();
             _castleByName = Castles.GroupBy(c => c.Name).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.First());
-            var byPtr = new Dictionary<long, List<int>>();
+            var byCastle = new Dictionary<int, List<int>>();
             foreach (var o in Offs)
-                if (o.CastlePtr != 0 && o.Idx >= 0)
+                if (o.CastleIdx >= 0)
                 {
-                    if (!byPtr.TryGetValue(o.CastlePtr, out var l)) byPtr[o.CastlePtr] = l = new List<int>();
+                    if (!byCastle.TryGetValue(o.CastleIdx, out var l)) byCastle[o.CastleIdx] = l = new List<int>();
                     l.Add(o.Idx);
                 }
             foreach (var c in Castles)
             {
                 _castleById[c.Id] = c;
                 _castleByIdx[c.Idx] = c;
-                _castleByAddr[c.Addr] = c;
-                c.Officers = byPtr.TryGetValue(c.Addr, out var l) ? l : new List<int>();
-                c.NOfficers = c.Officers.Count(i => ByIdx.TryGetValue(i, out var o) && o.DebutText == "是");
+                c.Officers = byCastle.TryGetValue(c.Idx, out var l) ? l : new List<int>();
+                c.NOfficers = c.Officers.Count(i => ByIdx.TryGetValue(i, out var o) && o.InPlay);
             }
             BuildGeo(snap.Map);
         }
@@ -195,31 +181,27 @@ namespace Nobu14Viewer.Core
         }
 
         // ======================= 派生显示值 =======================
-        static bool PlaceholderYears(Officer o) => o.Birth == 65535 || (o.Birth == 1400 && o.Death == 1700);
-        static bool Present(Officer o) => o.State == 3 && (o.AppearStatus == 0x03 || o.AppearStatus == 0x07);
-        static bool IsBonus(Officer o) => o.State == 3 && o.Birth == 1400 && o.Death == 1700;
-
+        /// <summary>
+        /// 「登场」列。只看游戏自己记的身份（Officer.Status），不拿元服年和今年比：到了年份还没元服、早死、没进这局的都会比错。
+        /// 不在的三种分开写：特典没启用；没年已过；其余（这局没安排他，或者提前退场了）。
+        /// </summary>
         string DebutOf(Officer o)
         {
-            int yr = o.Debut;
-            if (IsBonus(o))
+            switch (o.Status)
             {
-                if (Present(o)) return "是";
-                if (o.AppearStatus == 0x08) return "未启用";
-                return yr != 0 ? yr.ToString() : "—";
+                case OfficerStatus.Serving: return "是";
+                case OfficerStatus.Ronin: return "浪人";
+                case OfficerStatus.Captive: return "俘虏";
+                case OfficerStatus.Hostage: return "人质";
+                case OfficerStatus.Princess: return "公主";
+                case OfficerStatus.Unfound: return "未发现";
+                case OfficerStatus.Unborn: case OfficerStatus.Child: return o.Debut.ToString();
+                default: return o.Bonus ? "未启用" : o.Death < CurrentYear ? "已故" : "不在";
             }
-            if (PlaceholderYears(o)) return "—";
-            if (Present(o) || (yr != 0 && yr <= CurrentYear)) return "是";
-            return yr != 0 ? yr.ToString() : "—";
         }
 
-        public long DebutSortKey(string s)
-        {
-            if (string.IsNullOrEmpty(s) || s == "—" || s == "未启用") return -1;
-            if (s == "是") return CurrentYear;
-            var digits = new string(s.Where(char.IsDigit).ToArray());
-            return digits.Length > 0 && long.TryParse(digits, out var v) ? v : -1;
-        }
+        static readonly string[] DebutOrder = { "不在", "已故", "未启用", "未发现", "公主", "人质", "俘虏", "浪人", "是" };
+        public long DebutSortKey(string s) => long.TryParse(s, out var y) ? 10000 - y : 20000 + Array.IndexOf(DebutOrder, s);
 
         string TacticName(Officer o)
         {
@@ -229,18 +211,18 @@ namespace Nobu14Viewer.Core
         /// <summary>武将详情第二行用的 生 / 没年（动态武将用内存值兜底，占位年份不显示）。</summary>
         public int MetaYear(Officer o, bool birth)
         {
-            if (PlaceholderYears(o)) return 0;
+            if (o.Bonus) return 0;
             return birth ? o.Birth : o.Death;
         }
 
-        public string ForceLabel(int fid) => fid == 0 ? "—" : (ForceNames.TryGetValue(fid, out var n) ? n : "#" + fid);
+        public string ForceLabel(int fid) => fid < 0 ? "—" : (ForceNames.TryGetValue(fid, out var n) ? n : "#" + fid);
 
         // ======================= 势力下拉 =======================
         Dictionary<int, List<Officer>> Groups()
         {
             var g = new Dictionary<int, List<Officer>>();
             foreach (var o in Offs)
-                if (o.Force != 0)
+                if (o.Force >= 0)
                 {
                     if (!g.TryGetValue(o.Force, out var l)) g[o.Force] = l = new List<Officer>();
                     l.Add(o);
@@ -276,12 +258,12 @@ namespace Nobu14Viewer.Core
 
         public CorpsItem CurCorpsItem => CorpsList.FirstOrDefault(x => x.Key == CurCorps);
 
-        List<Officer> NoForceMembers() => Offs.Where(o => o.Force == 0 && o.Name.Trim().Length > 0).ToList();
+        List<Officer> NoForceMembers() => Offs.Where(o => o.Force < 0).ToList();
 
         /// <summary>顶部「势力」下拉当前选中的武将。</summary>
         public List<Officer> CorpsMembers()
         {
-            if (CurCorps == null) return Offs.Where(o => o.Name.Trim().Length > 0).ToList();
+            if (CurCorps == null) return Offs.ToList();
             if (CurCorps == -1) return NoForceMembers();
             return Offs.Where(o => o.Force == CurCorps).ToList();
         }
@@ -292,7 +274,7 @@ namespace Nobu14Viewer.Core
         public List<Castle> CastlesInScope()
         {
             if (CurCorps == null) return Castles.ToList();
-            if (CurCorps == -1) return Castles.Where(c => c.Force == 0).ToList();
+            if (CurCorps == -1) return Castles.Where(c => c.Force < 0).ToList();
             return Castles.Where(c => c.Force == CurCorps).ToList();
         }
 

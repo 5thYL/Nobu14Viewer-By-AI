@@ -25,7 +25,7 @@ namespace Nobu14Viewer.Ui.Pages
         {
             (ReconKind.Conflict, "冲突：同一人被计划在两处 / 在多个当前 / 既在当前又是散将"),
             (ReconKind.Off, "需调动"),
-            (ReconKind.Missing, "失踪：不在本势力 / 未登场"),
+            (ReconKind.Missing, "用不了：不在本势力 / 未登场"),
             (ReconKind.Moving, "调动中"),
             (ReconKind.Extra, "计划外（只是提示）：在计划过的城里、但不在计划里"),
             (ReconKind.Ok, "已就位"),

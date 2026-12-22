@@ -262,7 +262,7 @@ namespace Nobu14Viewer.Ui.Pages
             }
             else
             {
-                var here = c.Officers.Select(O).Where(o => o != null && o.DebutText == "是").ToList();
+                var here = c.Officers.Select(O).Where(o => o != null && o.InPlay).ToList();
                 if (here.Count > 0)
                 {
                     rows.Add(Row.Sec("ha", $"现在在城里　{here.Count} 人"));

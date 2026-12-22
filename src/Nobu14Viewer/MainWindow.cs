@@ -340,7 +340,7 @@ namespace Nobu14Viewer
                 bool unloaded = path == null && snap.GamePlayer == null;
                 if (unloaded && Store.Source == null)
                 {
-                    // 还没连上过：不把剧本默认数据当成存档显示，留在等待页；读到的表位置留着，下次重试很快
+                    // 还没连上过：不把剧本默认数据当成存档显示，留在等待页；打开的进程留着给下次用
                     if (_pending != null && !ReferenceEquals(_pending, snap.Source)) _pending.Dispose();
                     _pending = snap.Source as LiveGame;
                     Note("等待载入存档…（游戏在标题 / 读档画面）");
@@ -349,7 +349,7 @@ namespace Nobu14Viewer
                     return;
                 }
                 if (quiet && Store.Source != null && unloaded
-                    && snap.Offs.Count == Store.Offs.Count && snap.CurrentYear == Store.CurrentYear)
+                    && snap.Offs.Count == Store.Offs.Count && snap.CurrentYear == Store.CurrentYear && snap.CurrentMonth == Store.CurrentMonth)
                 {
                     if (!ReferenceEquals(snap.Source, Store.Source)) snap.Source.Dispose();
                     WaitAgain(5);
@@ -365,7 +365,7 @@ namespace Nobu14Viewer
                 foreach (var k in new[] { "growth", "skill" })
                     foreach (var t in _pages[k].Tables) t.ClearSortAndFilters();
                 SyncCorps();
-                _year.Text = Store.CurrentYear + " 年";
+                _year.Text = $"{Store.CurrentYear} 年 {Store.CurrentMonth} 月";
                 _dot.Fill = Store.Source.IsSnapshot ? Kit.B("Muted") : Kit.B("Live");
                 _conn.Text = (Store.Source.IsSnapshot ? "游戏快照" : "已连接游戏") + $"　{DateTime.Now:HH:mm} 读取";
                 bool again = _readOnce; _readOnce = true;
@@ -405,7 +405,7 @@ namespace Nobu14Viewer
                         Note("等待载入存档…（" + msg + "）");
                         ShowEmpty("等待载入存档", "游戏已经开了，但还没读到武将数据（可能还在标题画面或正在读取）。\n\n载入存档后会自动连上。");
                     }
-                    // 只有实时模式才自动等：没进程时 2 秒看一次（很便宜）；有进程但读不到表时 5 秒试一次（要扫内存）
+                    // 只有实时模式才自动等：没进程时 2 秒看一次（很便宜）；有进程但读不到表时 5 秒试一次
                     if (path == null) WaitAgain(noGame ? 2 : 5);
                 }
                 else if (quiet) { Note("读取失败：" + msg); WaitAgain(5); }
@@ -419,7 +419,7 @@ namespace Nobu14Viewer
             }
         }
 
-        /// <summary>已经定位到表、但游戏还没载入存档时读到的数据源（没提交给 Store，留着给下次重试复用）。</summary>
+        /// <summary>已经连上、但游戏还没载入存档时读到的数据源（没提交给 Store，留着给下次重试复用）。</summary>
         LiveGame _pending;
 
         void WaitAgain(double seconds)
@@ -433,10 +433,11 @@ namespace Nobu14Viewer
             if (snapshotPath != null) return new SnapshotGame(snapshotPath);
             var pid = LiveGame.FindPid();
             if (pid == null) throw new InvalidOperationException("找不到游戏进程 NOBU14PK.exe。");
-            // 同一个游戏进程：沿用已定位的表，F5 只读数据不再扫内存
-            if (LiveSource is LiveGame lg && lg.Pid == pid.Value && lg.Revalidate()) return lg;
-            if (_pending != null && _pending.Pid == pid.Value && _pending.Revalidate()) return _pending;
-            return new LiveGame(pid.Value);
+            // 同一个游戏进程：沿用打开的句柄和固定不变的表
+            var old = LiveSource?.Pid == pid.Value ? LiveSource : _pending?.Pid == pid.Value ? _pending : null;
+            if (old == null) return new LiveGame(pid.Value);
+            old.NewRound();
+            return old;
         }
 
         LiveGame LiveSource => Store.Source as LiveGame;

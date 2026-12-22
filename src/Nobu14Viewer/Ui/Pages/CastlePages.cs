@@ -262,7 +262,7 @@ namespace Nobu14Viewer.Ui.Pages
             var rows = new List<Row>();
             Row One(Officer o)
             {
-                var r = Rows.Officer(St, o, "o" + o.Addr, true);
+                var r = Rows.Officer(St, o, "o" + o.Idx, true);
                 _rec.Planned.TryGetValue(o.Idx, out var it);
                 var (dest, look) = Rows.DestCell(St, o);
                 // 名字 四维 成长 战法 现在在 编制 部署到 状态 命令 标记
@@ -286,10 +286,10 @@ namespace Nobu14Viewer.Ui.Pages
             Sec("hp", "部署在这里，还没到", mine.Where(Late));
             Sec("ho", "部署在这里，已经在城里", mine.Where(o => !Late(o)));
             var rest = here.Where(o => !planned.Contains(o.Idx)).ToList();
-            Sec("hg", "在城里，但部署到别的城", rest.Where(o => o.DebutText == "是" && _rec.Planned.ContainsKey(o.Idx) && St.DeployOf(o).castle != null));
+            Sec("hg", "在城里，但部署到别的城", rest.Where(o => o.InPlay && _rec.Planned.ContainsKey(o.Idx) && St.DeployOf(o).castle != null));
             Sec("hc", "正在过来，不在这里的计划里", St.Offs.Where(o => o.Force == St.PlayerCid && !planned.Contains(o.Idx) && !c.Officers.Contains(o.Idx) && St.DestOf(o)?.Idx == c.Idx));
-            Sec("hn", "在城里，没有部署", rest.Where(o => o.DebutText == "是" && St.DeployOf(o).castle == null));
-            Sec("hu", "还没登场", rest.Where(o => o.DebutText != "是"));
+            Sec("hn", "在城里，没有部署", rest.Where(o => o.InPlay && St.DeployOf(o).castle == null));
+            Sec("hu", "现在用不了（公主、俘虏、还没元服）", rest.Where(o => !o.InPlay));
             return rows;
         }
     }

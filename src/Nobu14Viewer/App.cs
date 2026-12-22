@@ -216,12 +216,12 @@ namespace Nobu14Viewer
                 }
                 w.Navigate(new PageState("dispatch", "dispatch")); await Snap("11_dispatch");
                 // 培养：只在内存里给最大的成长类型设一个默认目标（截图模式不写存档）
-                var big = st.CorpsMembers().Where(x => x.DebutText == "是" && st.Marked.Contains(x.Idx)).GroupBy(x => x.Growth).OrderByDescending(g => g.Count()).First().Key;
+                var big = st.CorpsMembers().Where(x => x.InPlay && st.Marked.Contains(x.Idx)).GroupBy(x => x.Growth).OrderByDescending(g => g.Count()).First().Key;
                 if (st.S.GrowthById.TryGetValue(big, out var bg) && bg.Skills.Count > 0)
                 {
                     // 选「已有人练成、但还没全练成」的专长，截图里「还在练 / 已练成」两段和标记列表的绿色名字都看得到；
                     // 同等情况下优先要求多项属性的，名字下的细条能看到分段
-                    var mk = st.CorpsMembers().Where(x => x.DebutText == "是" && st.Marked.Contains(x.Idx) && x.Growth == big).ToList();
+                    var mk = st.CorpsMembers().Where(x => x.InPlay && st.Marked.Contains(x.Idx) && x.Growth == big).ToList();
                     st.GrowthGoal[big] = bg.Skills.OrderByDescending(x => { int ok = mk.Count(o => StaticData.Progress(o, x.val).ok); return ok > 0 && ok < mk.Count ? 1 : 0; })
                         .ThenByDescending(x => StaticData.NeedOf(x.val)?.Count(n => n > 0) > 1)
                         .ThenByDescending(x => mk.Count(o => StaticData.Progress(o, x.val).ok)).First().skill;

@@ -70,14 +70,14 @@ namespace Nobu14Viewer.Ui.Pages
             var q = Search.Text.Trim();
             HashSet<int> busy = null;
             if (Free.On) { busy = St.InAnySquad(); foreach (var p in St.Plan.Values) busy.UnionWith(p.Loose); }
-            var list = St.CorpsMembers().Where(o => (Absent.On || o.DebutText == "是") && (!Marked.On || St.Marked.Contains(o.Idx)) && (busy == null || !busy.Contains(o.Idx))
+            var list = St.CorpsMembers().Where(o => (Absent.On || o.InPlay || o.Held) && (!Marked.On || St.Marked.Contains(o.Idx)) && (busy == null || !busy.Contains(o.Idx))
                 && (!Idle.On || o.Action.Length == 0) && PageKit.Match(St, o, q, skills: true))
                 .OrderByDescending(o => o.Shown(0) + o.Shown(1) + o.Shown(2) + o.Shown(3)).ToList();   // 默认四维合计高的在前（内存里的存放顺序没有意义）
             Table.ShowCol("service", Absent.On);
             Table.ShowCol("corps", St.CurCorps == null);
             Table.SetRows(list.Select(o =>
             {
-                var r = Rows.Officer(St, o, o.Addr.ToString(), true);
+                var r = Rows.Officer(St, o, o.Idx.ToString(), true);
                 var t = r.T.ToList();
                 t.Insert(_squad, St.PlanText(o));
                 r.T = t.ToArray();

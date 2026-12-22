@@ -47,7 +47,7 @@ namespace Nobu14Viewer
                 {
                     var lp0 = (OfficerListPage)w.Page("list");
                     Check("武将页：默认只列已登场的，登场 / 势力两列收起；勾上「也看没登场的」才出登场列",
-                        list.Rows.All(r => ((Officer)r.Tag).DebutText == "是") && !list.VisibleCols.Contains("service") && list.VisibleCols.Contains("corps") == (st.CurCorps == null) && lp0.Panel.Current == list.Shown[0].Tag,
+                        list.Rows.All(r => ((Officer)r.Tag).InPlay) && !list.VisibleCols.Contains("service") && list.VisibleCols.Contains("corps") == (st.CurCorps == null) && lp0.Panel.Current == list.Shown[0].Tag,
                         $"{list.Rows.Count} 人，右侧 {lp0.Panel.Current?.Name}");
                     var some = (Officer)list.Rows.First(r => ((Officer)r.Tag).Name.Length >= 3).Tag;
                     lp0.Search.Text = some.Name; await Idle();
@@ -694,7 +694,7 @@ namespace Nobu14Viewer
                 var planTable = ((DeployPage)w.Page("deploy")).PlanTable;
                 Check("部署页：计划表没有横向滚动，最后一列是操作", planTable.Scroller != null && planTable.Scroller.ScrollableWidth <= 0.5 && planTable.Cols.Last().Key == "op");
                 bool MineOf(Officer x) => st.PlayerCid == null || x.Force == st.PlayerCid;
-                List<Officer> Here(Castle cc) => cc.Officers.Where(i => st.ByIdx.ContainsKey(i)).Select(i => st.ByIdx[i]).Where(x => x.DebutText == "是" && MineOf(x)).ToList();
+                List<Officer> Here(Castle cc) => cc.Officers.Where(i => st.ByIdx.ContainsKey(i)).Select(i => st.ByIdx[i]).Where(x => x.InPlay && MineOf(x)).ToList();
                 // 清空计划，从零搭一个
                 st.Plan.Clear();
                 var home = st.CastlesInScope().Where(cc => Here(cc).Count >= 5).OrderBy(cc => Here(cc).Count).First();
@@ -707,7 +707,7 @@ namespace Nobu14Viewer
                 Check("对账：整队都在计划城 → 已就位", sq.Current.All(i => rec.Planned[i].Kind == ReconKind.Ok));
                 // 计划外按目的地算：正在离开的不算，正在赶来的算
                 int expExtra = homeOffs.Count(x => st.DestOf(x) == null || st.DestOf(x) == home) - 3
-                             + st.Offs.Count(x => MineOf(x) && x.DebutText == "是" && st.DestOf(x) == home && st.CastleOfOfficer(x) != home);
+                             + st.Offs.Count(x => MineOf(x) && x.InPlay && st.DestOf(x) == home && st.CastleOfOfficer(x) != home);
                 Check("对账：计划过的城里其他人 → 计划外（按目的地）", rec.Items.Count(i => i.Kind == ReconKind.Extra && i.Plan.Idx == home.Idx) == expExtra, $"{expExtra} 人");
 
                 var other = st.CastlesInScope().First(cc => cc.Idx != home.Idx && Here(cc).Count > 0);
@@ -716,7 +716,7 @@ namespace Nobu14Viewer
                 rec = st.Reconcile();
                 Check("对账：人在别的城 → 需调动（说明里写从哪调到哪）", rec.Planned[stray.Idx].Kind == ReconKind.Off && rec.Planned[stray.Idx].Note.Contains(other.Name) && rec.Planned[stray.Idx].Note.Contains(home.Name));
 
-                var mover = st.Offs.FirstOrDefault(x => MineOf(x) && x.DebutText == "是" && x.Action.StartsWith("去") && st.Castles.Any(cc => "去" + cc.Name == x.Action));
+                var mover = st.Offs.FirstOrDefault(x => MineOf(x) && x.InPlay && x.Action.StartsWith("去") && st.Castles.Any(cc => "去" + cc.Name == x.Action));
                 if (mover != null)
                 {
                     var dest = st.Castles.First(cc => "去" + cc.Name == mover.Action);
@@ -726,7 +726,7 @@ namespace Nobu14Viewer
                 }
                 else Check("对账：调动中（快照里没有正在调动的武将，跳过）", true);
                 // 目的地优先：人还在计划城、但命令是去别处 → 需调动（会离开）
-                var leaver = st.Offs.FirstOrDefault(x => MineOf(x) && x.DebutText == "是" && st.DestOf(x) != null && st.CastleOfOfficer(x) != null && st.DestOf(x) != st.CastleOfOfficer(x) && !st.PlacesOf(x.Idx).Any());
+                var leaver = st.Offs.FirstOrDefault(x => MineOf(x) && x.InPlay && st.DestOf(x) != null && st.CastleOfOfficer(x) != null && st.DestOf(x) != st.CastleOfOfficer(x) && !st.PlacesOf(x.Idx).Any());
                 if (leaver != null)
                 {
                     var at = st.CastleOfOfficer(leaver);
@@ -738,10 +738,10 @@ namespace Nobu14Viewer
                 }
                 else Check("对账：目的地优先（快照里没有正在离开的武将，跳过）", true);
 
-                var foreign = st.Offs.First(x => st.PlayerCid != null && x.Force != 0 && x.Force != st.PlayerCid && x.DebutText == "是");
+                var foreign = st.Offs.First(x => st.PlayerCid != null && x.Force >= 0 && x.Force != st.PlayerCid && x.InPlay);
                 st.PlanOf(home.Idx).Loose.Add(foreign.Idx);
                 rec = st.Reconcile();
-                Check("对账：别的势力的人 → 失踪", rec.Planned[foreign.Idx].Kind == ReconKind.Missing && rec.Planned[foreign.Idx].Note.Contains("现属"));
+                Check("对账：别的势力的人 → 用不了", rec.Planned[foreign.Idx].Kind == ReconKind.Missing && rec.Planned[foreign.Idx].Note.Contains("现属"));
 
                 st.PlanOf(other.Idx).Loose.Add(sq.Current[0]);
                 rec = st.Reconcile();
@@ -760,7 +760,7 @@ namespace Nobu14Viewer
                 Check("对账：已部署配队的候补也要到位（在别处 → 需调动）", rec.Planned.TryGetValue(far.Idx, out var fb) && fb.Kind == ReconKind.Off && fb.Squad == sq);
                 sq.Bench.Remove(far.Idx);
                 rec = st.Reconcile();
-                Check("对账：城的偏差计数 = 需调动 + 失踪（计划外不算）", rec.CastleIssues[home.Idx] == 2 && rec.Issues == rec.Items.Count(i => i.Kind == ReconKind.Off || i.Kind == ReconKind.Missing || i.Kind == ReconKind.Conflict));
+                Check("对账：城的偏差计数 = 需调动 + 用不了（计划外不算）", rec.CastleIssues[home.Idx] == 2 && rec.Issues == rec.Items.Count(i => i.Kind == ReconKind.Off || i.Kind == ReconKind.Missing || i.Kind == ReconKind.Conflict));
                 {
                     // 城池表「计划」= 「n队 m散」，哪组有人没就位那段标红；行首色条 红 = 有偏差，绿 = 全部就位，没计划不画
                     var dpg = (DeployPage)w.Page("deploy");
@@ -967,7 +967,7 @@ namespace Nobu14Viewer
                 else Check("成长：快照没有成长经验（旧快照），跳过", true);
 
                 // ---------- 培养目标 ----------
-                var trainee = st.CorpsMembers().First(x => x.DebutText == "是" && st.Marked.Contains(x.Idx) && st.S.GrowthById.TryGetValue(x.Growth, out var gg) && gg.Skills.Count > 1);
+                var trainee = st.CorpsMembers().First(x => x.InPlay && st.Marked.Contains(x.Idx) && st.S.GrowthById.TryGetValue(x.Growth, out var gg) && gg.Skills.Count > 1);
                 var tgt = st.S.GrowthById[trainee.Growth].Skills.OrderByDescending(x => x.val % 22).First();
                 before = DiskObj();
                 st.SetGrowthGoal(trainee.Growth, tgt.skill);
@@ -987,7 +987,7 @@ namespace Nobu14Viewer
                 w.OnTab("train"); await Idle();
                 var tp = (TrainPage)w.Page("train");
                 tp.Types.Select("g" + trainee.Growth); await Idle();
-                Check("培养页：成员表只列该类型本势力已标记武将", tp.Members.Rows.Count(r => !r.IsSection) == st.CorpsMembers().Count(x => x.Growth == trainee.Growth && x.DebutText == "是" && st.Marked.Contains(x.Idx)));
+                Check("培养页：成员表只列该类型本势力已标记武将", tp.Members.Rows.Count(r => !r.IsSection) == st.CorpsMembers().Count(x => x.Growth == trainee.Growth && x.InPlay && st.Marked.Contains(x.Idx)));
                 {
                     // 四维列 = 目标专长的「已有成长点/需要」，不要求的维留空，和 Goal 的差点数对得上
                     var bad = tp.Members.Rows.Where(r => !r.IsSection && r.Tag is Officer).Where(r =>
@@ -1124,7 +1124,7 @@ namespace Nobu14Viewer
                 {
                     // 部署页：行尾按钮 + 武将面板 + 从别处直接打开某座城
                     var dpp = (DeployPage)w.Page("deploy");
-                    var tc = st.CastlesInScope().First(k => (!st.Plan.TryGetValue(k.Idx, out var kp) || kp.IsEmpty) && k.Officers.Any(i => st.ByIdx.TryGetValue(i, out var ko) && ko.DebutText == "是" && st.CheckLoose(i, k.Idx) == null));
+                    var tc = st.CastlesInScope().First(k => (!st.Plan.TryGetValue(k.Idx, out var kp) || kp.IsEmpty) && k.Officers.Any(i => st.ByIdx.TryGetValue(i, out var ko) && ko.InPlay && st.CheckLoose(i, k.Idx) == null));
                     w.ShowDeploy(tc); await Idle();
                     bool opened = w.Current.Page == "deploy" && dpp.Active?.Idx == tc.Idx;
                     var ar = dpp.PlanTable.Rows.First(r => !r.IsSection && st.CheckLoose(((Officer)r.Tag).Idx, tc.Idx) == null);
@@ -1211,6 +1211,15 @@ namespace Nobu14Viewer
                         var foes = st.Castles.Where(k => k.Force != st.PlayerCid).Select(Hue).Distinct().ToList();
                         Check("地图：前线、后方、别家是三个分得开的色系", Gap(hf, hr3) >= 40 && foes.All(h => Gap(h, hr3) >= 90 && Gap(h, hf) >= 25), $"前线 {hf:0}° 后方 {hr3:0}° 别家 {string.Join("/", foes.Select(h => h.ToString("0")))}°");
                     }
+                    Check("没探明：只有捷径和金山、银山；没发现的特产当没有", st.Finds.All(f => (f.Road != null) != (f.Mine != null)) && st.Finds.All(f => f.Kind == "捷径" || f.Kind == "矿山"));
+                    // 身份只看游戏记的：到了元服年还没元服的、死了的、这局没有的、被俘的都不算登场；被俘的留在名单里
+                    var tag = st.Offs.ToLookup(o => o.Status);
+                    Check("登场：按游戏记的身份，不拿元服年和今年比", tag[OfficerStatus.Serving].Count() > 300 && st.Offs.All(o => o.InPlay == (o.DebutText == "是" || o.DebutText == "浪人"))
+                        && tag[OfficerStatus.Child].Any(o => o.Debut <= st.CurrentYear && !o.InPlay) && tag[OfficerStatus.Absent].Any(o => o.Debut <= st.CurrentYear && o.DebutText == "已故") && st.Offs.Where(o => o.DebutText == "已故").All(o => o.Death < st.CurrentYear),
+                        string.Join("　", st.Offs.GroupBy(o => o.Status).OrderBy(g => g.Key).Select(g => g.Key + " " + g.Count())));
+                    Check("登场：被俘的写「被俘」，不写成抓他的部队要去的地方", tag[OfficerStatus.Captive].Any() && tag[OfficerStatus.Captive].All(o => o.DebutText == "俘虏" && o.Action == "被俘" && st.DestOf(o) == null));
+                    var saito = st.Castles.First(k => k.Name == "稻葉山城");
+                    Check("势力：0 号势力（齋藤家）是真的势力，不当成没有势力", saito.Force == 0 && st.ForceLabel(0) == "齋藤家" && st.ForceLabel(-1) == "—" && st.CorpsList.Any(x => x.Key == 0) && st.Offs.Any(o => o.Force == 0 && o.Name == "齋藤道三"));
                     // 捷径三种：已探明的当路走，没探明的和这一局没有的都不算；没探明的归直线最近的城，巡察那座城能找到
                     var hid = st.Geo.Map.Roads.Where(r => r.Hidden).ToList();
                     Check("捷径：已探明 / 没探明 / 这一局没有 分得开，没探明的每条都写得出巡察哪座城", st.Geo.Map.Roads.Count(r => r.Shortcut && !r.Hidden && !r.Absent) > 50 && hid.Count > 10 && st.Geo.Map.Roads.Count(r => r.Absent) > 10
@@ -1275,7 +1284,7 @@ namespace Nobu14Viewer
                     // 全局搜索：原文 / 拼音首字母都找得到，回车就到
                     var all = Find.All(w).ToList();
                     FindItem Best(string q) => all.OrderByDescending(x => x.Score(q)).First();
-                    var who = st.CorpsMembers().First(x => x.DebutText == "是" && st.Offs.Count(y => y.Name == x.Name) == 1);
+                    var who = st.CorpsMembers().First(x => x.InPlay && st.Offs.Count(y => y.Name == x.Name) == 1);
                     bool f1 = Best(who.Name).Name == who.Name, f2 = Best("石山").Name.StartsWith("石山") && Best("石山御坊").Kind == "城池";
                     bool f3 = all.Where(x => x.Score("ssyf") > 0).Any(x => x.Name == "石山御坊");
                     {
