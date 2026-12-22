@@ -274,7 +274,9 @@ namespace Nobu14Viewer
                 {
                     // 有几座城没标前线 / 后方的样子（只改内存，拍完还原）
                     var hp = (HomePage)w.Page("map"); var bare = st.Castles.Where(c => new[] { "岸和田城", "石山御坊", "伊賀上野城", "筒井城" }.Contains(c.Name) && st.FrontIds.Contains(c.Idx)).Select(c => c.Idx).ToList();
-                    foreach (int i in bare) st.FrontIds.Remove(i); hp.ShowSide("todo"); hp.Render(null); await Snap("20e_home_unset"); foreach (int i in bare) st.FrontIds.Add(i); hp.Render(null);
+                    foreach (int i in bare) st.FrontIds.Remove(i); hp.ShowSide("todo"); hp.Render(null); await Snap("20e_home_unset");
+                    hp.Map.Focus(st.Castles.First(c => c.Name == "岸和田城"), 8); await Snap("20f_ground_near"); hp.Map.FitAll(); hp.Map.Focus(st.Castles.First(c => c.Name == "能島城"), 4.5); await Snap("20g_ground_mid"); hp.Map.FitAll(); hp.Drawer.Go(false); await Snap("20h_ground_all"); hp.Drawer.Go(true); hp.Map.FitOwn();
+                    foreach (int i in bare) st.FrontIds.Add(i); hp.Render(null);
                 }
                 w.OnTab("map"); ((HomePage)w.Page("map")).ShowSide("todo"); w.UpdateLayout(); ((HomePage)w.Page("map")).Side.ScrollToEnd(); await Snap("20_home_side");
                 File.WriteAllText(Path.Combine(dir, "status.txt"), "OK\r\n" + w.StatusText, new UTF8Encoding(true));

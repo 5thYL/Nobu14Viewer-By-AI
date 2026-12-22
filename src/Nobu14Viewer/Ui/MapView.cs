@@ -292,7 +292,7 @@ namespace Nobu14Viewer.Ui
                 n.Ups = Player != null && n.C.Force == Player ? new HashSet<District>(n.C.Districts.Where(d => CanUp(n.C, d))) : null;
             }
             bool plan = Layer == "site";
-            _data = new Scene { Geo = _geo, Nodes = _nodes, ByIdx = _byIdx, Area = _area, Player = Player, Layer = Layer, Spots = _spots, Site = _site, Rivals = RivalsNow(), Finds = Finds, Moves = plan ? new List<Move>() : Moves, Max = _nodes.Count > 0 ? _nodes.Max(n => (double)n.C.Troops) : 1 }; Early(_data); return _data;
+            _data = new Scene { Renew = Sync ? (Action)null : Redraw, Geo = _geo, Nodes = _nodes, ByIdx = _byIdx, Area = _area, Player = Player, Layer = Layer, Spots = _spots, Site = _site, Rivals = RivalsNow(), Finds = Finds, Moves = plan ? new List<Move>() : Moves, Max = _nodes.Count > 0 ? _nodes.Max(n => (double)n.C.Troops) : 1 }; Early(_data); return _data;
         }
         void Spots()
         {
@@ -503,7 +503,7 @@ namespace Nobu14Viewer.Ui
         {
             public Geo Geo; public List<Node> Nodes; public Dictionary<int, Node> ByIdx; public Dictionary<int, int> Area; public int? Player; public string Layer; public MapNode Site; public HashSet<int> Rivals; public List<Node> Spots;
             public List<Clue> Finds; public List<Move> Moves; public double Max; public readonly Dictionary<(double, double, Texts), Laid> Lay = new Dictionary<(double, double, Texts), Laid>();
-            public Painter.Way[] Ways; public uint[] Soils; public List<Node> Order;
+            public Painter.Way[] Ways; public Soil Ground; public Action Renew; public List<Node> Order;
         }
         /// <summary>排好的字和画好的小图，留着反复用。界面线程和后台线程各有一份。</summary>
         sealed class Texts
@@ -595,8 +595,8 @@ namespace Nobu14Viewer.Ui
 
             public double Radius(Node n) => n.C == null ? (n.M.Size >= 8 ? 9 : n.M.Size >= 5 ? 7.6 : n.M.Size > 0 ? 6.4 : 2) * Math.Min(1.5, 0.8 + Zoom * 0.07) : (2.0 + 4.2 * Math.Sqrt(n.C.Troops / d.Max)) * Math.Min(1.7, 0.7 + Zoom * 0.10);
 
-            /// <summary>一段路：两头、中间那一点（世界坐标），两半各归谁的地（Soils 里第几个颜色），路面画成哪一种。</summary>
-            public struct Way { public double Ax, Ay, Mx, My, Bx, By; public int Ca, Cb; public bool Sea, Hidden, Shortcut, Own, Clash; }
+            /// <summary>一段路：两头、中间那一点（世界坐标），路面画成哪一种。</summary>
+            public struct Way { public double Ax, Ay, Mx, My, Bx, By; public bool Sea, Hidden, Shortcut, Own, Clash; }
             /// <summary>只跟数据有关、和位置缩放无关的部分：每段路归谁、什么颜色，城按要紧程度排好。换了数据算一次。</summary>
             void Survey()
             {
@@ -607,35 +607,35 @@ namespace Nobu14Viewer.Ui
                     return d.Area.TryGetValue(n.Area, out int af) ? d.Nodes.Where(z => z.M.Area == n.Area && z.C.Force == af).Select(z => z.C).FirstOrDefault() : null;
                 }
                 var owner = d.Geo.Map.Nodes.ToDictionary(n => n.Id, Of); var land = d.Nodes.ToDictionary(n => n.C, n => Rgb(Land(n.C))); uint none = Rgb(Soil); uint Of2(Castle c) => c == null ? none : land.TryGetValue(c, out var v) ? v : Rgb(Land(c));
-                // 暗的先铺，亮的盖在上面，前线最清楚
-                var soils = land.Values.Append(none).Distinct().OrderBy(v => (v >> 16 & 255) + (v >> 8 & 255) + (v & 255)).ThenBy(v => v).ToArray(); var no = new Dictionary<uint, int>(); for (int i = 0; i < soils.Length; i++) no[soils[i]] = i;
+                var paint = new List<uint>(); var no = new Dictionary<uint, int>(); int Pot(Castle c) { uint v = Of2(c); if (!no.TryGetValue(v, out int i)) { no[v] = i = paint.Count; paint.Add(v); } return i; } var half = new int[d.Geo.Map.Roads.Count * 2 + d.Geo.Map.Nodes.Count]; for (int i = 0; i < d.Geo.Map.Nodes.Count; i++) half[2 * d.Geo.Map.Roads.Count + i] = Pot(owner[d.Geo.Map.Nodes[i].Id]); int at = -1;
                 var ways = new List<Way>();
                 foreach (var r in d.Geo.Map.Roads)
                 {
-                    if (r.Absent || !d.Geo.Node.TryGetValue(r.A, out var a) || !d.Geo.Node.TryGetValue(r.B, out var b)) continue;   // 本局没有的路
+                    at++; if (r.Absent || !d.Geo.Node.TryGetValue(r.A, out var a) || !d.Geo.Node.TryGetValue(r.B, out var b)) continue;   // 本局没有的路
                     Castle ca = owner[r.A], cb = owner[r.B];
-                    ways.Add(new Way { Ax = a.X, Ay = a.Y, Mx = r.X, My = r.Y, Bx = b.X, By = b.Y, Ca = no[Of2(ca)], Cb = no[Of2(cb)], Sea = r.Sea, Hidden = r.Hidden, Shortcut = r.Shortcut, Own = Own(ca), Clash = Own(ca) != Own(cb) && ca != null && cb != null });
+                    half[2 * at] = Pot(ca); half[2 * at + 1] = Pot(cb);
+                    ways.Add(new Way { Ax = a.X, Ay = a.Y, Mx = r.X, My = r.Y, Bx = b.X, By = b.Y, Sea = r.Sea, Hidden = r.Hidden, Shortcut = r.Shortcut, Own = Own(ca), Clash = Own(ca) != Own(cb) && ca != null && cb != null });
                 }
-                d.Order = d.Nodes.OrderBy(n => Own(n.C) ? Role(n.C) == "front" ? 2 : 1 : 0).ToList(); d.Soils = soils; d.Ways = ways.ToArray();   // 越要紧的越后画（压在上面）
+                d.Order = d.Nodes.OrderBy(n => Own(n.C) ? Role(n.C) == "front" ? 2 : 1 : 0).ToList(); d.Ways = ways.ToArray();   // 越要紧的越后画（压在上面）
+                var towns = d.Nodes.SelectMany(n => n.C.Districts).Where(q => q.Poly.Count >= 3).Select(q => q.Poly.SelectMany(z => new[] { (float)z.x, (float)z.y }).ToArray()).ToList();
+                d.Ground = new Soil(Terrain.Of(d.Geo.Map, towns, d.Renew), paint.ToArray(), half);
             }
 
             /// <summary>从下到上列出窗口里要画的东西。k = 每单位多少像素。</summary>
             public void Compose(Ink g, double k, Laid laid)
             {
                 if (d.Ways == null) Survey();
-                double s = S * k, wide = Math.Max(9, Math.Min(84, 9500 * S)) * k;   // 路两边铺开的地面
+                double s = S * k;
                 double lw = Math.Min(2.4, 0.7 + Zoom * 0.13), shortW = Math.Max(1.1, lw * 0.75), hideW = Math.Max(1.3, lw * 0.8);
-                // ---- 地面：路是弯的，过中间那一点画一段二次曲线；两半各上各的颜色
-                var soil = g.Land(d.Soils, wide, Rgb(C(0x26, 0x2B, 0x33)), 1.5 * k); var sea = g.Layer(Rgb(C(0x2B, 0x3D, 0x4E)), 0.55, k);
-                var seen = new List<(Way w, double ax, double ay, double kx, double ky, double bx, double by)>(256); double pad = wide / 2 + 3 * k;
+                // ---- 地面，再列出看得见的路：路是弯的，过中间那一点画一段二次曲线
+                g.Land(d.Ground, s, Rgb(C(0x26, 0x2B, 0x33)), 1.5 * k); var sea = g.Layer(Rgb(C(0x2B, 0x3D, 0x4E)), 0.55, k);
+                var seen = new List<(Way w, double ax, double ay, double kx, double ky, double bx, double by)>(256); double pad = 6 * k;
                 foreach (var w in d.Ways)
                 {
                     double ax = w.Ax * s, ay = w.Ay * s, bx = w.Bx * s, by = w.By * s, mx = w.Mx * s, my = w.My * s, kx = 2 * mx - (ax + bx) / 2, ky = 2 * my - (ay + by) / 2;
                     if (Math.Max(ax, Math.Max(bx, kx)) + pad < g.Left || Math.Min(ax, Math.Min(bx, kx)) - pad > g.Right || Math.Max(ay, Math.Max(by, ky)) + pad < g.Top || Math.Min(ay, Math.Min(by, ky)) - pad > g.Bottom) continue;
                     if (w.Sea) { sea.Dash(ax, ay, kx, ky, bx, by, k, 4 * k); continue; }
                     seen.Add((w, ax, ay, kx, ky, bx, by));
-                    if (w.Ca == w.Cb) soil[w.Ca].Curve(ax, ay, kx, ky, bx, by);
-                    else { soil[w.Ca].Curve(ax, ay, (ax + kx) / 2, (ay + ky) / 2, mx, my); soil[w.Cb].Curve(bx, by, (bx + kx) / 2, (by + ky) / 2, mx, my); }
                 }
 
                 // ---- 城下的区块：放得够大才画，按 石高 / 商业 / 兵舍 上色；能升级的描亮边

@@ -1401,6 +1401,13 @@ namespace Nobu14Viewer
                         double Gap(double x, double y) { double d = Math.Abs(x - y) % 360; return Math.Min(d, 360 - d); }
                         double hf = Hue(mineC.First(k => st.RoleOf(k) == "front")), hr3 = Hue(mineC.First(k => st.RoleOf(k) == "rear"));
                         var foes = st.Castles.Where(k => k.Force != st.PlayerCid).Select(Hue).Distinct().ToList();
+                        { var t = Terrain.Last;
+                          {
+                              // 城下多了一块地：先用旧的、不等，算好了自己换上
+                              var m0 = st.Geo.Map; var one = new List<float[]> { new float[] { 0, 0, 9000, 0, 9000, 9000 } }; bool told = false; var k0 = Terrain.Of(m0, new List<float[]>(), null); var k1 = Terrain.Of(m0, one, () => told = true); bool wait = ReferenceEquals(k0, k1); for (int i = 0; i < 100 && !told; i++) await Task.Delay(20);
+                              Check("地图：城下的地变了，地面在后台重算，界面不等", wait && told && !ReferenceEquals(Terrain.Last, k0)); mv.Redraw(); await Idle();
+                          }
+                          var lone = st.Geo.Map.Nodes.First(q => q.Castle >= 0 && st.CastleByIdx(q.Castle)?.Name == "能島城") is var isl ? t.ShoreAt(isl.X, isl.Y) : 0; Check("地图：被陆地围住的空当填成地面，只通海路的城有自己的小岛", t.Holes > 0 && t.Holes < 30 && lone > 2000, $"{t.W}×{t.H} 格，填了 {t.Holes} 处，最大 {t.Biggest} 格，算一次 {t.Ms:0} ms"); }
                         Check("地图：前线、后方、其他势力是三个分得开的色系", Gap(hf, hr3) >= 40 && foes.All(h => Gap(h, hr3) >= 90 && Gap(h, hf) >= 25), $"前线 {hf:0}° 后方 {hr3:0}° 其他势力 {string.Join("/", foes.Select(h => h.ToString("0")))}°");
                     }
                     Check("未探明：只有捷径和金山、银山；没发现的特产当没有", st.Finds.All(f => (f.Road != null) != (f.Mine != null)) && st.Finds.All(f => f.Kind == "捷径" || f.Kind == "矿山"));

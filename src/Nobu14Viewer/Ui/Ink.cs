@@ -8,10 +8,10 @@ namespace Nobu14Viewer.Ui
     /// <summary>
     /// 地图专用的光栅化：整幅画面每一帧从头画，不到一帧的工夫，所以不用先烘成图再挪、再拉伸，任何缩放、任何时候都是清楚的。
     ///
-    /// WPF 的软件渲染把什么都当成任意形状的路径，一幅要几十毫秒。地图上其实只有几样东西：粗细一致的线（地面也是粗线铺的）、圆、方、菱形、
+    /// WPF 的软件渲染把什么都当成任意形状的路径，一幅要几十毫秒。地图上其实只有几样东西：地面、粗细一致的线、圆、方、菱形、
     /// 区块的多边形、现成的字。前几样都能直接算出「像素中心离它多远」，覆盖多少就是多少：中间整段填满，只有边上一两个像素要算。
-    /// 地面最费：几千段几十像素粗的线互相叠着，照着一段段填，同一个像素要填七八遍。所以地面按 8×8 的小格算（Land）：先看整格是不是都在某一段里，
-    /// 是就只填一次，被它盖住的都不看；只有边界上的格子才逐个像素求距离。
+    /// 地面的形状事先算好了（Terrain）：每个格点离海岸多远、最近的是哪条路。按 8×8 的小格画，先看整格是不是都在陆地里、都是一种颜色，
+    /// 是就整格填满；只有海岸和分界上的小格才逐个像素算。
     ///
     /// 用法：Begin → 按从下到上的次序往里加 → 每帧 Look 说看哪一块 → Draw。加进去的是「要画什么」，只跟缩放有关，平移时不用重新列；像素每帧都从头画。画布横切成条，各线程各画一条，互不相干，结果和一条画完逐点相同。
     /// 坐标的原点固定在世界原点（不是窗口左上角），窗口只是看哪一块；所以平移前后重叠的地方逐点相同，不会闪。
@@ -76,16 +76,9 @@ namespace Nobu14Viewer.Ui
             if (_nLines == _lines.Count) _lines.Add(new Line()); var l = _lines[_nLines]; Mark(Kind.Lines, _nLines++);
             l.N = 0; l.Rgb = rgb | 0xFF000000u; l.A = (int)Math.Round(a * 256); l.R = (float)(width / 2); return l;
         }
-        /// <summary>
-        /// 地面：soils 从下到上各是一种颜色的地，粗 width；最底下露出一圈 rim 粗的海岸。返回每种颜色的线，往里加就行。
-        /// </summary>
-        public Line[] Land(uint[] soils, double width, uint coast, double rim)
-        {
-            _coast = coast | 0xFF000000u; _rim = (float)rim; _landFrom = _nLines; var o = new Line[soils.Length]; Mark(Kind.Land, 0);
-            for (int i = 0; i < o.Length; i++) { if (_nLines == _lines.Count) _lines.Add(new Line()); var l = o[i] = _lines[_nLines++]; l.N = 0; l.Rgb = soils[i] | 0xFF000000u; l.A = 256; l.R = (float)(width / 2); }
-            _landTo = _nLines; return o;
-        }
-        uint _coast; float _rim; int _landFrom, _landTo;
+        /// <summary>地面：scale = 世界一个单位多少像素；最外面一圈 rim 粗的海岸。</summary>
+        public void Land(Soil soil, double scale, uint coast, double rim) { _soil = soil; _scale = (float)scale; _coast = coast | 0xFF000000u; _rim = (float)rim; Mark(Kind.Land, 0); }
+        Soil _soil; float _scale; uint _coast; float _rim;
         /// <summary>圆、方、菱形，r = 半径（方是半边长）；rim = 描边粗细，骑在边上。</summary>
         public void Put(Form kind, double x, double y, double r, uint fill, double fa, uint edge = 0, double ea = 0, double rim = 0)
         {
@@ -115,7 +108,7 @@ namespace Nobu14Viewer.Ui
         }
         static readonly ParallelOptions Most = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Math.Min(12, Environment.ProcessorCount - 1)) };
         /// <summary>每个线程自己的草稿：这一层在每个像素上盖了多少（0–255）、动过哪些像素。</summary>
-        sealed class Pad { public byte[] Cover = new byte[0]; public int[] Hit = new int[0]; public int[] Full = new int[0], Head, Tail; public int[] Next = new int[1024], Cap = new int[1024]; public float[] Near = new float[Tile * Tile * 9]; }
+        sealed class Pad { public byte[] Cover = new byte[0]; public int[] Hit = new int[0]; }
         [ThreadStatic] static Pad _pad;
 
         void Band(DirectBlit.Pixels d, uint ground, int i)
@@ -127,7 +120,7 @@ namespace Nobu14Viewer.Ui
                     for (int k = s.From; k < s.To; k++)
                         switch (s.Kind)
                         {
-                            case Kind.Land: Land(pad, o, w, y0, y1); break;
+                            case Kind.Land: Land(o, w, y0, y1); break;
                             case Kind.Lines: Lines(_lines[k], o, cover, hit, w, y0, y1); break;
                             case Kind.Shapes: Shapes(ref _shapes[k], o, w, y0, y1); break;
                             case Kind.Polys: Polys(ref _polys[k], o, w, y0, y1); break;
@@ -138,79 +131,48 @@ namespace Nobu14Viewer.Ui
 
         const int Tile = 8;
         /// <summary>
-        /// 画地面。一格的中心离某段线不超过「半径 − 半条对角线」，整格就都在里面。颜色从下往上过，后来的整格盖住前面的，前面记下的就不用算了。
-        /// 剩下的格子：每种颜色取最近的一段的距离（重叠处自然并成一片），海岸取全部线里最近的，然后从下往上叠。一次算四个像素。
+        /// 画地面。「离海岸多远」每走一步最多变一步，所以小格中心离海岸比半条对角线远，整格就都在陆地里（或都在海里）。
+        /// 分界上的像素：四角格点最近的路颜色不一样，就拿这几段路真的量一遍，谁近归谁，正好压在分界上的按盖住多少混。
         /// </summary>
-        void Land(Pad pad, uint* o, int w, int y0, int y1)
+        void Land(uint* o, int w, int y0, int y1)
         {
-            int cols = (w + Tile - 1) / Tile, rows = (y1 - y0 + Tile - 1) / Tile, n = cols * rows, used = 0; if (pad.Full.Length < n) { pad.Full = new int[n]; pad.Head = new int[n]; pad.Tail = new int[n]; }
-            for (int i = 0; i < n; i++) { pad.Full[i] = -1; pad.Head[i] = -1; }
-            const float half = Tile / 2f, diag = (Tile - 1) * 0.70711f + 0.05f;
-            for (int k = _landFrom; k < _landTo; k++)
-            {
-                var l = _lines[k]; float inside = l.R - 0.5f - diag, outside = l.R + _rim + 0.5f + diag, in2 = inside > 0 ? inside * inside : -1, out2 = outside * outside, reach = l.R + _rim + 0.5f;
-                fixed (float* v = l.V)
-                    for (int at = 0; at < l.N; at += 4)
+            var t = _soil.T; if (t.W == 0) return; int tw = t.W, th = t.H; float k = 1 / (_scale * Terrain.Cell), ox = -t.X0 / Terrain.Cell - 0.5f, oy = -t.Y0 / Terrain.Cell - 0.5f, px = _scale * Terrain.Cell; const float half = Tile / 2f, diag = (Tile - 1) * 0.70711f + 0.6f; float inPx = 1 / Terrain.Cell * px; var whose = _soil.Of;
+            fixed (float* shore = t.Shore) fixed (int* near = t.Near) fixed (int* of = _soil.Of) fixed (uint* paint = _soil.Paint) fixed (int* block = _soil.Block)
+                for (int ty = y0; ty < y1; ty += Tile)
+                    for (int tx = X0; tx < X1; tx += Tile)
                     {
-                        float ax = v[at], ay = v[at + 1], bx = v[at + 2], by = v[at + 3], top = (ay < by ? ay : by) - reach, bot = (ay < by ? by : ay) + reach, lo = (ax < bx ? ax : bx) - reach, hi = (ax < bx ? bx : ax) + reach;
-                        if (bot <= y0 || top >= y1 || hi <= X0 || lo >= X1) continue;
-                        float dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, inv = l2 > 1e-6f ? 1 / l2 : 0;
-                        int r0 = top <= y0 ? 0 : (int)(top - y0) / Tile, r1 = bot >= y1 ? rows - 1 : (int)(bot - y0) / Tile, c0 = lo <= X0 ? 0 : (int)(lo - X0) / Tile, c1 = hi >= X1 ? cols - 1 : (int)(hi - X0) / Tile;
-                        for (int r = r0; r <= r1; r++)
+                        float cx = (tx + half) * k + ox, cy = (ty + half) * k + oy; if (cx < 0 || cy < 0 || cx >= tw - 1 || cy >= th - 1) continue;
+                        int gx = (int)cx, gy = (int)cy; float fx = cx - gx, fy = cy - gy; float* g = shore + gy * tw + gx; float mid = ((g[0] * (1 - fx) + g[1] * fx) * (1 - fy) + (g[tw] * (1 - fx) + g[tw + 1] * fx) * fy) * inPx;
+                        if (mid < -(diag + _rim)) continue; bool inside = mid > diag; int xe = tx + Tile < X1 ? tx + Tile : X1, ye = ty + Tile < y1 ? ty + Tile : y1;
+                        // 这一格碰到的几块是不是一种颜色
+                        float l = (tx + 0.5f) * k + ox, u = (ty + 0.5f) * k + oy; int bx0 = Clip((int)l / Soil.Size, _soil.Bw), bx1 = Clip((int)((xe - 0.5f) * k + ox) / Soil.Size, _soil.Bw), by0 = Clip((int)u / Soil.Size, _soil.Bh), by1 = Clip((int)((ye - 0.5f) * k + oy) / Soil.Size, _soil.Bh), one = Soil.Empty;
+                        for (int by = by0; by <= by1 && one != Soil.Mixed; by++) for (int bx = bx0; bx <= bx1; bx++) { int c = block[by * _soil.Bw + bx]; if (c == Soil.Empty) continue; if (one == Soil.Empty) one = c; else if (one != c) { one = Soil.Mixed; break; } }
+                        uint flat = one >= 0 ? paint[one] : 0;
+                        for (int y = ty; y < ye; y++)
                         {
-                            float ey = y0 + r * Tile + half - ay;
-                            for (int q = c0, i = r * cols + c0; q <= c1; q++, i++)
+                            uint* p = o + (long)(y - y0) * w - X0; if (inside && one >= 0) { for (int x = tx; x < xe; x++) p[x] = flat; continue; }
+                            float v = (y + 0.5f) * k + oy; int iy = (int)v; if (v < 0 || iy >= th - 1) continue; float b = v - iy;
+                            for (int x = tx; x < xe; x++)
                             {
-                                if (pad.Full[i] == k) continue;
-                                float ex = X0 + q * Tile + half - ax, t = (ex * dx + ey * dy) * inv; t = t < 0 ? 0 : t > 1 ? 1 : t; float rx = ex - t * dx, ry = ey - t * dy, d2 = rx * rx + ry * ry; if (d2 >= out2) continue;
-                                if (d2 <= in2) { pad.Full[i] = k; pad.Head[i] = -1; continue; }
-                                if (used == pad.Next.Length) { Array.Resize(ref pad.Next, used * 2); Array.Resize(ref pad.Cap, used * 2); }
-                                pad.Next[used] = -1; pad.Cap[used] = k << 20 | at / 4; if (pad.Head[i] < 0) pad.Head[i] = used; else pad.Next[pad.Tail[i]] = used; pad.Tail[i] = used++;
+                                float h = (x + 0.5f) * k + ox; int ix = (int)h; if (h < 0 || ix >= tw - 1) continue; float a = h - ix; int at = iy * tw + ix; float d = 1e9f;
+                                if (!inside) { float* z = shore + at; d = ((z[0] * (1 - a) + z[1] * a) * (1 - b) + (z[tw] * (1 - a) + z[tw + 1] * a) * b) * inPx; if (d <= -_rim - 0.5f) continue; if (d < 0.5f) { float c = d + _rim + 0.5f; p[x] = c >= 1 ? _coast : Mix(p[x], _coast, (uint)(c * 256)); if (d <= -0.5f) continue; } }
+                                uint col = flat;
+                                if (one < 0)
+                                {
+                                    int s0 = near[at], s1 = near[at + 1], s2 = near[at + tw], s3 = near[at + tw + 1], c0 = of[s0]; col = paint[c0];
+                                    if (of[s1] != c0 || of[s2] != c0 || of[s3] != c0)
+                                    {
+                                        float wx = (x + 0.5f) / _scale, wy = (y + 0.5f) / _scale, d1 = t.Away(s0, wx, wy, out float ux, out float uy), d2 = float.MaxValue, vx = 0, vy = 0; int c1 = c0, c2 = c0;
+                                        void Try(int s) { int c = whose[s]; float e = t.Away(s, wx, wy, out float ex, out float ey); if (c == c1) { if (e < d1) { d1 = e; ux = ex; uy = ey; } } else if (e < d1) { d2 = d1; c2 = c1; vx = ux; vy = uy; d1 = e; c1 = c; ux = ex; uy = ey; } else if (e < d2) { d2 = e; c2 = c; vx = ex; vy = ey; } }
+                                        Try(s1); Try(s2); Try(s3); col = paint[c1]; if (c2 != c1) { ux -= vx; uy -= vy; float gap = (d2 - d1) * _scale / Math.Max(1e-4f, (float)Math.Sqrt(ux * ux + uy * uy)); if (gap < 0.5f) col = Mix(col, paint[c2], (uint)((0.5f - gap) * 256)); }   // 离分界多远 = 远近之差 ÷ 差得有多快
+                                    }
+                                }
+                                p[x] = d >= 0.5f ? col : Mix(p[x], col, (uint)((d + 0.5f) * 256));
                             }
                         }
                     }
-            }
-            var ramp = new Vector4(0, 1, 2, 3);
-            for (int r = 0, i = 0; r < rows; r++)
-                for (int q = 0; q < cols; q++, i++)
-                {
-                    int x0 = q * Tile, x1 = Math.Min(w, x0 + Tile), yb = Math.Min(y1 - y0, r * Tile + Tile), full = pad.Full[i]; uint under = full >= 0 ? _lines[full].Rgb : 0;
-                    if (full >= 0) for (int y = r * Tile; y < yb; y++) { uint* p = o + (long)y * w; for (int x = x0; x < x1; x++) p[x] = under; }
-                    if (pad.Head[i] < 0) continue;
-                    // 每种颜色一张「离最近一段多远（平方）」，最多记 8 种；第 0 张是全部颜色里最近的，给海岸
-                    int* kinds = stackalloc int[9]; int nk = 0;
-                    fixed (float* near = pad.Near)
-                    {
-                        Vector4* all = (Vector4*)near, cur = all;
-                        for (int z = 0; z < Tile * Tile / 4; z++) all[z] = new Vector4(1e9f);
-                        for (int e = pad.Head[i]; e >= 0; e = pad.Next[e])
-                        {
-                            int k = pad.Cap[e] >> 20, at = (pad.Cap[e] & 0xfffff) * 4; if (nk == 0 || kinds[nk] != k) { if (nk < 8) nk++; kinds[nk] = k; cur = all + nk * (Tile * Tile / 4); for (int z = 0; z < Tile * Tile / 4; z++) cur[z] = new Vector4(1e9f); }
-                            var v = _lines[k].V; float ax = v[at], ay = v[at + 1], dx = v[at + 2] - ax, dy = v[at + 3] - ay, l2 = dx * dx + dy * dy, inv = l2 > 1e-6f ? 1 / l2 : 0;
-                            Vector4 vdx = new Vector4(dx), vdy = new Vector4(dy), step = new Vector4(dx * inv), e0 = ramp + new Vector4(X0 + x0 + 0.5f - ax), e1 = e0 + new Vector4(4f); Vector4* m = cur;
-                            for (int y = 0; y < Tile; y++)
-                            {
-                                float ey = y0 + r * Tile + y + 0.5f - ay; Vector4 vey = new Vector4(ey), bias = new Vector4(ey * dy * inv);
-                                Vector4 t = Vector4.Min(Vector4.Max(e0 * step + bias, Vector4.Zero), Vector4.One), rx = e0 - t * vdx, ry = vey - t * vdy; *m = Vector4.Min(*m, rx * rx + ry * ry); m++;
-                                t = Vector4.Min(Vector4.Max(e1 * step + bias, Vector4.Zero), Vector4.One); rx = e1 - t * vdx; ry = vey - t * vdy; *m = Vector4.Min(*m, rx * rx + ry * ry); m++;
-                            }
-                        }
-                        if (full < 0)
-                        {
-                            for (int k = 1; k <= nk; k++) { var m = all + k * (Tile * Tile / 4); for (int z = 0; z < Tile * Tile / 4; z++) all[z] = Vector4.Min(all[z], m[z]); }
-                            Lay(near, o + (long)r * Tile * w + x0, w, x1 - x0, yb - r * Tile, _lines[_landFrom].R + _rim, _coast);
-                        }
-                        for (int k = 1; k <= nk; k++) Lay(near + k * Tile * Tile, o + (long)r * Tile * w + x0, w, x1 - x0, yb - r * Tile, _lines[kinds[k]].R, _lines[kinds[k]].Rgb);
-                    }
-                }
         }
-        /// <summary>一格里离线不超过 r 的像素上色，边上按盖住多少混。near = 距离的平方。</summary>
-        static void Lay(float* near, uint* o, int w, int nx, int ny, float r, uint rgb)
-        {
-            float in2 = (r - 0.5f) * (r - 0.5f), out2 = (r + 0.5f) * (r + 0.5f);
-            for (int y = 0; y < ny; y++, near += Tile, o += w)
-                for (int x = 0; x < nx; x++) { float d = near[x]; if (d >= out2) continue; if (d <= in2) { o[x] = rgb; continue; } o[x] = Mix(o[x], rgb, (uint)((r + 0.5f - (float)Math.Sqrt(d)) * 256)); }
-        }
+        static int Clip(int v, int n) => v < 0 ? 0 : v >= n ? n - 1 : v;
 
         /// <summary>
         /// 一层圆头线。线上每个点往外 R 以内都是它的：一行像素和它相交总是连着的一段，两头直接解出来；离边超过半个像素的一段整段填满，只有两头几个像素算距离。
