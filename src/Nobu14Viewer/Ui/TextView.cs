@@ -90,6 +90,10 @@ namespace Nobu14Viewer.Ui
         public TextAlignment TextAlignment { get => (TextAlignment)GetValue(TextAlignmentProperty); set => SetValue(TextAlignmentProperty, value); }
         public double LineHeight { get => (double)GetValue(LineHeightProperty); set => SetValue(LineHeightProperty, value); }
 
+        static readonly Style Plain = new Style(typeof(TextView));
+        /// <summary>样子全由属性定，没有默认样式。明说没有，挂进界面时就不用一层层往上找。</summary>
+        public TextView() { Style = Plain; }
+
         double _dip;
         double Dip => _dip > 0 ? _dip : _dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         protected override void OnDpiChanged(DpiScale was, DpiScale now) { _dip = now.PixelsPerDip; InvalidateMeasure(); InvalidateVisual(); }
