@@ -60,6 +60,11 @@ namespace Nobu14Viewer.Ui
             if (_shifts.Count > 20000) _shifts.Clear();
             t = new TranslateTransform(x, y); t.Freeze(); return _shifts[(x, y)] = t;
         }
+        /// <summary>
+        /// 放在 left 起、wide 宽的框正中时，从哪里画起。按笔画实际占的位置算，不按字身：「目」左边、「候」右边自带的空白不一样，按字身居中看着是偏的。
+        /// </summary>
+        public double Mid(double left, double wide) { if (double.IsNaN(_ink)) { var b = D.Bounds; _ink = b.IsEmpty ? Width / 2 : b.X + b.Width / 2; } return left + wide / 2 - _ink; }
+        double _ink = double.NaN;
         public void Draw(DrawingContext dc, double x, double y) { dc.PushTransform(Shift(x, y)); dc.DrawDrawing(D); dc.Pop(); }
     }
 

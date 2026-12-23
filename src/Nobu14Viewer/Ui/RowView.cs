@@ -357,7 +357,7 @@ namespace Nobu14Viewer.Ui
                     var box = new Rect(Px((W - 24) / 2), Px((H - 20) / 2), 24, 20);
                     dc.DrawRoundedRectangle(Conv(RankBg, s), null, box, 4, 4);
                     var t = Text(s, Ui, 12.5, FontWeights.SemiBold, Conv(RankFg, s));
-                    Draw(dc, t, Px(box.X + (24 - t.Width) / 2), Px(box.Y + (20 - t.Height) / 2));
+                    Draw(dc, t, Px(t.Mid(box.X, box.Width)), Px(box.Y + (20 - t.Height) / 2));
                     return;
                 }
                 case CellKind.Status:
@@ -387,7 +387,7 @@ namespace Nobu14Viewer.Ui
                         double bw = Math.Ceiling(ts[k].Width) + 2 * pad, bh = ts[k].Height + 3;
                         var box = new Rect(px, Px((H - bh) / 2), bw, bh);
                         dc.DrawRoundedRectangle(bad.Contains(k.ToString()) ? StatusConv.BadBg : StatusConv.PlainBg, null, box, 5, 5);
-                        Draw(dc, ts[k], box.X + pad, box.Y + 1);
+                        Draw(dc, ts[k], Px(ts[k].Mid(box.X, bw)), box.Y + 1);
                         px += bw + gap;
                     }
                     return;
@@ -405,7 +405,7 @@ namespace Nobu14Viewer.Ui
                     double bw = Math.Min(W, Math.Ceiling(t.Width) + 14);
                     var box = new Rect(0, 0, bw, H);   // 原模板：胶囊左对齐、纵向撑满格子，字居中
                     dc.DrawRoundedRectangle(Conv(ActionBg, s), null, box, 5, 5);
-                    Draw(dc, t, 7, Math.Round((H - t.Height) / 2));
+                    Draw(dc, t, Px(t.Mid(0, bw)), Math.Round((H - t.Height) / 2));
                     return;
                 }
                 default:
@@ -472,7 +472,7 @@ namespace Nobu14Viewer.Ui
             double bw = Math.Min(W, Math.Ceiling(t.Width) + 16), bh = t.Height + 3;
             var box = new Rect(Px((W - bw) / 2), Px((H - bh) / 2), bw, bh);
             dc.DrawRoundedRectangle(bg, null, box, 5, 5);
-            Draw(dc, t, box.X + 8, box.Y + 1);
+            Draw(dc, t, Px(t.Mid(box.X, bw)), box.Y + 1);
         }
 
         double AlignX(double tw, double W) => _align == TextAlignment.Left ? 0 : _align == TextAlignment.Right ? Math.Max(0, W - tw) : Math.Max(0, (W - tw) / 2);
@@ -633,8 +633,7 @@ namespace Nobu14Viewer.Ui
                 Brush fg = g.On ? g.OnFg : HoverSeg() == i ? Gold : _kind == CellKind.Pick ? CondFg : r.Style != null && r.Style.StartsWith("dim") ? Dim : Muted;
                 if (bg != null) dc.DrawRoundedRectangle(bg, _kind == CellKind.Pick && !g.On ? GroupBorder : null, _kind == CellKind.Pick && !g.On ? new Rect(g.Box.X + 0.5, g.Box.Y + 0.5, g.Box.Width - 1, g.Box.Height - 1) : g.Box, 5, 5);
                 var t = SegText(g.Label, fg);
-                double pad = _kind == CellKind.Role ? 9 : _kind == CellKind.Lineup ? 5 : 8;
-                Draw(dc, t, g.Box.X + pad, Px(g.Box.Y + (SegH - t.Height) / 2));
+                Draw(dc, t, Px(t.Mid(g.Box.X, g.Box.Width)), Px(g.Box.Y + (SegH - t.Height) / 2));
             }
         }
 

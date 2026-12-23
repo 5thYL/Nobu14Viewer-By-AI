@@ -1823,15 +1823,23 @@ namespace Nobu14Viewer
                     Check("全部表格：列总宽都在表宽以内（1580×900 不出横向滚动）", bad.Count == 0, (bad.Count > 0 ? string.Join("，", bad) + "；" : "") + "余宽 " + string.Join(" · ", widths));
                     {
                         // 种类、状态、人名、城名这些短词省掉一个字就认不出来：正常和最小的窗口下都要写全，连屏幕外的行一起查
-                        var lost9 = new List<string>(); double w9 = w.Width, m9 = w.MinWidth; w.MinWidth = m9 - 16;   // 真窗口的边框要占 16
+                        var lost9 = new List<string>(); var lean9 = new HashSet<string>(); int boxes9 = 0; double w9 = w.Width, m9 = w.MinWidth; w.MinWidth = m9 - 16;   // 真窗口的边框要占 16
                         var cp9 = (CastleListPage)w.Page("allcastles"); void Flip() => cp9.Build.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                         foreach (double wide in new[] { w9 - 16, m9 - 16 })
                         {
                             w.Width = wide; w.OnTab("castles"); Flip();
-                            void Note(string where, IEnumerable<Table> ts) { int ti = 0; foreach (var t in ts) { ti++; if (t.List.ActualWidth > 0) lost9.AddRange(t.CutWords().Select(x => $"{wide:0} {where}#{ti} {x}")); } }
+                            void Note(string where, IEnumerable<Table> ts) { int ti = 0; foreach (var t in ts) { ti++; if (t.List.ActualWidth > 0) { lost9.AddRange(t.CutWords().Select(x => $"{wide:0} {where}#{ti} {x}")); foreach (var rv in Descendants<RowView>(t.List)) boxes9 += Leaning(rv, x => lean9.Add($"{where}#{ti} {x}")); } } }
                             foreach (var (key, go) in nav) { go(); await Idle(); Note(key, w.Page(key).Tables); if (w.Page(key) is DeployPage d9) Note("部署城池", new[] { d9.CastleTable }); if (w.Page(key) is TeamPage t9) Note("配队列表", new[] { t9.SquadTable }); }
                             foreach (var c9 in st.Plan.Where(x => !x.Value.IsEmpty).Select(x => st.CastleByIdx(x.Key)).Where(x => x != null).ToList()) { w.ShowDeploy(c9); await Idle(); Note("部署 " + c9.Name, w.Page("deploy").Tables); }
                             foreach (var s9 in st.Squads.Take(12).ToList()) { w.ShowSquad(s9); await Idle(); Note("配队 " + s9.Name, w.Page("team").Tables); }
+                            {
+                                // 测试数据里人全在候补：借一队在内存里编进当前和目标，三个按钮都亮给它查一遍，再放回去
+                                var lit9 = st.Squads.First(x => x.Bench.Count >= 3); var was9 = (lit9.Current.ToList(), lit9.Target.ToList(), lit9.Bench.ToList());
+                                lit9.Current.AddRange(was9.Item3.Take(2)); lit9.Target.AddRange(was9.Item3.Take(1)); lit9.Bench.RemoveRange(0, 2); w.ShowSquad(st.Squads.First(x => x != lit9)); await Idle(); w.ShowSquad(lit9); await Idle();
+                                var on9 = Descendants<RowView>(((TeamPage)w.Page("team")).Lineups.List).Select(x => (x.DataContext as Row)?.Role).ToList(); if (!on9.Contains("lu-ct") || !on9.Contains("lu-c")) lean9.Add("当前 / 目标没有亮起来，没查到");
+                                Note("亮着的配队", w.Page("team").Tables);
+                                lit9.Current.Clear(); lit9.Current.AddRange(was9.Item1); lit9.Target.Clear(); lit9.Target.AddRange(was9.Item2); lit9.Bench.Clear(); lit9.Bench.AddRange(was9.Item3); w.ShowSquad(st.Squads.First(x => x != lit9)); await Idle();
+                            }
                             foreach (var k9 in st.S.Skills.Where((x, i) => i % 9 == 0).ToList()) { w.ShowSkill(k9.Id); await Idle(); Note("专长 " + st.S.SkillName(k9.Id), w.Page("skill").Tables); }
                             foreach (var c9 in new[] { "石山御坊", "岸和田城", "吉田郡山城" }.Select(x => st.Castles.FirstOrDefault(c => c.Name == x)).Where(x => x != null)) { w.ShowCastle(c9); await Idle(); Note("城池 " + c9.Name, w.Page("castle").Tables); }
                             // 规划的操作按钮不能被切在外面
@@ -1843,6 +1851,7 @@ namespace Nobu14Viewer
                             w.OnTab("castles"); Flip();
                         }
                         w.MinWidth = m9; w.Width = w9; await Idle();
+                        Check("全部表格：按钮、状态、评级这些带底色的格子，字都在正中（左右相差不到一个像素）", lean9.Count == 0 && boxes9 > 500, $"查了 {boxes9} 个，偏 {lean9.Count} 种：" + string.Join("；", lean9.Take(25)));
                         Check("全部表格：种类、状态、人名这类短词，正常和最小窗口下都写得全；规划的按钮都在", lost9.Count == 0, lost9.Count + " 处：" + string.Join("；", lost9.Take(40)));
                     }
                     // 每张表 × 看自己 / 看全部势力 × 带不带没登场的：都不许出横向滚动条（出了就会把最右边的操作列挤出去）
@@ -2033,6 +2042,26 @@ namespace Nobu14Viewer
             w.Close();
         }
 
+        /// <summary>这一行里带底色的小格子（按钮、状态、评级）：字的笔画离框左右两边差多少。偏过一个像素的报出来，返回查了几个框。</summary>
+        static int Leaning(RowView row, Action<string> say)
+        {
+            var seen = new List<(System.Windows.Rect at, string text)>(); int n = 0;   // text = null 是框
+            void Walk(System.Windows.Media.Drawing d, System.Windows.Media.Matrix m)
+            {
+                if (d is System.Windows.Media.DrawingGroup g) { var k = g.Transform?.Value ?? System.Windows.Media.Matrix.Identity; k.Append(m); foreach (var c in g.Children) Walk(c, k); }
+                else if (d is System.Windows.Media.GeometryDrawing b && b.Geometry is System.Windows.Media.RectangleGeometry r && r.RadiusX >= 4 && r.RadiusX <= 5) seen.Add((System.Windows.Rect.Transform(r.Rect, m), null));
+                else if (d is System.Windows.Media.GlyphRunDrawing t && !t.Bounds.IsEmpty) seen.Add((System.Windows.Rect.Transform(t.Bounds, m), new string((t.GlyphRun.Characters ?? new char[0]).ToArray())));
+            }
+            var all = System.Windows.Media.VisualTreeHelper.GetDrawing(row); if (all == null) return 0; Walk(all, System.Windows.Media.Matrix.Identity);
+            for (int i = 0; i < seen.Count; i++)
+            {
+                if (seen[i].text != null) continue; var box = seen[i].at; var ink = System.Windows.Rect.Empty; string s = "";
+                for (int j = i + 1; j < seen.Count && seen[j].text != null; j++) if (box.Contains(new System.Windows.Point(seen[j].at.X + seen[j].at.Width / 2, seen[j].at.Y + seen[j].at.Height / 2))) { ink.Union(seen[j].at); s += seen[j].text; }
+                if (ink.IsEmpty) continue; n++;
+                double left = ink.Left - box.Left, right = box.Right - ink.Right; if (Math.Abs(left - right) > 1.05) say($"「{s}」左 {left:0.0} 右 {right:0.0}");
+            }
+            return n;
+        }
         static IEnumerable<T> Descendants<T>(System.Windows.DependencyObject root) where T : System.Windows.DependencyObject
         {
             for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)

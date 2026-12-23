@@ -46,6 +46,8 @@ namespace Nobu14Viewer
         {
             // 跨显示器拖动时按新 DPI 重新缩放（等同 App.config 里的 AppContextSwitchOverrides，省掉 .config 文件）
             AppContext.SetSwitch("Switch.System.Windows.DoNotScaleForDpiChanges", false);
+            // 远程桌面断开时没有显示设备，WPF 默认什么都不画，离屏出图也是空白：地图上的字是先画成小图留着用的，断开时刷新过一次，重连后就一直没有字。照常画。
+            AppContext.SetSwitch("Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable", true);
             string snapshot = Environment.GetEnvironmentVariable("NOBU14VIEWER_SNAPSHOT"), shot = null, selftest = null, livetest = null, perf = null, only = null; bool full = false;
             for (int i = 0; i < args.Length; i++)
             {

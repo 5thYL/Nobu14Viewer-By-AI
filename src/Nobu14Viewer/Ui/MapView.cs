@@ -241,7 +241,12 @@ namespace Nobu14Viewer.Ui
         }
         /// <summary>直接送屏的上一帧 / WPF 现在画出来的（测试用，拿来逐点比）。</summary>
         internal uint[] LiveFrame() => _back?.ToArray();
-        internal uint[] WpfFrame() { int W = (int)Math.Round(ActualWidth * Dpi), H = (int)Math.Round(ActualHeight * Dpi); var v = new DrawingVisual(); using (var d = v.RenderOpen()) d.DrawRectangle(new VisualBrush(this) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, ActualWidth, ActualHeight) }, null, new Rect(0, 0, ActualWidth, ActualHeight)); var rt = new RenderTargetBitmap(W, H, 96 * Dpi, 96 * Dpi, PixelFormats.Pbgra32); rt.Render(v); var o = new uint[W * H]; rt.CopyPixels(o, W * 4, 0); return o; }
+        internal uint[] WpfFrame()
+        {
+            // 直接画控件本身，按它在上级里的位置裁出来
+            double k = Dpi; int W = (int)Math.Round(ActualWidth * k), H = (int)Math.Round(ActualHeight * k); var at = VisualTreeHelper.GetOffset(this); int x = (int)Math.Round(at.X * k), y = (int)Math.Round(at.Y * k);
+            var rt = new RenderTargetBitmap(x + W, y + H, 96 * k, 96 * k, PixelFormats.Pbgra32); rt.Render(this); var o = new uint[W * H]; rt.CopyPixels(new Int32Rect(x, y, W, H), o, W * 4, 0); return o;
+        }
         double Dpi => VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
         int _act; bool _want, _live; DirectBlit.Canvas _back; DirectBlit.Target _screen;
