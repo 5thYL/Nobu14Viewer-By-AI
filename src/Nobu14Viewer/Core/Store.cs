@@ -218,13 +218,6 @@ namespace Nobu14Viewer.Core
             return o.TacticId.HasValue && S.TacticById.TryGetValue(o.TacticId.Value, out var nm) ? nm ?? "" : "";
         }
 
-        /// <summary>武将详情第二行用的 生 / 没年（动态武将用内存值兜底，占位年份不显示）。</summary>
-        public int MetaYear(Officer o, bool birth)
-        {
-            if (o.Bonus) return 0;
-            return birth ? o.Birth : o.Death;
-        }
-
         public string ForceLabel(int fid) => fid < 0 ? "—" : (ForceNames.TryGetValue(fid, out var n) ? n : "#" + fid);
 
         // ======================= 势力下拉 =======================

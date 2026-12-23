@@ -71,8 +71,6 @@ namespace Nobu14Viewer.Ui
                 if (o.ActionText != "—") yield return F("命令", o.ActionText, "RearFg");
                 if (!o.InPlay) yield return F("登场", o.DebutText, "DirtyFg");
             }
-            int b = st.MetaYear(o, true), d = st.MetaYear(o, false);
-            if (b != 0) yield return F("生卒", $"{b}–{(d != 0 ? d.ToString() : "?")}");
         }
         public static IEnumerable<(string label, TextView value)> Facts(IShell sh, Officer o, double size) => FactsOf(sh, o).Select(f => { var t = Kit.Txt(f.Text, size, f.Fg, false, true).To(f.Go); return (f.Label, f.Long ? t.Wrap() : t); });
     }

@@ -273,7 +273,7 @@ namespace Nobu14Viewer.Ui.Pages
             _name.FontWeight = FontWeights.Bold;
             _gchip = PageKit.Chip(() => { if (_cur != null) Shell.ShowGrowthOfOfficer(_cur); }, "查看该武将的成长类型与专长条件");
             // 头部三行，从上往下读，眼睛不用左右来回：
-            // ① 姓名 + 成长类型 + 势力 / 所属 / 登场 / 生卒 / 命令（标签灰、值亮），最右培养目标；
+            // ① 姓名 + 成长类型 + 势力 / 所属 / 登场 / 命令（标签灰、值亮），最右培养目标；
             // ② 四维（整行等宽）；③ 战法 | 专长（悬停的那条）并排，各自 名字 / 说明 / 属性 三行
             var row1 = new DockPanel { LastChildFill = true };
             DockPanel.SetDock(_goal, Dock.Right);

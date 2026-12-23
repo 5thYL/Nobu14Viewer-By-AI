@@ -224,7 +224,7 @@ namespace Nobu14Viewer.Ui
         }
 
         /// <summary>
-        /// 整页宽的武将表（详情页下面那种）地方够，多写几样：专长练成几个、培养目标、生卒。排在登场、势力后面；登场照写，不因为整列一样就收。
+        /// 整页宽的武将表（详情页下面那种）地方够，多写几样：专长练成几个、培养目标。排在登场、势力后面；登场照写，不因为整列一样就收。
         /// 窗口窄了按 Shed 的次序先收这几列，不挤别的。行用 <see cref="Wide(Store, Officer, string)"/>。
         /// </summary>
         public static List<Col> WideCols(Store st)
@@ -235,18 +235,17 @@ namespace Nobu14Viewer.Ui
             {
                 new Col("skills", "专长", 72) { Shed = 2, Tip = "已练成 / 该成长类型的专长总数", SortKey = s => long.TryParse((s ?? "").Split('/')[0].Trim(), out var n) ? n : -1L },
                 new Col("goal", "培养目标", 126, CellKind.Muted, TextAlignment.Left) { Shed = 3, Least = 110, Tip = "目标专长，尚差几点成长；没有标记或没有目标的不写" },
-                new Col("life", "生卒", 96) { Shed = 1 },
             });
             return l;
         }
         /// <summary>整张表都没有人有培养目标：这一列收起，宽度给编制。</summary>
         public static void TrimWide(Table t) { int i = t.ColIndex("goal"); t.ShowCol("goal", t.Rows.Any(r => !r.IsSection && r.T[i].Length > 0)); }
-        /// <summary>WideCols 里那三格。</summary>
+        /// <summary>WideCols 里那两格。</summary>
         public static string[] WideCells(Store st, Officer o)
         {
             string skills = st.S.GrowthById.TryGetValue(o.Growth, out var g) && g.Skills.Count > 0 ? $"{g.Skills.Count(x => StaticData.Progress(o, x.val).ok)} / {g.Skills.Count}" : "—";
-            var goal = st.GoalOf(o); int b = st.MetaYear(o, true), d = st.MetaYear(o, false);
-            return new[] { skills, goal == null ? "" : st.S.SkillName(goal.Skill) + " " + goal.StateText, b <= 0 && d <= 0 ? "—" : $"{(b > 0 ? b.ToString() : "?")}–{(d > 0 ? d.ToString() : "?")}" };
+            var goal = st.GoalOf(o);
+            return new[] { skills, goal == null ? "" : st.S.SkillName(goal.Skill) + " " + goal.StateText };
         }
         /// <summary>WideCols 的一行（带标记）。</summary>
         public static Row Wide(Store st, Officer o, string id)

@@ -1795,10 +1795,10 @@ namespace Nobu14Viewer
                                 if (At("skills") != (tiles.Count == 0 ? "—" : $"{tiles.Count(x => x.Tone == 0)} / {tiles.Count}") || At("service") != o.DebutText || At("goal") != (goal == null ? "" : st.S.SkillName(goal.Skill) + " " + goal.StateText) || At("castle") != o.CastleText || At("action") != o.ActionText) badW.Add($"{page} {o.Name}：{string.Join("|", r.T)}");
                             }
                         }
-                        w.ShowCastle(homeW); await Idle(); var cW = ((CastleDetailPage)w.Page("castle")).Table; SeeW("城池详情", cW); foreach (var k in new[] { "service", "skills", "goal", "life" }) if (!cW.VisibleCols.Contains(k)) badW.Add("城池详情没有 " + k);
+                        w.ShowCastle(homeW); await Idle(); var cW = ((CastleDetailPage)w.Page("castle")).Table; SeeW("城池详情", cW); foreach (var k in new[] { "service", "skills", "goal" }) if (!cW.VisibleCols.Contains(k)) badW.Add("城池详情没有 " + k);
                         w.ShowOfficer(whoW); await Idle(); var sW = ((OfficerDetailPage)w.Page("officer")).Table; SeeW("同类型武将", sW); w.ShowGrowthType(whoW.Growth); await Idle(); var gW = w.Page(w.Current.Page).Tables.Last(); SeeW("成长类型", gW); if (!sW.VisibleCols.Contains("skills") || !gW.VisibleCols.Contains("skills")) badW.Add("同类型 / 成长类型没有专长列");
                         w.OnTab("dispatch"); await Idle(); var dW = ((DispatchPage)w.Page("dispatch")).Table; foreach (var r in dW.Rows.Where(r => !r.IsSection)) { nW++; if (r.T.Length != dW.Cols.Count || r.Tag is ReconItem it && it.O != null && (r.T[dW.ColIndex("lead")] != it.O.Shown(0).ToString() || r.T[dW.ColIndex("status")] != it.StatusText)) { badW.Add("调动明细 " + string.Join("|", r.T)); break; } }
-                        Check("宽裕的武将表：登场、专长、培养目标、生卒每格对得上，和面板一致；调动明细有四维", badW.Count == 0 && nW > 10, $"查了 {nW} 行 " + string.Join("；", badW.Take(6)));
+                        Check("宽裕的武将表：登场、专长、培养目标每格对得上，和面板一致；调动明细有四维", badW.Count == 0 && nW > 10, $"查了 {nW} 行 " + string.Join("；", badW.Take(6)));
                     }
                     {
                         // 城池详情的「操作」：和部署页同一套，点了马上生效；别家的城没有这一列
