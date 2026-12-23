@@ -234,6 +234,7 @@ namespace Nobu14Viewer.Ui
                 ScrollViewer.SetVerticalScrollBarVisibility(List, ScrollBarVisibility.Disabled);
                 void NoInnerScroll() { if (FindScroll() is ScrollViewer sv) sv.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled; }
                 if (List.IsLoaded) NoInnerScroll(); else List.Loaded += (s, e) => NoInnerScroll();
+                List.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(RowsPanel)));   // 只建整页里看得见的行
                 List.Height = double.NaN;
                 List.MinHeight = 36 + 32 * 3 + 13;   // 空表时也放得下提示文字
                 List.VerticalAlignment = VerticalAlignment.Top;
@@ -888,7 +889,7 @@ namespace Nobu14Viewer.Ui
         }
         static Panel FindPanel(DependencyObject d)
         {
-            if (d is VirtualizingStackPanel vp) return vp;
+            if (d is VirtualizingPanel vp) return vp;
             for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) { var p = FindPanel(VisualTreeHelper.GetChild(d, i)); if (p != null) return p; }
             return null;
         }
