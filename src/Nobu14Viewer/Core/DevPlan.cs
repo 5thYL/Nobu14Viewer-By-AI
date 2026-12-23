@@ -87,6 +87,12 @@ namespace Nobu14Viewer.Core
         /// <summary>有设施数据（旧快照没有就不能规划）。</summary>
         public bool Usable => _fac.Any(f => f.IsDistrictFacility) && Districts.All(d => d.Cells > 0);
 
+        /// <summary>
+        /// 总共就三块、都开了的城：三类各一块，游戏不让任何一类变成 0 块，所以类型永远改不了，只能换设施。
+        /// 「对调」看着每类仍有一块，但第一步就会让某一类变成 0，游戏里做不到。
+        /// </summary>
+        public bool KindsFixed => Districts.Count == 3 && Districts.All(d => d.Kind >= 0);
+
         public static Pick Current(District d) => new Pick(d.Kind, d.Kind < 0 ? -1 : d.FacId);
         public RawFacility Fac(int id) => id >= 0 && id < _fac.Count ? _fac[id] : null;
         public void Reset() { foreach (var d in Districts) Picks[d.Slot] = Current(d); }
@@ -173,7 +179,7 @@ namespace Nobu14Viewer.Core
         List<Pick> Candidates(District d, bool allowCond, ICollection<int> anchored = null)
         {
             if (anchored != null && anchored.Contains(d.Slot)) return new List<Pick> { Picks[d.Slot] };
-            var list = new[] { 0, 1, 2 }.SelectMany(k => Options(d, k, allowCond).Select(f => new Pick(k, f.Id))).ToList();
+            var list = new[] { 0, 1, 2 }.Where(k => !KindsFixed || k == d.Kind).SelectMany(k => Options(d, k, allowCond).Select(f => new Pick(k, f.Id))).ToList();
             var cur = Current(d);
             if (!list.Contains(cur)) list.Add(cur);
             return list;

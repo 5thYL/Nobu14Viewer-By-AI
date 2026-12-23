@@ -1357,6 +1357,43 @@ namespace Nobu14Viewer
                         Check("地图筛选：本城 / 分城、前线 / 后方、部署情况能叠加，图和表是同一批城，数对得上；要看的城被筛掉时自动取消；重置后和原来一样", bad8.Count == 0 && single && gave && same8, $"{string.Join("；", bad8)} {single} {gave} {same8}");
                     }
                     {
+                        // 「规划」图层：已开发的块和规划比。游戏里每类至少留一块，所以三块的城类型改不了，不能报警；设施随时能改建
+                        var badF = new List<string>(); var facF = st.Tables.Facilities; var ownF = st.Castles.Where(c => c.Force == st.PlayerCid && c.Districts.Count > 0 && c.Districts.All(d => d.Cells > 0)).ToList(); var fileF = Disk(); int nF = 0;
+                        if (st.Castles.Where(c => c.Districts.Count(d => d.Kind >= 0) == 3).Any(c => c.Districts.Where(d => d.Kind >= 0).Select(d => d.Kind).Distinct().Count() != 3)) badF.Add("有三块的城不是三类各一块，规则要重看");
+                        PlotPlan PlanF(params (District d, int kind, int fac)[] l) { var p = new PlotPlan(); foreach (var x in l) p.Picks[x.d.Slot] = new DevPlan.Pick(x.kind, x.fac); return p; }
+                        int AnyFac(District d, int kind, Func<RawFacility, bool> ok) => new DevPlan(new List<District> { d }, facF).Options(d, kind, true).Where(ok).Select(f => f.Id).DefaultIfEmpty(-1).First();
+                        // 三块的城：石高和商业对调 = 改不了，不算要改的
+                        var threeF = ownF.First(c => c.Districts.Count == 3 && c.Districts.All(d => d.Kind >= 0)); var kF = threeF.Districts.First(d => d.Kind == 0); var sF = threeF.Districts.First(d => d.Kind == 1);
+                        var swapF = PlanFit.Of(threeF, PlanF((kF, 1, AnyFac(kF, 1, f => true)), (sF, 0, AnyFac(sF, 0, f => true))), facF); if (swapF.Bad != 0 || swapF.Held != 2 || !swapF.HeldText.Contains("三块")) badF.Add($"三块的城对调类型报警了 {swapF.Bad}/{swapF.Held}");
+                        // 只开了三块、还能扩张的，也不报
+                        if (ownF.FirstOrDefault(c => c.Districts.Count > 3 && c.Districts.Count(d => d.Kind >= 0) == 3) is Castle growF) { var q = growF.Districts.First(d => d.Kind == 0); var r = PlanFit.Of(growF, PlanF((q, 2, AnyFac(q, 2, f => true))), facF); nF++; if (r.Bad != 0 || r.Held != 1 || !r.HeldText.Contains("扩张")) badF.Add("只开了三块的城报警了"); }
+                        // 同一类有两块以上的才要改；仅有的那块不报
+                        var manyF = ownF.First(c => c.Districts.Where(d => d.Kind >= 0).GroupBy(d => d.Kind).Any(g => g.Count() > 1)); var twoF = manyF.Districts.Where(d => d.Kind >= 0).GroupBy(d => d.Kind).First(g => g.Count() > 1).First(); int toF = (twoF.Kind + 1) % 3;
+                        if (PlanFit.Of(manyF, PlanF((twoF, toF, AnyFac(twoF, toF, f => true))), facF) is var typeF && (typeF.Bad != 1 || typeF.Off[0].Why != PlanFit.Kind.Type)) badF.Add("能改类型的没报");
+                        if (manyF.Districts.Where(d => d.Kind >= 0).GroupBy(d => d.Kind).FirstOrDefault(g => g.Count() == 1)?.First() is District soleF) { nF++; if (PlanFit.Of(manyF, PlanF((soleF, twoF.Kind, AnyFac(soleF, twoF.Kind, f => true))), facF).Bad != 0) badF.Add("仅有的一块报警了"); }
+                        // 设施：不在一条升级线上 = 要改（三块的城也算）；同一条线上、还没建 = 不算；规划写「不开发」不算
+                        foreach (var cF in ownF) foreach (var d in cF.Districts.Where(d => d.Kind >= 0))
+                        {
+                            var planF = new DevPlan(cF.Districts, facF);
+                            foreach (var f in planF.Options(d, d.Kind, true))
+                            {
+                                bool sameF = d.FacId < 0 || planF.Chain(f).Any(x => x.Id == d.FacId) || planF.Chain(planF.Fac(d.FacId)).Any(x => x.Id == f.Id) || d.Building.Length > 0 && planF.Chain(f).Any(x => x.Name == d.Building); nF++;
+                                if (PlanFit.Of(cF, PlanF((d, d.Kind, f.Id)), facF).Bad != (sameF ? 0 : 1)) badF.Add($"{cF.Name} 第 {d.Slot + 1} 块 {d.Facility} → {f.Name}");
+                            }
+                            if (PlanFit.Of(cF, PlanF((d, -1, -1)), facF).Off.Count != 0) badF.Add("规划写不开发的报了");
+                        }
+                        if (PlanFit.Of(threeF, new PlotPlan(), facF) != null) badF.Add("没有规划的也判了");
+                        // 自动规划：总共三块的城不改类型，排出来的规划游戏里都做得到
+                        foreach (var cF in st.Castles.Where(c => c.Districts.Count == 3 && c.Districts.All(d => d.Kind >= 0 && d.Cells > 0))) foreach (var aim in new[] { new DevAim(2, 1), new DevAim(1, 0), new DevAim(0, 2) }) { var p = new DevPlan(cF.Districts, facF); p.Optimize(aim, true); nF++; if (cF.Districts.Any(d => p.Picks[d.Slot].Kind != d.Kind)) badF.Add(cF.Name + " 自动规划改了类型"); }
+                        // 图上、右边的表、图例说的是同一件事；换回来列也换回来
+                        st.SavePlotPlan(manyF, PlanF((twoF, toF, AnyFac(twoF, toF, f => true)))); var heldF = ownF.First(c => c != manyF && c.Districts.Count(d => d.Kind >= 0) == 3); var h0F = heldF.Districts.First(d => d.Kind == 0); st.SavePlotPlan(heldF, PlanF((h0F, 2, AnyFac(h0F, 2, f => true))));
+                        hm.Reset(); hm.ShowSide("castles"); hm.SetLayer("fit"); hm.Render(null); hm.Map.FitOwn(); await Idle(); string CellF(Castle c) => hm.List.Shown.First(r => r.Id == c.Id).T[hm.List.ColIndex("fit")];
+                        if (CellF(manyF) != "改 1 块" || CellF(heldF) != "不能改" || !hm.List.VisibleCols.Contains("fit") || hm.List.VisibleCols.Contains("up")) badF.Add($"表里写的不对 {CellF(manyF)} {CellF(heldF)}");
+                        hm.Map.Focus(manyF, 5); await Idle(); if (!hm.Map.Said().Any(x => x.text == "改 1 块") || hm.Map.Said().Count(x => x.text.StartsWith("改 ")) != 1) badF.Add("图上写的不对：" + string.Join("、", hm.Map.Said().Where(x => x.text.StartsWith("改 ")).Select(x => x.text)));
+                        st.SavePlotPlan(manyF, new PlotPlan()); st.SavePlotPlan(heldF, new PlotPlan()); hm.SetLayer("role"); hm.Map.Selected = null; hm.Render(null); hm.Map.FitOwn(); await Idle(); if (hm.List.VisibleCols.Contains("fit") || !hm.List.VisibleCols.Contains("up")) badF.Add("换回别的图层，列没换回来"); if (Disk() != fileF) badF.Add("存档没还原");
+                        Check("地图「规划」图层：设施不符、能改的类型才报；三块的城和某类仅有的一块不报；自动规划不给三块的城改类型", badF.Count == 0, $"比了 {nF} 次 " + string.Join("；", badF.Take(10)));
+                    }
+                    {
                         // 取消选中以后，筛选、排序、刷新都只是重列一遍，不能自己又选中一座城、把图挪走。列表里选的、图上选的、别家的城都试
                         hm.Reset(); hm.SetLayer("role"); hm.ShowSide("castles"); await Idle(); var ghost = new List<string>(); int tried = 0;
                         var mine10 = hm.List.Shown.Where(x => x.Tag is Castle).Select(x => (Castle)x.Tag).ToList(); var foe10 = st.Castles.First(c => c.Force >= 0 && c.Force != st.PlayerCid);
