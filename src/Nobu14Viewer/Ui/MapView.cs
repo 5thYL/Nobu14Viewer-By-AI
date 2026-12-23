@@ -151,7 +151,7 @@ namespace Nobu14Viewer.Ui
             var sw = System.Diagnostics.Stopwatch.StartNew();
             if (_map == null || _map.W != W || _map.H != H) { _map?.Dispose(); _map = new DirectBlit.Pixels(W, H); }
             _ink.Look(-ox, -oy, W, H); var list = (_data, _zoom, k); MsLay = 0;
-            if (!_ink.Listed || !list.Equals(_listKey)) lock (Shared)
+            if (!_ink.Listed || !list.Equals(_listKey))
             {
                 _ink.Begin(list.Equals(_listKey) ? (int)(320 * k) : 0); _listKey = list;   // 刚换缩放只列看得见的；拖起来才多列一圈
                 var laid = Lay(_data, _zoom, S, k); if (_placed != laid.Names) { _placed = laid.Names; _plates.Clear(); }
@@ -172,29 +172,40 @@ namespace Nobu14Viewer.Ui
         /// <summary>只用一个线程画要多久，毫秒（压测用：总共多少活）。</summary>
         internal double Solo() { Paint(); using (var p = new DirectBlit.Pixels(_map.W, _map.H)) { _ink.Draw(p, 0, true); var sw = System.Diagnostics.Stopwatch.StartNew(); _ink.Draw(p, 0, true); return sw.Elapsed.TotalMilliseconds; } }
 
-        /// <summary>排好的字和小图。界面线程用，后台也会趁空先备一些：用的时候锁 Shared。</summary>
-        static readonly object Shared = new object(); static Texts _words;
+        /// <summary>界面用的排好的字和小图。只有界面线程碰。</summary>
+        static Texts _words;
         /// <summary>一个缩放下全部的字放在哪：坐标以世界原点为 (0, 0)，单位和窗口一样（没乘 DPI）。</summary>
         sealed class Laid { public List<(Texts.Word w, Point at)> Say; public List<(Point a, Point b)> Leads = new List<(Point, Point)>(); public Dictionary<int, Rect> Names = new Dictionary<int, Rect>(); }
         /// <summary>排字：永远按整张地图排，只跟缩放有关，和窗口停在哪没关系，拖动时名字不会换地方，也不会忽隐忽现。排过的留着。</summary>
         static Laid Lay(Scene world, double zoom, double s, double k)
         {
-            if (_words?.Dpi != k) _words = new Texts(k);
+            if (_words?.Dpi != k) _words = new Texts(k, true);
             var key = (zoom, s, _words); if (world.Lay.TryGetValue(key, out var hit)) return hit; if (world.Lay.Count > 60) world.Lay.Clear();
-            var o = new Laid(); var by = new Painter(world, _words, zoom, s) { Leads = o.Leads }; o.Say = by.Words(o.Names); return world.Lay[key] = o;
+            return world.Lay[key] = world.Done.TryGetValue((zoom, s, k), out var made) ? made : LayOut(world, _words, zoom, s);
         }
-        /// <summary>放大以后才会露面的字，趁空闲先画成小图，第一次放大也不用等。</summary>
+        static Laid LayOut(Scene world, Texts words, double zoom, double s) { var o = new Laid(); var by = new Painter(world, words, zoom, s) { Leads = o.Leads }; o.Say = by.Words(o.Names); return o; }
+        /// <summary>后台备字的几批之间排队用。界面线程绝不能碰：电脑忙的时候后台可能很久轮不到，界面一等就是几秒。</summary>
+        internal static readonly object Turn = new object(); static Texts _backWords;
+        /// <summary>
+        /// 放大以后才会露面的字，趁空闲先画成小图，第一次放大也不用等。
+        /// 后台用自己的一份字，做完一样交出去一样（Texts.Ready、Scene.Done），交出去就不再改；界面有现成的就拿，没有就自己做，从不等后台。
+        /// </summary>
         void Early(Scene world)
         {
             double k = Dpi, b = Base; if (Sync || b <= 0) return;
             var th = new Thread(() =>
             {
-                foreach (double z in new[] { 1.0, 2.9, 3.5, 4.2, 6.0 })
+                lock (Turn)
                 {
-                    Laid all; lock (Shared) all = Lay(world, z, b * z, k);
-                    foreach (var x in all.Say) { if (_data != world) return; lock (Shared) x.w.Raster(k); }   // 一个一个来，正要用的时候不用等这一整批
+                    if (_backWords?.Dpi != k) _backWords = new Texts(k); int n = 0;
+                    foreach (double z in new[] { 1.0, 2.9, 3.5, 4.2, 6.0 })
+                    {
+                        if (_data != world) return; var all = LayOut(world, _backWords, z, b * z);
+                        foreach (var x in all.Say) { if (_data != world) return; x.w.Raster(k); _backWords.Give(x.w); if (++n % 8 == 0) Thread.Sleep(1); }   // 时不时让一让
+                        world.Done[(z, b * z, k)] = all;
+                    }
                 }
-            }) { IsBackground = true, Name = "备字", Priority = ThreadPriority.BelowNormal };
+            }) { IsBackground = true, Name = "备字" };   // 不降优先级：系统画图内部也有锁，拿着锁轮不到就会连累界面
             th.SetApartmentState(ApartmentState.STA); th.Start();
         }
         // ---------------- 出一帧 ----------------
@@ -562,13 +573,22 @@ namespace Nobu14Viewer.Ui
         {
             public Geo Geo; public List<Node> Nodes; public Dictionary<int, Node> ByIdx; public Dictionary<int, int> Area; public int? Player; public string Layer; public MapNode Site; public HashSet<int> Rivals; public List<Node> Spots;
             public List<Realm> Realms; public List<Clue> Finds; public List<Move> Moves; public double Max; public readonly Dictionary<(double, double, Texts), Laid> Lay = new Dictionary<(double, double, Texts), Laid>();
+            /// <summary>后台排好交过来的：缩放、比例、DPI。</summary>
+            public readonly System.Collections.Concurrent.ConcurrentDictionary<(double, double, double), Laid> Done = new System.Collections.Concurrent.ConcurrentDictionary<(double, double, double), Laid>();
             public Painter.Way[] Ways; public Soil Ground; public List<Node> Order;
         }
         /// <summary>排好的字和画好的小图，留着反复用。界面线程和后台线程各有一份。</summary>
         sealed class Texts
         {
             readonly double _dpi; public double Dpi => _dpi;
-            public Texts(double dpi) { _dpi = dpi; }
+            readonly bool _take;
+            /// <summary>take = 自己没有的，先看后台有没有做好的。</summary>
+            public Texts(double dpi, bool take = false) { _dpi = dpi; _take = take; }
+            /// <summary>后台做好、小图也画完了的字。</summary>
+            static readonly System.Collections.Concurrent.ConcurrentDictionary<(double, (string, double, Brush, bool, bool)), Word> Ready = new System.Collections.Concurrent.ConcurrentDictionary<(double, (string, double, Brush, bool, bool)), Word>();
+            public void Give(Word w) { if (Ready.Count > 6000) Ready.Clear(); Ready[(_dpi, w.Key)] = w; }
+            bool Have((string, double, Brush, bool, bool) k, out Word x) { if (_text.TryGetValue(k, out x)) return true; if (!_take || !Ready.TryGetValue((_dpi, k), out x)) return false; _text[k] = x; return true; }
+            Word Keep((string, double, Brush, bool, bool) k, Word w) { if (_text.Count > 3000) _text.Clear(); w.Key = k; return _text[k] = w; }
             public FormattedText Txt(string s, double size, Brush b, bool bold, bool num = false) => new FormattedText(s, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                 new Typeface(num ? Parts.NumFont : Kit.GameFont, FontStyles.Normal, bold ? FontWeights.SemiBold : FontWeights.Normal, FontStretches.Normal), size, b, _dpi);
 
@@ -576,7 +596,7 @@ namespace Nobu14Viewer.Ui
             /// <summary>排好的字。</summary>
             public sealed class Word
             {
-                public FormattedText t; public bool Plate, Bare; DirectBlit.Art _art;
+                public FormattedText t; public bool Plate, Bare; DirectBlit.Art _art; public (string, double, Brush, bool, bool) Key;
                 public double W => Math.Ceiling(t.Width) + (Plate ? 10 : 0); public double H => Math.Ceiling(t.Height) + (Plate ? 2 : 0);
                 /// <summary>小牌：底和字。</summary>
                 public void Paint(DrawingContext dc) { dc.DrawRoundedRectangle(A(C(0x22, 0x27, 0x30)), Pen(C(0x4A, 0x52, 0x5E), 1, 1), new Rect(0.5, 0.5, W - 1, H - 1), 4, 4); dc.DrawText(t, new Point(5, 1)); }
@@ -598,24 +618,22 @@ namespace Nobu14Viewer.Ui
             /// <summary>小牌：字垫一块圆角底，和城名分得开。原点在牌子左上角。</summary>
             public Word Tag(string s, Brush b, double size = 11.5)
             {
-                var k = ("牌" + s, size, b, false, false); if (_text.TryGetValue(k, out var x)) return x;
+                var k = ("牌" + s, size, b, false, false); if (Have(k, out var x)) return x;
                 var t = Txt(s, size, b, true);
                 // 「配队 | 散将」：竖线用暗色，两边只留一点点，不占地方，也不会和旁边的数字「1」看混
                 int at = s.IndexOf(" | ", StringComparison.Ordinal); if (at > 0) { t.SetForegroundBrush(A(C(0x86, 0x8E, 0x9C)), at + 1, 1); t.SetFontSize(size * 0.6, at, 1); t.SetFontSize(size * 0.6, at + 2, 1); }
-                return _text[k] = new Word { t = t, Plate = true };
+                return Keep(k, new Word { t = t, Plate = true });
             }
             /// <summary>标记里面的一个字：不要描边。</summary>
             public Word Bare(string s, double size, Brush b)
             {
-                var k = ("裸" + s, size, b, true, false); if (_text.TryGetValue(k, out var x)) return x;
-                return _text[k] = new Word { t = Txt(s, size, b, true), Bare = true };
+                var k = ("裸" + s, size, b, true, false); if (Have(k, out var x)) return x;
+                return Keep(k, new Word { t = Txt(s, size, b, true), Bare = true });
             }
             public Word Cached(string s, double size, Brush b, bool bold, bool num = false)
             {
                 var k = (s, size, b, bold, num);
-                if (_text.TryGetValue(k, out var x)) return x;
-                if (_text.Count > 3000) _text.Clear();
-                return _text[k] = new Word { t = Txt(s, size, b, bold, num) };
+                return Have(k, out var x) ? x : Keep(k, new Word { t = Txt(s, size, b, bold, num) });
             }
             readonly Dictionary<(string, double, Brush, bool, bool), FormattedText> _plain = new Dictionary<(string, double, Brush, bool, bool), FormattedText>();
             /// <summary>不要描边的：省掉算轮廓。</summary>

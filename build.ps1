@@ -29,11 +29,12 @@ if ($LASTEXITCODE -ne 0) { throw '构建失败' }
 
 $pick = if ($Only) { @('--only', $Only) } else { @() }; $deep = if ($Full) { @('--full') } else { @() }
 # 自检窗口在屏幕外，不抢焦点。
-# 无头跑一次程序：用存档夹具的副本（原件不动），等它自己退出。$report = 这次要写的报告：先删掉旧的，
+# 无头跑一次程序：用存档夹具的副本（原件不动），等它自己退出。$report = 这次要写的报告：先把旧的改名成 *.last.txt，
 # 免得程序中途崩了、没写新报告时还读到上一次的结果
 function Invoke-App([string]$name, [string[]]$appArgs, [string]$report, [int]$timeoutSec = 180) {
     $ud = Join-Path $out "$name`_userdata.json"
     Copy-Item $fixture $ud -Force
+    if (Test-Path $report -PathType Leaf) { Move-Item $report ($report -replace '\.txt$', '.last.txt') -Force }   # 这轮被打断了，上一份还看得到
     Remove-Item $report, (Join-Path $out "$name`_userdata.savepoint.json"), (Join-Path $out "$name`_userdata.undo.json") -Recurse -Force -ErrorAction SilentlyContinue
     $p = Start-Process $exe -ArgumentList (@('--userdata', $ud) + $appArgs) -PassThru
     if (-not $p.WaitForExit($timeoutSec * 1000)) { Stop-Process -Id $p.Id -Force; throw "超时：$($appArgs -join ' ')" }

@@ -28,7 +28,8 @@ namespace Nobu14Viewer
     /// </summary>
     static class PerfTest
     {
-        const double Budget = 3.0, ClickBudget = 50, Frame160 = 1000.0 / 160;
+        static double _long;
+        const double Budget = 3.0, ClickBudget = 50, HoverLate = 50, BusyBudget = 500, Frame160 = 1000.0 / 160;
 
         public static async Task Run(MainWindow w, string report, string only = null)
         {
@@ -42,6 +43,7 @@ namespace Nobu14Viewer
                 sb.AppendLine($"{8 * IntPtr.Size} 位进程　本机渲染：Tier {RenderCapability.Tier >> 16}（2 = 显卡加速，0 = 软件）　远程会话 {SystemParameters.IsRemoteSession}");
                 sb.AppendLine($"目标：UI 线程每步工作 P99 ≤ {Budget} ms（160 Hz 一帧 {Frame160:0.00} ms）");
                 sb.AppendLine();
+                if (only == "点击") { await Clicks(); throw new OperationCanceledException(); }
                 await Redraw(); sb.AppendLine();
                 if (only == "地图") throw new OperationCanceledException();
                 sb.AppendLine("【拖动换选的帧率】（每出一帧换一行）"); await FrameProbe.Run(w, sb); sb.AppendLine(); if (Environment.GetEnvironmentVariable("NOBU_FRAMES") != null) throw new OperationCanceledException();
@@ -201,7 +203,7 @@ namespace Nobu14Viewer
                 var st = w.Store;
                 async Task Op(string name, Action act, Action undo = null, int times = 7)
                 {
-                    double first = 0; var ms = new List<double>();
+                    double first = 0, after = 0; var ms = new List<double>();
                     for (int i = 0; i < times; i++)
                     {
                         await Idle();
@@ -209,14 +211,16 @@ namespace Nobu14Viewer
                         act(); PageKit.FrameRefresh.FlushAll(); w.UpdateLayout();
                         double t = sw.Elapsed.TotalMilliseconds;
                         if (i == 0) first = t; else ms.Add(t);
+                        _long = 0; await Idle(); after = Math.Max(after, _long);   // 操作完以后，界面空下来之前，最长一口气占着多久
                         if (undo != null) { undo(); w.UpdateLayout(); }
                     }
                     ms.Sort();
                     double mid = ms[ms.Count / 2];
                     bool ok = mid <= ClickBudget;
                     if (!ok) bad++;
-                    sb.AppendLine($"  {name}：第一次 {first:0.0}　中位 {mid:0.0}　最大 {ms[ms.Count - 1]:0.0} ms　{(ok ? "✓" : "✗")}");
+                    sb.AppendLine($"  {name}：第一次 {first:0.0}　中位 {mid:0.0}　最大 {ms[ms.Count - 1]:0.0} ms　之后最长一段 {after:0.0} ms　{(ok ? "✓" : "✗")}");
                 }
+                double t0 = 0; var hk = w.Dispatcher.Hooks; var life = Stopwatch.StartNew(); hk.OperationStarted += (s, e) => t0 = life.Elapsed.TotalMilliseconds; hk.OperationCompleted += (s, e) => _long = Math.Max(_long, life.Elapsed.TotalMilliseconds - t0);
                 foreach (var (key, label) in new[] { ("map", "地图"), ("alltactic", "战法"), ("allgrowth", "成长类型"), ("allskill", "专长"), ("castles", "城池"), ("train", "培养"), ("team", "配队"), ("deploy", "部署"), ("dispatch", "调动明细") })
                     await Op("页签 · " + label, () => w.OnTab(key), () => w.OnTab("list"));
                 await Op("页签 · 武将", () => w.OnTab("list"), () => w.OnTab("allskill"));
@@ -234,6 +238,37 @@ namespace Nobu14Viewer
                 await Op("搜索 · 每打一个字", () => ((Palette)w.Modal.Card).Box.Text = new[] { "s", "sy", "石", "zhao", "军", "松永", "x" }[kq++ % 7]);
                 w.Modal.Close();
                 w.OnTab("map"); await Idle();
+                {
+                    var hm = (HomePage)w.Page("map"); hm.SetLayer("role"); hm.ShowSide("castles");
+                    await Op("地图 · 展开图层菜单", () => hm.Layer.Open(true), () => HoverMenu.CloseLive());
+                    await Op("地图 · 展开筛选菜单", () => hm.Sieve["部署"].Open(true), () => HoverMenu.CloseLive());
+                    await Op("地图 · 筛选「前线」", () => hm.Tick("front"), () => hm.Tick("front"));
+                    await Op("地图 · 筛选「未部署」", () => hm.Tick("bare"), () => hm.Tick("bare"));
+                    foreach (var (k, t) in new[] { ("plan", "部署"), ("troops", "最大兵力"), ("force", "势力"), ("site", "筑城") }) await Op("地图 · 换到「" + t + "」", () => hm.SetLayer(k), () => hm.SetLayer("role"));
+                    await Op("地图 · 本势力 / 全国", () => hm.Map.FitAll(), () => hm.Map.FitOwn());
+                    // 悬停菜单说好停 90 毫秒就展开：数据刚换过、后台正在预先画各城说明的时候，实际多久才展开
+                    foreach (bool busy in new[] { false, true })
+                    {
+                        var late = new List<double>(); for (int i = 0; i < 200 && !hm.Warmed; i++) await Task.Delay(30); await Task.Delay(100);
+                        for (int i = 0; i < 6; i++)
+                        {
+                            await Idle(); if (busy) { hm.Render(null); w.UpdateLayout(); }
+                            var up = new TaskCompletionSource<bool>(); void On() => up.TrySetResult(true); hm.Layer.Toggled += On; var sw = Stopwatch.StartNew();
+                            hm.Layer.Face.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0) { RoutedEvent = System.Windows.Input.Mouse.MouseEnterEvent });
+                            await Task.WhenAny(up.Task, Task.Delay(8000)); late.Add(sw.Elapsed.TotalMilliseconds - HoverMenu.Wait); hm.Layer.Toggled -= On; HoverMenu.CloseLive();
+                        }
+                        late.Sort(); bool ok = late[late.Count - 1] <= HoverLate; if (!ok) bad++;
+                        sb.AppendLine($"  悬停菜单 · {(busy ? "数据刚换过" : "闲着")}：比说好的 {HoverMenu.Wait} ms 晚 中位 {late[late.Count / 2]:0}　最大 {late[late.Count - 1]:0} ms　{(ok ? "✓" : "✗")}");
+                    }
+                    // 电脑被别的程序占满时：每个核都塞一个空转线程，点几下看最长等多久。这里量的是会不会「等」：界面要是在等轮不到的后台，一等就是几秒
+                    {
+                        bool stop = false; var hogs = Enumerable.Range(0, Environment.ProcessorCount).Select(_ => { var th = new System.Threading.Thread(() => { while (!System.Threading.Volatile.Read(ref stop)) { } }) { IsBackground = true }; th.Start(); return th; }).ToList();
+                        var ms = new List<double>(); try { foreach (var act in Enumerable.Repeat(new Action[] { () => hm.Tick("front"), () => hm.SetLayer("force"), () => hm.Tick("front"), () => hm.SetLayer("role") }, 5).SelectMany(x => x)) { await Idle(); var sw = Stopwatch.StartNew(); act(); w.UpdateLayout(); ms.Add(sw.Elapsed.TotalMilliseconds); } }
+                        finally { System.Threading.Volatile.Write(ref stop, true); foreach (var h in hogs) h.Join(); }
+                        ms.Sort(); bool ok = ms[ms.Count - 1] <= BusyBudget; if (!ok) bad++; sb.AppendLine($"  电脑被占满时 · 筛选和换图层：中位 {ms[ms.Count / 2]:0}　最大 {ms[ms.Count - 1]:0} ms　{(ok ? "✓" : "✗")}");
+                    }
+                    double wide = w.Width; await Op("窗口改大小", () => w.Width = wide - 200, () => w.Width = wide);
+                }
                 {
                     // 点下去到能滑的那一刻：地图铺满 + 面板拍成一张图；滑动本身只是挪位置
                     w.OnTab("map"); await Idle(); var dr = ((HomePage)w.Page("map")).Drawer; SideDrawer.Still = false;

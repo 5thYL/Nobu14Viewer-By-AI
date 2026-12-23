@@ -267,7 +267,7 @@ namespace Nobu14Viewer.Core
         public bool ResetToPoint()
         {
             var active = ActiveSquadId;
-            _undoAt = default(DateTime);   // 单独算一步，不和紧挨着的上一次改动并在一起
+            _stepOpen = false;   // 单独算一步，不和紧挨着的上一次改动并在一起
             if (!Persist(d => { foreach (var k in PointKeys) if (_point[k] == null) d.Remove(k); else d[k] = Json.Parse(_point[k]); })) return false;
             LoadSquads(UserDataObj); LoadDeployPlan(UserDataObj);
             if (SquadById(active) != null) ActiveSquadId = active;

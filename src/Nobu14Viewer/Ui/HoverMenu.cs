@@ -25,12 +25,14 @@ namespace Nobu14Viewer.Ui
         /// <summary>卡片本身，不含上面那一小条看不见的、连着按钮的边。</summary>
         public readonly Border Card;
         readonly List<Item> _items = new List<Item>(); readonly TextBlock _now, _tail; readonly Border _off; readonly string _idle; readonly Action<string> _pick;
-        readonly DispatcherTimer _open = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Wait) }, _shut = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Linger) };
+        readonly DispatcherTimer _open = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(Wait) }, _shut = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(Linger) };
         static HoverMenu _live;
         /// <summary>展开或收起了。</summary>
         public event Action Toggled;
         public string Selected { get; private set; }
         public bool IsOpen => Drop.Visibility == Visibility.Visible;
+        /// <summary>正等着展开或收起（测试用）。</summary>
+        internal bool Pending => _open.IsEnabled || _shut.IsEnabled;
         internal string FaceText => _now.Text; internal Border Off => _off;
         /// <summary>可以不选的菜单里选了一项。</summary>
         bool Chosen => _idle != null && Selected != null;

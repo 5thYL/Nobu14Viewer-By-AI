@@ -30,6 +30,9 @@ namespace Nobu14Viewer
                 sb.AppendLine((ok ? "PASS  " : "FAIL  ") + name + (detail.Length > 0 ? "　" + detail : ""));
             }
             async Task Idle() => await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            // 等到某件事发生为止，最多 10 秒。不写死等多少毫秒：电脑忙的时候会不够，报出假的失败
+            async Task<bool> Until(Func<bool> done) { var c0 = System.Diagnostics.Stopwatch.StartNew(); while (!done()) { if (c0.ElapsedMilliseconds > 10000) return false; await Task.Delay(10); } return true; }
+            async Task Still(Func<double> at) { double was = double.NaN; await Until(() => { double now = at(); bool same = Math.Abs(now - was) < 0.01; was = now; return same; }); await Idle(); }
             var st = w.Store;
             var path = UserData.DataPath;
             string Disk() => File.ReadAllText(path, new UTF8Encoding(false));
@@ -367,8 +370,8 @@ namespace Nobu14Viewer
                             maxMs = Math.Max(maxMs, r.Ms); maxNodes = Math.Max(maxNodes, r.Nodes);
                         }
                         }
-                        Check((deep ? "区块规划：全部城" : "区块规划：抽查的城") + " × 全部优先顺序 × 留不留现状 × 含不含铁炮，都够快（最慢 ≤ 60 ms），每种至少一块",
-                            maxMs <= 60 && okKinds == nAll,
+                        Check((deep ? "区块规划：全部城" : "区块规划：抽查的城") + " × 全部优先顺序 × 留不留现状 × 含不含铁炮，都够快（≤ 4 万步，约 40 ms），每种至少一块",
+                            maxNodes <= 40000 &&   /* 数步数，不掐表：结果和电脑快慢、忙不忙无关 */ okKinds == nAll,
                             $"{nAll} 次，类型齐 {okKinds}，平均 {sumMs / Math.Max(1, nAll):0.00} ms，最慢 {maxMs:0.0} ms（{slow}）/ 最多 {maxNodes:N0} 步");
                         // 大城（9、10 格）抽 30 次另外验：从结果出发改任意一格、或同时改任意相连的两格，用 Evaluate 逐格从头打分，都不能更好
                         int better = 0, tried = 0; string betterAt = "";
@@ -1119,7 +1122,7 @@ namespace Nobu14Viewer
                     if (ur != null)
                     {
                         var uo = (Officer)ur.Tag;
-                        await Task.Delay(80);   // 和上一步隔开（60 ms 内连着写的算同一步）
+                        await Idle();
                         var disk0 = Disk();
                         team.ClickLineup(ur, "target"); await Idle();
                         bool offered = w.ToastBar.OffersUndo && Disk() != disk0 && st.ActiveSquad.Target.Contains(uo.Idx);
@@ -1236,7 +1239,7 @@ namespace Nobu14Viewer
                     var ar = dpp.PlanTable.Rows.First(r => !r.IsSection && st.CheckLoose(((Officer)r.Tag).Idx, tc.Idx) == null);
                     var ao = (Officer)ar.Tag;
                     bool word = ar.T.Last() == "加入";
-                    await Task.Delay(80);
+                    await Idle();
                     dpp.OnOp(ar); await Idle();
                     bool inPlan = st.PlanOf(tc.Idx).Loose.Contains(ao.Idx) && DiskObj().Obj("deploy_plan").Has(tc.Idx.ToString());
                     var lr2 = dpp.PlanTable.Rows.First(r => r.Id == "l" + ao.Idx);
@@ -1288,8 +1291,8 @@ namespace Nobu14Viewer
                             w.Width = w8; await Idle(); hm.Map.FitOwn();
                             // 悬停：路过不弹，停住就开，移到旁边立刻换，离开就收；点一项不收，再点同一项 = 全部
                             void Mouse8(System.Windows.UIElement e8, System.Windows.RoutedEvent ev) => e8.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0) { RoutedEvent = ev }); var into = System.Windows.Input.Mouse.MouseEnterEvent; var outOf = System.Windows.Input.Mouse.MouseLeaveEvent; var ma = hm.Layer; var mb = hm.Sieve["种类"];
-                            Mouse8(ma.Face, into); Mouse8(ma.Face, outOf); await Task.Delay(HoverMenu.Wait + 60); bool pass8 = !ma.IsOpen; Mouse8(ma.Face, into); await Task.Delay(HoverMenu.Wait + 80); bool up8 = ma.IsOpen; Mouse8(ma.Face, outOf); Mouse8(mb.Face, into); bool swap8 = mb.IsOpen && !ma.IsOpen;
-                            Mouse8(mb.Face, outOf); Mouse8(mb.Drop, into); mb.Pick("main"); await Task.Delay(HoverMenu.Linger + 80); bool stay8 = mb.IsOpen && mb.Selected == "main"; mb.Pick("main"); bool off8 = mb.Selected == null; Mouse8(mb.Drop, outOf); await Task.Delay(HoverMenu.Linger + 100); bool gone8 = !mb.IsOpen;
+                            Mouse8(ma.Face, into); bool pass8 = ma.Pending; Mouse8(ma.Face, outOf); pass8 &= !ma.Pending && !ma.IsOpen; Mouse8(ma.Face, into); bool up8 = !ma.IsOpen && await Until(() => ma.IsOpen); Mouse8(ma.Face, outOf); Mouse8(mb.Face, into); bool swap8 = mb.IsOpen && !ma.IsOpen;
+                            Mouse8(mb.Face, outOf); bool stay8 = mb.Pending; Mouse8(mb.Drop, into); mb.Pick("main"); stay8 &= !mb.Pending && mb.IsOpen && mb.Selected == "main"; mb.Pick("main"); bool off8 = mb.Selected == null; Mouse8(mb.Drop, outOf); bool gone8 = await Until(() => !mb.IsOpen);
                             mb.Pick("sub"); w.UpdateLayout(); mb.Off.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = System.Windows.UIElement.PreviewMouseLeftButtonDownEvent }); if (mb.Selected != null || mb.IsOpen) bad8.Add("按钮上的 ✕ 没取消");
                             if (!pass8 || !up8 || !swap8 || !stay8 || !off8 || !gone8) bad8.Add($"悬停 {pass8} {up8} {swap8} {stay8} {off8} {gone8}");
                             ma.Pick("plan"); if (hm.Map.Layer != "plan") bad8.Add("图层菜单没换图层"); hm.SetLayer("role"); if (ma.Selected != "role") bad8.Add("图层菜单没跟上");
@@ -1378,10 +1381,21 @@ namespace Nobu14Viewer
                         var e1 = At(hm.Drawer.Edge); var m1 = At(hm.Map); bool edge = Math.Abs(e1.Left - m1.Right) < 1.1 && Math.Abs(e1.Height - m1.Height) < 1.1; Click(); await Idle();
                         var e2 = At(hm.Drawer.Edge); var m2 = At(hm.Map); double right2 = ((System.Windows.FrameworkElement)w.Content).ActualWidth; edge &= Math.Abs(e2.Left - m2.Right) < 1.1 && Math.Abs(e2.Right - right2) < 1.1;
                         Check("地图：分界的整条边都能点，收起后一直到窗口右边", edge, $"{e1:0} / {e2:0}，窗口宽 {right2:0}");
+                        {
+                            // 后台备字的线程一直卡着，界面照样画得出来：以前两边共用一把锁，电脑忙时界面跟着停好几秒
+                            var held7 = new System.Threading.ManualResetEventSlim(); var free7 = new System.Threading.ManualResetEventSlim(); var stuck7 = new System.Threading.Thread(() => { lock (MapView.Turn) { held7.Set(); free7.Wait(5000); } }) { IsBackground = true }; stuck7.Start(); held7.Wait();
+                            var c7 = System.Diagnostics.Stopwatch.StartNew(); hm.Tick("front"); hm.SetLayer("plan"); hm.Map.Shot(); hm.Tick("front"); hm.SetLayer("role"); hm.Map.Shot(); long took = c7.ElapsedMilliseconds; bool alive = stuck7.IsAlive; free7.Set(); stuck7.Join();   // 界面要是等它，会等到它 5 秒后自己放手
+                            Check("地图：筛选、换图层不等后台线程", alive, $"{took} ms");
+                        }
+                        {
+                            // 一次操作里两次写盘隔了很久（电脑忙、硬盘慢），仍然算一步，撤销一次全退回去
+                            await Idle(); var d7 = Disk(); st.PersistField("zz_a", 1L); System.Threading.Thread.Sleep(120); st.PersistField("zz_b", 2L); await Idle(); st.PersistField("zz_c", 3L); await Idle();
+                            w.UndoLast(); bool one7 = !DiskObj().Has("zz_c") && DiskObj().Has("zz_a") && DiskObj().Has("zz_b"); w.UndoLast(); await Idle(); Check("撤销：按一次操作算一步，不看两次写盘隔多久", one7 && Disk() == d7, $"{one7}");
+                        }
                         hm.ShowSide("todo"); await Idle(); bool open = hm.Drawer.Open && hm.Side.IsVisible;
                         // 带动画：连点几下、拖一半松手，最后都停在该停的那头，不留半截
-                        SideDrawer.Still = false; Click(); bool sliding = hm.Drawer.Sliding; Click(); Click(); await Task.Delay(450); await Idle();
-                        bool ended = sliding && !hm.Drawer.Open && !hm.Drawer.Sliding && Math.Abs(hm.Map.ActualWidth - w0 - 484) < 1.1; Click(); await Task.Delay(450); await Idle(); ended &= hm.Drawer.Open && !hm.Drawer.Sliding && Math.Abs(hm.Map.ActualWidth - w0) < 1.1;
+                        SideDrawer.Still = false; Click(); bool sliding = hm.Drawer.Sliding; Click(); Click(); await Until(() => !hm.Drawer.Sliding); await Idle();
+                        bool ended = sliding && !hm.Drawer.Open && !hm.Drawer.Sliding && Math.Abs(hm.Map.ActualWidth - w0 - 484) < 1.1; Click(); await Until(() => !hm.Drawer.Sliding); await Idle(); ended &= hm.Drawer.Open && !hm.Drawer.Sliding && Math.Abs(hm.Map.ActualWidth - w0) < 1.1;
                         SideDrawer.Still = true;
                         {
                             // 拖：跟着鼠标走；停住松手看过没过半，甩一下看方向；抖一两个像素不算拖
@@ -1703,7 +1717,7 @@ namespace Nobu14Viewer
                     if (pal != null)
                     {
                         bool typed = System.Windows.Input.FocusManager.GetFocusedElement(w) == pal.Box;
-                        await Task.Delay(260); await Idle();   // 等进场动画放完
+                        await Task.Delay(260); await Still(() => pal.Box.TranslatePoint(new System.Windows.Point(0, 0), w).Y);   // 等进场动画放完
                         double y0 = pal.Box.TranslatePoint(new System.Windows.Point(0, 0), w).Y;
                         pal.Box.Text = "石山御坊"; await Idle();
                         double y1 = pal.Box.TranslatePoint(new System.Windows.Point(0, 0), w).Y;

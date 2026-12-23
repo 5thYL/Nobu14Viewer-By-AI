@@ -375,21 +375,29 @@ namespace Nobu14Viewer.Core
         // 每次保存记下动过的键原来的值；一次操作连着写几次（比如设目标 + 标记）算一步。撤销只还原这些键，文件里别的内容不动。
         const int UndoMax = 60;
         readonly List<Dictionary<string, string>> _undo = new List<Dictionary<string, string>>();
-        DateTime _undoAt;
+        /// <summary>
+        /// 这一步还没完：同一次操作（一次点击从头到尾）里再写盘都并进来。按操作分，不掐表：电脑忙的时候一次操作里两次写盘可能隔很久，掐表会拆成两步，撤销只退回一半。
+        /// _undoAt = 那次操作做完的时刻。
+        /// </summary>
+        bool _stepOpen; DateTime _undoAt;
+        void OpenStep()
+        {
+            if (_stepOpen) return; _stepOpen = true; var ui = System.Threading.SynchronizationContext.Current; if (ui == null) { CloseStep(); return; }
+            ui.Post(_ => CloseStep(), null);   // 排在当前这次操作后面
+        }
+        void CloseStep() { _stepOpen = false; _undoAt = DateTime.UtcNow; }
         /// <summary>撤销步数有变化就变（界面据此决定提示条上给不给「撤销」）。</summary>
         public int UndoStamp { get; private set; }
         public bool CanUndo => _undo.Count > 0;
         /// <summary>刚刚（一次操作之内）写过一步。</summary>
-        public bool JustChanged => (DateTime.UtcNow - _undoAt).TotalMilliseconds < 500;
+        public bool JustChanged => _stepOpen || (DateTime.UtcNow - _undoAt).TotalMilliseconds < 500;
 
         void Remember(string before, JObj after)
         {
             var old = (JObj)Json.Parse(before);
             var moved = old.Keys.Concat(after.Keys).Distinct().Select(k => (k, was: old.Has(k) ? Json.Write(old[k]) : null, now: after.Has(k) ? Json.Write(after[k]) : null)).Where(x => x.was != x.now).ToList();
             if (moved.All(x => x.k == "active_squad")) return;   // 只是换了正在看的配队：不算一步，否则按一次撤销什么也没发生
-            var now = DateTime.UtcNow;
-            bool same = _undo.Count > 0 && (now - _undoAt).TotalMilliseconds < 60;
-            _undoAt = now;
+            bool same = _undo.Count > 0 && _stepOpen; OpenStep();
             if (!same)
             {
                 _undo.Add(new Dictionary<string, string>());
@@ -434,7 +442,7 @@ namespace Nobu14Viewer.Core
             }
             catch (System.IO.IOException) { SaveFailed?.Invoke(); return false; }
             _undo.RemoveAt(_undo.Count - 1);
-            _undoAt = default(DateTime);
+            _stepOpen = false; _undoAt = default(DateTime);
             UserDataObj = d;
             var active = ActiveSquadId;
             LoadMarks(d); LoadCastlePlan(d); LoadSquads(d); LoadDeployPlan(d); LoadTraining(d); LoadPlanOptions(d); LoadPlotPlans(d); StartPeaks();
