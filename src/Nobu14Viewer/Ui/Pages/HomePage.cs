@@ -236,7 +236,7 @@ namespace Nobu14Viewer.Ui.Pages
             void L(FrameworkElement mark, string text) { _key.Children.Add(Kit.Row(6, mark, Kit.Txt(text, 12, "Muted")).Margin(0, 2, 14, 2)); }
             if (Map.Layer == "site")
             {
-                FrameworkElement Ball(string n, double d, string fill, string rim, string fg) => new Border { Width = d, Height = d, CornerRadius = new CornerRadius(d / 2), Background = Kit.B(fill), BorderBrush = Kit.B(rim), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = n, FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Kit.B(fg), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+                FrameworkElement Ball(string n, double d, string fill, string rim, string fg) => new Border { Width = d, Height = d, CornerRadius = new CornerRadius(d / 2), Background = Kit.B(fill), BorderBrush = Kit.B(rim), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center, Child = new TextView { Text = n, FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Kit.B(fg), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
                 L(Kit.Txt("圈内 = 最多几块区块，名字后 = 格数", 12, "Fg"), "");
                 L(Ball("8", 18, "Gold", "Gold", "Bg"), "8–10 块"); L(Ball("5", 17, "Bg", "Gold", "Gold"), "5–7 块"); L(Ball("3", 16, "Bg", "Muted", "Muted"), "3–4 块");
                 L(new Border { Width = 5, Height = 5, CornerRadius = new CornerRadius(3), Background = Kit.B("Muted"), VerticalAlignment = VerticalAlignment.Center }, "能筑，但没有区块、不能发展");
@@ -364,7 +364,7 @@ namespace Nobu14Viewer.Ui.Pages
             if (hover != null) { b.MouseEnter += (s, e) => { Map.Selected = hover.Idx; }; b.MouseLeave += (s, e) => { Map.Selected = _picked?.Idx; }; }
             return b;
         }
-        TextBlock Name(Officer o) => Links.Officer(Shell, o);
+        TextView Name(Officer o) => Links.Officer(Shell, o);
 
         void Todo()
         {

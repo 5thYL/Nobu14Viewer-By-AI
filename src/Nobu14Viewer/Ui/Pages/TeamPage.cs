@@ -25,7 +25,7 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>其余已标记武将。</summary>
         public readonly Table Pool;
         public readonly OfficerPanel Panel;
-        readonly TextBlock _poolCount = Kit.Txt("", 13, "Muted");
+        readonly TextView _poolCount = Kit.Txt("", 13, "Muted");
         readonly Button _title, _where, _unplace;
         /// <summary>双击下表的人编入哪一段：current / target / bench。</summary>
         readonly Parts.Seg _destSeg; string _dest = "bench";

@@ -25,7 +25,7 @@ namespace Nobu14Viewer.Ui.Pages
         readonly Parts.Seg _seg, _role;
         /// <summary>折叠了的分段（front / none / rear）。</summary>
         readonly HashSet<string> _collapsed = new HashSet<string>();
-        readonly TextBlock _title = Kit.Txt("", 20, "Fg", true, true), _summary = Kit.Txt("", 13, "Muted");
+        readonly TextView _title = Kit.Txt("", 20, "Fg", true, true), _summary = Kit.Txt("", 13, "Muted");
         /// <summary>拖动换城时右侧每帧刷新一次（按最新的城），见 PageKit.FrameRefresh。</summary>
         readonly PageKit.FrameRefresh _frame;
         readonly StackPanel _tools;

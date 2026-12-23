@@ -1357,7 +1357,7 @@ namespace Nobu14Viewer
                     }
                     {
                         // 未标前线 / 后方的城：顶上写几座、待办里能直接标，标完就不再提
-                        var some = st.Castles.Where(k => k.Force == st.PlayerCid && st.RoleOf(k) == "front").Take(2).ToList(); bool Says(System.Windows.DependencyObject at, string s) => Descendants<System.Windows.Controls.TextBlock>(at).Any(t => t.Text.Contains(s));
+                        var some = st.Castles.Where(k => k.Force == st.PlayerCid && st.RoleOf(k) == "front").Take(2).ToList(); bool Says(System.Windows.DependencyObject at, string s) => Descendants<TextView>(at).Any(t => t.Text.Contains(s));
                         hm.ShowSide("todo"); await Idle(); bool quiet = !Says(hm.Key, "未标前线") && !Says(hm.Side, "未标前线");
                         hm.Mark(some, null); await Idle(); bool told = Says(hm.Key, "未标前线") && Says(hm.Side, "未标前线") && some.All(k => Says(hm.Side, k.Name));
                         hm.Mark(some, "front"); await Idle(); Check("地图：未标前线 / 后方的城会提醒，标完就收起", quiet && told && !Says(hm.Key, "未标前线") && some.All(k => st.RoleOf(k) == "front"), string.Join("、", some.Select(k => k.Name)));
@@ -1448,7 +1448,7 @@ namespace Nobu14Viewer
                             // 没有区块的城（在路口筑出来的）：区块写「无」，不能写成已满级，详情页说明原因
                             var bare = st.Castles.First(k => k.Force == st.PlayerCid); var keep = bare.Districts; bare.Districts = new List<District>(); st.ForgetRooms();
                             var br = CastleListPage.CastleRow(st, bare, st.Reconcile()); w.ShowCastle(bare); await Idle();
-                            bool said = ((CastleDetailPage)w.Page("castle")).DistrictView.Content is System.Windows.Controls.TextBlock;
+                            bool said = ((CastleDetailPage)w.Page("castle")).DistrictView.Content is TextView;
                             bare.Districts = keep; st.ForgetRooms(); w.OnTab("castles"); w.OnTab("castles"); await Idle();
                             Check("城池：没有区块的城写「无」，不说成已满级", br.T[4] == "0/0" && br.T[5] == "" && br.T[6] == "" && br.T[7] == "" && said, bare.Name);
                         }

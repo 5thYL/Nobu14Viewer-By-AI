@@ -28,7 +28,7 @@ namespace Nobu14Viewer.Ui
         static Button Choice(string name, string what, string style, Action act)
         {
             var b = Kit.Btn("", act, style);
-            b.Content = Kit.Row(0, new TextBlock { Text = name, FontSize = 15, FontWeight = FontWeights.SemiBold, Width = 88, VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = what, FontSize = 13.5, Opacity = 0.85, VerticalAlignment = VerticalAlignment.Center });
+            b.Content = Kit.Row(0, new TextView { Text = name, FontSize = 15, FontWeight = FontWeights.SemiBold, Width = 88, VerticalAlignment = VerticalAlignment.Center }, new TextView { Text = what, FontSize = 13.5, Opacity = 0.85, VerticalAlignment = VerticalAlignment.Center });
             ((FrameworkElement)b.Content).Width = 384;   // 按钮模板总是居中，定宽才能让三行对齐
             b.HorizontalAlignment = HorizontalAlignment.Stretch; b.Height = 44; b.Padding = new Thickness(16, 0, 12, 0); b.Margin = new Thickness(0, 0, 0, 8); b.Focusable = true;
             System.Windows.Automation.AutomationProperties.SetName(b, name);

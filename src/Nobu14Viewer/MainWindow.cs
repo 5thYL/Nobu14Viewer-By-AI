@@ -94,10 +94,10 @@ namespace Nobu14Viewer
         internal double ToolBarHeight => _subBar.Height; internal bool CanBack => _back.IsEnabled;
         readonly ContentControl _headBar = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Focusable = false, IsTabStop = false };
         readonly ContentControl _actions = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Focusable = false, IsTabStop = false };
-        readonly TextBlock _year = Kit.Txt("信长之野望·创造 PK", 12, "Muted");
+        readonly TextView _year = Kit.Txt("信长之野望·创造 PK", 12, "Muted");
         readonly ContentControl _main = new ContentControl { Focusable = false };
         readonly Ellipse _dot = new Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center };
-        readonly TextBlock _conn = Kit.Txt("未连接", 12, "Dim");
+        readonly TextView _conn = Kit.Txt("未连接", 12, "Dim");
         string _msg = "";
         readonly Toast _toast;
         int _toastStamp;
@@ -109,7 +109,7 @@ namespace Nobu14Viewer
         };
         /// <summary>没连上游戏时每隔几秒看一眼进程，游戏开了 / 存档载入了就自动连上。</summary>
         readonly System.Windows.Threading.DispatcherTimer _wait = new System.Windows.Threading.DispatcherTimer();
-        readonly TextBlock _emptyTitle = Kit.Txt("", 20, "Fg", true), _emptyText = new TextBlock();
+        readonly TextView _emptyTitle = Kit.Txt("", 20, "Fg", true), _emptyText = new TextView();
         bool _busy, _syncCorps;
 
         public string SnapshotPath;
@@ -166,7 +166,7 @@ namespace Nobu14Viewer
             top.Children.Add(tabs.At(0, 2));
             // 全局搜索：看着像输入框，点了弹出搜索窗
             var find = new Button { Height = 34, Width = 250, Padding = new Thickness(12, 0, 10, 0), HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Kit.B("Bg2"), BorderBrush = Kit.B("Line"), Margin = new Thickness(0, 0, 14, 0) };
-            TextBlock findText = Kit.Txt("搜武将、城、专长、战法…", 13, "Muted"), findKey = Kit.Txt("Ctrl K", 11.5, "Dim").Margin(6, 1, 0, 0);
+            TextView findText = Kit.Txt("搜武将、城、专长、战法…", 13, "Muted"), findKey = Kit.Txt("Ctrl K", 11.5, "Dim").Margin(6, 1, 0, 0);
             find.Content = Kit.Row(8, new Path { Data = Geometry.Parse("M10.5,10.5 L14,14 M11.5,6.8 A4.7,4.7 0 1 1 2.1,6.8 A4.7,4.7 0 1 1 11.5,6.8"), Stroke = Kit.B("Muted"), StrokeThickness = 1.5, Width = 16, Height = 16 },
                 findText, findKey);
             AutomationProperties.SetName(find, "搜索");

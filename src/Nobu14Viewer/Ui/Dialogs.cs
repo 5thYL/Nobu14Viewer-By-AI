@@ -99,7 +99,7 @@ namespace Nobu14Viewer.Ui
             return _result == true;
         }
 
-        protected static TextBlock Label(string text, bool gold = false) => new TextBlock
+        protected static TextView Label(string text, bool gold = false) => new TextView
         {
             Text = text,
             Foreground = (Brush)Application.Current.Resources[gold ? "Gold" : "Muted"],

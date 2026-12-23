@@ -13,7 +13,7 @@ namespace Nobu14Viewer.Ui.Pages
 {
     static class PageKit
     {
-        public static TextBlock Count() => Kit.Txt("", 13.5, "Muted");
+        public static TextView Count() => Kit.Txt("", 13.5, "Muted");
 
         /// <summary>
         /// 拖动换选时右侧的刷新。先后有别：列表里的高亮要贴着鼠标，右侧整块重画晚一两帧看不出来，所以高亮那一帧先出，
@@ -85,9 +85,9 @@ namespace Nobu14Viewer.Ui.Pages
         }
 
         /// <summary>表头计数跟着筛选走：没筛选「440 人」，有筛选「37 / 440 人」（分段标题行不算）。</summary>
-        public static TextBlock Count(Table t, string unit) => Follow(Count(), t, unit);
+        public static TextView Count(Table t, string unit) => Follow(Count(), t, unit);
 
-        public static TextBlock Follow(TextBlock tb, Table t, string unit)
+        public static TextView Follow(TextView tb, Table t, string unit)
         {
             t.Applied += () =>
             {
@@ -157,8 +157,8 @@ namespace Nobu14Viewer.Ui.Pages
                 var st = new StackPanel { Margin = new Thickness(i == 0 ? 0 : 20, 0, 8, 0) };
                 st.Children.Add(Kit.Txt(items[i].label, 12, "Muted"));
                 // 「3,132  → 5,775」：现在的大，能到的小一号；窄窗口也写得全
-                int to = items[i].value.IndexOf("  → ", StringComparison.Ordinal); var num = Parts.Num(to < 0 ? items[i].value : items[i].value.Substring(0, to), 23, items[i].brush, true);
-                if (to >= 0) num.Inlines.Add(new System.Windows.Documents.Run(" → " + items[i].value.Substring(to + 4)) { FontSize = 15, FontWeight = FontWeights.Normal });
+                int to = items[i].value.IndexOf("  → ", StringComparison.Ordinal); FrameworkElement num = Parts.Num(items[i].value, 23, items[i].brush, true);
+                if (to >= 0) { var two = Kit.Rich(items[i].value.Substring(0, to), 23, items[i].brush, true); two.FontFamily = Parts.NumFont; num = two; two.Inlines.Add(new System.Windows.Documents.Run(" → " + items[i].value.Substring(to + 4)) { FontSize = 15, FontWeight = FontWeights.Normal }); }
                 st.Children.Add(num.Margin(0, 2, 0, 0));
                 g.Children.Add(new Border
                 {
@@ -235,7 +235,7 @@ namespace Nobu14Viewer.Ui.Pages
             CornerRadius = new CornerRadius(5), Padding = new Thickness(9, 1, 9, 2), Margin = new Thickness(0, 4, 8, 0),
             VerticalAlignment = VerticalAlignment.Center,
             Background = (Brush)new RankConv(true).Convert(rank, null, null, null),
-            Child = new TextBlock
+            Child = new TextView
             {
                 Text = "等级 " + rank, FontSize = 13, FontWeight = FontWeights.SemiBold, FontFamily = Kit.UiFont,
                 Foreground = (Brush)new RankConv(false).Convert(rank, null, null, null),
@@ -258,7 +258,7 @@ namespace Nobu14Viewer.Ui.Pages
     {
         readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto);
         readonly PageKit.PageScroll _scroll;
-        readonly TextBlock _name = Kit.Txt("", 28, "Fg", true, true);
+        readonly TextView _name = Kit.Txt("", 28, "Fg", true, true);
         /// <summary>所属配队 / 部署：每个「配队 × 阵容」一行，散将一行；「移出」按钮直接拿掉，立即保存。</summary>
         public readonly Table Plans;
         readonly Button _gchip;
@@ -505,7 +505,7 @@ namespace Nobu14Viewer.Ui.Pages
         SkillTile _first;
         readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto);
         readonly PageKit.PageScroll _scroll;
-        readonly TextBlock _title = Kit.H1(""), _sub = Kit.Txt("", 15, "Gold", false, true);
+        readonly TextView _title = Kit.H1(""), _sub = Kit.Txt("", 15, "Gold", false, true);
         readonly InfoCard _tactic = new InfoCard("战法"), _skill = new InfoCard("专长");
         readonly Grid _infos = Kit.Cols(Kit.Star, Kit.Star);
         readonly Reserve _skillBox;
@@ -650,7 +650,7 @@ namespace Nobu14Viewer.Ui.Pages
     {
         readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto);
         readonly PageKit.PageScroll _scroll;
-        readonly TextBlock _title = Kit.H1(""), _desc = new TextBlock(), _eff = new TextBlock();
+        readonly TextView _title = Kit.H1(""), _desc = new TextView(), _eff = new TextView();
         readonly StackPanel _attrs = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         public readonly Table Members;
         /// <summary>带这个专长的成长类型：游戏里固定的，放上面；会随局势变的武将表放下面。点了进那个类型。</summary>

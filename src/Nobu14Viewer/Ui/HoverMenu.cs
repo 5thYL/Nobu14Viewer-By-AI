@@ -18,13 +18,13 @@ namespace Nobu14Viewer.Ui
     public sealed class HoverMenu
     {
         internal const int Wait = 90, Linger = 220;
-        sealed class Item { public string Key, Text; public Border Row; public TextBlock Name, Note; }
+        sealed class Item { public string Key, Text; public Border Row; public TextView Name, Note; }
 
         /// <summary>按钮；展开的那张卡（放进页面最上层）。</summary>
         public readonly Button Face; public readonly Border Drop;
         /// <summary>卡片本身，不含上面那一小条看不见的、连着按钮的边。</summary>
         public readonly Border Card;
-        readonly List<Item> _items = new List<Item>(); readonly TextBlock _now, _tail; readonly Border _off; readonly string _idle; readonly Action<string> _pick;
+        readonly List<Item> _items = new List<Item>(); readonly TextView _now, _tail; readonly Border _off; readonly string _idle; readonly Action<string> _pick;
         readonly DispatcherTimer _open = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(Wait) }, _shut = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(Linger) };
         static HoverMenu _live;
         /// <summary>展开或收起了。</summary>

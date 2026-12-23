@@ -12,7 +12,7 @@ namespace Nobu14Viewer.Ui
     public sealed class SaveBar : DockPanel
     {
         readonly IShell _sh;
-        readonly TextBlock _state = Kit.Txt("", 13, "Muted");
+        readonly TextView _state = Kit.Txt("", 13, "Muted");
         public readonly Button Save, Reset;
         public string StateText => _state.Text;
 

@@ -49,7 +49,7 @@ namespace Nobu14Viewer.Ui
         public DistrictMap Map => _map;
         public int? EditingSlot => _sel;
         public IEnumerable<Border> Cards => _ds.Select(d => _cards[d.Slot].Box);
-        public TextBlock CapOf(int slot) => _cards[slot].Cap;
+        public TextView CapOf(int slot) => _cards[slot].Cap;
         public readonly List<Border> Tiles = new List<Border>();
         /// <summary>锚定的格（自己在弹窗里选的；自动规划不动它们）。</summary>
         public HashSet<int> Anchors => _saved.Pins;
@@ -66,7 +66,7 @@ namespace Nobu14Viewer.Ui
         {
             public Border Box;
             public ContentControl Kind, Pin, Prog;
-            public TextBlock Cap, Delta, Fac, Was, Apt;
+            public TextView Cap, Delta, Fac, Was, Apt;
         }
 
         public DistrictPanel(Castle c, Store st, string role)
@@ -209,7 +209,7 @@ namespace Nobu14Viewer.Ui
             {
                 bool on = get();
                 var label = (on ? Marks.On : Marks.Off) + " " + text;   // 关着也画个空框：只变灰看不出它是「关」还是个普通按钮
-                if (b.Content is StackPanel sp && sp.Children.Count > 1 && sp.Children[1] is TextBlock inner) inner.Text = label; else b.Content = label;
+                if (b.Content is StackPanel sp && sp.Children.Count > 1 && sp.Children[1] is TextView inner) inner.Text = label; else b.Content = label;
                 b.Background = on ? Kit.B("Head") : Brushes.Transparent;
                 b.BorderBrush = on ? Kit.B("HeadLine") : Kit.B("BorderB");
                 b.Foreground = on ? Kit.B("Gold") : Kit.B("Muted");
@@ -1007,7 +1007,7 @@ namespace Nobu14Viewer.Ui
             var u = Up(d); var p = _st.Tables.Params;
             var g = Kit.Cols(Kit.Star, Kit.Auto);
             g.Children.Add(Kit.Txt(u.Text, 12, u.Top ? "Dim" : u.Building ? "DirtyFg" : "Live", u.Left > 0 && !u.Building).Wrap().Margin(0, 0, 6, 0).At(0, 0));
-            g.Children.Add(new TextBlock { Text = u.Percent + "%", FontFamily = Parts.NumFont, FontSize = 13, Foreground = Kit.B(u.Left > 0 ? "Fg" : "Dim"), HorizontalAlignment = HorizontalAlignment.Right }.At(0, 1));
+            g.Children.Add(new TextView { Text = u.Percent + "%", FontFamily = Parts.NumFont, FontSize = 13, Foreground = Kit.B(u.Left > 0 ? "Fg" : "Dim"), HorizontalAlignment = HorizontalAlignment.Right }.At(0, 1));
             var bar = new Grid { Height = 5, Margin = new Thickness(0, 3, 0, 0) };
             bar.Children.Add(new Border { Height = 3, CornerRadius = new CornerRadius(1.5), Background = Kit.B("BarTrack") });
             var fill = new Border { Height = 3, CornerRadius = new CornerRadius(1.5), Background = Kit.B(u.Left > 0 ? "Live" : "BorderB"), HorizontalAlignment = HorizontalAlignment.Left };

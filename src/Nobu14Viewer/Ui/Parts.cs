@@ -17,7 +17,7 @@ namespace Nobu14Viewer.Ui
         public static FontFamily NumFont => (FontFamily)Application.Current.Resources["NumFont"];
 
         /// <summary>数字（等宽数字字体，成列好比）。</summary>
-        public static TextBlock Num(string text, double size = 14, string brush = "Fg", bool bold = false)
+        public static TextView Num(string text, double size = 14, string brush = "Fg", bool bold = false)
         {
             var t = Kit.Txt(text, size, brush, bold);
             t.FontFamily = NumFont;
@@ -124,13 +124,13 @@ namespace Nobu14Viewer.Ui
             return b;
         }
 
-        public static TextBlock Wrap(this TextBlock t) { t.TextWrapping = TextWrapping.Wrap; t.TextTrimming = TextTrimming.None; return t; }
+        public static TextView Wrap(this TextView t) { t.TextWrapping = TextWrapping.Wrap; t.TextTrimming = TextTrimming.None; return t; }
     }
 
     /// <summary>底部中间的提示条：做了什么 + 「撤销」。几秒后自己收起，鼠标停在上面不收。</summary>
     public sealed class Toast : Border
     {
-        readonly TextBlock _text = Kit.Txt("", 13.5);
+        readonly TextView _text = Kit.Txt("", 13.5);
         readonly Button _undo;
         readonly DispatcherTimer _t = new DispatcherTimer();
         public bool Showing => Visibility == Visibility.Visible;

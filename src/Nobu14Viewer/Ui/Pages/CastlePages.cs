@@ -16,7 +16,7 @@ namespace Nobu14Viewer.Ui.Pages
     public sealed class CastleListPage : PageBase
     {
         readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Star);
-        readonly TextBlock _count;
+        readonly TextView _count;
         public readonly Table Table;
         readonly Parts.Seg _seg;
         readonly StackPanel _left;
@@ -152,9 +152,9 @@ namespace Nobu14Viewer.Ui.Pages
     {
         readonly Grid _root = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto);
         readonly PageKit.PageScroll _scroll;
-        readonly TextBlock _title = Kit.H1("");
+        readonly TextView _title = Kit.H1("");
         readonly Border _kind = Kit.Pill("");
-        readonly TextBlock _sub = Kit.Txt("", 13, "Muted");
+        readonly TextBlock _sub = Kit.Rich("", 13, "Muted");
         readonly ContentControl _tiles = new ContentControl();
         /// <summary>城下区块（DistrictPanel：地图 + 卡片 + 规划；测试读这里）。</summary>
         public readonly ContentControl DistrictView = new ContentControl();
@@ -270,7 +270,7 @@ namespace Nobu14Viewer.Ui.Pages
             _cur = c;
             _scroll.TopIfNew(c.Idx);
             _title.Text = c.Name;
-            ((TextBlock)_kind.Child).Text = c.Kind;
+            ((TextView)_kind.Child).Text = c.Kind;
             bool site = c.Site != null; _seg.Visibility = Table.Visibility = site ? Visibility.Collapsed : Visibility.Visible;
             if (site)
             {

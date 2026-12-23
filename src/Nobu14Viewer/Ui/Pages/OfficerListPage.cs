@@ -64,7 +64,7 @@ namespace Nobu14Viewer.Ui.Pages
     public sealed class TacticListPage : PageBase
     {
         readonly Grid _root = Kit.Cols(Kit.Star, Kit.Px(14), Kit.Px(640));
-        readonly TextBlock _title = Kit.Txt("", 20, "Fg", true, true), _desc = Kit.Txt("", 13, "Muted").Wrap();
+        readonly TextView _title = Kit.Txt("", 20, "Fg", true, true), _desc = Kit.Txt("", 13, "Muted").Wrap();
         public readonly Table Table, Members;
         string _q = "", _sel;
         readonly Parts.Chip _trait;

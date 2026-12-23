@@ -99,7 +99,7 @@ namespace Nobu14Viewer.Ui
             return st;
         }
 
-        static TextBlock Label(string t) => Kit.Txt(t, 12, "Dim", true);
+        static TextView Label(string t) => Kit.Txt(t, 12, "Dim", true);
         static Border Rule() => new Border { Height = 1, Background = Kit.B("Line"), Margin = new Thickness(0, 14, 0, 12) };
 
         UIElement Head(Officer o)
@@ -234,5 +234,5 @@ namespace Nobu14Viewer.Ui
         }
     }
 
-    static class TextExt { public static TextBlock Center(this TextBlock t) { t.HorizontalAlignment = HorizontalAlignment.Center; t.TextAlignment = TextAlignment.Center; t.TextWrapping = TextWrapping.Wrap; return t; } }
+    static class TextExt { public static TextView Center(this TextView t) { t.HorizontalAlignment = HorizontalAlignment.Center; t.TextAlignment = TextAlignment.Center; t.TextWrapping = TextWrapping.Wrap; return t; } }
 }

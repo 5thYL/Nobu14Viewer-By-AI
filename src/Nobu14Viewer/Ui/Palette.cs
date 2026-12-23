@@ -96,7 +96,7 @@ namespace Nobu14Viewer.Ui
         readonly StackPanel _list = new StackPanel();
         readonly ScrollViewer _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
         internal ScrollViewer Scroller => _scroll;
-        readonly TextBlock _empty = Kit.Txt("没有找到结果", 13.5, "Muted");
+        readonly TextView _empty = Kit.Txt("没有找到结果", 13.5, "Muted");
         readonly List<FindItem> _all;
         readonly Action _close;
         List<FindItem> _hits = new List<FindItem>();

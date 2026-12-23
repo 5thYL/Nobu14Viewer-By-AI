@@ -33,7 +33,7 @@ namespace Nobu14Viewer.Ui
         readonly Popup _popup = new Popup();
         readonly TextBox _search = new TextBox();
         readonly ListBox _list = new ListBox();
-        readonly TextBlock _count = new TextBlock();
+        readonly TextView _count = new TextView();
         readonly List<Item> _items;
         readonly Item _all;
         readonly Action<HashSet<string>> _apply;
@@ -73,7 +73,7 @@ namespace Nobu14Viewer.Ui
             root.Child = g;
 
             var head = new DockPanel { Margin = new Thickness(2, 0, 2, 10), LastChildFill = false };
-            var tt = new TextBlock { Text = title + " 筛选", Foreground = (Brush)res["Gold"], FontWeight = FontWeights.SemiBold, FontSize = 14 };
+            var tt = new TextView { Text = title + " 筛选", Foreground = (Brush)res["Gold"], FontWeight = FontWeights.SemiBold, FontSize = 14 };
             _count.Foreground = (Brush)res["Muted"]; _count.FontSize = 13; _count.VerticalAlignment = VerticalAlignment.Bottom;
             DockPanel.SetDock(tt, Dock.Left); DockPanel.SetDock(_count, Dock.Right);
             head.Children.Add(tt); head.Children.Add(_count);

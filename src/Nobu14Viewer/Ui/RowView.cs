@@ -118,77 +118,14 @@ namespace Nobu14Viewer.Ui
         static readonly ActionFgConv ActionFg = new ActionFgConv();
         static Brush Conv(System.Windows.Data.IValueConverter c, object v) => c.Convert(v, typeof(Brush), null, CultureInfo.InvariantCulture) as Brush;
 
-        struct Key : IEquatable<Key>
-        {
-            public string Text; public FontFamily Family; public double Size; public FontWeight Weight; public Brush Brush; public double Dip;
-            public bool Equals(Key o) => Text == o.Text && ReferenceEquals(Family, o.Family) && Size == o.Size && Weight == o.Weight && ReferenceEquals(Brush, o.Brush) && Dip == o.Dip;
-            public override bool Equals(object o) => o is Key k && Equals(k);
-            public override int GetHashCode()
-            {
-                unchecked
-                {
-                    int h = Text.GetHashCode();
-                    h = h * 31 + (Family?.GetHashCode() ?? 0);
-                    h = h * 31 + Size.GetHashCode();
-                    h = h * 31 + Weight.GetHashCode();
-                    h = h * 31 + (Brush?.GetHashCode() ?? 0);
-                    return h * 31 + Dip.GetHashCode();
-                }
-            }
-        }
-        static readonly Dictionary<Key, Txt> _text = new Dictionary<Key, Txt>();
-
-        /// <summary>
-        /// 排好的一段字：字形绘图（GlyphRun）+ 尺寸。FormattedText 每次 Draw 都会重新排版（采样里占了三成时间），
-        /// 所以排一次就录成冻结的 Drawing，之后每次只是贴上去。
-        /// </summary>
-        sealed class Txt
-        {
-            public string Text; public double Width, Height; public Drawing D;
-            public Txt(FormattedText ft)
-            {
-                Text = ft.Text; Width = ft.Width; Height = ft.Height;
-                var g = new DrawingGroup();
-                using (var c = g.Open()) c.DrawText(ft, new Point(0, 0));
-                g.Freeze();
-                D = g;
-            }
-        }
-
-        /// <summary>平移变换按位置缓存（冻结）：每格每次画都要平移，新建 Freezable 也是开销。位置都是像素对齐的，种类不多。</summary>
-        static readonly Dictionary<(double, double), TranslateTransform> _shifts = new Dictionary<(double, double), TranslateTransform>();
-        static TranslateTransform Shift(double x, double y)
-        {
-            if (_shifts.TryGetValue((x, y), out var t)) return t;
-            if (_shifts.Count > 20000) _shifts.Clear();
-            t = new TranslateTransform(x, y);
-            t.Freeze();
-            return _shifts[(x, y)] = t;
-        }
-
-        static void Draw(DrawingContext dc, Txt t, double x, double y)
-        {
-            dc.PushTransform(Shift(x, y));
-            dc.DrawDrawing(t.D);
-            dc.Pop();
-        }
-        static readonly Dictionary<(FontFamily, FontWeight), Typeface> _faces = new Dictionary<(FontFamily, FontWeight), Typeface>();
+        static TranslateTransform Shift(double x, double y) => Glyphs.Shift(x, y);
+        static void Draw(DrawingContext dc, Glyphs t, double x, double y) => t.Draw(dc, x, y);
 
         double Dip => _dip > 0 ? _dip : (_dip = VisualTreeHelper.GetDpi(this).PixelsPerDip);
         double _dip;
         protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi) { _dip = newDpi.PixelsPerDip; InvalidateVisual(); }
 
-        Txt Text(string s, FontFamily f, double size, FontWeight w, Brush b)
-        {
-            var k = new Key { Text = s, Family = f, Size = size, Weight = w, Brush = b, Dip = Dip };
-            if (_text.TryGetValue(k, out var hit)) return hit;
-            if (_text.Count > 40000) _text.Clear();
-            if (!_faces.TryGetValue((f, w), out var tf)) _faces[(f, w)] = tf = new Typeface(f, FontStyles.Normal, w, FontStretches.Normal);
-            var t = new Txt(new FormattedText(s, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, tf, size, b, null, TextFormattingMode.Display, k.Dip));
-            _text[k] = t;
-            return t;
-        }
-
+        Glyphs Text(string s, FontFamily f, double size, FontWeight w, Brush b) => Glyphs.Of(s, f, size, w, b, Dip);
 
         // ---------------- 布局 ----------------
         static double LineH(FontFamily f, double size) => f.LineSpacing * size;
@@ -359,7 +296,7 @@ namespace Nobu14Viewer.Ui
                         var g = r.G != null && _index < r.G.Length ? r.G[_index] : null; if (g == null) return;
                         var v = g.Split(',').Select(double.Parse).ToArray(); double all9 = Math.Min(W - 12, 104), u9 = all9 / v[0], x8 = Px((W - all9) / 2), w1 = Px(v[1] * u9), w2 = Px(v[2] * u9);
                         // 写成「兵舍 + 商业」/「商业 + 石高」，颜色和下面的细条一致
-                        Brush c1 = kind == "peak-front" ? RearFg : Gold, c2 = kind == "peak-front" ? Gold : KokuFg; Txt a9 = Text(v[1].ToString("N0"), Num, 14.5, FontWeights.SemiBold, c1), p9 = Text("+", Num, 12.5, FontWeights.Normal, Muted), b9 = Text(v[2].ToString("N0"), Num, 14.5, FontWeights.SemiBold, c2);
+                        Brush c1 = kind == "peak-front" ? RearFg : Gold, c2 = kind == "peak-front" ? Gold : KokuFg; Glyphs a9 = Text(v[1].ToString("N0"), Num, 14.5, FontWeights.SemiBold, c1), p9 = Text("+", Num, 12.5, FontWeights.Normal, Muted), b9 = Text(v[2].ToString("N0"), Num, 14.5, FontWeights.SemiBold, c2);
                         double wide = a9.Width + p9.Width + b9.Width + 8, y9 = Px((H - a9.Height - (v.Length > 3 ? 12 : 6)) / 2), by9 = y9 + a9.Height + 2, tx9 = Px((W - wide) / 2);
                         Draw(dc, a9, tx9, y9); Draw(dc, p9, Px(tx9 + a9.Width + 4), Px(y9 + (a9.Height - p9.Height) / 2)); Draw(dc, b9, Px(tx9 + a9.Width + p9.Width + 8), y9);
                         if (v.Length > 3)
@@ -436,7 +373,7 @@ namespace Nobu14Viewer.Ui
                     string bad = r.K != null && _index < r.K.Length ? r.K[_index] ?? "" : "";
                     if (s == Core.Store.NoPlan) { var no = Text(s, Ui, 13, FontWeights.Normal, Dim); Draw(dc, no, Px(Math.Max(0, (W - no.Width) / 2)), Px((H - no.Height) / 2)); return; }   // 没部署：淡淡一个字，不做胶囊
                     var parts = s.Split(' ');
-                    var ts = new Txt[parts.Length];
+                    var ts = new Glyphs[parts.Length];
                     const double pad = 4, gap = 3;
                     double total = 0;
                     for (int k = 0; k < parts.Length; k++)
@@ -540,20 +477,12 @@ namespace Nobu14Viewer.Ui
 
         double AlignX(double tw, double W) => _align == TextAlignment.Left ? 0 : _align == TextAlignment.Right ? Math.Max(0, W - tw) : Math.Max(0, (W - tw) / 2);
 
-        static readonly Dictionary<(string, FontFamily, double, FontWeight, Brush, int), Txt> _fit = new Dictionary<(string, FontFamily, double, FontWeight, Brush, int), Txt>();
 
         /// <summary>超宽就按宽度省略（…），同一宽度的结果也缓存。</summary>
-        Txt Fit(Txt ft, double max, FontFamily f, double size, FontWeight w, Brush b)
+        Glyphs Fit(Glyphs ft, double max, FontFamily f, double size, FontWeight w, Brush b)
         {
             if (ft.Width <= max + 0.5 || max <= 4) return ft;
-            var k = (ft.Text, f, size, w, b, (int)max);
-            if (_fit.TryGetValue(k, out var t)) return t;
-            if (_fit.Count > 4000) _fit.Clear();
-            if (!_faces.TryGetValue((f, w), out var tf)) _faces[(f, w)] = tf = new Typeface(f, FontStyles.Normal, w, FontStretches.Normal);
-            t = new Txt(new FormattedText(ft.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, tf, size, b, null, TextFormattingMode.Display, Dip)
-            { MaxTextWidth = max, MaxLineCount = 1, Trimming = TextTrimming.CharacterEllipsis });
-            _fit[k] = t;
-            return t;
+            return Glyphs.Of(ft.Text, f, size, w, b, Dip, (int)max, dots: true);
         }
         // ======================= 按钮类格子 =======================
         static bool IsButtons(CellKind k) => k == CellKind.Mark || k == CellKind.Role || k == CellKind.Lineup || k == CellKind.Pick;
@@ -675,7 +604,7 @@ namespace Nobu14Viewer.Ui
             }
         }
 
-        Txt SegText(string s, Brush b) => Text(s ?? "", Ui, SegFont, FontWeights.Normal, b);
+        Glyphs SegText(string s, Brush b) => Text(s ?? "", Ui, SegFont, FontWeights.Normal, b);
 
         void DrawButtons(DrawingContext dc, Row r, double W, double H)
         {

@@ -18,8 +18,8 @@ namespace Nobu14Viewer.Ui
     /// </summary>
     public static class Links
     {
-        /// <summary>给一段现成的文字加上点击；go = null 时去掉。同一个 TextBlock 可以反复改（页面标题换人、换城）。</summary>
-        public static TextBlock To(this TextBlock t, Action go)
+        /// <summary>给一段现成的文字加上点击；go = null 时去掉。同一个 TextView 可以反复改（页面标题换人、换城）。</summary>
+        public static TextView To(this TextView t, Action go)
         {
             if (t.Tag is Hook h) { h.Go = go; h.Sync(); return t; }
             if (go != null) t.Tag = new Hook(t, go);
@@ -28,8 +28,8 @@ namespace Nobu14Viewer.Ui
 
         sealed class Hook
         {
-            readonly TextBlock _t; Brush _idle; public Action Go;
-            public Hook(TextBlock t, Action go)
+            readonly TextView _t; Brush _idle; public Action Go;
+            public Hook(TextView t, Action go)
             {
                 _t = t; Go = go;
                 t.MouseEnter += (s, e) => { if (Go == null) return; _idle = t.Foreground; t.Foreground = Kit.B("Gold"); };
@@ -40,11 +40,11 @@ namespace Nobu14Viewer.Ui
             public void Sync() => _t.Cursor = Go == null ? null : Cursors.Hand;
         }
 
-        public static TextBlock Officer(IShell sh, Officer o, double size = 14, bool bold = false) => Kit.Txt(o?.Name ?? "？", size, "Fg", bold, true).To(o == null ? (Action)null : () => sh.ShowOfficer(o));
-        public static TextBlock Castle(IShell sh, Castle c, double size = 14, string fg = "Fg", string after = "") => Kit.Txt(c.Name + after, size, fg, false, true).To(() => sh.ShowCastle(c));
+        public static TextView Officer(IShell sh, Officer o, double size = 14, bool bold = false) => Kit.Txt(o?.Name ?? "？", size, "Fg", bold, true).To(o == null ? (Action)null : () => sh.ShowOfficer(o));
+        public static TextView Castle(IShell sh, Castle c, double size = 14, string fg = "Fg", string after = "") => Kit.Txt(c.Name + after, size, fg, false, true).To(() => sh.ShowCastle(c));
         /// <summary>计划去的城：到部署页看它。</summary>
-        public static TextBlock Post(IShell sh, Castle c, double size = 14, string fg = "Fg", string after = "") => Kit.Txt(c.Name + after, size, fg, false, true).To(() => sh.ShowDeploy(c));
-        public static TextBlock Squad(IShell sh, Squad s, double size = 14, string fg = "Fg", bool bold = false) => Kit.Txt(s.Name, size, fg, bold).To(() => sh.ShowSquad(s));
+        public static TextView Post(IShell sh, Castle c, double size = 14, string fg = "Fg", string after = "") => Kit.Txt(c.Name + after, size, fg, false, true).To(() => sh.ShowDeploy(c));
+        public static TextView Squad(IShell sh, Squad s, double size = 14, string fg = "Fg", bool bold = false) => Kit.Txt(s.Name, size, fg, bold).To(() => sh.ShowSquad(s));
 
         /// <summary>一句话里夹着的名字。</summary>
         public static Run Word(string text, Action go)
@@ -56,9 +56,9 @@ namespace Nobu14Viewer.Ui
         }
 
         /// <summary>武将在哪、去哪、在干什么：详情页和武将面板写的是同一份，每项 = 标签 + 值。</summary>
-        public static IEnumerable<(string label, TextBlock value)> Facts(IShell sh, Officer o, double size)
+        public static IEnumerable<(string label, TextView value)> Facts(IShell sh, Officer o, double size)
         {
-            var st = sh.Store; TextBlock T(string s, string fg = "Fg") => Kit.Txt(s, size, fg, false, true);
+            var st = sh.Store; TextView T(string s, string fg = "Fg") => Kit.Txt(s, size, fg, false, true);
             if (o.Force != st.PlayerCid && o.CorpsLabel != "—") yield return ("势力", T(o.CorpsLabel));
             if (st.CastleOfOfficer(o) is Castle at) yield return ("所属", Castle(sh, at, size)); else if (o.CastleText != "—") yield return ("所属", T(o.CastleText));
             var (to, there) = st.DeployOf(o); if (to != null) yield return ("部署到", Post(sh, to, size, there ? "Live" : "Alert", there ? "" : "（未到位）"));

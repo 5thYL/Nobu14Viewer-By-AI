@@ -164,7 +164,7 @@ namespace Nobu14Viewer.Ui
     {
         public readonly ListView List = new ListView();
         readonly GridView _view = new GridView();
-        readonly TextBlock _empty = new TextBlock();
+        readonly TextView _empty = new TextView();
         public readonly List<Col> Cols;
         readonly Dictionary<string, HeaderVm> _heads = new Dictionary<string, HeaderVm>();
         List<Row> _rows = new List<Row>();

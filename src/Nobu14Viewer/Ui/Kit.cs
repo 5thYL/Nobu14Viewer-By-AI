@@ -19,8 +19,8 @@ namespace Nobu14Viewer.Ui
 
         /// <summary>最小的字。繁体笔画多，再小就糊在一起。</summary>
         public const double Least = 13;
-        public static TextBlock Txt(string text, double size = 14, string brush = "Fg", bool bold = false, bool game = false)
-            => new TextBlock
+        public static TextView Txt(string text, double size = 14, string brush = "Fg", bool bold = false, bool game = false)
+            => new TextView
             {
                 Text = text, FontSize = Math.Max(Least, size), Foreground = B(brush),
                 FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
@@ -28,8 +28,12 @@ namespace Nobu14Viewer.Ui
                 TextTrimming = TextTrimming.CharacterEllipsis,
             };
 
-        public static TextBlock H1(string text) { var t = Txt(text, 21, "Fg", true); t.FontWeight = FontWeights.Bold; return t; }
-        public static TextBlock H3(string text) { var t = Txt(text, 15, "Fg", true); return t; }
+        /// <summary>一句话里夹着不同颜色、不同大小或能点的字（Inlines）才用这个；平常的字一律用 Txt。</summary>
+        public static TextBlock Rich(string text, double size = 14, string brush = "Fg", bool bold = false)
+            => new TextBlock { Text = text, FontSize = Math.Max(Least, size), Foreground = B(brush), FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, FontFamily = UiFont, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+
+        public static TextView H1(string text) { var t = Txt(text, 21, "Fg", true); t.FontWeight = FontWeights.Bold; return t; }
+        public static TextView H3(string text) { var t = Txt(text, 15, "Fg", true); return t; }
 
         public static Border Pill(string text, string bg = "Bg3", string fg = "Muted", string line = "BorderB")
             => new Border
@@ -119,7 +123,7 @@ namespace Nobu14Viewer.Ui
     /// <summary>信息条：标签块 + 名称 + 说明（战法 / 专长）。</summary>
     public sealed class InfoCard : Border
     {
-        readonly TextBlock _tag = new TextBlock(), _name = new TextBlock(), _desc = new TextBlock();
+        readonly TextView _tag = new TextView(), _name = new TextView(), _desc = new TextView(), _more = new TextView();
 
         public InfoCard(string tag)
         {
@@ -138,10 +142,10 @@ namespace Nobu14Viewer.Ui
             _tag.Text = tag; _tag.FontSize = 13; _tag.Foreground = Kit.B("Gold");
             _name.FontFamily = Kit.GameFont; _name.FontSize = 16; _name.FontWeight = FontWeights.SemiBold; _name.Foreground = Kit.B("Gold");
             _desc.FontSize = 13.5; _desc.Foreground = Kit.B("Fg"); _desc.TextWrapping = TextWrapping.Wrap; _desc.LineHeight = 21;
-            _desc.TextTrimming = TextTrimming.CharacterEllipsis;
+            _more.FontSize = 12.5; _more.Foreground = Kit.B("Muted"); _more.TextWrapping = TextWrapping.Wrap; _more.LineHeight = 21;
             g.Children.Add(tagBox);
             g.Children.Add(_name.At(0, 1));
-            g.Children.Add(_desc.At(1, 1));
+            var words = new StackPanel(); words.Children.Add(_desc); words.Children.Add(_more); g.Children.Add(words.At(1, 1));
             Child = g;
         }
 
@@ -150,15 +154,8 @@ namespace Nobu14Viewer.Ui
             _name.Text = name ?? "";
             _name.Visibility = string.IsNullOrEmpty(name) ? Visibility.Collapsed : Visibility.Visible;
             // 第一行是游戏说明（亮），后面是属性 / 触发（灰、小一号），分开好扫；不弹悬停提示（会挡住下面的内容）
-            _desc.Inlines.Clear();
-            var text = desc ?? "";
-            int nl = text.IndexOf('\n');
-            _desc.Inlines.Add(new System.Windows.Documents.Run(nl < 0 ? text : text.Substring(0, nl)));
-            if (nl >= 0)
-            {
-                _desc.Inlines.Add(new System.Windows.Documents.LineBreak());
-                _desc.Inlines.Add(new System.Windows.Documents.Run(text.Substring(nl + 1)) { Foreground = Kit.B("Muted"), FontSize = 12.5 });
-            }
+            var text = desc ?? ""; int nl = text.IndexOf('\n');
+            _desc.Text = nl < 0 ? text : text.Substring(0, nl); _more.Text = nl < 0 ? "" : text.Substring(nl + 1); _more.Visibility = nl < 0 ? Visibility.Collapsed : Visibility.Visible;
             ToolTip = null;
         }
 
@@ -166,8 +163,7 @@ namespace Nobu14Viewer.Ui
         {
             _name.Text = "";
             _name.Visibility = Visibility.Collapsed;
-            _desc.Inlines.Clear();
-            _desc.Text = text;
+            _desc.Text = text; _more.Visibility = Visibility.Collapsed;
             _desc.Foreground = Kit.B("Muted");
             ToolTip = null;
         }
