@@ -1560,6 +1560,21 @@ namespace Nobu14Viewer
                                 foreach (var v in new[] { new System.Windows.Vector(-211.4, 97.7), new System.Windows.Vector(3.3, -1.6) }) { mv.DragFrom(new System.Windows.Point(400, 300)); mv.DragTo(new System.Windows.Point(400, 300) + v); mv.DragEnd(); drag &= Same(a, mv.Shot(), out long n0); pts += n0; }
                             }
                             Check("地图：分给几个线程画和一个线程画完逐点相同", split, $"{looks} 处"); Check("地图：拖动前后重叠的地方逐点相同（名字不换地方）", drag && pts > 1000000, $"比了 {pts} 点");
+                            {
+                                // 拖动绝不改变文字排版：在几个缩放下拖遍全图，每个名字离城的位置都不动；小块拼出来的和一条线程从头画的逐点相同；后台备好以后拖过去，界面一块都不用画
+                                var wrongT = new List<string>(); int drawn = 0, sea = 0, walked = 0; var mid7 = new System.Windows.Point(400, 300); var seed = new Random(5);
+                                foreach (int notch in new[] { 0, 4, 9 })
+                                {
+                                    mv.Focus(ish0, 1); mv.FitAll(); for (int i = 0; i < notch; i++) mv.ZoomAt(mv.PointOf(ish0), 120); var say0 = mv.Said(); var first = mv.Shot(); mv.DragFrom(mid7);
+                                    for (int i = 0; i < 24; i++)
+                                    {
+                                        var to = mid7 + new System.Windows.Vector(900 * Math.Sin(i / 3.8) + seed.Next(-9, 9), 520 * Math.Sin(i / 5.0) + seed.Next(-9, 9)); mv.DragTo(to); walked++; if (i % 6 != 5) continue;
+                                        var say1 = mv.Said(); if (say1.Count != say0.Count || say1.Where((x, j) => x.text != say0[j].text || (x.at.TopLeft - say0[j].at.TopLeft).Length > 0.001).Any()) wrongT.Add($"{notch} 格：拖了 {i} 下，字的位置变了"); if (!Same(first, mv.Shot(), out _)) wrongT.Add($"{notch} 格：重叠的地方不一样"); if (!Same(mv.Shot(), mv.Shot(true), out _)) wrongT.Add($"{notch} 格：拼出来的和从头画的不一样");
+                                    }
+                                    await Until(() => mv.TilesNow.Idle); mv.DragTo(mid7 + new System.Windows.Vector(33, 21)); await Until(() => mv.TilesNow.Idle); mv.DragTo(mid7 + new System.Windows.Vector(33, 21) + new System.Windows.Vector(200, 150)); drawn += mv.Drew; sea = Math.Max(sea, mv.TilesNow.Kept.sea); mv.DragEnd();
+                                }
+                                Check("地图：拖动绝不改变文字排版，小块拼出来的和从头画的逐点相同", wrongT.Count == 0, $"拖了 {walked} 下 {string.Join("；", wrongT.Take(4))}"); Check("地图：屏幕外一圈后台先画好，拖过去界面不用画；整块是海的不存", drawn == 0 && sea > 0, $"现画 {drawn} 块，空块 {sea}");
+                            }
                             mv.FitAll(); mv.ZoomAt(new System.Windows.Point(300, 300), 360); var z1 = mv.Shot(); int fine = z1.px.Distinct().Count(); Check("地图：缩放完当场就是按新缩放画的", mineC.Max(k => (mv.Drawn(k) - mv.PointOf(k)).Length) < 0.01 && fine > 500, $"{fine} 种颜色"); mv.Selected = null;
                         }
                         // 拖动、缩放时画面和城的真实位置对得上

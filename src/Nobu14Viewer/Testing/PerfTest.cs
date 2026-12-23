@@ -43,6 +43,8 @@ namespace Nobu14Viewer
                 sb.AppendLine($"{8 * IntPtr.Size} 位进程　本机渲染：Tier {RenderCapability.Tier >> 16}（2 = 显卡加速，0 = 软件）　远程会话 {SystemParameters.IsRemoteSession}");
                 sb.AppendLine($"目标：UI 线程每步工作 P99 ≤ {Budget} ms（160 Hz 一帧 {Frame160:0.00} ms）");
                 sb.AppendLine();
+                if (int.TryParse(Environment.GetEnvironmentVariable("NOBU_TILE"), out int tile)) MapTiles.Size = tile;
+                if (only == "拖地图") { await MapFrames(true); throw new OperationCanceledException(); }
                 if (only == "点击") { await Clicks(); throw new OperationCanceledException(); }
                 await Redraw(); sb.AppendLine();
                 if (only == "地图") throw new OperationCanceledException();
@@ -96,7 +98,7 @@ namespace Nobu14Viewer
                     foreach (var k in spots)
                     {
                         mv.FitAll(); var at = mv.PointOf(k); for (int i = 0; i < n; i++) mv.ZoomAt(at, 120); z = mv.ZoomNow;
-                        for (int i = 0; i < 6; i++) { mv.DragFrom(new Point(400, 300)); mv.DragTo(new Point(407 + i, 306)); mv.DragEnd(); ms.Add(mv.MsLay + mv.MsList + mv.MsInk); lay.Add(mv.MsLay); list.Add(mv.MsList); ink.Add(mv.MsInk); }
+                        for (int i = 0; i < 6; i++) { mv.Forget(); mv.DragFrom(new Point(400, 300)); mv.DragTo(new Point(407 + i, 306)); mv.DragEnd(); ms.Add(mv.MsLay + mv.MsList + mv.MsInk); lay.Add(mv.MsLay); list.Add(mv.MsList); ink.Add(mv.MsInk); }
                         solo.Add(mv.Solo());
                         await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background);
                     }
@@ -121,7 +123,7 @@ namespace Nobu14Viewer
             // 地图：每一帧动一次鼠标，让它真的画出来，读两条线程这一帧用掉的 CPU 周期：
             //   界面 = 处理鼠标 + 排版 + 提交；渲染 = 合成、把像素写进窗口。两段加起来就是这一帧要算多久，不含等屏幕刷新，和显示器、远程桌面的刷新率无关。
             // 160 Hz 一帧 6.25 ms，要求最慢的 1% 也在一帧以内。「只改 1 个像素」是一帧的固定开销。
-            async Task MapFrames()
+            async Task MapFrames(bool brief = false)
             {
                 sb.AppendLine($"【地图跟手】（每帧实际计算量；目标 P99 ≤ {Frame160:0.00} ms）");
                 w.OnTab("map"); await Idle();
@@ -169,18 +171,24 @@ namespace Nobu14Viewer
                     sb.AppendLine($"  {name}：" + (wall.Count > 0 ? $"动作 → 送进窗口 中位 {P(wall, 0.5):0.00}　P95 {P(wall, 0.95):0.00}　P99 {P(wall, 0.99):0.00}　最大 {P(wall, 1):0.00} ms　｜　" : "") + $"每帧 CPU 中位 {P(all, 0.5):0.00}　P95 {P(all, 0.95):0.00}（界面 {P(us, 0.5):0.00}　渲染 {P(rs, 0.5):0.00}）　｜　画地图 {P(ps[1], 0.5):0.00}　拼 {P(ps[2], 0.5):0.00}　送 {P(ps[3], 0.5):0.00}{(judge ? ok ? "　✓" : "　✗" : "")}");
                 }
                 var on = st.Castles.Where(k => k.Force == st.PlayerCid).ToList();
-                DirectBlit.Off = true; mv.FitAll(); await Settle(); mv.DragFrom(mid); await Go("对照：拖动，全交给 WPF", 100, k => mv.DragTo(new Point(mid.X + 260 * Math.Sin(k / 25.0), mid.Y + 160 * Math.Sin(k / 33.0))), false); mv.DragEnd(); DirectBlit.Off = false;
+                if (!brief) { DirectBlit.Off = true; mv.FitAll(); await Settle(); mv.DragFrom(mid); await Go("对照：拖动，全交给 WPF", 100, k => mv.DragTo(new Point(mid.X + 260 * Math.Sin(k / 25.0), mid.Y + 160 * Math.Sin(k / 33.0))), false); mv.DragEnd(); DirectBlit.Off = false; }
                 foreach (var (label, set) in new (string, Action)[] { ("全国", mv.FitAll), ("放大", () => mv.Focus(at, 6)) })
                 {
-                    set(); await Go("只改 1 个像素 · " + label, 100, k => dot.Opacity = k % 2 == 0 ? 0.4 : 0.9, false);
+                    set(); if (!brief) await Go("只改 1 个像素 · " + label, 100, k => dot.Opacity = k % 2 == 0 ? 0.4 : 0.9, false);
                     mv.DragFrom(mid); await Go("拖动 · " + label, 160, k => mv.DragTo(new Point(mid.X + 260 * Math.Sin(k / 25.0), mid.Y + 160 * Math.Sin(k / 33.0)))); mv.DragEnd();
                     set(); await Settle(); mv.DragFrom(mid); await Go("一直往一边拖 · " + label, 120, k => mv.DragTo(new Point(mid.X + 6 * k, mid.Y))); mv.DragEnd();
                     set(); await Settle(); var pts = on.Select(mv.PointOf).Where(q => q.X > 0 && q.Y > 0 && q.X < W && q.Y < H).ToList();
+                    if (brief) continue;
                     await Go("鼠标在城上移动，信息跟着走 · " + label, 80, k => mv.HoverAt(pts[0] + new Vector(4 * Math.Sin(k / 5.0), 4 * Math.Cos(k / 5.0))));
                     await Go("鼠标扫过一座座城（第一次） · " + label, Math.Min(100, pts.Count - 1), k => mv.HoverAt(pts[k % pts.Count]));
                     await Go("鼠标扫过一座座城（再来一遍） · " + label, 80, k => mv.HoverAt(pts[k % pts.Count]));
                 }
-                mv.FitAll(); await Go("滚轮缩放", 120, k => mv.ZoomAt(mid, k % 40 < 20 ? 120 : -120));
+                {
+                    var a = new List<double>(); var b = new List<double>(); var c = new List<double>(); mv.FitAll(); await Settle();
+                    for (int r = 0; r < 3; r++) for (int i = 0; i < 28; i++) { mv.ZoomAt(new Point(mid.X + 40 * r, mid.Y - 30 * r), i < 14 ? 117 : -113); a.Add(mv.MsLay); b.Add(mv.MsList); c.Add(mv.MsInk); await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background); }
+                    double Mid(List<double> l) { l.Sort(); return l[l.Count / 2]; } double Hi(List<double> l) => l[(int)(l.Count * 0.95)]; sb.AppendLine($"  没到过的缩放拆开看：排字 {Mid(a):0.00}（P95 {Hi(a):0.00}）　列清单 {Mid(b):0.00}（{Hi(b):0.00}）　画块 {Mid(c):0.00}（{Hi(c):0.00}）ms");
+                }
+                mv.FitAll(); await Go("滚轮缩放", 120, k => mv.ZoomAt(mid, k % 40 < 20 ? 120 : -120)); if (brief) return;
                 var dw = ((HomePage)w.Page("map")).Drawer; await Go("右侧面板跟着鼠标推拉（全交给 WPF）", 120, k => dw.Hold(242 - 242 * Math.Cos(k / 12.0)), false); dw.Go(true);
                 {
                     // 真的收放几次：每次出了多少帧，两帧之间最长隔多久

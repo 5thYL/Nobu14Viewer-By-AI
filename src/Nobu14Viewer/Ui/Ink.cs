@@ -6,15 +6,15 @@ using System.Threading.Tasks;
 namespace Nobu14Viewer.Ui
 {
     /// <summary>
-    /// 地图专用的光栅化：整幅画面每一帧从头画，不到一帧的工夫，所以不用先烘成图再挪、再拉伸，任何缩放、任何时候都是清楚的。
+    /// 地图专用的光栅化：地图切成小块，每块直接从「要画什么」的清单画出来（MapTiles 管哪些块要画、画过的留着）。
     ///
     /// WPF 的软件渲染把什么都当成任意形状的路径，一幅要几十毫秒。地图上其实只有几样东西：地面、粗细一致的线、圆、方、菱形、
     /// 区块的多边形、现成的字。前几样都能直接算出「像素中心离它多远」，覆盖多少就是多少：中间整段填满，只有边上一两个像素要算。
     /// 地面的形状事先算好了（Terrain）：每个格点离海岸多远、在哪块领地、离领地的边多远、领地里最近的是哪条路。按 8×8 的小格画，先看整格是不是都在陆地里、都是一种颜色，
     /// 是就整格填满；只有海岸和分界上的小格才逐个像素算。
     ///
-    /// 用法：Begin → 按从下到上的次序往里加 → 每帧 Look 说看哪一块 → Draw。加进去的是「要画什么」，只跟缩放有关，平移时不用重新列；像素每帧都从头画。画布横切成条，各线程各画一条，互不相干，结果和一条画完逐点相同。
-    /// 坐标的原点固定在世界原点（不是窗口左上角），窗口只是看哪一块；所以平移前后重叠的地方逐点相同，不会闪。
+    /// 用法：Begin 说清单管到哪 → 按从下到上的次序往里加 → Draw 画其中任意一块。清单列好以后不再变，几个线程可以同时各画各的块。
+    /// 坐标的原点固定在世界原点（不是窗口左上角），画哪一块、怎么切，同一个点的颜色都一样；所以块和块之间没有缝，平移也不会闪。
     /// </summary>
     sealed unsafe class Ink
     {
@@ -63,15 +63,11 @@ namespace Nobu14Viewer.Ui
 
         readonly List<Line> _lines = new List<Line>(); int _nLines; Shape[] _shapes = new Shape[512]; int _nShapes; Poly[] _polys = new Poly[256]; int _nPolys; float[] _pts = new float[2048]; int _nPts; Stamp[] _stamps = new Stamp[512]; int _nStamps;
         readonly List<Step> _steps = new List<Step>();
-        /// <summary>窗口看的是哪一块（像素，世界原点为 0）。</summary>
-        public int X0, Y0, X1, Y1;
-        /// <summary>清单列到哪为止：比窗口大一圈，窗口还在里面就不用重列。</summary>
+        /// <summary>清单管到哪（像素，世界原点为 0）：这个范围里的都列进来了。</summary>
         public int Left, Top, Right, Bottom;
-
-        public void Look(int x0, int y0, int w, int h) { X0 = x0; Y0 = y0; X1 = x0 + w; Y1 = y0 + h; }
-        public bool Listed => X0 >= Left && Y0 >= Top && X1 <= Right && Y1 <= Bottom;
-        /// <summary>重新列清单，管到窗口四周再多 more 像素。</summary>
-        public void Begin(int more) { Left = X0 - more; Top = Y0 - more; Right = X1 + more; Bottom = Y1 + more; _nLines = _nShapes = _nPolys = _nPts = _nStamps = 0; _steps.Clear(); }
+        public bool Covers(DirectBlit.Area a) => a.X0 >= Left && a.Y0 >= Top && a.X1 <= Right && a.Y1 <= Bottom;
+        /// <summary>重新列清单，管到 a。</summary>
+        public void Begin(DirectBlit.Area a) { Left = a.X0; Top = a.Y0; Right = a.X1; Bottom = a.Y1; _nLines = _nShapes = _nPolys = _nPts = _nStamps = 0; _steps.Clear(); }
         public bool Sees(double x, double y, double r) => x + r >= Left && x - r <= Right && y + r >= Top && y - r <= Bottom;
         void Mark(Kind k, int i) { int n = _steps.Count - 1; if (n >= 0 && _steps[n].Kind == k && _steps[n].To == i) { var s = _steps[n]; s.To = i + 1; _steps[n] = s; } else _steps.Add(new Step { Kind = k, From = i, To = i + 1 }); }
         /// <summary>开一层线，之后随时往里加；层的上下由开的先后决定。width = 粗细，a = 不透明度。</summary>
@@ -104,31 +100,35 @@ namespace Nobu14Viewer.Ui
         }
 
         // ---------------- 画 ----------------
-        const int Rows = 24;   // 一条多高：切得细，谁空着谁接着画
-        /// <summary>全部画到 d（和 Begin 的窗口一样大）。single = 不分给别的线程（测试用，结果应该一样）。</summary>
-        public void Draw(DirectBlit.Pixels d, uint ground, bool single = false)
-        {
-            int n = (Y1 - Y0 + Rows - 1) / Rows; if (single) for (int i = 0; i < n; i++) Band(d, ground, i); else Parallel.For(0, n, Most, i => Band(d, ground, i));
-        }
-        static readonly ParallelOptions Most = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Math.Min(12, Environment.ProcessorCount - 1)) };
+        const int Rows = 256;   // 一次最多画多高，草稿按这个备
         /// <summary>每个线程自己的草稿：这一层在每个像素上盖了多少（0–255）、动过哪些像素。</summary>
         sealed class Pad { public byte[] Cover = new byte[0]; public int[] Hit = new int[0]; }
         [ThreadStatic] static Pad _pad;
 
-        void Band(DirectBlit.Pixels d, uint ground, int i)
+        /// <summary>画一块：左上角在世界原点的 (x0, y0) 像素，大小 = d。</summary>
+        public void Draw(DirectBlit.Pixels d, int x0, int y0, uint ground)
         {
-            int y0 = Y0 + i * Rows, y1 = Math.Min(Y1, y0 + Rows), w = X1 - X0; var pad = _pad ?? (_pad = new Pad()); if (pad.Cover.Length < w * Rows) { pad.Cover = new byte[w * Rows]; pad.Hit = new int[w * Rows]; }
-            uint* o = d.P + (long)(y0 - Y0) * w; for (uint* p = o, e = o + (long)(y1 - y0) * w; p < e; p++) *p = ground;
+            int w = d.W; var pad = _pad ?? (_pad = new Pad()); if (pad.Cover.Length < w * Rows) { pad.Cover = new byte[w * Rows]; pad.Hit = new int[w * Rows]; }
+            for (int top = y0; top < y0 + d.H; top += Rows) new Brush { I = this, X0 = x0, X1 = x0 + w }.Band(d, ground, y0, top, Math.Min(y0 + d.H, top + Rows), pad);
+        }
+
+        /// <summary>画一条的时候手头的东西：清单、左右画到哪。</summary>
+        struct Brush
+        {
+        public Ink I; public int X0, X1;
+        public void Band(DirectBlit.Pixels d, uint ground, int oy, int y0, int y1, Pad pad)
+        {
+            int w = X1 - X0; uint* o = d.P + (long)(y0 - oy) * w; for (uint* p = o, e = o + (long)(y1 - y0) * w; p < e; p++) *p = ground;
             fixed (byte* cover = pad.Cover) fixed (int* hit = pad.Hit)
-                foreach (var s in _steps)
+                foreach (var s in I._steps)
                     for (int k = s.From; k < s.To; k++)
                         switch (s.Kind)
                         {
                             case Kind.Land: Land(o, w, y0, y1); break;
-                            case Kind.Lines: Lines(_lines[k], o, cover, hit, w, y0, y1); break;
-                            case Kind.Shapes: Shapes(ref _shapes[k], o, w, y0, y1); break;
-                            case Kind.Polys: Polys(ref _polys[k], o, w, y0, y1); break;
-                            case Kind.Stamps: DirectBlit.Blend(_stamps[k].Art, d, _stamps[k].X - X0, _stamps[k].Y - Y0, new DirectBlit.Area(0, y0 - Y0, w, y1 - Y0)); break;
+                            case Kind.Lines: Lines(I._lines[k], o, cover, hit, w, y0, y1); break;
+                            case Kind.Shapes: Shapes(ref I._shapes[k], o, w, y0, y1); break;
+                            case Kind.Polys: Polys(ref I._polys[k], o, w, y0, y1); break;
+                            case Kind.Stamps: DirectBlit.Blend(I._stamps[k].Art, d, I._stamps[k].X - X0, I._stamps[k].Y - oy, new DirectBlit.Area(0, y0 - oy, w, y1 - oy)); break;
                         }
         }
         static uint Mix(uint d, uint s, uint a) => ((((d & 0xff00ff) * (256 - a) + (s & 0xff00ff) * a) >> 8) & 0xff00ff) | ((((d & 0xff00) * (256 - a) + (s & 0xff00) * a) >> 8) & 0xff00) | 0xff000000;
@@ -140,6 +140,7 @@ namespace Nobu14Viewer.Ui
         /// </summary>
         void Land(uint* o, int w, int y0, int y1)
         {
+            Soil _soil = I._soil; float _scale = I._scale, _rim = I._rim, _lineA = I._lineA, _lineR = I._lineR; uint _coast = I._coast, _lineRgb = I._lineRgb; int X0 = this.X0, X1 = this.X1;
             var t = _soil.T; if (t.W == 0) return; int tw = t.W, th = t.H; float k = 1 / (_scale * Terrain.Cell), ox = -t.X0 / Terrain.Cell - 0.5f, oy = -t.Y0 / Terrain.Cell - 0.5f, px = _scale * Terrain.Cell; const float half = Tile / 2f, diag = (Tile - 1) * 0.70711f + 0.6f; float inPx = 1 / Terrain.Cell * px; var whose = _soil.Of;
             fixed (float* shore = t.Shore) fixed (float* edge = t.Edge) fixed (int* area = t.Area) fixed (int* near = t.Near) fixed (int* of = _soil.Of) fixed (uint* paint = _soil.Paint) fixed (int* block = _soil.Block)
                 for (int ty = y0; ty < y1; ty += Tile)
@@ -276,7 +277,7 @@ namespace Nobu14Viewer.Ui
         {
             if (g.Y1 <= y0 || g.Y0 >= y1 || g.X1 <= X0 || g.X0 >= X1) return; float* at = stackalloc float[g.N];
             int ya = Math.Max(y0, (int)Math.Ceiling(g.Y0 - 0.5f)), yb = Math.Min(y1 - 1, (int)Math.Floor(g.Y1 - 0.5f));
-            fixed (float* v = &_pts[g.From])
+            fixed (float* v = &I._pts[g.From])
                 for (int y = ya; y <= yb; y++)
                 {
                     float py = y + 0.5f; int n = 0;
@@ -288,6 +289,7 @@ namespace Nobu14Viewer.Ui
                     uint* p = o + (y - y0) * w - X0;
                     for (int k = 0; k + 1 < n; k += 2) { int xa = Math.Max(X0, (int)Math.Ceiling(at[k] - 0.5f)), xb = Math.Min(X1 - 1, (int)Math.Floor(at[k + 1] - 0.5f)); for (int x = xa; x <= xb; x++) p[x] = g.Rgb; }
                 }
+        }
         }
     }
 }

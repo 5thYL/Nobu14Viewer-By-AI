@@ -20,8 +20,8 @@ namespace Nobu14Viewer.Ui
     /// 主要看三件事：哪些是前线（亮、大）、哪些是后方（暗、小）、每座城部署了谁（写在城名旁边，最大兵力在下面）。
     /// 滚轮缩放、拖动平移；悬停 / 点城；Moves 画调动箭头。
     ///
-    /// 画面每一帧都按当前的位置和缩放从头画（见 Ink），没有烘好的底图，也就没有拉伸、没有等它变清楚这回事。
-    /// 名字的排法只跟缩放有关、整张地图一起排，拖动时不会换地方。悬停、选中只在最上面盖那一座城的圈和名字。
+    /// 画面切成小块（MapTiles）：每块直接按当前缩放画，画过的留着，屏幕外一圈由后台先画好，拖动时只搬不画。缩放换了就画新的，不拿旧图拉伸顶着。
+    /// 名字的排法只跟缩放有关、整张地图一起排，拖动时绝不会换地方。悬停、选中只在最上面盖那一座城的圈和名字。
     /// </summary>
     public sealed class MapView : FrameworkElement
     {
@@ -73,7 +73,7 @@ namespace Nobu14Viewer.Ui
         public MapNode Site
         {
             get => _site;
-            set { if (_site == value) return; _site = value; if (value != null) _sel = null; if (_data != null) { _data.Site = value; _data.Rivals = RivalsNow(); } _listKey = default; _mapKey = default; Top(); Frame(); }
+            set { if (_site == value) return; _site = value; if (value != null) _sel = null; if (_data != null) { _data.Site = value; _data.Rivals = RivalsNow(); } Forget(); Top(); Frame(); }
         }
         MapNode _site;
         HashSet<int> RivalsNow() => _site == null ? new HashSet<int>() : HeldSites.TryGetValue(_site.Id, out var by) ? new HashSet<int>(_geo.Rivals(_site, new HashSet<int>(AllSites.Concat(HeldSites.Keys))).Select(n => n.Id).Concat(by)) : new HashSet<int>(_geo.Rivals(_site, AllSites).Select(n => n.Id));
@@ -141,38 +141,49 @@ namespace Nobu14Viewer.Ui
         void Moved() { if (!IsVisible) return; Frame(); ViewMoved?.Invoke(); }
 
         // ---------------- 画整幅地图 ----------------
-        readonly Ink _ink = new Ink(); DirectBlit.Pixels _map; (Scene data, double zoom, int x, int y, int w, int h) _mapKey; (Scene, double, double) _listKey; int _mapNo;
+        /// <summary>最近几个缩放画过的块：缩出去再放回来不用重画。数据或图层一变全部作废。</summary>
+        readonly List<(double zoom, double k, double s, MapTiles t)> _sheets = new List<(double, double, double, MapTiles)>(); Scene _sheetsFor; const int Sheets = 6;
+        (MapTiles t, double zoom, int x, int y, int w, int h) _mapKey; int _mapNo;
+        internal void Forget() { foreach (var x in _sheets) x.t.Dispose(); _sheets.Clear(); _mapKey = default; }
+        MapTiles SheetOf(double k)
+        {
+            if (!ReferenceEquals(Data(), _sheetsFor)) { Forget(); _sheetsFor = _data; }
+            double s = S, z = _zoom; int i = _sheets.FindIndex(x => x.zoom == z && x.k == k && x.s == s); if (i == 0) return _sheets[0].t;
+            var one = i > 0 ? _sheets[i] : (z, k, s, new MapTiles(Rgb(Ground), ink => List(ink, z, s, k))); if (i > 0) _sheets.RemoveAt(i);
+            _sheets.Insert(0, one); if (_sheets.Count > Sheets) { _sheets[Sheets].t.Dispose(); _sheets.RemoveAt(Sheets); } return one.Item4;
+        }
+        void List(Ink ink, double zoom, double s, double k)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew(); var laid = Lay(_data, zoom, s, k); MsLay += sw.Elapsed.TotalMilliseconds; new Painter(_data, _words, zoom, s).Compose(ink, k, laid); MsList += sw.Elapsed.TotalMilliseconds;
+        }
+        DirectBlit.Area View() => new DirectBlit.Area(-_mapKey.x, -_mapKey.y, _mapKey.w - _mapKey.x, _mapKey.h - _mapKey.y);
+        /// <summary>屏幕外一圈让后台先画好。按下鼠标、拖动、停手时做；滚轮一格格滚的时候不做，那些缩放多半只是路过。</summary>
+        void Ahead() { if (!Sync && _mapKey.t != null && IsVisible) _mapKey.t.Ahead(View()); }
         Dictionary<int, Rect> _placed = new Dictionary<int, Rect>();
         /// <summary>窗口左上角到世界原点多少像素。取整：平移永远是整像素，线和字的样子不变，也不发虚。</summary>
         (int x, int y) Origin() { double k = Dpi, s = S; return ((int)Math.Round((ActualWidth / 2 - _center.X * s) * k), (int)Math.Round((ActualHeight / 2 - _center.Y * s) * k)); }
-        /// <summary>画面和上次不一样就重画，返回画了没有。</summary>
+        /// <summary>要看的地方缺的块画齐；画面和上次一样就什么也不做，返回变了没有。</summary>
         bool Paint()
         {
             double k = Dpi; int W = (int)Math.Round(ActualWidth * k), H = (int)Math.Round(ActualHeight * k); if (_nodes.Count == 0 || W < 50 || H < 50) return false;
-            var (ox, oy) = Origin(); var key = (Data(), _zoom, ox, oy, W, H); if (_map != null && key.Equals(_mapKey)) return false;
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            if (_map == null || _map.W != W || _map.H != H) { _map?.Dispose(); _map = new DirectBlit.Pixels(W, H); }
-            _ink.Look(-ox, -oy, W, H); var list = (_data, _zoom, k); MsLay = 0;
-            if (!_ink.Listed || !list.Equals(_listKey))
-            {
-                _ink.Begin(list.Equals(_listKey) ? (int)(320 * k) : 0); _listKey = list;   // 刚换缩放只列看得见的；拖起来才多列一圈
-                var laid = Lay(_data, _zoom, S, k); if (_placed != laid.Names) { _placed = laid.Names; _plates.Clear(); }
-                MsLay = sw.Elapsed.TotalMilliseconds; new Painter(_data, _words, _zoom, S).Compose(_ink, k, laid);
-            }
-            MsList = sw.Elapsed.TotalMilliseconds - MsLay; _ink.Draw(_map, Rgb(Ground)); MsInk = sw.Elapsed.TotalMilliseconds - MsLay - MsList;
-            _mapKey = key; _mapNo++; return true;
+            var t = SheetOf(k); var (ox, oy) = Origin(); var key = (t, _zoom, ox, oy, W, H); if (key.Equals(_mapKey)) return false;
+            MsLay = MsList = 0; var sw = System.Diagnostics.Stopwatch.StartNew(); bool turn = _mapKey.t != t; _mapKey = key; Drew = t.Need(View()); MsInk = sw.Elapsed.TotalMilliseconds - MsList; MsList -= MsLay;
+            if (turn) { var laid = Lay(_data, _zoom, S, k); if (_placed != laid.Names) { _placed = laid.Names; _plates.Clear(); } }
+            _mapNo++; return true;
         }
+        /// <summary>上一次现画了几块（测试用）。</summary>
+        internal int Drew; internal MapTiles TilesNow => _mapKey.t;
         /// <summary>上一幅各段用时：排字、列出要画什么、上色，毫秒（压测用）。</summary>
         internal double MsLay, MsList, MsInk;
         /// <summary>整幅地图的像素、左上角离世界原点多少像素；one = 不分给别的线程，重画一遍（测试用）。</summary>
         internal (uint[] px, int w, int h, int x, int y) Shot(bool one = false)
         {
-            Paint(); if (!one) return (_map.ToArray(), _map.W, _map.H, _ink.X0, _ink.Y0);
-            using (var p = new DirectBlit.Pixels(_map.W, _map.H)) { _ink.Draw(p, Rgb(Ground), true); return (p.ToArray(), p.W, p.H, _ink.X0, _ink.Y0); }
+            Paint(); var v = View(); int w = _mapKey.w, h = _mapKey.h; if (one) return (_mapKey.t.Whole(v), w, h, v.X0, v.Y0);
+            using (var p = new DirectBlit.Pixels(w, h)) { unsafe { _mapKey.t.Copy(v, new DirectBlit.Area(0, 0, w, h), p.P, w); } return (p.ToArray(), w, h, v.X0, v.Y0); }
         }
         internal double ZoomNow => _zoom;
         /// <summary>只用一个线程画要多久，毫秒（压测用：总共多少活）。</summary>
-        internal double Solo() { Paint(); using (var p = new DirectBlit.Pixels(_map.W, _map.H)) { _ink.Draw(p, 0, true); var sw = System.Diagnostics.Stopwatch.StartNew(); _ink.Draw(p, 0, true); return sw.Elapsed.TotalMilliseconds; } }
+        internal double Solo() { Paint(); _mapKey.t.Whole(View()); var sw = System.Diagnostics.Stopwatch.StartNew(); _mapKey.t.Whole(View()); return sw.Elapsed.TotalMilliseconds; }
 
         /// <summary>界面用的排好的字和小图。只有界面线程碰。</summary>
         static Texts _words;
@@ -245,7 +256,7 @@ namespace Nobu14Viewer.Ui
         }
         void Frame() { if (_act > 0) _want = true; else if (!_live || !Direct()) Commit(); }
         /// <summary>停手了：WPF 画出同一幅画面接回去。</summary>
-        internal void Land() { if (!_live) return; Close(); Commit(); }
+        internal void Land() { if (!_live) return; Close(); Commit(); Ahead(); }
         void Close() { _live = false; _screen?.Dispose(); _screen = null; }
 
         /// <summary>直接送屏。用不了（有显卡加速、窗口还没好）返回 false。</summary>
@@ -269,7 +280,7 @@ namespace Nobu14Viewer.Ui
             // 地图没动就只重画浮层碰过的地方
             var all = new DirectBlit.Area(0, 0, W, H); var cut = first || fresh ? all : box.Join(_liveBox).Cut(all); _liveBox = box;
             DirectBlit.MsTop = Since(); if (cut.Empty) return true;
-            DirectBlit.Copy(_map, _back, 0, 0, cut);
+            unsafe { _mapKey.t.Copy(View(), cut, _back.P, W); }
             foreach (var (a, x, y) in top) DirectBlit.Blend(a, _back, x, y, cut);
             DirectBlit.MsMix = Since(); bool ok = _screen.Show(_back, cut); DirectBlit.MsShow = Since(); if (ok) return true;
             Close(); return false;
@@ -280,14 +291,15 @@ namespace Nobu14Viewer.Ui
         void Commit()
         {
             Paint();
-            if (_map != null && _shotNo != _mapNo)
+            if (_mapKey.t != null && _shotNo != _mapNo)
             {
-                if (_shot == null || _shot.PixelWidth != _map.W || _shot.PixelHeight != _map.H || Math.Abs(_shot.DpiX - 96 * Dpi) > 0.01)
+                if (_shot == null || _shot.PixelWidth != _mapKey.w || _shot.PixelHeight != _mapKey.h || Math.Abs(_shot.DpiX - 96 * Dpi) > 0.01)
                 {
-                    _shot = new WriteableBitmap(_map.W, _map.H, 96 * Dpi, 96 * Dpi, PixelFormats.Bgr32, null);
+                    _shot = new WriteableBitmap(_mapKey.w, _mapKey.h, 96 * Dpi, 96 * Dpi, PixelFormats.Bgr32, null);
                     using (var d = _near.RenderOpen()) d.DrawImage(_shot, new Rect(0, 0, _shot.Width, _shot.Height));
                 }
-                _map.To(_shot); _shotNo = _mapNo;
+                var whole = new DirectBlit.Area(0, 0, _mapKey.w, _mapKey.h); _shot.Lock(); try { unsafe { _mapKey.t.Copy(View(), whole, (uint*)_shot.BackBuffer, _shot.BackBufferStride / 4); } _shot.AddDirtyRect(new Int32Rect(0, 0, _mapKey.w, _mapKey.h)); } finally { _shot.Unlock(); }
+                _shotNo = _mapNo;
             }
             Stick(_mark, _markOn, ref _markArt); Stick(_over, _overOn, ref _overArt);
             _tip?.Apply();
@@ -497,18 +509,18 @@ namespace Nobu14Viewer.Ui
         {
             var w = World(s);
             _touched = true; _all = false; Unhover();
-            _zoom = Math.Max(0.8, Math.Min(16, _zoom * Math.Pow(1.0015, delta)));
+            double z = Math.Max(0.8, Math.Min(16, _zoom * Math.Pow(1.0015, delta))); foreach (var x in _sheets) if (Math.Abs(x.zoom / z - 1) < 1e-9) { z = x.zoom; break; } _zoom = z;   // 滚回刚才那一格：差在小数末尾的算同一个
             _center = new Point(w.X - (s.X - ActualWidth / 2) / S, w.Y - (s.Y - ActualHeight / 2) / S);
             Act(Moved);
         }
         /// <summary>画面自己挪了（拖、缩放、跳到某座城）：鼠标底下已经不是那座城，悬停的信息收起来。</summary>
         void Unhover() { if (_clue != null) { _clue = null; Act(() => HoverClue?.Invoke(null)); } if (_hot != null) { _hot = null; Act(() => { Top(); Frame(); Hover?.Invoke(null, null); }); } }
-        internal void DragFrom(Point s) { _drag = s; _dragCenter = _center; _moved = false; }
+        internal void DragFrom(Point s) { _drag = s; _dragCenter = _center; _moved = false; Ahead(); }
         internal void DragTo(Point s)
         {
             var v = s - _drag.Value;
             if (v.Length > 4 && !_moved) { _moved = true; Unhover(); }
-            if (_moved) { _touched = true; _all = false; _center = new Point(_dragCenter.X - v.X / S, _dragCenter.Y - v.Y / S); Cursor = Cursors.SizeAll; Act(Moved); }
+            if (_moved) { _touched = true; _all = false; _center = new Point(_dragCenter.X - v.X / S, _dragCenter.Y - v.Y / S); Cursor = Cursors.SizeAll; Act(Moved); Ahead(); }
         }
         internal void DragEnd() { _drag = null; Cursor = null; if (_live) { _settle.Stop(); _settle.Start(); } }
         internal void HoverAt(Point s)
