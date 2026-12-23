@@ -458,7 +458,7 @@ namespace Nobu14Viewer.Ui
                 case CellKind.Text when c.Numeric && s.All(char.IsDigit): return s.Length * 9.3 + (s.Length - 1) / 3 * 4.5 + 12.5 + c.Indent + (string.IsNullOrEmpty(g) ? 0 : Wide(g, 11.5) + 4);
                 case CellKind.Trainee: return Wide(s, 16) + 12.5 + c.Indent;
                 case CellKind.Name: return Wide(s, 16) + 12.5 + c.Indent + (string.IsNullOrEmpty(g) ? 0 : Wide(g, 13) + 8);
-                case CellKind.Stat: return string.IsNullOrEmpty(g) ? 44 : 56;   // 画法固定：值 28、间隔 3、成长 24
+                case CellKind.Stat: return string.IsNullOrEmpty(g) ? 44 : c.Width < 56 ? 50 : 56;   // 画法固定：值 28、间隔 3、成长 24
                 default: return Bends(c) ? Wide(s, 16) + 12.5 + c.Indent + (string.IsNullOrEmpty(g) ? 0 : Wide(g, 11.5) + 4) : 0;
             }
         }

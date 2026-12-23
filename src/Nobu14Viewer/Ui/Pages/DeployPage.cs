@@ -115,7 +115,7 @@ namespace Nobu14Viewer.Ui.Pages
                     case "tactic": x.Width = 84; x.Shed = 1; break;   // 窗口窄先收它，面板里有
                     case "castle": x.Width = 100; break;
                     case "action": x.Width = 96; break;
-                    default: x.Width = 52; break;   // 四维只写一个数，原值还是含成长看顶栏；成长多少右边面板里有
+                    default: x.Width = 52; break;   // 窄列：成长写成小一号的「+10」贴着数值
                 }
             var pool = cols.Select(x => new Col(x.Key, x.Title, x.Width, x.Kind, x.Align) { Numeric = x.Numeric, Link = x.Link, Shed = x.Shed, Tip = x.Tip }).ToList();   // 和上面那张对齐
             // 人在哪、对不对，挨着看：来不了的直接写原因。当前几人、候补几人写在配队的标题里
@@ -291,7 +291,7 @@ namespace Nobu14Viewer.Ui.Pages
                     : Rows.Officer(St, o, id, false).T.Where((_, k) => k <= 4 || k == 6 || k == 9 || k == 11).ToArray();
                 if (o != null) t[6] = St.CastleOfOfficer(o)?.Name ?? o.CastleText;
                 var (state, bad) = State(it); if (it?.Kind == ReconKind.Moving) t[7] = "移动";   // 正往这座城来，不用再写一遍城名
-                var row = new Row { Id = id, Tag = (object)o ?? idx, T = t.Take(7).Concat(new[] { state, t[7], op }).ToArray(), K = bad ? new[] { null, null, null, null, null, null, null, "bad" } : null };
+                var row = new Row { Id = id, Tag = (object)o ?? idx, T = t.Take(7).Concat(new[] { state, t[7], op }).ToArray(), G = o == null ? null : Rows.Grows(o, 10, 1), K = bad ? new[] { null, null, null, null, null, null, null, "bad" } : null };
                 if (o != null) TeamPage.Train(St, row, o);
                 return row;
             }
@@ -407,7 +407,7 @@ namespace Nobu14Viewer.Ui.Pages
                 var t = Rows.Officer(St, o, "m" + o.Idx, false).T; int? loose = St.LooseCastle(o.Idx); bool free = Free(o.Idx);
                 string op = loose != null ? (loose == c?.Idx ? "移出" : "调来") : free ? "加入" : "";
                 var cells = new[] { t[0], t[1], t[2], t[3], t[4], t[6], t[9], Rows.PlanCell(St, o), Away(o) ?? t[11], op };
-                var row = new Row { Id = "m" + o.Idx, Tag = o, T = cells, Style = TeamPage.PoolStyle(!free, St.GoalOf(o)?.Ok == true) }; TeamPage.Train(St, row, o); return row;
+                var row = new Row { Id = "m" + o.Idx, Tag = o, T = cells, G = Rows.Grows(o, cells.Length, 1), Style = TeamPage.PoolStyle(!free, St.GoalOf(o)?.Ok == true) }; TeamPage.Train(St, row, o); return row;
             }
             List<Officer> Men(IEnumerable<int> l) => l.Distinct().Select(i => St.ByIdx.TryGetValue(i, out var o) ? o : null).Where(o => o != null && PageKit.Match(St, o, _who)).ToList();
             int Sum(Officer o) => o.Shown(0) + o.Shown(1) + o.Shown(2) + o.Shown(3);
