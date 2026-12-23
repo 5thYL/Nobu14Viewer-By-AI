@@ -255,8 +255,8 @@ namespace Nobu14Viewer.Ui
         public Table(IEnumerable<Col> cols)
         {
             Cols = cols.ToList();
-            Background = (Brush)Application.Current.FindResource("Bg2");
-            BorderBrush = (Brush)Application.Current.FindResource("Line");
+            Background = Kit.B("Bg2");
+            BorderBrush = Kit.B("Line");
             BorderThickness = new Thickness(1);
             CornerRadius = new CornerRadius(10);
             SnapsToDevicePixels = true;
@@ -307,7 +307,7 @@ namespace Nobu14Viewer.Ui
             List.PreviewMouseLeftButtonUp += (s, e) => { if (_pressed) EndDrag(); };
             List.LostMouseCapture += (s, e) => { if (_pressed && e.OriginalSource == List && Mouse.LeftButton != MouseButtonState.Pressed) EndDrag(); };
 
-            _empty.Foreground = (Brush)Application.Current.FindResource("Muted");
+            _empty.Foreground = Kit.B("Muted");
             _empty.FontSize = 13;
             _empty.FontFamily = (FontFamily)Application.Current.FindResource("UiFont");
             _empty.HorizontalAlignment = HorizontalAlignment.Center;
@@ -320,8 +320,8 @@ namespace Nobu14Viewer.Ui
             g.Children.Add(List);
             g.Children.Add(_empty);
             g.Children.Add(TopButton);
-            // 有的表一开始藏着，加载时还没排版：等第一次看得见了再挂
-            List.Loaded += (s, e) => Hook(); List.IsVisibleChanged += (s, e) => { if (List.IsVisible) Hook(); };
+            // 有的表一开始藏着，加载时模板还没展开：第一次排好尺寸时才挂得上
+            List.Loaded += (s, e) => Hook(); List.SizeChanged += (s, e) => Hook(); List.IsVisibleChanged += (s, e) => { if (List.IsVisible) Hook(); };
             Child = g;
             UpdateHeaders();
         }
@@ -334,7 +334,7 @@ namespace Nobu14Viewer.Ui
         /// <summary>计数、开关、搜索框放进表头右端：最后一列很宽，表头那头本来空着，不用为它们另占一行。</summary>
         public void HeadTools(params UIElement[] tools)
         {
-            var row = Kit.Row(10, tools); row.Height = 34; row.VerticalAlignment = VerticalAlignment.Top; row.HorizontalAlignment = HorizontalAlignment.Right; row.Margin = new Thickness(0, 1, 6, 0); row.Background = (Brush)Application.Current.FindResource("Head");
+            var row = Kit.Row(10, tools); row.Height = 34; row.VerticalAlignment = VerticalAlignment.Top; row.HorizontalAlignment = HorizontalAlignment.Right; row.Margin = new Thickness(0, 1, 6, 0); row.Background = Kit.B("Head");
             ((Grid)Child).Children.Add(row);
         }
         /// <summary>挂上跟滚动有关的东西：吸顶标题、「回到顶部」；整表展开的表不自己滚，跟着外面的页面走。可以重复调用。</summary>
@@ -640,11 +640,11 @@ namespace Nobu14Viewer.Ui
             _sticky = new Border
             {
                 Height = 33, Child = _stickyView, Cursor = Cursors.Hand, SnapsToDevicePixels = true,   // 同行：32 + 底线 1
-                Background = (Brush)Application.Current.FindResource("Head"),
-                BorderBrush = (Brush)Application.Current.FindResource("HeadLine"), BorderThickness = new Thickness(0, 0, 0, 1),
+                Background = Kit.B("Head"),
+                BorderBrush = Kit.B("HeadLine"), BorderThickness = new Thickness(0, 0, 0, 1),
                 RenderTransform = new TranslateTransform(),
             };
-            TextElement.SetForeground(_sticky, (Brush)Application.Current.FindResource("Fg"));
+            TextElement.SetForeground(_sticky, Kit.B("Fg"));
             slot.Content = _sticky;
             _stickySv = sv;
             sv.ScrollChanged += (s, e) => UpdateSticky();
@@ -687,8 +687,8 @@ namespace Nobu14Viewer.Ui
             if (!ReferenceEquals(_stickyRow, sec)) _stickyView.DataContext = _stickyRow = sec;
             {
                 // 同行模板：后方段蓝底，中性段（plain）灰底，其余金底
-                var bg = (Brush)Application.Current.FindResource(sec.Style == "rear" ? "RearBg" : sec.Style == "plain" ? "Bg3" : "Head"); if (!ReferenceEquals(box.Background, bg)) box.Background = bg;
-                box.BorderBrush = (Brush)Application.Current.FindResource(sec.Style == "plain" ? "BorderB" : "HeadLine");
+                var bg = Kit.B(sec.Style == "rear" ? "RearBg" : sec.Style == "plain" ? "Bg3" : "Head"); if (!ReferenceEquals(box.Background, bg)) box.Background = bg;
+                box.BorderBrush = Kit.B(sec.Style == "plain" ? "BorderB" : "HeadLine");
             }
             _stickyView.InvalidateVisual();
             slot.Visibility = Visibility.Visible;
@@ -1162,7 +1162,7 @@ namespace Nobu14Viewer.Ui
     // ========================= 转换器 =========================
     sealed class StatBrushConv : IValueConverter
     {
-        static Brush R(string k) => (Brush)Application.Current.FindResource(k);
+        static Brush R(string k) => Kit.B(k);
         public object Convert(object v, Type t, object p, CultureInfo c)
         {
             if (!int.TryParse(v as string, out int n)) return Binding.DoNothing;

@@ -13,9 +13,13 @@ namespace Nobu14Viewer.Ui
     /// <summary>界面小部件工厂（统一字号/颜色/间距）。</summary>
     public static class Kit
     {
-        public static Brush B(string key) => (Brush)Application.Current.Resources[key];
-        public static FontFamily UiFont => (FontFamily)Application.Current.Resources["UiFont"];
-        public static FontFamily GameFont => (FontFamily)Application.Current.Resources["GameFont"];
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Brush> _brushes = new System.Collections.Concurrent.ConcurrentDictionary<string, Brush>();
+        /// <summary>主题里的颜色。运行中不换主题，查过一次就记住：资源表每次查都要加锁，画一屏表格要查上千次。</summary>
+        public static Brush B(string key) => _brushes.TryGetValue(key, out var b) ? b : _brushes[key] = (Brush)Application.Current.Resources[key];
+        static FontFamily _ui, _game, _num;
+        public static FontFamily UiFont => _ui ?? (_ui = (FontFamily)Application.Current.Resources["UiFont"]);
+        public static FontFamily GameFont => _game ?? (_game = (FontFamily)Application.Current.Resources["GameFont"]);
+        public static FontFamily NumFont => _num ?? (_num = (FontFamily)Application.Current.Resources["NumFont"]);
 
         /// <summary>最小的字。繁体笔画多，再小就糊在一起。</summary>
         public const double Least = 13;

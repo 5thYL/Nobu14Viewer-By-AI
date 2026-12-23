@@ -101,7 +101,7 @@ namespace Nobu14Viewer.Ui.Pages
         public override IEnumerable<Table> Tables { get { yield return Table; yield return Members; } }
         public override void FocusMain() => Table.FocusSelectedOrList();
         /// <summary>从别处点战法名过来：选中它。</summary>
-        public void Focus(string name) { _sel = name; if (St.S.TacticRow(name).sys == "特性") _trait.Set(true); }
+        public void Focus(string name) { _sel = name; Stale(); if (St.S.TacticRow(name).sys == "特性") _trait.Set(true); }
 
         public override void Render(PageState s)
         {

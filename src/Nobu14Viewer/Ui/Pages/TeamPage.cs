@@ -33,8 +33,6 @@ namespace Nobu14Viewer.Ui.Pages
         public readonly Button UnmarkBtn;
         /// <summary>拖动换配队时右侧每帧刷新一次（按最新的配队），见 PageKit.FrameRefresh。</summary>
         readonly PageKit.FrameRefresh _frame;
-        /// <summary>拖动换配队期间缓存的已标记武将行（键 = 武将序号），松手 / 任何别的刷新即作废。</summary>
-        Dictionary<int, Row> _poolRows;
         readonly Grid _mid;
         public readonly SaveBar Saves;
         readonly HashSet<string> _collapsed = new HashSet<string>();
@@ -177,11 +175,9 @@ namespace Nobu14Viewer.Ui.Pages
         public void RefreshAll()
         {
             _shown = true;
-            _poolRows = null;   // 数据变了（读档 / 实时刷新 / 标记）：拖动中的行缓存作废
             _r = St.Reconcile();
             RefreshSquads();
             RefreshRight();
-            Panel.Prepare(St.Squads.Select(FirstOf));
             Saves.Refresh();
         }
 
@@ -200,7 +196,8 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>标记变了（别的页点了标记）。</summary>
         public void RefreshMarks() { if (_shown) RefreshAll(); }
 
-        public void RefreshRight()
+        public void RefreshRight() { using (St.Reading()) DrawRight(); }
+        void DrawRight()
         {
             if (!_shown) return;
             _frame?.Cancel();
@@ -237,17 +234,11 @@ namespace Nobu14Viewer.Ui.Pages
             Lineups.SetRows(rows);
 
             var mine = new HashSet<int>(s.All());
-            // 已标记武将的行和选中哪个配队无关（不在本队的人，三段按钮都不亮），拖动换配队期间只建一次，之后每帧只是挑人
-            if (!SquadTable.Dragging) _poolRows = null;
-            else if (_poolRows == null) _poolRows = new Dictionary<int, Row>();
             var used = St.TeamStrike(_dest);
             Row PoolRow(Officer o)
             {
-                if (_poolRows != null && _poolRows.TryGetValue(o.Idx, out var hit)) return hit.Copy();   // 表格会借用行对象，缓存里留原件
                 // 这里要看的是被哪一队占着；队去哪座城左边的配队表写着，再写一遍会把队名挤掉。只是散将的，才写去哪
-                var r = OfficerRow(o, "p" + o.Idx, St.Squads.Any(q => q.All().Contains(o.Idx)) ? St.PlanText(o) : Rows.PlanCell(St, o), PoolStyle(used.Contains(o.Idx), St.GoalOf(o)?.Ok == true));
-                if (_poolRows != null) { _poolRows[o.Idx] = r; return r.Copy(); }
-                return r;
+                return OfficerRow(o, "p" + o.Idx, St.TeamsOf(o.Idx).Any(q => q.All().Contains(o.Idx)) ? St.PlanText(o) : Rows.PlanCell(St, o), PoolStyle(used.Contains(o.Idx), St.GoalOf(o)?.Ok == true));
             }
             var pool = new List<Row>();
             int all = 0;
@@ -267,7 +258,7 @@ namespace Nobu14Viewer.Ui.Pages
             _poolCount.Text = shownN == all ? $"已标记 {all} 人" : $"{shownN} / {all} 人";
             var sel = _selIdx ?? FirstOf(s)?.Idx;
             var who = sel.HasValue && St.ByIdx.TryGetValue(sel.Value, out var so) ? so : null;
-            if (SquadTable.Dragging) Panel.ShowLive(who); else Panel.Show(who);
+            Panel.Show(who);
             CanUnmark();
         }
         void CanUnmark() => UnmarkBtn.IsEnabled = (Pool.Selected ?? Lineups.Selected)?.Tag is Officer o && St.Marked.Contains(o.Idx);

@@ -14,7 +14,7 @@ namespace Nobu14Viewer.Ui
     /// <summary>页面里反复用到的小部件：搜索框、开关胶囊、分段按钮、提示条、数字、细进度条。</summary>
     public static class Parts
     {
-        public static FontFamily NumFont => (FontFamily)Application.Current.Resources["NumFont"];
+        public static FontFamily NumFont => Kit.NumFont;
 
         /// <summary>数字（等宽数字字体，成列好比）。</summary>
         public static TextView Num(string text, double size = 14, string brush = "Fg", bool bold = false)
@@ -125,6 +125,23 @@ namespace Nobu14Viewer.Ui
         }
 
         public static TextView Wrap(this TextView t) { t.TextWrapping = TextWrapping.Wrap; t.TextTrimming = TextTrimming.None; return t; }
+    }
+
+    /// <summary>
+    /// 同一块地方轮流显示几样东西（页面、工具条）：显示过的都留在里面，换的时候只切换可见性。
+    /// 不用 ContentControl 换内容：那要把整棵控件树拆下来再装上，样式、继承的字体颜色、尺寸全部重算一遍。藏着的不参与排版，不花时间。
+    /// </summary>
+    public sealed class Stage : Grid
+    {
+        public UIElement Now { get; private set; }
+        public void Show(UIElement x)
+        {
+            if (ReferenceEquals(Now, x)) return;
+            if (x != null && !Children.Contains(x)) Children.Add(x);
+            if (Now != null) Now.Visibility = Visibility.Collapsed;
+            if (x != null) x.Visibility = Visibility.Visible;
+            Now = x;
+        }
     }
 
     /// <summary>底部中间的提示条：做了什么 + 「撤销」。几秒后自己收起，鼠标停在上面不收。</summary>

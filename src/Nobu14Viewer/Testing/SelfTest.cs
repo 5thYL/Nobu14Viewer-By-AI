@@ -1157,9 +1157,9 @@ namespace Nobu14Viewer
                     Check("配队页：「移除标记」按钮，那行消失、接着选中下一个；本队的人不会因此离队；能撤销；不占一列", teamP.Pool.ColIndex("mark") < 0 && dropped && undone && stays && Disk() == file1, $"{gone.Name} / {who.Name}");
                     {
                         // 按住拖动换配队：右边面板每换一个就跟着变，不等停手；空下来先备好的和现做的一样
-                        for (int i = 0; i < 200 && teamP.Panel.Prepared < 5; i++) await Task.Delay(10); int made0 = teamP.Panel.Prepared; bool inStep = true; var walk = teamP.SquadTable.Rows.Where(r => ((Squad)r.Tag).All().Any(st.ByIdx.ContainsKey)).Take(8).ToList();
+                        var kept0 = ((System.Windows.Controls.ScrollViewer)teamP.Panel.Child).Content; bool inStep = true; var walk = teamP.SquadTable.Rows.Where(r => ((Squad)r.Tag).All().Any(st.ByIdx.ContainsKey)).Take(8).ToList();
                         var backTo = teamP.SquadTable.Rows.First(r => r.Id == st.ActiveSquadId); foreach (var r in walk.Concat(Enumerable.Reverse(walk)).Append(backTo)) { teamP.SquadTable.DragTo(r); PageKit.FrameRefresh.FlushAll(); var tq = (Squad)r.Tag; inStep &= teamP.Panel.Current?.Idx == tq.Current.Concat(tq.Bench).Concat(tq.Target).First(st.ByIdx.ContainsKey) && teamP.Panel.Buttons.ContainsKey("标记"); }
-                        teamP.SquadTable.EndDragForTest(); await Idle(); Check("配队页：拖动换配队时右侧面板跟着每一步变，不等停手", inStep && made0 >= Math.Min(5, walk.Count), $"备好 {made0} 个，走了 {walk.Count * 2} 步"); file1 = Disk();
+                        teamP.SquadTable.EndDragForTest(); await Idle(); Check("配队页：拖动换配队时右侧面板跟着每一步变，不等停手；控件不重建", inStep && ReferenceEquals(kept0, ((System.Windows.Controls.ScrollViewer)teamP.Panel.Child).Content), $"走了 {walk.Count * 2} 步"); file1 = Disk();
                     }
                     {
                         // 右下角：保存 = 核对并记下这一点，重置 = 回到那一点；不点也已经存盘
@@ -1228,10 +1228,10 @@ namespace Nobu14Viewer
                         Check("部署页：双击加入 / 移出 / 撤下整队，回车看详情", d1 && d2 && d3 && d4, $"{how} {d1} {d2} {d3} {d4}");
                     }
                     {
-                        w.OnTab("deploy"); await Idle(); for (int i = 0; i < 200 && dpp.Panel.Prepared < 5; i++) await Task.Delay(10); int made1 = dpp.Panel.Prepared; bool same = true; var was = dpp.Active; var f3 = Disk();
+                        w.OnTab("deploy"); await Idle(); bool same = true; var was = dpp.Active; var f3 = Disk();
                         var trip = dpp.CastleTable.Shown.Where(r => !r.IsSection).Take(12).ToList();
-                        foreach (var r in trip.Append(trip.First(x => ((Castle)x.Tag).Idx == was.Idx || x == trip[0]))) { dpp.CastleTable.DragTo(r); PageKit.FrameRefresh.FlushAll(); var top = dpp.PlanTable.Rows.Select(x => x.Tag).OfType<Officer>().FirstOrDefault(); same &= dpp.Panel.Current?.Idx == top?.Idx && dpp.FirstOf((Castle)r.Tag)?.Idx == top?.Idx; }
-                        dpp.CastleTable.EndDragForTest(); await Idle(); Check("部署页：拖动换城时右侧面板跟着每一步变，提前备的就是右表第一个人", same && made1 >= 5 && Disk() == f3, $"备好 {made1} 个，走了 {trip.Count} 步");
+                        foreach (var r in trip.Append(trip.First(x => ((Castle)x.Tag).Idx == was.Idx || x == trip[0]))) { dpp.CastleTable.DragTo(r); PageKit.FrameRefresh.FlushAll(); var top = dpp.PlanTable.Rows.Select(x => x.Tag).OfType<Officer>().FirstOrDefault(); same &= dpp.Panel.Current?.Idx == top?.Idx; }
+                        dpp.CastleTable.EndDragForTest(); await Idle(); Check("部署页：拖动换城时右侧面板跟着每一步变，是右表第一个人", same && Disk() == f3, $"走了 {trip.Count} 步");
                     }
                     var tc = st.CastlesInScope().First(k => (!st.Plan.TryGetValue(k.Idx, out var kp) || kp.IsEmpty) && k.Officers.Any(i => st.ByIdx.TryGetValue(i, out var ko) && ko.InPlay && st.CheckLoose(i, k.Idx) == null));
                     w.ShowDeploy(tc); await Idle();

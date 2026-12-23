@@ -92,10 +92,9 @@ namespace Nobu14Viewer
         readonly Border _subBar; const double BarH = 44;
         /// <summary>页签下面的工具条现在多高（测试用）。</summary>
         internal double ToolBarHeight => _subBar.Height; internal bool CanBack => _back.IsEnabled;
-        readonly ContentControl _headBar = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Focusable = false, IsTabStop = false };
-        readonly ContentControl _actions = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Focusable = false, IsTabStop = false };
+        readonly Stage _headBar = new Stage { VerticalAlignment = VerticalAlignment.Center }, _actions = new Stage { VerticalAlignment = VerticalAlignment.Center };
         readonly TextView _year = Kit.Txt("信长之野望·创造 PK", 12, "Muted");
-        readonly ContentControl _main = new ContentControl { Focusable = false };
+        readonly Stage _main = new Stage();
         readonly Ellipse _dot = new Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center };
         readonly TextView _conn = Kit.Txt("未连接", 12, "Dim");
         string _msg = "";
@@ -475,7 +474,7 @@ namespace Nobu14Viewer
             _emptyText.Text = text;
             _spin.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
             _emptyBtns.Visibility = loading ? Visibility.Collapsed : Visibility.Visible;
-            _main.Content = _empty;
+            _main.Show(_empty);
         }
 
         void OnWaitTick(object sender, EventArgs e)
@@ -632,7 +631,8 @@ namespace Nobu14Viewer
             }
         }
 
-        void Render(PageState s)
+        /// <summary>显示这一页；上次画过、数据又没变的直接显示。force = 不管变没变都重画。</summary>
+        void Render(PageState s, bool force = false)
         {
             if (Store.Source == null) return;
             var fs = Fresh(s);
@@ -643,8 +643,8 @@ namespace Nobu14Viewer
                 s = fs;
             }
             var page = _pages[s.Page];
-            page.Render(s);
-            if (!ReferenceEquals(_main.Content, page.View)) _main.Content = page.View;
+            if (force || !page.Current(s)) page.Draw(s);
+            _main.Show(page.View);
             SyncChrome();
         }
 
@@ -652,7 +652,7 @@ namespace Nobu14Viewer
         internal void Reload()
         {
             if (_cur == null) return;
-            Render(_cur);
+            Render(_cur, true);
             UpdateDispatchBadge();
         }
 
@@ -666,10 +666,10 @@ namespace Nobu14Viewer
             _back.IsEnabled = canBack && Store.Source != null;   // 位置固定，页签不会因为它左右挪
 
             var cp = _cur != null && _pages.TryGetValue(_cur.Page, out var pp) ? pp : null;
-            _headBar.Content = Store.Source == null ? null : cp?.HeadBar;
-            _actions.Content = Store.Source == null ? null : cp?.Actions;
+            _headBar.Show(Store.Source == null ? null : cp?.HeadBar);
+            _actions.Show(Store.Source == null ? null : cp?.Actions);
             // 整条收起时留一点空，内容不贴着顶栏
-            bool bare = _headBar.Content == null && _actions.Content == null; _subBar.Height = bare ? 12 : BarH;
+            bool bare = _headBar.Now == null && _actions.Now == null; _subBar.Height = bare ? 12 : BarH;
         }
 
         public void ShowOfficer(Officer o) => Navigate(new PageState("list", "officer", officer: o));
@@ -686,7 +686,7 @@ namespace Nobu14Viewer
         public void ShowTactic(string name) { ((TacticListPage)_pages["alltactic"]).Focus(name); Navigate(new PageState("alltactic", "alltactic")); }
         public void ShowSquad(Squad s) { if (s == null) return; Store.ActiveSquadId = s.Id; Navigate(new PageState("team", "team")); }
         public void ShowDeploy(Castle c) { if (c != null) ((DeployPage)_pages["deploy"]).Activate(c); Navigate(new PageState("deploy", "deploy")); }
-        public void Redraw() { if (_cur != null && Store.Source != null) Render(_cur); }
+        public void Redraw() { if (_cur != null && Store.Source != null) Render(_cur, true); }
 
         // ============================ 标记 / 状态同步 ============================
         /// <summary>刚做了什么：底部提示条；这一步能撤销就带上「撤销」。</summary>

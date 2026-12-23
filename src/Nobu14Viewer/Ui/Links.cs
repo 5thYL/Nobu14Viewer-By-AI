@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -55,21 +56,24 @@ namespace Nobu14Viewer.Ui
             return r;
         }
 
-        /// <summary>武将在哪、去哪、在干什么：详情页和武将面板写的是同一份，每项 = 标签 + 值。</summary>
-        public static IEnumerable<(string label, TextView value)> Facts(IShell sh, Officer o, double size)
+        /// <summary>武将在哪、去哪、在干什么的一项：标签、写什么、颜色、点了去哪（null = 不能点）。Long = 整句话，要折行。</summary>
+        public struct Fact { public string Label, Text, Fg; public Action Go; public bool Long; }
+        /// <summary>详情页和武将面板写的是同一份。</summary>
+        public static IEnumerable<Fact> FactsOf(IShell sh, Officer o)
         {
-            var st = sh.Store; TextView T(string s, string fg = "Fg") => Kit.Txt(s, size, fg, false, true);
-            if (o.Force != st.PlayerCid && o.CorpsLabel != "—") yield return ("势力", T(o.CorpsLabel));
-            if (st.CastleOfOfficer(o) is Castle at) yield return ("所属", Castle(sh, at, size)); else if (o.CastleText != "—") yield return ("所属", T(o.CastleText));
-            var (to, there) = st.DeployOf(o); if (to != null) yield return ("部署到", Post(sh, to, size, there ? "Live" : "Alert", there ? "" : "（未到位）"));
-            if (o.Held) yield return (o.DebutText, T(st.HeldNote(o), "Alert").Wrap());
+            var st = sh.Store; Fact F(string label, string s, string fg = "Fg", Action go = null, bool wrap = false) => new Fact { Label = label, Text = s, Fg = fg, Go = go, Long = wrap };
+            if (o.Force != st.PlayerCid && o.CorpsLabel != "—") yield return F("势力", o.CorpsLabel);
+            if (st.CastleOfOfficer(o) is Castle at) yield return F("所属", at.Name, go: () => sh.ShowCastle(at)); else if (o.CastleText != "—") yield return F("所属", o.CastleText);
+            var (to, there) = st.DeployOf(o); if (to != null) yield return F("部署到", to.Name + (there ? "" : "（未到位）"), there ? "Live" : "Alert", () => sh.ShowDeploy(to));
+            if (o.Held) yield return F(o.DebutText, st.HeldNote(o), "Alert", wrap: true);
             else
             {
-                if (o.ActionText != "—") yield return ("命令", T(o.ActionText, "RearFg"));
-                if (!o.InPlay) yield return ("登场", T(o.DebutText, "DirtyFg"));
+                if (o.ActionText != "—") yield return F("命令", o.ActionText, "RearFg");
+                if (!o.InPlay) yield return F("登场", o.DebutText, "DirtyFg");
             }
             int b = st.MetaYear(o, true), d = st.MetaYear(o, false);
-            if (b != 0) yield return ("生卒", T($"{b}–{(d != 0 ? d.ToString() : "?")}"));
+            if (b != 0) yield return F("生卒", $"{b}–{(d != 0 ? d.ToString() : "?")}");
         }
+        public static IEnumerable<(string label, TextView value)> Facts(IShell sh, Officer o, double size) => FactsOf(sh, o).Select(f => { var t = Kit.Txt(f.Text, size, f.Fg, false, true).To(f.Go); return (f.Label, f.Long ? t.Wrap() : t); });
     }
 }

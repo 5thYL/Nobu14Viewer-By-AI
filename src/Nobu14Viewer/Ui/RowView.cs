@@ -88,7 +88,7 @@ namespace Nobu14Viewer.Ui
         void Use(GridViewColumn c) => Spec(c, out _kind, out _index, out _align);
 
         // ---------------- 资源与缓存 ----------------
-        static Brush R(string k) => (Brush)Application.Current.FindResource(k);
+        static Brush R(string k) => Kit.B(k);
         static FontFamily _ui;
         /// <summary>平常的数字细一档：这套数字字体本来就粗，和笔画细的人名、城名放一起会把名字压下去。</summary>
         static readonly FontWeight Slim = FontWeight.FromOpenTypeWeight(350);

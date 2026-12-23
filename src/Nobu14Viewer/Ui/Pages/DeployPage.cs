@@ -120,7 +120,7 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>从别的页过来：选中这座城（被筛掉 / 折叠了就先放开）。</summary>
         public void Activate(Castle c)
         {
-            _active = c.Idx; _selIdx = null; _filter = "all"; _q = "";
+            _active = c.Idx; _selIdx = null; _filter = "all"; _q = ""; Stale();
             if (_find.Text.Length > 0) _find.Text = "";
             _collapsed.Remove(St.RoleOf(c) == "front" ? SecFront : St.RoleOf(c) == "rear" ? SecRear : SecNone);
         }
@@ -204,22 +204,11 @@ namespace Nobu14Viewer.Ui.Pages
             if (!shown.Any(r => ((Castle)r.Tag).Idx == _active)) { _active = shown.Count > 0 ? ((Castle)shown[0].Tag).Idx : (int?)null; _selIdx = null; }
             if (Active != null) CastleTable.Select(Active.Id);
             RefreshRight();
-            Panel.Prepare(shown.Select(r => FirstOf((Castle)r.Tag)));
             Saves.Refresh();
         }
 
-        /// <summary>换到这座城时右边先看谁：计划里的第一个，没有就现属此城的第一个（和右表的顺序一致）。</summary>
-        internal Officer FirstOf(Castle c)
-        {
-            Officer O(int i) => St.ByIdx.TryGetValue(i, out var o) ? o : null;
-            St.Plan.TryGetValue(c.Idx, out var p);
-            var plan = p == null ? null : p.Squads.Select(St.SquadById).Where(s => s != null).SelectMany(s => s.Deployed()).Concat(p.Loose).Select(O).FirstOrDefault(o => o != null);
-            if (plan != null) return plan;
-            return p != null && !p.IsEmpty ? _r.Items.Where(i => i.Kind == ReconKind.Extra && i.Plan?.Idx == c.Idx).Select(i => i.O).FirstOrDefault(o => o != null)
-                                           : c.Officers.Select(O).FirstOrDefault(o => o != null && o.InPlay && o.Force == c.Force);
-        }
-
-        public void RefreshRight()
+        public void RefreshRight() { using (St.Reading()) DrawRight(); }
+        void DrawRight()
         {
             _frame?.Cancel();
             var c = Active;
@@ -289,7 +278,7 @@ namespace Nobu14Viewer.Ui.Pages
             PlanTable.SetRows(rows);
             var first = _selIdx ?? rows.Select(x => x.Tag).OfType<Officer>().Select(x => (int?)x.Idx).FirstOrDefault();
             var who = first.HasValue ? O(first.Value) : null;
-            if (CastleTable.Dragging) Panel.ShowLive(who); else Panel.Show(who);
+            Panel.Show(who);
             int issues = _r.CastleIssues.TryGetValue(c.Idx, out var n) ? n : 0;
             int extra = _r.Items.Count(i => i.Kind == ReconKind.Extra && i.Plan?.Idx == c.Idx);
             _summary.Text = $"最大兵力 {c.Troops:N0}　·　在城武将 {c.NOfficers} 人　·　计划 {plannedN} 人" + (issues > 0 ? $"，{issues} 人未到位" : plannedN > 0 ? "，全部到位" : "")

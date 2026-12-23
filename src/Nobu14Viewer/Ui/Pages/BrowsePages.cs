@@ -23,24 +23,14 @@ namespace Nobu14Viewer.Ui.Pages
         public sealed class FrameRefresh
         {
             static readonly List<FrameRefresh> _pending = new List<FrameRefresh>();
-            static readonly TimeSpan Gap = TimeSpan.FromMilliseconds(SystemParameters.IsRemoteSession ? 100 : 0);
-            readonly Action _work;
-            bool _wait; int _frames; TimeSpan _last = TimeSpan.FromMinutes(-1), _at;
+            readonly Action _work; bool _wait;
             public FrameRefresh(Action work) { _work = work; }
             public void Request()
             {
                 if (_wait) return;
-                _wait = true; _frames = 0;
-                _pending.Add(this);
-                System.Windows.Media.CompositionTarget.Rendering += OnFrame;
+                _wait = true; _pending.Add(this); System.Windows.Media.CompositionTarget.Rendering += OnFrame;
             }
-            void OnFrame(object s, EventArgs e)
-            {
-                var now = ((System.Windows.Media.RenderingEventArgs)e).RenderingTime; if (now == _at) return; _at = now;
-                _frames++; if (now - _last < Gap || now - _last < TimeSpan.FromMilliseconds(200) && _frames < 2) return;   // 刚做过一次：先让出一帧
-                _last = now;
-                Application.Current.Dispatcher.BeginInvoke(new Action(Now), System.Windows.Threading.DispatcherPriority.Background);
-            }
+            void OnFrame(object s, EventArgs e) => Now();   // 就在这一帧画出去之前做，不晚一帧
             /// <summary>有待办就立刻做（松手、或别的途径要求马上刷新）。</summary>
             public void Now()
             {

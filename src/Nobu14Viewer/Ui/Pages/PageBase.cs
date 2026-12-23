@@ -87,6 +87,13 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>按 state 画出页面。</summary>
         public abstract void Render(PageState s);
 
+        PageState _state; int _rev = -1; bool _mode;
+        /// <summary>上次画的就是这个状态、之后数据没变过：直接显示就行，不用重画。</summary>
+        internal bool Current(PageState s) => _rev == St.Rev && _mode == Officer.ShowCurrent && s.Same(_state);
+        internal void Draw(PageState s) { using (St.Reading()) Render(s); _state = s; _rev = St.Rev; _mode = Officer.ShowCurrent; }
+        /// <summary>页面自己记着的东西被别处改了（比如先指定看哪座城再打开）：下次打开要重画。</summary>
+        protected void Stale() => _rev = -1;
+
         /// <summary>本页所有表格，藏着的也算（标记同步、重置用）。</summary>
         public virtual IEnumerable<Table> Tables { get { yield break; } }
 

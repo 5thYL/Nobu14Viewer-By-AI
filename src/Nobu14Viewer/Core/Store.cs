@@ -50,7 +50,13 @@ namespace Nobu14Viewer.Core
         public int CurrentYear, CurrentMonth;
 
         public List<CorpsItem> CorpsList = new List<CorpsItem>();
-        public int? CurCorps;
+        int? _corps;
+        public int? CurCorps { get => _corps; set { _corps = value; Rev++; } }
+        /// <summary>
+        /// 数据的版本：读档、刷新、换势力、标记、配队、部署……界面上看得到的任何改动都会让它变。
+        /// 没变就说明上次画的还是对的，切回那一页直接显示，不用重算（PageBase.Current）。改了内存就一定会存盘，所以加在 Persist 里就不会漏。
+        /// </summary>
+        public int Rev { get; private set; }
         public int? PlayerCid;
         public string PlayerSrc;      // "saved" / "game" / null
         PlayerForce _gamePlayer;
@@ -118,7 +124,7 @@ namespace Nobu14Viewer.Core
         public void Commit(Snapshot snap)
         {
             if (Source != null && !ReferenceEquals(Source, snap.Source)) { try { Source.Dispose(); } catch { } }
-            Source = snap.Source;
+            Source = snap.Source; Rev++;
             if (!ReferenceEquals(_raw, snap.Tables))   // 三张表是静态的：数据源没换就沿用，F5 不重建
             {
                 _raw = snap.Tables; Tables = (_raw ?? GameTables.Empty).ToHans();
@@ -353,7 +359,7 @@ namespace Nobu14Viewer.Core
         /// <summary>保存：读回磁盘内容、只改 edit 负责的键、写回。读不出来就不写（免得冲掉别的数据）。</summary>
         bool Persist(Action<JObj> edit)
         {
-            bool ok = false;
+            bool ok = false; Rev++;
             try
             {
                 var aside = UserData.SetAsidePath;

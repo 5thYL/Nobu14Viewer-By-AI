@@ -108,8 +108,9 @@ namespace Nobu14Viewer.Core
     public sealed partial class Store
     {
         public List<Squad> Squads = new List<Squad>();
-        public string ActiveSquadId;
-        public Dictionary<int, CastlePlan> Plan = new Dictionary<int, CastlePlan>();
+        string _activeId; Dictionary<int, CastlePlan> _plan = new Dictionary<int, CastlePlan>();
+        public string ActiveSquadId { get => _activeId; set { if (_activeId == value) return; _activeId = value; Rev++; } }
+        public Dictionary<int, CastlePlan> Plan { get => _plan; set { _plan = value; Rev++; } }
 
         internal static List<int> Ints(List<object> arr)
         {
@@ -399,6 +400,7 @@ namespace Nobu14Viewer.Core
         /// <summary>武将的计划位置：(城序号, 所属配队或 null=散将)。可能多个 = 冲突。</summary>
         public List<(int castle, Squad squad)> PlacesOf(int idx)
         {
+            if (_reading > 0) return (_places ?? (_places = AllPlaces())).TryGetValue(idx, out var hit) ? hit : _nowhere;
             var l = new List<(int, Squad)>();
             foreach (var kv in Plan)
             {
@@ -410,6 +412,30 @@ namespace Nobu14Viewer.Core
                 if (kv.Value.Loose.Contains(idx)) l.Add((kv.Key, null));
             }
             return l;
+        }
+        /// <summary>他在哪些配队里；只读着画一页时用现成的索引。</summary>
+        public IEnumerable<Squad> TeamsOf(int idx)
+        {
+            if (_reading == 0) return Squads;
+            if (_teams == null) { _teams = new Dictionary<int, List<Squad>>(); foreach (var s in Squads) foreach (int i in s.All()) { if (!_teams.TryGetValue(i, out var l)) _teams[i] = l = new List<Squad>(); l.Add(s); } }
+            return _teams.TryGetValue(idx, out var t) ? t : Enumerable.Empty<Squad>();
+        }
+        Dictionary<int, List<Squad>> _teams;
+        static readonly List<(int, Squad)> _nowhere = new List<(int, Squad)>(); int _reading; Dictionary<int, List<(int castle, Squad squad)>> _places;
+        /// <summary>
+        /// 只读着画一页：里面不会改数据，「谁部署在哪」先一次列好，不用每个人都把全部城和配队翻一遍。用 using 包住，出来就作废。
+        /// </summary>
+        public IDisposable Reading() { _reading++; return new Done(this); }
+        sealed class Done : IDisposable { Store _s; public Done(Store s) { _s = s; } public void Dispose() { if (_s == null) return; if (--_s._reading == 0) { _s._places = null; _s._teams = null; } _s = null; } }
+        Dictionary<int, List<(int castle, Squad squad)>> AllPlaces()
+        {
+            var all = new Dictionary<int, List<(int, Squad)>>(); void Put(int who, int castle, Squad s) { if (!all.TryGetValue(who, out var l)) all[who] = l = new List<(int, Squad)>(); l.Add((castle, s)); }
+            foreach (var kv in Plan)
+            {
+                foreach (var s in kv.Value.Squads.Select(SquadById)) if (s != null) foreach (int i in s.Current.Concat(s.Bench).Distinct()) Put(i, kv.Key, s);
+                foreach (int i in kv.Value.Loose.Distinct()) Put(i, kv.Key, null);
+            }
+            return all;
         }
 
         /// <summary>
@@ -609,7 +635,7 @@ namespace Nobu14Viewer.Core
         public string PlanText(Officer o)
         {
             var parts = new List<string>();
-            foreach (var s in Squads)
+            foreach (var s in TeamsOf(o.Idx))
             {
                 if (s.Current.Contains(o.Idx)) parts.Add(s.Name + " 当前" + (s.Target.Contains(o.Idx) ? "+目标" : ""));
                 else if (s.Target.Contains(o.Idx)) parts.Add(s.Name + " 目标");
