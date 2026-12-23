@@ -172,23 +172,56 @@ namespace Nobu14Viewer.Ui
         }
     }
 
-    /// <summary>地面上了颜色：每一半路一种颜色。Block 是 8×8 格一块，整块同色、中间也没有领地的边的记下颜色，画的时候不用逐点问。</summary>
-    sealed class Soil
+    /// <summary>哪块地归哪座城：只跟这次读到的数据有关，换图层、筛选都不变，算一次。</summary>
+    sealed class Holding
     {
-        public const int Size = 8, Mixed = -1, Empty = -2;
-        public readonly Terrain T; public readonly uint[] Paint; public readonly int[] Of; public readonly int Bw, Bh; public readonly int[] Block;
-        /// <param name="half">每一半路是第几种颜色。</param>
-        public Soil(Terrain t, uint[] paint, int[] half)
+        public const int Size = 8;
+        public readonly Terrain T; public readonly int[] Of; public readonly int Bw, Bh;
+        /// <summary>每 8×8 格里碰到哪几座城的地；null = 全在海里，空 = 压着领地的边。</summary>
+        public readonly int[][] Touch;
+        static readonly int[] Edge = new int[0];
+        /// <param name="half">每一半路归第几座城。</param>
+        public Holding(Terrain t, int[] half)
         {
-            T = t; Paint = paint.Select(p => p | 0xFF000000u).ToArray(); Of = t.Half.Select(h => half[h]).ToArray(); Bw = (t.W + Size - 1) / Size; Bh = (t.H + Size - 1) / Size; Block = new int[Bw * Bh];
+            T = t; Of = t.Half.Select(h => half[h]).ToArray(); Bw = (t.W + Size - 1) / Size; Bh = (t.H + Size - 1) / Size; Touch = new int[Bw * Bh][];
             Parallel.For(0, Bh, by =>
             {
+                var few = new List<int>();
                 for (int bx = 0; bx < Bw; bx++)
                 {
-                    int one = Empty; for (int y = Math.Max(0, by * Size - 1); y <= Math.Min(t.H - 1, by * Size + Size) && one != Mixed; y++) for (int x = Math.Max(0, bx * Size - 1); x <= Math.Min(t.W - 1, bx * Size + Size); x++) { int i = y * t.W + x; if (t.Shore[i] < -2 * Terrain.Cell) continue; int c = Of[t.Near[i]]; if (t.Edge[i] < Terrain.Cell) { one = Mixed; break; } if (one == Empty) one = c; else if (one != c) { one = Mixed; break; } }
-                    Block[by * Bw + bx] = one;
+                    few.Clear(); bool edge = false;
+                    for (int y = Math.Max(0, by * Size - 1); y <= Math.Min(t.H - 1, by * Size + Size) && !edge; y++)
+                        for (int x = Math.Max(0, bx * Size - 1); x <= Math.Min(t.W - 1, bx * Size + Size); x++)
+                        {
+                            int i = y * t.W + x; if (t.Shore[i] < -2 * Terrain.Cell) continue; if (t.Edge[i] < Terrain.Cell) { edge = true; break; }
+                            int c = Of[t.Near[i]]; if (!few.Contains(c)) few.Add(c);
+                        }
+                    Touch[by * Bw + bx] = edge ? Edge : few.Count == 0 ? null : few.ToArray();
                 }
             });
+        }
+    }
+
+    /// <summary>
+    /// 上好色的地面：每一段路周围是第几种颜色，再按 8×8 格一块块记下「这一块全是一种颜色」（−1 = 有分界或领地的边，−2 = 全在海里）。
+    /// 大部分地方一块就是一种颜色，画的时候整块填。
+    /// </summary>
+    sealed class Soil
+    {
+        public const int Size = Holding.Size, Mixed = -1, Empty = -2;
+        public readonly Terrain T; public readonly uint[] Paint; public readonly int[] Of; public readonly int Bw, Bh; public readonly int[] Block;
+        /// <param name="tone">每座城的地是什么颜色。</param>
+        public Soil(Holding h, uint[] tone)
+        {
+            var paint = new List<uint>(); var no = new Dictionary<uint, int>(); var pot = new int[tone.Length];
+            for (int i = 0; i < tone.Length; i++) { if (!no.TryGetValue(tone[i], out int k)) { no[tone[i]] = k = paint.Count; paint.Add(tone[i] | 0xFF000000u); } pot[i] = k; }
+            T = h.T; Paint = paint.ToArray(); Bw = h.Bw; Bh = h.Bh; Of = new int[h.Of.Length]; for (int i = 0; i < Of.Length; i++) Of[i] = pot[h.Of[i]];
+            Block = new int[h.Touch.Length];
+            for (int i = 0; i < Block.Length; i++)
+            {
+                var few = h.Touch[i]; if (few == null) { Block[i] = Empty; continue; } if (few.Length == 0) { Block[i] = Mixed; continue; }
+                int one = pot[few[0]]; for (int j = 1; j < few.Length; j++) if (pot[few[j]] != one) { one = Mixed; break; } Block[i] = one;
+            }
         }
     }
 }

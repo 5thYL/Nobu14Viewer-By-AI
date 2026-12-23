@@ -3,6 +3,9 @@
                     xmlns:sys="clr-namespace:System;assembly=mscorlib"
                     xmlns:u="clr-namespace:Nobu14Viewer.Ui;assembly=Nobu14Viewer">
 
+    <!-- 按钮、提示这些直接写字的地方，字也用排过就留着的那种 -->
+    <DataTemplate DataType="{x:Type sys:String}"><u:TextView Text="{Binding}"/></DataTemplate>
+
     <!-- ===== 配色 =====
          近黑底、暖白字。底色压得很黑，字色就要跟着提亮：正文对比度 13 以上，各种颜色的字 9 以上，次要文字 7.5 以上，最淡的也有 5。
          颜色各有一个意思，不混用：

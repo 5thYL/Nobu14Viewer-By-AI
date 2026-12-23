@@ -57,7 +57,8 @@ namespace Nobu14Viewer.Ui
         public Func<Castle, bool> Pass = c => true;
         /// <summary>城 → 能升级的区块数。</summary>
         public Func<Castle, int> ReadyOf = c => 0;
-        public Func<Castle, District, bool> CanUp = (c, d) => false;
+        /// <summary>城 → 能升级的区块。</summary>
+        public Func<Castle, IEnumerable<District>> UpsOf = c => new District[0];
         public HashSet<int> Sites = new HashSet<int>(), LaterSites = new HashSet<int>(), FoeSites = new HashSet<int>();
         /// <summary>撤除分城后才能筑的地点 → 要撤的城在哪个路口。</summary>
         public Dictionary<int, List<int>> HeldSites = new Dictionary<int, List<int>>();
@@ -109,6 +110,7 @@ namespace Nobu14Viewer.Ui
         public void SetWorld(Geo geo, List<Castle> castles, Dictionary<int, int> areaForce, long stamp)
         {
             if (ReferenceEquals(geo, _geo) && ReferenceEquals(castles, _list) && stamp == _stamp && _nodes.Count > 0) return;
+            if (!ReferenceEquals(geo, _geo) || !ReferenceEquals(castles, _list)) { _realms = null; _base = new Owned(); }
             _stamp = stamp; _list = castles;
             _geo = geo; _area = areaForce;
             var at = geo.Map.Nodes.Where(n => n.Castle >= 0).GroupBy(n => n.Castle).ToDictionary(g => g.Key, g => g.First());
@@ -309,9 +311,10 @@ namespace Nobu14Viewer.Ui
         /// <summary>按城数从多到少。相邻的两家不同色：每座城看最近的几座，是别家的就算相邻。</summary>
         List<Realm> Realms()
         {
+            if (_realms != null && _realmsFor == Player) return _realms; _realmsFor = Player;
             var by = _nodes.Where(n => n.C.Force >= 0).GroupBy(n => n.C.Force).ToDictionary(g => g.Key, g => g.ToList()); var near = by.Keys.ToDictionary(f => f, f => new HashSet<int>());
             foreach (var n in _nodes.Where(n => n.C.Force >= 0))
-                foreach (var o in _nodes.Where(o => o != n && o.C.Force >= 0).OrderBy(o => (o.P - n.P).LengthSquared).Take(7)) if (o.C.Force != n.C.Force) { near[n.C.Force].Add(o.C.Force); near[o.C.Force].Add(n.C.Force); }
+                foreach (var o in _nodes.Where(o => o != n && o.C.Force >= 0).Nearest(7, o => (o.P - n.P).LengthSquared)) if (o.C.Force != n.C.Force) { near[n.C.Force].Add(o.C.Force); near[o.C.Force].Add(n.C.Force); }
             var l = by.Select(g => new Realm { F = g.Key, N = g.Value.Count, Name = ForceName(g.Key), Troops = g.Value.Sum(n => n.C.Troops), At = g.Value.OrderBy(a => g.Value.Sum(b => (a.P - b.P).Length)).First().P }).OrderByDescending(r => r.N).ThenByDescending(r => r.Troops).ThenBy(r => r.F).ToList();
             var got = new Dictionary<int, int>();
             foreach (var r in l)
@@ -320,8 +323,12 @@ namespace Nobu14Viewer.Ui
                 int k = Enumerable.Range(0, Others.Length).OrderBy(i => near[r.F].Count(f => got.TryGetValue(f, out int c) && c == i)).ThenBy(i => got.Values.Count(c => c == i)).ThenBy(i => (i + Others.Length - r.F % Others.Length) % Others.Length).First();
                 got[r.F] = k; r.Tone = Others[k];
             }
-            return l;
+            return _realms = l;
         }
+        List<Realm> _realms; int? _realmsFor;
+        /// <summary>每段路、每块地归哪座城：读一次数据算一次，换图层、筛选、改定位都接着用。第一次画的时候填。</summary>
+        sealed class Owned { public Holding Land; public Castle[] Who; public Painter.Way[] Ways; public int? Player; }
+        Owned _base = new Owned();
         internal List<Realm> RealmsNow => Data().Realms;
 
         volatile Scene _data; Texts _uiText;
@@ -332,10 +339,10 @@ namespace Nobu14Viewer.Ui
             foreach (var n in _nodes)
             {
                 n.Role = RoleOf(n.C); n.Ready = ReadyOf(n.C); n.Tag = TagOf(n.C); n.Off = Layer != "site" && !Pass(n.C);
-                n.Ups = Player != null && n.C.Force == Player ? new HashSet<District>(n.C.Districts.Where(d => CanUp(n.C, d))) : null;
+                n.Ups = Player != null && n.C.Force == Player ? new HashSet<District>(UpsOf(n.C)) : null;
             }
             bool plan = Layer == "site";
-            _data = new Scene { Geo = _geo, Nodes = _nodes, ByIdx = _byIdx, Area = _area, Player = Player, Layer = Layer, Spots = _spots, Site = _site, Rivals = RivalsNow(), Finds = Layer == "role" ? Finds : new List<Clue>(), Realms = Layer == "force" ? Realms() : new List<Realm>(), Moves = plan ? new List<Move>() : Moves, Max = _nodes.Count > 0 ? _nodes.Max(n => (double)n.C.Troops) : 1 }; Early(_data); return _data;
+            _data = new Scene { Owned = _base, Geo = _geo, Nodes = _nodes, ByIdx = _byIdx, Area = _area, Player = Player, Layer = Layer, Spots = _spots, Site = _site, Rivals = RivalsNow(), Finds = Layer == "role" ? Finds : new List<Clue>(), Realms = Layer == "force" ? Realms() : new List<Realm>(), Moves = plan ? new List<Move>() : Moves, Max = _nodes.Count > 0 ? _nodes.Max(n => (double)n.C.Troops) : 1 }; Early(_data); return _data;
         }
         /// <summary>路口画在哪里：城、筑好会有区块的地点在自己的位置，别的就在路上。</summary>
         static Point Seat(MapNode n) => n.Castle >= 0 || n.Size > 0 ? new Point(n.X, n.Y) : new Point(n.RoadX, n.RoadY);
@@ -575,7 +582,7 @@ namespace Nobu14Viewer.Ui
             public List<Realm> Realms; public List<Clue> Finds; public List<Move> Moves; public double Max; public readonly Dictionary<(double, double, Texts), Laid> Lay = new Dictionary<(double, double, Texts), Laid>();
             /// <summary>后台排好交过来的：缩放、比例、DPI。</summary>
             public readonly System.Collections.Concurrent.ConcurrentDictionary<(double, double, double), Laid> Done = new System.Collections.Concurrent.ConcurrentDictionary<(double, double, double), Laid>();
-            public Painter.Way[] Ways; public Soil Ground; public List<Node> Order;
+            public Owned Owned; public Painter.Way[] Ways; public Soil Ground; public List<Node> Order;
         }
         /// <summary>排好的字和画好的小图，留着反复用。界面线程和后台线程各有一份。</summary>
         sealed class Texts
@@ -691,20 +698,24 @@ namespace Nobu14Viewer.Ui
             /// <summary>只跟数据有关、和位置缩放无关的部分：每段路归谁、什么颜色，城按要紧程度排好。换了数据算一次。</summary>
             void Survey()
             {
-                // 每个路口归自己领地里最近的城；领地是谁的，用游戏里的归属
-                var hold = d.Geo.Holder(n => d.ByIdx.TryGetValue(n.Castle, out var x) && (!d.Area.TryGetValue(n.Area, out int f) || f == x.C.Force)); Castle Of(MapNode n) => hold.TryGetValue(n.Id, out int ci) ? d.ByIdx[ci].C : null;
-                var owner = d.Geo.Map.Nodes.ToDictionary(n => n.Id, Of); var land = d.Nodes.ToDictionary(n => n.C, n => Rgb(Land(n.C))); uint none = Rgb(Soil); uint Of2(Castle c) => c == null ? none : land.TryGetValue(c, out var v) ? v : Rgb(Land(c));
-                var paint = new List<uint>(); var no = new Dictionary<uint, int>(); int Pot(Castle c) { uint v = Of2(c); if (!no.TryGetValue(v, out int i)) { no[v] = i = paint.Count; paint.Add(v); } return i; } var half = new int[d.Geo.Map.Roads.Count * 2 + d.Geo.Map.Nodes.Count]; for (int i = 0; i < d.Geo.Map.Nodes.Count; i++) half[2 * d.Geo.Map.Roads.Count + i] = Pot(owner[d.Geo.Map.Nodes[i].Id]); int at = -1;
+                var z = d.Owned; if (z.Land == null || z.Player != d.Player) Settle(z);
+                d.Ways = z.Ways; d.Ground = new Soil(z.Land, z.Who.Select(c => Rgb(Land(c))).ToArray());
+                d.Order = d.Nodes.OrderBy(n => n.Off ? -1 : Own(n.C) ? Role(n.C) == "front" ? 2 : 1 : 0).ToList();   // 越要紧的越后画（压在上面）
+            }
+            /// <summary>每个路口归自己领地里最近的城；领地是谁的，用游戏里的归属。</summary>
+            void Settle(Owned z)
+            {
+                var hold = d.Geo.Holder(n => d.ByIdx.TryGetValue(n.Castle, out var x) && (!d.Area.TryGetValue(n.Area, out int f) || f == x.C.Force)); var map = d.Geo.Map;
+                var who = new List<Castle> { null }; var no = new Dictionary<int, int>();   // 第 0 个 = 没有主
+                int Of(int node) { if (!hold.TryGetValue(node, out int ci)) return 0; if (!no.TryGetValue(ci, out int i)) { no[ci] = i = who.Count; who.Add(d.ByIdx[ci].C); } return i; }
+                int roads = map.Roads.Count, at = -1; var half = new int[roads * 2 + map.Nodes.Count]; for (int i = 0; i < map.Nodes.Count; i++) half[2 * roads + i] = Of(map.Nodes[i].Id);
                 var ways = new List<Way>();
-                foreach (var r in d.Geo.Map.Roads)
+                foreach (var r in map.Roads)
                 {
-                    at++; if (r.Absent || !d.Geo.Node.TryGetValue(r.A, out var a) || !d.Geo.Node.TryGetValue(r.B, out var b)) continue;   // 本局没有的路
-                    Castle ca = owner[r.A], cb = owner[r.B];
-                    half[2 * at] = Pot(ca); half[2 * at + 1] = Pot(cb);
-                    ways.Add(new Way { T = r.Way, Sea = r.Sea, Hidden = r.Hidden, Shortcut = r.Shortcut, Own = Own(ca) });
+                    at++; if (r.Absent || !d.Geo.Node.ContainsKey(r.A) || !d.Geo.Node.ContainsKey(r.B)) continue;   // 本局没有的路
+                    half[2 * at] = Of(r.A); half[2 * at + 1] = Of(r.B); ways.Add(new Way { T = r.Way, Sea = r.Sea, Hidden = r.Hidden, Shortcut = r.Shortcut, Own = Own(who[half[2 * at]]) });
                 }
-                d.Order = d.Nodes.OrderBy(n => n.Off ? -1 : Own(n.C) ? Role(n.C) == "front" ? 2 : 1 : 0).ToList(); d.Ways = ways.ToArray();   // 越要紧的越后画（压在上面）
-                d.Ground = new Soil(Terrain.Of(d.Geo.Map), paint.ToArray(), half);
+                z.Land = new Holding(Terrain.Of(map), half); z.Who = who.ToArray(); z.Ways = ways.ToArray(); z.Player = d.Player;
             }
 
             /// <summary>从下到上列出窗口里要画的东西。k = 每单位多少像素。</summary>

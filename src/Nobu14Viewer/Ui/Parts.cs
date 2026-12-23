@@ -127,6 +127,21 @@ namespace Nobu14Viewer.Ui
         public static TextView Wrap(this TextView t) { t.TextWrapping = TextWrapping.Wrap; t.TextTrimming = TextTrimming.None; return t; }
     }
 
+    static class Seqs
+    {
+        /// <summary>按 far 最近的 n 个，近的在前。只留 n 个，不用把整串排序。</summary>
+        public static T[] Nearest<T>(this IEnumerable<T> all, int n, Func<T, double> far)
+        {
+            var best = new T[n]; var at = new double[n]; int k = 0;
+            foreach (var x in all)
+            {
+                double d = far(x); if (k == n && d >= at[n - 1]) continue; int i = k < n ? k++ : n - 1;
+                for (; i > 0 && at[i - 1] > d; i--) { at[i] = at[i - 1]; best[i] = best[i - 1]; } at[i] = d; best[i] = x;
+            }
+            if (k < n) Array.Resize(ref best, k); return best;
+        }
+    }
+
     /// <summary>
     /// 同一块地方轮流显示几样东西（页面、工具条）：显示过的都留在里面，换的时候只切换可见性。
     /// 不用 ContentControl 换内容：那要把整棵控件树拆下来再装上，样式、继承的字体颜色、尺寸全部重算一遍。藏着的不参与排版，不花时间。

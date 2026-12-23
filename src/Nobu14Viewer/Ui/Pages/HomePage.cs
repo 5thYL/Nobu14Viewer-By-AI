@@ -102,7 +102,7 @@ namespace Nobu14Viewer.Ui.Pages
             Drawer.Starting += Map.Land; Drawer.Toggled += () => WindowPlacement.MapFolded = !Drawer.Open;
             Map.RoleOf = c => St.RoleOf(c);
             Map.ReadyOf = c => _ready.TryGetValue(c.Idx, out var n) ? n : 0;
-            Map.CanUp = (c, d) => St.UpOf(c, d).Left > 0;
+            Map.UpsOf = c => St.RoomOf(c).Open.Select(x => x.d);
             Legend();
             Map.Issue = c => _r.CastleIssues.ContainsKey(c.Idx);
             Map.TagOf = c => St.DeployTag(c, _r, Map.Layer == "plan");
