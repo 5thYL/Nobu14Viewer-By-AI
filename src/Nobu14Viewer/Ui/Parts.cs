@@ -157,6 +157,8 @@ namespace Nobu14Viewer.Ui
             if (x != null) x.Visibility = Visibility.Visible;
             Now = x;
         }
+        /// <summary>不再用了：拿出去。</summary>
+        public void TakeOut(UIElement x) { if (x == null) return; if (ReferenceEquals(Now, x)) Now = null; Children.Remove(x); x.Visibility = Visibility.Visible; }
     }
 
     /// <summary>底部中间的提示条：做了什么 + 「撤销」。几秒后自己收起，鼠标停在上面不收。</summary>

@@ -19,7 +19,7 @@ namespace Nobu14Viewer.Ui
     public sealed class ModalHost : Grid
     {
         readonly Border _scrim;
-        readonly ContentControl _slot;
+        readonly Stage _slot; bool _keep;
         readonly ScaleTransform _scale = new ScaleTransform(1, 1);
         readonly TranslateTransform _move = new TranslateTransform(0, 0);
         Action _onClose;
@@ -40,7 +40,7 @@ namespace Nobu14Viewer.Ui
             _scrim = new Border { Background = new SolidColorBrush(Color.FromArgb(0xC0, 0x07, 0x07, 0x0A)) };
             _scrim.MouseLeftButtonDown += (s, e) => { e.Handled = true; Close(); };
             Children.Add(_scrim);
-            _slot = new ContentControl
+            _slot = new Stage
             {
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(28, 20, 28, 20),
                 RenderTransformOrigin = new Point(0.5, 0.5),
@@ -52,17 +52,18 @@ namespace Nobu14Viewer.Ui
         /// <summary>卡片里要打字（搜索窗）：键盘不拦，只留 Esc 关闭。</summary>
         public bool Typing { get; private set; }
         public bool IsOpen => _open;
-        public FrameworkElement Card => _open ? _slot.Content as FrameworkElement : null;
+        public FrameworkElement Card => _open ? _slot.Now as FrameworkElement : null;
 
-        /// <summary>打开（已经开着就换内容，不再播进场动画）。onClose 在关的时候调一次。</summary>
-        public void Show(FrameworkElement card, Action onClose = null, bool typing = false, bool center = false)
+        /// <summary>打开（已经开着就换内容，不再播进场动画）。onClose 在关的时候调一次。keep = 关了也留在窗口里藏着，下次打开只换内容，不用重新装进来。</summary>
+        public void Show(FrameworkElement card, Action onClose = null, bool typing = false, bool center = false, bool keep = false)
         {
+            if (!_keep && _slot.Now != null && !ReferenceEquals(_slot.Now, card)) _slot.TakeOut(_slot.Now); _keep = keep;
             Typing = typing;
             bool was = _open;
             _open = true;
             _gen++;
             _onClose = onClose;
-            _slot.Content = card;
+            _slot.Show(card);
             // 搜索窗钉在靠上的位置：结果多少只往下伸缩，输入框不跳
             _slot.VerticalAlignment = typing && !center ? VerticalAlignment.Top : VerticalAlignment.Center;
             _slot.Margin = typing && !center ? new Thickness(28, 84, 28, 20) : new Thickness(28, 20, 28, 20);
@@ -114,7 +115,7 @@ namespace Nobu14Viewer.Ui
             {
                 if (gen != _gen) return;   // 退场途中又打开了
                 Visibility = Visibility.Collapsed;
-                _slot.Content = null;
+                if (_keep) _slot.Show(null); else _slot.TakeOut(_slot.Now);
                 Settle();
             };
             _scrim.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Out));

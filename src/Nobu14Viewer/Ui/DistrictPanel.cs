@@ -65,7 +65,7 @@ namespace Nobu14Viewer.Ui
         sealed class Card
         {
             public Border Box;
-            public ContentControl Kind, Pin, Prog;
+            public Border Kind, Pin; public ContentControl Prog;
             public TextView Cap, Delta, Fac, Was, Apt;
         }
 
@@ -89,7 +89,7 @@ namespace Nobu14Viewer.Ui
 
         void Build()
         {
-            Children.Clear();
+            Children.Clear(); _sum = null;
             _cards.Clear();
             Buttons.Clear();
             Tiles.Clear();
@@ -201,7 +201,7 @@ namespace Nobu14Viewer.Ui
         }
 
         /// <summary>开关胶囊：开 = 金边金字 ☑，关 = 灰边灰字 ☐。内容是「圆点 + 字」时只改字。</summary>
-        Button Toggle(string key, string text, Func<bool> get, Action flip, string tip)
+        Button Toggle(string key, string text, Func<bool> get, Action flip, string tip, List<Action> looks = null)
         {
             var b = Kit.Btn(text, () => { }, "Btn.Small", tip);
             b.Height = 24; b.FontSize = 13; b.Padding = new Thickness(9, 0, 10, 0);
@@ -215,7 +215,7 @@ namespace Nobu14Viewer.Ui
                 b.Foreground = on ? Kit.B("Gold") : Kit.B("Muted");
             }
             b.Click += (s, e) => { flip(); Look(); };
-            Look();
+            Look(); looks?.Add(Look);
             Buttons[key] = b;
             return b;
         }
@@ -228,137 +228,94 @@ namespace Nobu14Viewer.Ui
         }
 
         // ================= 汇总卡 =================
-        void FillSummary()
+        // 控件建一次，规划、优先顺序、锚定变了只换内容（Redo）
+        sealed class Sum { public readonly StackPanel[] Kpi = new StackPanel[3]; public StackPanel Changes, Auto; public WrapPanel Pins; public TextView Status; public Button Clear, Only, Reset, Other; public StackPanel OtherRow; public readonly List<Action> Look = new List<Action>(); public Grid Top; }
+        Sum _sum;
+        static readonly int[] Order = { District.Koku, District.Commerce, District.Barrack, DevAim.Sum };
+        void BuildSummary()
         {
-            foreach (var gone in new[] { "其他方案", "全部解除" }) Buttons.Remove(gone);   // 这几个不一定有，按这次画的算
-            int[] now = DevPlan.CurrentTotals(_ds), plan = _plan.Totals();
-            var g = Kit.Cols(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto); g.RowDefinitions.Add(new RowDefinition()); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            int[] usePlan = Useful(plan), useNow = Useful(now);
-            for (int k = 0; k < 3; k++) g.Children.Add(Kpi(k, plan[k], now[k], usePlan[k], usePlan[k] - useNow[k]).At(0, k));
-
-            int n = _plan.ChangedCount;
-            int cost = _plan.TotalCost(), rezone = _ds.Count(d => _plan.Picks[d.Slot].Kind >= 0 && _plan.Picks[d.Slot].Kind != d.Kind);
-            var ch = new StackPanel { VerticalAlignment = VerticalAlignment.Center, MinWidth = 110 };
-            ch.Children.Add(Kit.Txt("改动", 12, "Muted"));
-            var big = new StackPanel { Orientation = Orientation.Horizontal };
-            big.Children.Add(Kit.Txt(n.ToString(), 22, n > 0 ? "DirtyFg" : "Dim", true, true));
-            big.Children.Add(Kit.Txt(" 块", 13, "Muted").Margin(2, 6, 0, 0));
-            ch.Children.Add(big);
-            ch.Children.Add(Kit.Txt(n == 0 ? (NotBuilt ? "与完工时一致" : "与游戏现状一致") : $"总费用 {cost:N0}" + (rezone > 0 ? $" · 扩张 / 改类型 {rezone} 块" : ""), 11.5, "Dim"));
-            // 规划开的地比现在的人口能开的多：写明要涨到多少人口
-            int plots = _ds.Count(d => _plan.Picks[d.Slot].Kind >= 0), need = _st.Tables.Params?.PopFor(plots) ?? 0;
-            if (plots > _ds.Count(d => d.Kind >= 0)) ch.Children.Add(Kit.Txt(need <= _me.Population ? $"扩张到 {plots} 块，人口已足" : $"扩张到 {plots} 块需人口 {need:N0}，尚缺 {need - _me.Population:N0}", 11.5, need <= _me.Population ? "Live" : "DirtyFg").Margin(0, 2, 0, 0));
-            g.Children.Add(Sep(ch).At(0, 3));
+            var z = _sum = new Sum(); var g = z.Top = Kit.Cols(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto); g.RowDefinitions.Add(new RowDefinition()); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            for (int k = 0; k < 3; k++) { z.Kpi[k] = new StackPanel { VerticalAlignment = VerticalAlignment.Center, MinWidth = 150 }; g.Children.Add((k == 0 ? (UIElement)z.Kpi[k] : Sep(z.Kpi[k])).At(0, k)); }
+            z.Changes = new StackPanel { VerticalAlignment = VerticalAlignment.Center, MinWidth = 110 }; g.Children.Add(Sep(z.Changes).At(0, 3));
 
             // 自动规划：第一优先 + 第二优先 + 按钮（换优先、换选项都不动规划，点「自动规划」才排）；下一行两个开关 + 清空 / 恢复
-            var auto = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+            var auto = z.Auto = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
             var t1 = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 0, 6) };
-            var aim = Aim;
-            var order = new[] { District.Koku, District.Commerce, District.Barrack, DevAim.Sum };
             t1.Children.Add(Kit.Txt("第一优先", 12, "Muted").Margin(0, 6, 8, 0));
-            t1.Children.Add(Segment(order.Select(k => (DevAim.Name(k), (string)null, (Action)(() => SetAim(k == Aim.First ? Aim.WithRate(0) : new DevAim(k, NextOf(k)))))).ToArray(), "一:"));
+            t1.Children.Add(Segment(Order.Select(k => (DevAim.Name(k), (string)null, (Action)(() => SetAim(k == Aim.First ? Aim.WithRate(0) : new DevAim(k, NextOf(k)))))).ToArray(), "一:"));
             t1.Children.Add(Kit.Txt("第二优先", 12, "Muted").Margin(14, 6, 8, 0));
-            t1.Children.Add(Segment(order.Select(k => (DevAim.Name(k), (string)null, (Action)(() => SetAim(new DevAim(Aim.First, k))))).ToArray(), "二:"));
-            foreach (int k in order)
-            {
-                Button b1 = Buttons["一:" + DevAim.Name(k)], b2 = Buttons["二:" + DevAim.Name(k)];
-                b1.MinWidth = b2.MinWidth = 42;
-                SegLook(b1, aim.First == k);
-                SegLook(b2, aim.First != DevAim.Sum && aim.Second == k);
-                b2.IsEnabled = aim.First != DevAim.Sum && aim.First != k;   // 第一优先按合计时没有第二；和第一相同的不能选
-            }
-            var run = Kit.Btn("自动规划", () => Auto(Aim), "Btn.Primary", null);
-            run.Height = 30; run.FontSize = 13; run.Padding = new Thickness(14, 0, 14, 0); run.Margin = new Thickness(14, 0, 0, 0);
-            Buttons["自动规划"] = run;
-            t1.Children.Add(run);
-            auto.Children.Add(t1);
+            t1.Children.Add(Segment(Order.Select(k => (DevAim.Name(k), (string)null, (Action)(() => SetAim(new DevAim(Aim.First, k))))).ToArray(), "二:"));
+            foreach (int k in Order) Buttons["一:" + DevAim.Name(k)].MinWidth = Buttons["二:" + DevAim.Name(k)].MinWidth = 42;
+            var run = Kit.Btn("自动规划", () => Auto(Aim), "Btn.Primary", null); run.Height = 30; run.FontSize = 13; run.Padding = new Thickness(14, 0, 14, 0); run.Margin = new Thickness(14, 0, 0, 0);
+            Buttons["自动规划"] = run; t1.Children.Add(run); auto.Children.Add(t1);
             var t2 = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             // 两个选项：所有城共用、立即存档
-            Button Opt(string text, Func<bool> get, Action flip) => Toggle(text, text, get, () =>
-            {
-                flip();
-                _st.PersistPlanOptions();
-                FillSummary();
-            }, null);
+            Button Opt(string text, Func<bool> get, Action flip) => Toggle(text, text, get, () => { flip(); _st.PersistPlanOptions(); FillSummary(); }, null, z.Look);
             t2.Children.Add(Opt("铁炮·教会已传入", () => _st.PlanGated, () => _st.PlanGated = !_st.PlanGated));
             t2.Children.Add(Opt("兵舍不超过石高", () => _st.PlanLink, () => _st.PlanLink = !_st.PlanLink).Margin(6, 0, 0, 0));
-            var clear = SmallBtn("清空规划", () => { _plan.Clear(); Anchors.Clear(); _lastOutcome = null; Changed(); }, null);
-            clear.Height = 24; clear.FontSize = 13; clear.Padding = new Thickness(10, 0, 10, 0); clear.Margin = new Thickness(8, 0, 0, 0);
-            clear.IsEnabled = _ds.Any(x => _plan.Picks[x.Slot].Kind >= 0) || Anchors.Count > 0;
-            Buttons["清空规划"] = clear;
-            t2.Children.Add(clear);
-            var only = SmallBtn("只留锚定", () =>
-            {
-                foreach (var x in _ds) if (!Anchors.Contains(x.Slot)) _plan.Picks[x.Slot] = DevPlan.Pick.None;
-                _lastOutcome = null; Changed();
-            }, null);
-            only.Height = 24; only.FontSize = 13; only.Padding = new Thickness(10, 0, 10, 0); only.Margin = new Thickness(6, 0, 0, 0);
-            only.IsEnabled = Anchors.Count > 0 && _ds.Any(x => !Anchors.Contains(x.Slot) && _plan.Picks[x.Slot].Kind >= 0);
-            Buttons["只留锚定"] = only;
-            t2.Children.Add(only);
-            var reset = SmallBtn(NotBuilt ? "恢复完工时" : "恢复现状", () => { _plan.Reset(); Anchors.Clear(); Anchors.UnionWith(_plan.Built); _lastOutcome = null; Changed(); }, null);
-            reset.Height = 24; reset.FontSize = 13; reset.Padding = new Thickness(10, 0, 10, 0); reset.Margin = new Thickness(6, 0, 0, 0);
-            reset.IsEnabled = n > 0 || !Anchors.SetEquals(_plan.Built);
-            Buttons["恢复现状"] = reset;
-            t2.Children.Add(reset);
-            auto.Children.Add(t2);
-            g.Children.Add(auto.At(0, 5));
+            Button Small(string key, string text, double left, Action act) { var b = SmallBtn(text, act, null); b.Height = 24; b.FontSize = 13; b.Padding = new Thickness(10, 0, 10, 0); b.Margin = new Thickness(left, 0, 0, 0); Buttons[key] = b; t2.Children.Add(b); return b; }
+            z.Clear = Small("清空规划", "清空规划", 8, () => { _plan.Clear(); Anchors.Clear(); _lastOutcome = null; Changed(); });
+            z.Only = Small("只留锚定", "只留锚定", 6, () => { foreach (var x in _ds) if (!Anchors.Contains(x.Slot)) _plan.Picks[x.Slot] = DevPlan.Pick.None; _lastOutcome = null; Changed(); });
+            z.Reset = Small("恢复现状", NotBuilt ? "恢复完工时" : "恢复现状", 6, () => { _plan.Reset(); Anchors.Clear(); Anchors.UnionWith(_plan.Built); _lastOutcome = null; Changed(); });
+            auto.Children.Add(t2); g.Children.Add(auto.At(0, 5));
             // 窗口窄、一行放不下：操作这一块挪到下一行，不然「自动规划」会被切在外面
-            g.SizeChanged += (s, e) =>
+            void Fold()
             {
-                bool low = g.Children.Cast<UIElement>().Sum(x => x.DesiredSize.Width) + 12 > g.ActualWidth; if (low == (Grid.GetRow(auto) == 1)) return;
+                bool low = g.Children.Cast<UIElement>().Sum(x => x.DesiredSize.Width) + 12 > g.ActualWidth; if (g.ActualWidth <= 0 || low == (Grid.GetRow(auto) == 1)) return;
                 Grid.SetRow(auto, low ? 1 : 0); Grid.SetColumn(auto, low ? 0 : 5); Grid.SetColumnSpan(auto, low ? 6 : 1); auto.Margin = new Thickness(0, low ? 12 : 0, 0, 0);
-            };
+            }
+            g.SizeChanged += (s, e) => Fold(); foreach (var p in z.Kpi.Append(z.Changes)) p.SizeChanged += (s, e) => Fold();
 
             // 第二行：锚定的格（自己在弹窗里选的，自动规划不动它们）+ 上次自动规划的结果
-            var row2 = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 12, 0, 0) };
-            var pinLabel = Kit.Txt("锚定", 12, "Muted").Margin(0, 0, 12, 0);
-            pinLabel.VerticalAlignment = VerticalAlignment.Center;
-            row2.Children.Add(pinLabel);
-            var status = Kit.Txt(OutcomeText(), 11.5, Stale ? "DirtyFg" : "Dim").Margin(12, 0, 0, 0);
-            status.VerticalAlignment = VerticalAlignment.Center;
-            DockPanel.SetDock(status, Dock.Right);
-            row2.Children.Add(status);
-            if (_lastOutcome != null && !Stale)
+            z.Status = Kit.Txt("", 11.5, "Dim").Margin(12, 0, 0, 0); z.OtherRow = new StackPanel { Orientation = Orientation.Horizontal };
+            z.Other = SmallBtn("", () => Auto(Aim.WithRate(Aim.Rate == 0 ? LeastRate(Aim) : 0)), null, "Btn.Small"); z.Other.Content = z.OtherRow; z.Other.Height = 24; z.Other.Padding = new Thickness(10, 0, 10, 0); z.Other.Margin = new Thickness(10, 0, 0, 0); AutomationProperties.SetName(z.Other, "其他方案");
+            z.Pins = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+            var left = Kit.Cols(Kit.Auto, Kit.Star); left.Children.Add(Kit.Txt("锚定", 12, "Muted").Margin(0, 0, 12, 0).At(0, 0)); left.Children.Add(z.Pins.At(0, 1));
+            var row2 = new Ends(left, new Thickness(0, 12, 0, 0)); row2.Right.Children.Add(z.Other); row2.Right.Children.Add(z.Status);
+            _summary.Background = Kit.B("Bg2"); _summary.BorderBrush = Kit.B("Line"); _summary.BorderThickness = new Thickness(1); _summary.CornerRadius = new CornerRadius(10); _summary.Padding = new Thickness(18, 12, 16, 10);
+            _summary.Child = new StackPanel { Children = { g, new Border { Height = 1, Background = Kit.B("Line"), Margin = new Thickness(0, 12, 0, 0) }, row2 } };
+        }
+
+        void FillSummary()
+        {
+            if (_sum == null) BuildSummary(); var z = _sum; var aim = Aim;
+            int[] now = DevPlan.CurrentTotals(_ds), plan = _plan.Totals(), usePlan = Useful(plan), useNow = Useful(now);
+            for (int k = 0; k < 3; k++) Kpi(z.Kpi[k], k, plan[k], now[k], usePlan[k], usePlan[k] - useNow[k]);
+
+            int n = _plan.ChangedCount, cost = _plan.TotalCost(), rezone = _ds.Count(d => _plan.Picks[d.Slot].Kind >= 0 && _plan.Picks[d.Slot].Kind != d.Kind);
+            // 规划开的地比现在的人口能开的多：写明要涨到多少人口
+            int plots = _ds.Count(d => _plan.Picks[d.Slot].Kind >= 0), need = _st.Tables.Params?.PopFor(plots) ?? 0;
+            Redo.Fill(z.Changes, r =>
             {
-                void Offer(Button b) { b.Margin(10, 0, 0, 0); b.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(b, Dock.Right); row2.Children.Add(b); }
-                if (_other != null) Offer(SwapBtn("其他方案", Aim.Rate == 0 ? "备选" : "换回", _other, () => Auto(Aim.WithRate(Aim.Rate == 0 ? LeastRate(Aim) : 0))));
+                r.Txt("改动", 12, "Muted"); r.Row(default, x => { x.Txt(n.ToString(), 22, n > 0 ? "DirtyFg" : "Dim", true, true); x.Txt(" 块", 13, "Muted", m: Redo.M(2, 6, 0, 0)); });
+                r.Txt(n == 0 ? (NotBuilt ? "与完工时一致" : "与游戏现状一致") : $"总费用 {cost:N0}" + (rezone > 0 ? $" · 扩张 / 改类型 {rezone} 块" : ""), 11.5, "Dim");
+                if (plots > _ds.Count(d => d.Kind >= 0)) r.Txt(need <= _me.Population ? $"扩张到 {plots} 块，人口已足" : $"扩张到 {plots} 块需人口 {need:N0}，尚缺 {need - _me.Population:N0}", 11.5, need <= _me.Population ? "Live" : "DirtyFg", m: Redo.M(0, 2, 0, 0));
+            });
+
+            foreach (int k in Order)
+            {
+                Button b1 = Buttons["一:" + DevAim.Name(k)], b2 = Buttons["二:" + DevAim.Name(k)]; SegLook(b1, aim.First == k); SegLook(b2, aim.First != DevAim.Sum && aim.Second == k);
+                b2.IsEnabled = aim.First != DevAim.Sum && aim.First != k;   // 第一优先按合计时没有第二；和第一相同的不能选
             }
-            var wrap = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
-            var pinned = _ds.Where(x => Anchors.Contains(x.Slot)).ToList();
-            foreach (var x in pinned)
+            foreach (var look in z.Look) look();
+            z.Clear.IsEnabled = _ds.Any(x => _plan.Picks[x.Slot].Kind >= 0) || Anchors.Count > 0;
+            z.Only.IsEnabled = Anchors.Count > 0 && _ds.Any(x => !Anchors.Contains(x.Slot) && _plan.Picks[x.Slot].Kind >= 0);
+            z.Reset.IsEnabled = n > 0 || !Anchors.SetEquals(_plan.Built);
+
+            z.Status.Text = OutcomeText(); z.Status.Foreground = Kit.B(Stale ? "DirtyFg" : "Dim");
+            bool swap = _lastOutcome != null && !Stale && _other != null; z.Other.Visibility = swap ? Visibility.Visible : Visibility.Collapsed;
+            if (swap) { Buttons["其他方案"] = z.Other; FillSwap(z.OtherRow, aim.Rate == 0 ? "备选" : "换回", _other); } else Buttons.Remove("其他方案");   // 不一定有，按这次画的算
+            var pinned = _ds.Where(x => Anchors.Contains(x.Slot)).ToList(); Buttons.Remove("全部解除");
+            Redo.Fill(z.Pins, r =>
             {
-                var p = _plan.Picks[x.Slot];
-                var pill = new StackPanel { Orientation = Orientation.Horizontal };
-                pill.Children.Add(Kit.Txt((x.Slot + 1).ToString(), 12, "Dim", true).Margin(0, 0, 6, 0));
-                pill.Children.Add(Kit.Txt(p.Kind < 0 ? "不开发" : _plan.Fac(p.Fac)?.Name ?? "无设施", 12.5, p.Kind >= 0 ? KindFg[p.Kind] : "Muted", true, true));
-                wrap.Children.Add(new Border
+                if (pinned.Count == 0) { r.Txt(NotBuilt ? "自动规划会重排所有未锚定的块。指定设施：点该块自行选择，选过的会锚定。" : "自动规划会重排所有未锚定的块。保留现有设施：点「恢复现状」；指定设施：点该块自行选择。两者都会锚定。", 12, "Dim"); return; }
+                foreach (var x in pinned)
                 {
-                    Background = Kit.B("Bg3"), BorderBrush = Kit.B("HeadLine"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5),
-                    Padding = new Thickness(9, 1, 10, 2), Margin = new Thickness(0, 2, 6, 2), Child = pill,
-                });
-            }
-            if (pinned.Count > 0)
-            {
-                var un = SmallBtn("全部解除", () => { Anchors.Clear(); _lastOutcome = null; Changed(); }, null);
-                un.Height = 22; un.FontSize = 13; un.Padding = new Thickness(8, 0, 8, 0); un.Margin = new Thickness(2, 2, 0, 2);
-                Buttons["全部解除"] = un;
-                wrap.Children.Add(un);
-            }
-            else wrap.Children.Add(Kit.Txt(NotBuilt ? "自动规划会重排所有未锚定的块。指定设施：点该块自行选择，选过的会锚定。" : "自动规划会重排所有未锚定的块。保留现有设施：点「恢复现状」；指定设施：点该块自行选择。两者都会锚定。", 12, "Dim"));
-            row2.Children.Add(wrap);
-
-            var outer = new StackPanel();
-            outer.Children.Add(g);
-            outer.Children.Add(new Border { Height = 1, Background = Kit.B("Line"), Margin = new Thickness(0, 12, 0, 0) });
-            outer.Children.Add(row2);
-
-            _summary.Background = Kit.B("Bg2");
-            _summary.BorderBrush = Kit.B("Line");
-            _summary.BorderThickness = new Thickness(1);
-            _summary.CornerRadius = new CornerRadius(10);
-            _summary.Padding = new Thickness(18, 12, 16, 10);
-            _summary.Child = outer;
+                    var p = _plan.Picks[x.Slot];
+                    r.Box("Bg3", "HeadLine", 5, Redo.M(9, 1, 10, 2), Redo.M(0, 2, 6, 2), q => { q.Txt((x.Slot + 1).ToString(), 12, "Dim", true, m: Redo.M(0, 0, 6, 0)); q.Txt(p.Kind < 0 ? "不开发" : _plan.Fac(p.Fac)?.Name ?? "无设施", 12.5, p.Kind >= 0 ? KindFg[p.Kind] : "Muted", true, true); });
+                }
+                Buttons["全部解除"] = r.Next("解除", () => { var b = SmallBtn("全部解除", () => { Anchors.Clear(); _lastOutcome = null; Changed(); }, null); b.Height = 22; b.FontSize = 13; b.Padding = new Thickness(8, 0, 8, 0); b.Margin = new Thickness(2, 2, 0, 2); return b; });
+            });
         }
 
         string OutcomeText()
@@ -373,24 +330,16 @@ namespace Nobu14Viewer.Ui
         }
 
         /// <summary>一项上限：类型小字、建完后的大数字和增减、现在的值；超过 9999 的写溢出多少（不算数）。</summary>
-        UIElement Kpi(int k, int plan, int now, int shown, int diff)
+        void Kpi(StackPanel host, int k, int plan, int now, int shown, int diff)
         {
-            var st = new StackPanel { VerticalAlignment = VerticalAlignment.Center, MinWidth = 150 };
-            var head = new StackPanel { Orientation = Orientation.Horizontal };
-            head.Children.Add(Kit.Txt(District.KindName(k) + "上限", 12, KindFg[k]));
             var aim = Aim;
-            if (aim.First != DevAim.Sum && (aim.First == k || aim.Second == k)) head.Children.Add(Kit.Txt(aim.First == k ? "第一优先" : "第二优先", 11, "Dim").Margin(7, 1, 0, 0));
-            st.Children.Add(head);
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            row.Children.Add(Kit.Txt(shown.ToString("N0"), 22, "Fg", true, true));
-            if (diff != 0) row.Children.Add(Kit.Txt(diff.ToString("+#,0;−#,0"), 13, diff > 0 ? "KokuFg" : "DirtyFg", true).Margin(8, 6, 0, 0));
-            st.Children.Add(row);
-            st.Children.Add(shown < plan && shown < DevPlan.HardCap
-                ? Kit.Txt($"以石高为限 · 超出 {plan - shown:N0} 无效", 11.5, "DirtyFg")
-                : plan > DevPlan.HardCap
-                ? Kit.Txt($"已满 · 溢出 {plan - DevPlan.HardCap:N0}", 11.5, "KokuFg")
-                : Kit.Txt($"{NowWord} {now:N0}", 11.5, "Dim"));
-            return k == 0 ? (UIElement)st : Sep(st);
+            Redo.Fill(host, r =>
+            {
+                r.Row(default, x => { x.Txt(District.KindName(k) + "上限", 12, KindFg[k]); if (aim.First != DevAim.Sum && (aim.First == k || aim.Second == k)) x.Txt(aim.First == k ? "第一优先" : "第二优先", 11, "Dim", m: Redo.M(7, 1, 0, 0)); });
+                r.Row(default, x => { x.Txt(shown.ToString("N0"), 22, "Fg", true, true); if (diff != 0) x.Txt(diff.ToString("+#,0;−#,0"), 13, diff > 0 ? "KokuFg" : "DirtyFg", true, m: Redo.M(8, 6, 0, 0)); });
+                if (shown < plan && shown < DevPlan.HardCap) r.Txt($"以石高为限 · 超出 {plan - shown:N0} 无效", 11.5, "DirtyFg");
+                else if (plan > DevPlan.HardCap) r.Txt($"已满 · 溢出 {plan - DevPlan.HardCap:N0}", 11.5, "KokuFg"); else r.Txt($"{NowWord} {now:N0}", 11.5, "Dim");
+            });
         }
 
         /// <summary>左边一条竖线隔开的块。</summary>
@@ -459,35 +408,25 @@ namespace Nobu14Viewer.Ui
         int[] _other;   // 其他方案的三项上限（和现在的一样 = null）
 
         /// <summary>「备选　兵舍 −144　商业 +372　石高 +63」：写出三项各差多少，点一下换成那一种。</summary>
-        Button SwapBtn(string name, string text, int[] to, Action click)
+        void FillSwap(StackPanel host, string text, int[] to)
         {
-            var aim = Aim;
-            int[] now = Useful(_plan.Totals()), then = Useful(to);
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            row.Children.Add(Kit.Txt(text, 12, "Muted").Margin(0, 0, 4, 0));
-            foreach (int k in Enumerable.Range(0, 3).OrderBy(k => k == aim.First ? 0 : k == aim.Second ? 1 : 2))
+            var aim = Aim; int[] now = Useful(_plan.Totals()), then = Useful(to);
+            Redo.Fill(host, r =>
             {
-                int d = then[k] - now[k];
-                if (d == 0) continue;
-                row.Children.Add(Kit.Txt(District.KindName(k), 12, KindFg[k]).Margin(12, 0, 5, 0));
-                row.Children.Add(Kit.Txt(d.ToString("+#,0;−#,0"), 12.5, d > 0 ? "KokuFg" : "DirtyFg", true));
-            }
-            var b = SmallBtn("", click, null, "Btn.Small");
-            b.Content = row;
-            b.Height = 24; b.Padding = new Thickness(10, 0, 10, 0);
-            AutomationProperties.SetName(b, name);
-            Buttons[name] = b;
-            return b;
+                r.Txt(text, 12, "Muted", m: Redo.M(0, 0, 4, 0));
+                foreach (int k in Enumerable.Range(0, 3).OrderBy(k => k == aim.First ? 0 : k == aim.Second ? 1 : 2))
+                { int d = then[k] - now[k]; if (d == 0) continue; r.Txt(District.KindName(k), 12, KindFg[k], m: Redo.M(12, 0, 5, 0)); r.Txt(d.ToString("+#,0;−#,0"), 12.5, d > 0 ? "KokuFg" : "DirtyFg", true); }
+            });
         }
 
         // ================= 卡片 =================
         Border MakeCard(District d)
         {
-            var c = new Card { Kind = new ContentControl { VerticalAlignment = VerticalAlignment.Center } };
+            var c = new Card { Kind = Kit.Pill("") };
             var top = new DockPanel { LastChildFill = false };
             top.Children.Add(Kit.Txt((d.Slot + 1).ToString(), 12.5, "Dim", true).Margin(0, 1, 7, 0));
             top.Children.Add(c.Kind);
-            c.Pin = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 0, 0) };
+            c.Pin = Kit.Pill("锚定", "Bg3", "Gold", "HeadLine"); c.Pin.Margin = new Thickness(5, 0, 0, 0);
             top.Children.Add(c.Pin);
             c.Delta = Kit.Txt("", 11.5, "Muted", true).Margin(5, 3, 0, 0);
             DockPanel.SetDock(c.Delta, Dock.Right); top.Children.Add(c.Delta);
@@ -547,201 +486,149 @@ namespace Nobu14Viewer.Ui
             Highlight();
             var win = Window.GetWindow(this);
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            PickerCard = BuildPicker(slot, win.ActualWidth, win.ActualHeight);
+            var v = _pickers.GetValue(host, _ => new Picker()); v.Of = this; v.Slot = slot; FillPicker(v, slot, win.ActualWidth, win.ActualHeight); PickerCard = v.Card;
+            foreach (var (k, b) in v.Buttons) Buttons[k] = b;
             LastBuildMs = sw.Elapsed.TotalMilliseconds;
-            // 阴影单独一层垫在卡片后面：卡片里悬停变色不会让整张卡的模糊阴影跟着重画
-            var shell = new Grid();
-            shell.Children.Add(new Border
-            {
-                Background = Kit.B("PopBg"), CornerRadius = new CornerRadius(14), IsHitTestVisible = false,
-                Effect = new DropShadowEffect { BlurRadius = 40, ShadowDepth = 12, Opacity = 0.6, Color = Colors.Black, RenderingBias = RenderingBias.Performance },
-            });
-            shell.Children.Add(PickerCard);
-            host.Show(shell, () =>
+            host.Show(v.Shell, () =>
             {
                 _sel = null;
                 PickerCard = null;
                 Tiles.Clear();
                 if (_map != null) _map.Selected = null;
                 Highlight();
-            });
+            }, keep: true);
         }
 
         void ClosePicker() => ModalHost.Of(this)?.Close();
 
-        Border BuildPicker(int slot, double winW, double winH)
+        /// <summary>
+        /// 弹窗的控件：整个窗口就一套，关了藏着，换一格、换一座城只换内容。Of = 现在替哪个面板开着。
+        /// </summary>
+        sealed class Picker
+        {
+            public DistrictPanel Of; public int Slot;
+            public readonly Grid Shell = new Grid(); public readonly Border Card; public readonly (string, Button)[] Buttons;
+            public readonly StackPanel Title = Across(), Facts = Across(), Legend1 = Across(); public readonly WrapPanel Links = new WrapPanel(), Legend = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+            public readonly StackPanel[] Head = new StackPanel[3], Tiles = new StackPanel[3]; public readonly TextView[] Count = new TextView[3]; public readonly WrapPanel[] Lack = new WrapPanel[3]; public readonly Button None, Back, Free; public readonly ScrollViewer Scroll;
+            static StackPanel Across() => new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+
+            public Picker()
+            {
+                // ---- 头部第一行：第几格 + 规划类型 + 特产 + 格数 / 适性；右边 上一块 / 下一块 / 关闭 ----
+                void Step(int by) { var ds = Of._ds; int i = ds.FindIndex(x => x.Slot == Slot); Of.OpenPicker(ds[(i + by + ds.Count) % ds.Count].Slot); }
+                Button Nav(string text, int by) { var b = Kit.Btn(text, () => Step(by), "Btn.Small"); b.Height = 26; b.MinWidth = 46; b.FontSize = 13; b.BorderThickness = new Thickness(0); b.Margin = new Thickness(by < 0 ? 0 : 2, 0, 0, 0); SegLook(b, false); return b; }
+                Button prev = Nav("‹ 上一块", -1), next = Nav("下一块 ›", 1);
+                var nav = new Border { Background = Kit.B("Bg3"), BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7), Padding = new Thickness(2), VerticalAlignment = VerticalAlignment.Center, Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { prev, next } } };
+                var close = new Button { Width = 32, Height = 32, Margin = new Thickness(10, 0, 0, 0), Style = (Style)Application.Current.Resources["Btn.Top"] }; close.Click += (s, e) => Of.ClosePicker();
+                close.Loaded += (s, e) => { if (close.Template.FindName("a", close) is Path p) p.Data = Geometry.Parse("M1,1 L11,11 M11,1 L1,11"); };
+                var row1 = new Ends(Title); row1.Right.Children.Add(nav); row1.Right.Children.Add(close);
+                // 第二行：规划 / 本块上限 / 游戏里，竖线，相连各格（一行放下，不够再折）
+                Facts.VerticalAlignment = VerticalAlignment.Top; Facts.Margin = new Thickness(0, 2, 0, 0); var row2 = Kit.Cols(Kit.Auto, Kit.Auto, Kit.Star); row2.Margin = new Thickness(0, 12, 0, 0); row2.Children.Add(Facts.At(0, 0)); row2.Children.Add(Divider().At(0, 1)); row2.Children.Add(Links.At(0, 2));
+
+                // ---- 主体：三栏，每栏一列设施块（每条升级线只列能建到的最高一级）----
+                var cols = Kit.Cols(Kit.Star, Kit.Px(22), Kit.Star, Kit.Px(22), Kit.Star);
+                for (int k = 0; k < 3; k++)
+                {
+                    var ch = new Ends(Head[k] = new StackPanel { Orientation = Orientation.Horizontal }, new Thickness(0, 0, 0, 6)); ch.Right.Children.Add(Count[k] = Kit.Txt("", 12, "Dim").Margin(0, 4, 0, 0)); Tiles[k] = new StackPanel(); Lack[k] = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
+                    cols.Children.Add(new StackPanel { Children = { ch, new Border { Height = 2, Background = Kit.B(KindLine[k]), CornerRadius = new CornerRadius(1), Margin = new Thickness(0, 0, 0, 5) }, Tiles[k], Lack[k] } }.At(0, k * 2));
+                }
+                Scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Padding = new Thickness(28, 10, 20, 4), Content = cols };
+
+                // ---- 底部：怎么读 + 设为不开发 / 恢复此块 ----
+                None = SmallBtn("设为不开发", () => Of.Choose(DevPlan.Pick.None), null); Back = SmallBtn("", () => Of.Choose(DevPlan.Current(Of._ds.First(x => x.Slot == Slot))), null); Back.Margin = new Thickness(8, 0, 0, 0);
+                Free = SmallBtn("解除锚定", () => { Of.Anchors.Remove(Slot); Of._lastOutcome = null; Of.ClosePicker(); Of.Changed(); }, null); Free.Margin = new Thickness(8, 0, 0, 0);
+                var foot = new Ends(Legend); foot.Right.Children.Add(None); foot.Right.Children.Add(Back); foot.Right.Children.Add(Free);
+
+                var grid = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto, Kit.Auto);
+                grid.Children.Add(new Border { Padding = new Thickness(28, 13, 20, 10), Child = new StackPanel { Children = { row1, row2 } } }.At(0)); grid.Children.Add(new Border { Height = 1, Background = Kit.B("Line") }.At(1)); grid.Children.Add(Scroll.At(2));
+                grid.Children.Add(new Border { Height = 1, Background = Kit.B("Line") }.At(3)); grid.Children.Add(new Border { Padding = new Thickness(28, 10, 20, 11), Child = foot }.At(4));
+                Card = new Border { Background = Kit.B("PopBg"), BorderBrush = Kit.B("BorderB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Child = grid, ClipToBounds = false };
+                // 阴影单独一层垫在卡片后面：卡片里悬停变色不会让整张卡的模糊阴影跟着重画
+                Shell.Children.Add(new Border { Background = Kit.B("PopBg"), CornerRadius = new CornerRadius(14), IsHitTestVisible = false, Effect = new DropShadowEffect { BlurRadius = 40, ShadowDepth = 12, Opacity = 0.6, Color = Colors.Black, RenderingBias = RenderingBias.Performance } });
+                Shell.Children.Add(Card);
+                Buttons = new[] { ("‹ 上一块", prev), ("下一块 ›", next), ("上一块", prev), ("下一块", next), ("关闭", close), ("设为不开发", None), ("恢复此块", Back), ("解除锚定", Free) };
+            }
+        }
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ModalHost, Picker> _pickers = new System.Runtime.CompilerServices.ConditionalWeakTable<ModalHost, Picker>();
+
+        void FillPicker(Picker v, int slot, double winW, double winH)
         {
             Tiles.Clear();
-            var d = _ds.First(x => x.Slot == slot);
-            var cur = _plan.Picks[slot];
-            int idx = _ds.IndexOf(d);
-            var nowFac = _plan.Fac(cur.Fac);
-
-            // ---- 头部第一行：第几格 + 规划类型 + 特产 + 格数 / 适性；右边 上一块 / 下一块 / 关闭 ----
-            var row1 = new DockPanel { LastChildFill = true };
-            var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var nav = Segment(new (string, string, Action)[] { ("‹ 上一块", null, () => OpenPicker(_ds[(idx + _ds.Count - 1) % _ds.Count].Slot)),
-                              ("下一块 ›", null, () => OpenPicker(_ds[(idx + 1) % _ds.Count].Slot)) });
-            Buttons["上一块"] = Buttons["‹ 上一块"]; Buttons["下一块"] = Buttons["下一块 ›"];
-            right.Children.Add(nav);
-            var close = new Button { Width = 32, Height = 32, Margin = new Thickness(10, 0, 0, 0), Style = (Style)Application.Current.Resources["Btn.Top"] };
-            close.Click += (s, e) => ClosePicker();
-            close.Loaded += (s, e) => { if (close.Template.FindName("a", close) is Path p) p.Data = Geometry.Parse("M1,1 L11,11 M11,1 L1,11"); };
-            Buttons["关闭"] = close;
-            right.Children.Add(close);
-            DockPanel.SetDock(right, Dock.Right);
-            row1.Children.Add(right);
-            var title = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            title.Children.Add(Kit.Txt($"第 {d.Slot + 1} 块", 24, "Fg", true, true).Margin(0, 0, 14, 0));
-            title.Children.Add(KindPill(cur.Kind).Margin(0, 3, 6, 0));
-            if (d.Resource.Length > 0) title.Children.Add(ResPill("◆ " + d.Resource).Margin(0, 3, 6, 0));
-            title.Children.Add(Divider());
-            title.Children.Add(Fact("格数", $"{d.Cells}"));
-            title.Children.Add(Kit.Txt("基础适性", 12.5, "Muted").Margin(18, 4, 8, 0));
-            for (int k = 0; k < 3; k++) title.Children.Add(AptChip(k, d.Apt[k]).Margin(0, 2, 4, 0));
-            row1.Children.Add(title);
-
-            // ---- 第二行：规划 → 游戏里；本块上限 ----
-            var row2 = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
-            row2.Children.Add(Fact("规划", cur.Kind < 0 ? "不开发" : nowFac?.Name ?? "无设施", cur.Kind >= 0 && nowFac != null ? "Gold" : "Muted", true));
-            if (cur.Kind >= 0) row2.Children.Add(Fact("本块上限", _plan.Cap(slot).ToString("N0"), "Fg").Margin(22, 0, 0, 0));
-            row2.Children.Add(Fact(NotBuilt ? "完工时" : "游戏里", d.Kind < 0 ? "未开发" : (d.Facility.Length > 0 ? d.Facility : "无设施") + $" · {d.Cap:N0}", "Muted", true).Margin(22, 0, 0, 0));
-
-            // ---- 第三行：相连的格各给这一格什么 ----
-            var row3 = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
-            row3.Children.Add(Kit.Txt(d.Links.Count == 0 ? "不连其它区块" : "相连", 12.5, "Muted").Margin(0, 4, 10, 0));
-            var sum = new int[3];
-            foreach (int j in d.Links)
+            var d = _ds.First(x => x.Slot == slot); var cur = _plan.Picks[slot]; var nowFac = _plan.Fac(cur.Fac);
+            void Fact(Redo r, string label, string value, string fg, bool game, double left) => r.Row(Redo.M(left, 0, 0, 0), x => { x.Txt(label, 12.5, "Muted", m: Redo.M(0, 2, 7, 0)); x.Txt(value, 14, fg, true, game); });
+            Redo.Fill(v.Title, r =>
             {
-                var pj = _plan.Picks.TryGetValue(j, out var q) ? q : DevPlan.Pick.None;
-                var fj = _plan.Fac(pj.Fac);
-                var r = new StackPanel { Orientation = Orientation.Horizontal };
-                r.Children.Add(Kit.Txt($"{j + 1}", 11.5, "Dim").Margin(0, 1, 6, 0));
-                r.Children.Add(Kit.Txt(pj.Kind < 0 ? "不开发" : fj?.Name ?? "无设施", 12.5, fj != null ? "Fg" : "Dim", false, true));
-                bool any = false;
-                for (int t = 0; t < 3; t++)
-                    if (fj != null && fj.Adj[t] > 0) { r.Children.Add(Kit.Txt($"{Short[t]}+{fj.Adj[t]}", 12, KindFg[t], true).Margin(7, 0, 0, 0)); sum[t] += fj.Adj[t]; any = true; }
-                if (!any) r.Children.Add(Kit.Txt("—", 12, "Dim").Margin(7, 0, 0, 0));
-                row3.Children.Add(new Border
+                r.Txt($"第 {d.Slot + 1} 块", 24, "Fg", true, true, Redo.M(0, 0, 14, 0)); bool on = cur.Kind >= 0 && cur.Kind < 3;
+                r.Tag(District.KindName(cur.Kind), on ? KindBg[cur.Kind] : "Bg3", on ? KindFg[cur.Kind] : "Dim", on ? KindLine[cur.Kind] : "BorderB", Redo.M(0, 3, 6, 0));
+                if (d.Resource.Length > 0) r.Tag("◆ " + d.Resource, "ResBg", "ResFg", "ResLine", Redo.M(0, 3, 6, 0));
+                r.Bar(18, Redo.M(10, 3, 18, 0)); Fact(r, "格数", $"{d.Cells}", "Fg", false, 0); r.Txt("基础适性", 12.5, "Muted", m: Redo.M(18, 4, 8, 0));
+                for (int k = 0; k < 3; k++) r.Pill($"{Short[k]} {d.Apt[k]}", null, KindFg[k], KindLine[k], 12.5, 4, Redo.M(6, 0, 6, 1), Redo.M(0, 2, 4, 0));
+            });
+            Redo.Fill(v.Facts, r =>
+            {
+                Fact(r, "规划", cur.Kind < 0 ? "不开发" : nowFac?.Name ?? "无设施", cur.Kind >= 0 && nowFac != null ? "Gold" : "Muted", true, 0);
+                if (cur.Kind >= 0) Fact(r, "本块上限", _plan.Cap(slot).ToString("N0"), "Fg", false, 22);
+                Fact(r, NotBuilt ? "完工时" : "游戏里", d.Kind < 0 ? "未开发" : (d.Facility.Length > 0 ? d.Facility : "无设施") + $" · {d.Cap:N0}", "Muted", true, 22);
+            });
+            // 相连的格各给这一格什么
+            Redo.Fill(v.Links, r =>
+            {
+                r.Txt(d.Links.Count == 0 ? "不连其它区块" : "相连", 12.5, "Muted", m: Redo.M(0, 4, 10, 0)); var sum = new int[3];
+                foreach (int j in d.Links)
                 {
-                    Background = Kit.B("Bg3"), BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5),
-                    Padding = new Thickness(10, 2, 11, 3), Margin = new Thickness(0, 0, 6, 4), Child = r,
-                });
-            }
-            if (d.Links.Count > 0)
-            {
-                var tot = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 3, 0, 0) };
-                tot.Children.Add(Kit.Txt("合计", 12.5, "Muted").Margin(0, 0, 4, 0));
-                for (int t = 0; t < 3; t++) tot.Children.Add(Kit.Txt($"{Short[t]}+{sum[t]}", 12.5, sum[t] > 0 ? KindFg[t] : "Dim", true).Margin(6, 0, 0, 0));
-                row3.Children.Add(tot);
-            }
-            var head = new StackPanel();
-            // 第二行：规划 / 本块上限 / 游戏里，竖线，相连各格（一行放下，不够再折）
-            row2.Margin = new Thickness(0, 2, 0, 0);
-            row3.Margin = new Thickness(0, 0, 0, 0);
-            var row23 = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 12, 0, 0) };
-            DockPanel.SetDock(row2, Dock.Left); row23.Children.Add(row2);
-            var dv = Divider(); DockPanel.SetDock(dv, Dock.Left); row23.Children.Add(dv);
-            row23.Children.Add(row3);
-            head.Children.Add(row1); head.Children.Add(row23);
+                    var pj = _plan.Picks.TryGetValue(j, out var q) ? q : DevPlan.Pick.None; var fj = _plan.Fac(pj.Fac);
+                    r.Box("Bg3", "Line", 5, Redo.M(10, 2, 11, 3), Redo.M(0, 0, 6, 4), x =>
+                    {
+                        x.Txt($"{j + 1}", 11.5, "Dim", m: Redo.M(0, 1, 6, 0)); x.Txt(pj.Kind < 0 ? "不开发" : fj?.Name ?? "无设施", 12.5, fj != null ? "Fg" : "Dim", false, true); bool any = false;
+                        for (int t = 0; t < 3; t++) if (fj != null && fj.Adj[t] > 0) { x.Txt($"{Short[t]}+{fj.Adj[t]}", 12, KindFg[t], true, m: Redo.M(7, 0, 0, 0)); sum[t] += fj.Adj[t]; any = true; }
+                        if (!any) x.Txt("—", 12, "Dim", m: Redo.M(7, 0, 0, 0));
+                    });
+                }
+                if (d.Links.Count > 0) r.Row(Redo.M(8, 3, 0, 0), x => { x.Txt("合计", 12.5, "Muted", m: Redo.M(0, 0, 4, 0)); for (int t = 0; t < 3; t++) x.Txt($"{Short[t]}+{sum[t]}", 12.5, sum[t] > 0 ? KindFg[t] : "Dim", true, m: Redo.M(6, 0, 0, 0)); });
+            });
 
-            // ---- 主体：三栏，每栏两列设施块（每条升级线只列能建到的最高一级）----
-            double cardW = Math.Min(1500, Math.Max(900, winW - 64));
-            int[] baseT = _plan.Totals();
-            int baseTotal = Useful(baseT).Sum();
-            var cols = Kit.Cols(Kit.Star, Kit.Px(22), Kit.Star, Kit.Px(22), Kit.Star);
-            for (int k = 0; k < 3; k++)
+            v.Card.Width = Math.Min(1500, Math.Max(900, winW - 64)); v.Card.MaxHeight = Math.Max(500, winH - 40); v.Scroll.ScrollToTop(); AutomationProperties.SetName(v.Card, $"第 {d.Slot + 1} 块设施");
+            int[] baseT = _plan.Totals(); int baseTotal = Useful(baseT).Sum();
+            for (int k0 = 0; k0 < 3; k0++)
             {
-                var col = new StackPanel();
-                var tops = Tops(d, k);
-                var ch = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 0, 0, 6) };
-                var chl = new StackPanel { Orientation = Orientation.Horizontal };
-                chl.Children.Add(new Ellipse { Width = 9, Height = 9, Fill = Kit.B(KindFg[k]), Margin = new Thickness(0, 1, 9, 0), VerticalAlignment = VerticalAlignment.Center });
-                chl.Children.Add(Kit.Txt(District.KindName(k), 16, KindFg[k], true));
-                int nb = d.Links.Sum(j => _plan.Fac(_plan.Picks.TryGetValue(j, out var q2) ? q2.Fac : -1)?.Adj[k] ?? 0);
-                chl.Children.Add(Kit.Txt($"适性 {d.Apt[k]}", 12.5, "Muted").Margin(12, 3, 0, 0));
-                chl.Children.Add(Kit.Txt(nb > 0 ? $"邻块 +{nb}" : "邻块 +0", 12.5, nb > 0 ? KindFg[k] : "Dim").Margin(10, 3, 0, 0));
-                ch.Children.Add(chl);
-                var cnt = Kit.Txt($"{tops.Count} 种", 12, "Dim").Margin(0, 4, 0, 0);
-                DockPanel.SetDock(cnt, Dock.Right); ch.Children.Add(cnt);
-                col.Children.Add(ch);
-                col.Children.Add(new Border { Height = 2, Background = Kit.B(KindLine[k]), CornerRadius = new CornerRadius(1), Margin = new Thickness(0, 0, 0, 5) });
+                int k = k0; var tops = Tops(d, k); int nb = d.Links.Sum(j => _plan.Fac(_plan.Picks.TryGetValue(j, out var q2) ? q2.Fac : -1)?.Adj[k] ?? 0);
+                Redo.Fill(v.Head[k], r =>
+                {
+                    r.Next("点", () => new Ellipse { Width = 9, Height = 9, Fill = Kit.B(KindFg[k]), Margin = new Thickness(0, 1, 9, 0), VerticalAlignment = VerticalAlignment.Center });
+                    r.Txt(District.KindName(k), 16, KindFg[k], true); r.Txt($"适性 {d.Apt[k]}", 12.5, "Muted", m: Redo.M(12, 3, 0, 0)); r.Txt(nb > 0 ? $"邻块 +{nb}" : "邻块 +0", 12.5, nb > 0 ? KindFg[k] : "Dim", m: Redo.M(10, 3, 0, 0));
+                });
+                v.Count[k].Text = $"{tops.Count} 种";
 
                 var opts = tops.Select(f => (f, sim: Simulate(slot, new DevPlan.Pick(k, f.Id))))
                     .OrderByDescending(x => x.f.Resource >= 0)   // 要特产的只有这一格能建：排最上面，好找
                     .ThenByDescending(x => Rank(x.sim.totals)).ThenBy(x => Blocked(x.f)).ThenByDescending(x => x.sim.cap).ToList();
                 long best = opts.Where(x => !Blocked(x.f)).Select(x => Rank(x.sim.totals)).DefaultIfEmpty(long.MinValue).Max();
-                var ug = new StackPanel();
-                bool bestTagged = false;
-                foreach (var (f, sim) in opts)
+                Redo.Fill(v.Tiles[k], r =>
                 {
-                    bool isBest = !bestTagged && !Blocked(f) && Rank(sim.totals) == best;
-                    if (isBest) bestTagged = true;
-                    ug.Children.Add(Tile(d, k, f, sim, baseT, baseTotal, isBest));
-                }
-                col.Children.Add(ug);
+                    bool bestTagged = false;
+                    foreach (var (f, sim) in opts)
+                    {
+                        bool isBest = !bestTagged && !Blocked(f) && Rank(sim.totals) == best; if (isBest) bestTagged = true;
+                        var t = r.Next("设施", () => new TileBox(p => v.Of.Choose(p))); FillTile(t, d, k, f, sim, baseT, baseTotal, isBest); Tiles.Add(t);
+                    }
+                });
                 // 缺特产建不了的（只列各升级线最高一级），栏底一行
                 var missing = _plan.AllFacilities.Where(f => f.IsDistrictFacility && f.Fits(k) && f.Resource >= 0 && f.Resource != d.ResId && f.Id != d.FacId).ToList();
-                missing = missing.Where(f => !missing.Any(g => g.Pre == f.Id)).ToList();
-                if (missing.Count > 0)
-                {
-                    var mw = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
-                    mw.Children.Add(Kit.Txt("缺特产", 11.5, "Dim").Margin(0, 2, 8, 0));
-                    foreach (var f in missing)
-                        mw.Children.Add(new Border
-                        {
-                            BorderBrush = Kit.B("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5), Padding = new Thickness(8, 0, 8, 1), Margin = new Thickness(0, 0, 4, 4),
-                            Child = Kit.Txt($"{f.Name} 需{_plan.Fac(f.Resource)?.Name}", 11.5, "Dim"),
-                        });
-                    col.Children.Add(mw);
-                }
-                cols.Children.Add(col.At(0, k * 2));
+                missing = missing.Where(f => !missing.Any(g => g.Pre == f.Id)).ToList(); v.Lack[k].Visibility = missing.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                Redo.Fill(v.Lack[k], r => { r.Txt("缺特产", 11.5, "Dim", m: Redo.M(0, 2, 8, 0)); foreach (var f in missing) r.Pill($"{f.Name} 需{_plan.Fac(f.Resource)?.Name}", null, "Dim", "Line", 11.5, 5, Redo.M(8, 0, 8, 1), Redo.M(0, 0, 4, 4)); });
             }
-            var scroll = new ScrollViewer
+
+            var back = "恢复此块" + (d.Kind < 0 ? "（未开发）" : d.Facility.Length > 0 ? $"（{d.Facility}）" : ""); if (!Equals(v.Back.Content, back)) v.Back.Content = back;
+            v.None.IsEnabled = cur.Kind >= 0 || !Anchors.Contains(slot); v.Back.IsEnabled = _plan.Changed(slot) || !Anchors.Contains(slot); v.Free.IsEnabled = Anchors.Contains(slot);
+            Redo.Fill(v.Legend, r =>
             {
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                Padding = new Thickness(28, 10, 20, 4), Content = cols,
-            };
-
-            // ---- 底部：怎么读 + 设为不开发 / 恢复此块 ----
-            var foot = new DockPanel { LastChildFill = true };
-            var fr = new StackPanel { Orientation = Orientation.Horizontal };
-            var none = SmallBtn("设为不开发", () => Choose(DevPlan.Pick.None), null);
-            var back = SmallBtn("恢复此块" + (d.Kind < 0 ? "（未开发）" : d.Facility.Length > 0 ? $"（{d.Facility}）" : ""), () => Choose(DevPlan.Current(d)), null);
-            back.Margin = new Thickness(8, 0, 0, 0);
-            var free = SmallBtn("解除锚定", () => { Anchors.Remove(slot); _lastOutcome = null; ClosePicker(); Changed(); }, null);
-            free.Margin = new Thickness(8, 0, 0, 0);
-            none.IsEnabled = cur.Kind >= 0 || !Anchors.Contains(slot);
-            back.IsEnabled = _plan.Changed(slot) || !Anchors.Contains(slot);
-            free.IsEnabled = Anchors.Contains(slot);
-            Buttons["设为不开发"] = none; Buttons["恢复此块"] = back; Buttons["解除锚定"] = free;
-            fr.Children.Add(none); fr.Children.Add(back); fr.Children.Add(free);
-            DockPanel.SetDock(fr, Dock.Right);
-            foot.Children.Add(fr);
-            var legend = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
-            void Leg(string mark, string markFg, string text) => legend.Children.Add(Kit.Row(0, Kit.Txt(mark, 12, markFg, true).Margin(0, 0, 5, 0), Kit.Txt(text, 12, "Dim").Margin(0, 0, 18, 0)));   // 一条一块，换行不拆开
-            Leg("+369", "KokuFg", "更换后全城三项上限（各封顶 9999）合计的变化");
-            Leg("最优", "Gold", Aim.First == DevAim.Sum ? "按合计" : $"按 {DevAim.Name(Aim.First)} → {DevAim.Name(Aim.Second)}");
-            Leg("已选 = 锚定", "Gold", "自动规划予以保留，只补全其余的块");
-            Leg("▼", "DirtyFg", "负面效果");
-            Leg("›", "Muted", "逐级建造，亮色步骤需花费：扩张 / 改类型 3,000，每级 500 / 1,000 / 1,500，更换路线先退回一级");
-            foot.Children.Add(legend);
-
-            var grid = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto, Kit.Auto);
-            grid.Children.Add(new Border { Padding = new Thickness(28, 13, 20, 10), Child = head }.At(0));
-            grid.Children.Add(new Border { Height = 1, Background = Kit.B("Line") }.At(1));
-            grid.Children.Add(scroll.At(2));
-            grid.Children.Add(new Border { Height = 1, Background = Kit.B("Line") }.At(3));
-            grid.Children.Add(new Border { Padding = new Thickness(28, 10, 20, 11), Child = foot }.At(4));
-
-            var card = new Border
-            {
-                Width = cardW, MaxHeight = Math.Max(500, winH - 40),
-                Background = Kit.B("PopBg"), BorderBrush = Kit.B("BorderB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14),
-                Child = grid, ClipToBounds = false,
-            };
-            AutomationProperties.SetName(card, $"第 {d.Slot + 1} 块设施");
-            return card;
+                void Leg(string mark, string markFg, string text) => r.Row(default, x => { x.Txt(mark, 12, markFg, true, m: Redo.M(0, 0, 5, 0)); x.Txt(text, 12, "Dim", m: Redo.M(0, 0, 18, 0)); });   // 一条一条折行，不从中间断
+                Leg("+369", "KokuFg", "更换后全城三项上限（各封顶 9999）合计的变化");
+                Leg("最优", "Gold", Aim.First == DevAim.Sum ? "按合计" : $"按 {DevAim.Name(Aim.First)} → {DevAim.Name(Aim.Second)}");
+                Leg("已选 = 锚定", "Gold", "自动规划予以保留，只补全其余的块");
+                Leg("▼", "DirtyFg", "负面效果");
+                Leg("›", "Muted", "逐级建造，亮色步骤需花费：扩张 / 改类型 3,000，每级 500 / 1,000 / 1,500，更换路线先退回一级");
+            });
         }
 
         /// <summary>
@@ -754,14 +641,6 @@ namespace Nobu14Viewer.Ui
         {
             var opts = _plan.Options(d, kind, true);
             return opts.Where(f => !opts.Any(g => g.Pre == f.Id && (!Blocked(g) || g.Cond == f.Cond))).ToList();
-        }
-
-        static FrameworkElement Fact(string label, string value, string fg = "Fg", bool game = false)
-        {
-            var p = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            p.Children.Add(Kit.Txt(label, 12.5, "Muted").Margin(0, 2, 7, 0));
-            p.Children.Add(Kit.Txt(value, 14, fg, true, game));
-            return p;
         }
 
         static Border Divider() => new Border { Width = 1, Height = 18, Background = Kit.B("Line"), Margin = new Thickness(10, 3, 18, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -784,153 +663,84 @@ namespace Nobu14Viewer.Ui
 
         static string CondText(int cond) => cond == 2 ? "需铁炮传来" : cond == 4 ? "需基督教传入" : "需特殊条件";
 
+        /// <summary>一个设施块：三行，各行左边一串、右边几个数。</summary>
+        sealed class TileBox : Border
+        {
+            public readonly Ends L1 = new Ends(new WrapPanel { VerticalAlignment = VerticalAlignment.Center }), L2 = new Ends(new WrapPanel(), new Thickness(0, 2, 0, 0)), L3 = new Ends(new WrapPanel(), new Thickness(0, 3, 0, 0));
+            bool _chosen, _over;
+            public TileBox(Action<DevPlan.Pick> choose)
+            {
+                Padding = new Thickness(12, 7, 12, 8); CornerRadius = new CornerRadius(8); Margin = new Thickness(0, 0, 0, 6); Cursor = Cursors.Hand; Child = new StackPanel { Children = { L1, L2, L3 } };
+                L1.Right.VerticalAlignment = VerticalAlignment.Center; L2.Right.VerticalAlignment = VerticalAlignment.Top;
+                MouseEnter += (s, e) => { _over = true; Look(); }; MouseLeave += (s, e) => { _over = false; Look(); }; MouseLeftButtonUp += (s, e) => choose((DevPlan.Pick)Tag);
+            }
+            public void Set(DevPlan.Pick p, string name, bool chosen) { if (!(Tag is DevPlan.Pick was && was.Equals(p))) Tag = p; AutomationProperties.SetName(this, name); _chosen = chosen; _over = IsMouseOver; Look(); }
+            void Look()
+            {
+                Background = Kit.B(_chosen ? "Head" : _over ? "Bg3" : "Bg4"); BorderBrush = Kit.B(_chosen ? "Gold" : _over ? "HeadLine" : "Line"); BorderThickness = new Thickness(_chosen ? 1.5 : 1);
+            }
+        }
+
         /// <summary>
         /// 一个设施（一行，不靠悬停，信息都摆出来；一栏竖着排下来，1580×900 不用滚动就能看完一格的全部设施）：
         /// 第一行 名字（游戏字体）+ 现 / 升级 / 最优 + 加成胶囊（本块、邻块、特产、条件）+ 右边换上后全城合计的变化（大字）；
         /// 第二行 游戏里的效果（▼ 负面）+ 右边本块上限 · 从现状做到它总共花多少；
         /// 第三行（有才显示）升级线（现在建着的 / 已选的标出来）+ 右边各项上限的变化。
         /// </summary>
-        Border Tile(District d, int kind, RawFacility f, (int cap, int total, int[] totals) sim, int[] baseT, int baseTotal, bool isBest)
+        void FillTile(TileBox box, District d, int kind, RawFacility f, (int cap, int total, int[] totals) sim, int[] baseT, int baseTotal, bool isBest)
         {
-            var pick = new DevPlan.Pick(kind, f.Id);
-            var curPick = _plan.Picks[d.Slot];
-            bool chosen = curPick.Equals(pick);
-            var chain = _plan.Chain(f);
-            bool upgradeOfChosen = !chosen && curPick.Kind == kind && chain.Any(x => x.Id == curPick.Fac && x.Id != f.Id);
+            var pick = new DevPlan.Pick(kind, f.Id); var curPick = _plan.Picks[d.Slot]; bool chosen = curPick.Equals(pick); var chain = _plan.Chain(f);
+            bool upgradeOfChosen = !chosen && curPick.Kind == kind && chain.Any(x => x.Id == curPick.Fac && x.Id != f.Id); box.Set(pick, f.Name, chosen);
 
             // 第一行
-            var l1 = new DockPanel { LastChildFill = true };
-            int diff = sim.total - baseTotal;
-            var delta = chosen ? Kit.Txt("已选", 14, "Gold", true)
-                               : Kit.Txt(diff == 0 ? "±0" : diff.ToString("+#,0;−#,0"), 16, diff > 0 ? "KokuFg" : diff < 0 ? "DirtyFg" : "Dim", true, true);
-            delta.VerticalAlignment = VerticalAlignment.Center;
-            delta.Margin = new Thickness(10, 0, 0, 0);
-            DockPanel.SetDock(delta, Dock.Right); l1.Children.Add(delta);
-            var left = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
-            var nm = Kit.Txt(f.Name, 15, chosen ? "Gold" : "Fg", true, true).Margin(0, 0, 2, 0);
-            nm.VerticalAlignment = VerticalAlignment.Center;
-            left.Children.Add(nm);
-            if (f.Id == d.FacId) left.Children.Add(Badge("现", "Bg3", "Muted", "BorderB"));
-            if (upgradeOfChosen) left.Children.Add(Badge("升级", "Bg3", "Gold", "HeadLine"));
-            if (isBest) left.Children.Add(Badge("最优", "HeadA", "Gold", "HeadLine"));
-            var chips = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            if (f.Self[kind] > 0) chips.Children.Add(Chip($"本块 +{f.Self[kind]}", KindBg[kind], KindFg[kind], KindLine[kind]));
-            if (f.Adj.Any(v => v > 0))
+            int diff = sim.total - baseTotal; var pad8 = Redo.M(8, 0, 8, 1); var gap = Redo.M(0, 0, 5, 3);
+            Redo.Fill(box.L1.Right, r => { if (chosen) r.Txt("已选", 14, "Gold", true, m: Redo.M(10, 0, 0, 0)); else r.Txt(diff == 0 ? "±0" : diff.ToString("+#,0;−#,0"), 16, diff > 0 ? "KokuFg" : diff < 0 ? "DirtyFg" : "Dim", true, true, Redo.M(10, 0, 0, 0)); });
+            Redo.Fill(box.L1.Left, r =>
             {
-                // 给相连各格的加成合成一个胶囊：「邻块 石+1 商+1」，每项用类型色
-                var adj = new StackPanel { Orientation = Orientation.Horizontal };
-                adj.Children.Add(Kit.Txt("邻块", 11.5, "Muted"));
-                for (int t = 0; t < 3; t++)
-                    if (f.Adj[t] > 0) adj.Children.Add(Kit.Txt($"{Short[t]}+{f.Adj[t]}", 11.5, KindFg[t], true).Margin(5, 0, 0, 0));
-                chips.Children.Add(new Border
+                r.Txt(f.Name, 15, chosen ? "Gold" : "Fg", true, true, Redo.M(0, 0, 2, 0));
+                void Badge(string text, string bg, string fg, string line) => r.Pill(text, bg, fg, line, 10.5, 4, Redo.M(4, 0, 4, 1), Redo.M(7, 3, 0, 0));
+                if (f.Id == d.FacId) Badge("现", "Bg3", "Muted", "BorderB"); if (upgradeOfChosen) Badge("升级", "Bg3", "Gold", "HeadLine"); if (isBest) Badge("最优", "HeadA", "Gold", "HeadLine");
+                r.Row(Redo.M(10, 0, 0, 0), c =>
                 {
-                    BorderBrush = Kit.B("BorderB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5),
-                    Padding = new Thickness(8, 0, 8, 1), Margin = new Thickness(0, 0, 5, 0), Child = adj,
+                    bool any = false;
+                    if (f.Self[kind] > 0) { c.Pill($"本块 +{f.Self[kind]}", KindBg[kind], KindFg[kind], KindLine[kind], 11.5, 5, pad8, gap); any = true; }
+                    // 给相连各格的加成合成一个胶囊：「邻块 石+1 商+1」，每项用类型色
+                    if (f.Adj.Any(x => x > 0)) { c.Box(null, "BorderB", 5, pad8, Redo.M(0, 0, 5, 0), x => { x.Txt("邻块", 11.5, "Muted"); for (int t = 0; t < 3; t++) if (f.Adj[t] > 0) x.Txt($"{Short[t]}+{f.Adj[t]}", 11.5, KindFg[t], true, m: Redo.M(5, 0, 0, 0)); }); any = true; }
+                    if (f.Resource >= 0) { c.Pill("◆ " + (_plan.Fac(f.Resource)?.Name ?? ""), "ResBg", "ResFg", "ResLine", 11.5, 5, pad8, gap); any = true; }
+                    if (Blocked(f)) { c.Pill(CondText(f.Cond), "DirtyBg", "DirtyFg", "DirtyLine", 11.5, 5, pad8, gap); any = true; }
+                    if (!any) c.Txt("不加适性", 11.5, "Dim");
                 });
-            }
-            if (f.Resource >= 0) chips.Children.Add(Chip("◆ " + (_plan.Fac(f.Resource)?.Name ?? ""), "ResBg", "ResFg", "ResLine"));
-            if (Blocked(f)) chips.Children.Add(Chip(CondText(f.Cond), "DirtyBg", "DirtyFg", "DirtyLine"));
-            if (chips.Children.Count == 0) chips.Children.Add(Kit.Txt("不加适性", 11.5, "Dim"));
-            left.Children.Add(chips);
-            l1.Children.Add(left);
+            });
 
             // 第二行：效果 | 本块 · 费用
-            var l2 = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 2, 0, 0) };
-            var nums = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(12, 0, 0, 0) };
-            nums.Children.Add(Kit.Txt("本块", 11.5, "Dim").Margin(0, 1, 4, 0));
-            nums.Children.Add(Kit.Txt(sim.cap.ToString("N0"), 12.5, "Fg", true));
-            nums.Children.Add(Kit.Txt("费用", 11.5, "Dim").Margin(10, 1, 4, 0));
-            nums.Children.Add(Kit.Txt(_plan.CostOf(d, pick).ToString("N0"), 12.5, "Fg", true));
-            DockPanel.SetDock(nums, Dock.Right); l2.Children.Add(nums);
-            var effs = new WrapPanel();
-            foreach (var e in f.Effects)
+            Redo.Fill(box.L2.Right, r =>
             {
-                var key = RawFacility.EffectKey(e);
-                bool neg = RawFacility.IsNegative(key);
-                var one = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 12, 0) };
-                one.Children.Add(Kit.Txt(neg ? "▼" : "•", 10.5, neg ? "DirtyFg" : "Muted", true).Margin(0, 1, 5, 0));
-                var et = Kit.Txt(e.TrimEnd('。'), 12, neg ? "DirtyFg" : "Fg");
-                et.TextTrimming = TextTrimming.None;
-                one.Children.Add(et);
-                effs.Children.Add(one);
-            }
-            if (f.Effects.Count == 0) effs.Children.Add(Kit.Txt("无其他效果", 11.5, "Dim"));
-            l2.Children.Add(effs);
-
-            var st = new StackPanel();
-            st.Children.Add(l1); st.Children.Add(l2);
+                r.Txt("本块", 11.5, "Dim", m: Redo.M(12, 1, 4, 0)); r.Txt(sim.cap.ToString("N0"), 12.5, "Fg", true); r.Txt("费用", 11.5, "Dim", m: Redo.M(10, 1, 4, 0)); r.Txt(_plan.CostOf(d, pick).ToString("N0"), 12.5, "Fg", true);
+            });
+            Redo.Fill(box.L2.Left, r =>
+            {
+                foreach (var e in f.Effects) { bool neg = RawFacility.IsNegative(RawFacility.EffectKey(e)); r.Row(Redo.M(0, 0, 12, 0), x => { x.Txt(neg ? "▼" : "•", 10.5, neg ? "DirtyFg" : "Muted", true, m: Redo.M(0, 1, 5, 0)); x.Txt(e.TrimEnd('。'), 12, neg ? "DirtyFg" : "Fg", whole: true); }); }
+                if (f.Effects.Count == 0) r.Txt("无其他效果", 11.5, "Dim");
+            });
 
             // 第三行：升级线 | 各项上限变化
-            int[] useSim = Useful(sim.totals), useBase = Useful(baseT);
-            var kinds = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 0, 0) };
-            if (!chosen)
-                for (int t = 0; t < 3; t++)
-                {
-                    int dt = useSim[t] - useBase[t];
-                    if (dt != 0) kinds.Children.Add(Kit.Txt($"{Short[t]} {dt:+#,0;−#,0}", 11.5, dt > 0 ? KindFg[t] : "DirtyFg", true).Margin(8, 0, 0, 0));
-                }
+            int[] useSim = Useful(sim.totals), useBase = Useful(baseT); var moves = chosen ? new List<int>() : Enumerable.Range(0, 3).Where(t => useSim[t] != useBase[t]).ToList();
             // 要花钱的步骤亮、已经有的灰：扩张 › 工匠館 › 教會 › 大聖堂
-            int done = _plan.StepsDone(d, pick);
-            bool same = pick.Equals(DevPlan.Current(d));
+            int done = _plan.StepsDone(d, pick); bool same = pick.Equals(DevPlan.Current(d));
             string first = same || kind == d.Kind && (d.FacId < 0 || done > 0) ? "" : d.Kind < 0 ? "扩张" : kind != d.Kind ? "改类型" : "退回";
-            if (chain.Count > 1 || first.Length > 0 || kinds.Children.Count > 1)
+            bool third = chain.Count > 1 || first.Length > 0 || moves.Count > 1; box.L3.Visibility = third ? Visibility.Visible : Visibility.Collapsed; if (!third) return;
+            Redo.Fill(box.L3.Right, r => { if (moves.Count > 1) foreach (int t in moves) { int dt = useSim[t] - useBase[t]; r.Txt($"{Short[t]} {dt:+#,0;−#,0}", 11.5, dt > 0 ? KindFg[t] : "DirtyFg", true, m: Redo.M(t == moves[0] ? 20 : 8, 0, 0, 0)); } });
+            Redo.Fill(box.L3.Left, r =>
             {
-                var l3 = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 3, 0, 0) };
-                if (kinds.Children.Count > 1) { DockPanel.SetDock(kinds, Dock.Right); l3.Children.Add(kinds); }
-                var path = new WrapPanel();
-                void Step(string text, string fg)
-                {
-                    if (path.Children.Count > 0) path.Children.Add(Kit.Txt("›", 11.5, "Dim").Margin(5, 0, 5, 0));
-                    path.Children.Add(Kit.Txt(text, 11.5, fg));
-                }
+                bool lead = true; void Step(string text, string fg) { if (!lead) r.Txt("›", 11.5, "Dim", m: Redo.M(5, 0, 5, 0)); lead = false; r.Txt(text, 11.5, fg); }
                 if (first.Length > 0) Step(first, "DirtyFg");
                 for (int i = 0; i < chain.Count; i++)
                 {
-                    var x = chain[i];
-                    bool last = i == chain.Count - 1;
-                    string mark = x.Id == d.FacId && kind == d.Kind && !last ? "（现）" : x.Id == curPick.Fac && curPick.Kind == kind && !last ? "（已选）" : "";
+                    var x = chain[i]; bool last = i == chain.Count - 1; string mark = x.Id == d.FacId && kind == d.Kind && !last ? "（现）" : x.Id == curPick.Fac && curPick.Kind == kind && !last ? "（已选）" : "";
                     Step(x.Name + mark, mark.Length > 0 ? "Gold" : same || i < done ? "Dim" : "Fg");
                 }
-                l3.Children.Add(path);
-                st.Children.Add(l3);
-            }
-
-            var box = new Border
-            {
-                Padding = new Thickness(12, 7, 12, 8), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 0, 6),
-                Background = chosen ? Kit.B("Head") : Kit.B("Bg4"), BorderBrush = chosen ? Kit.B("Gold") : Kit.B("Line"), BorderThickness = new Thickness(chosen ? 1.5 : 1),
-                Child = st, Tag = pick, Cursor = Cursors.Hand,
-            };
-            AutomationProperties.SetName(box, f.Name);
-            if (!chosen)
-            {
-                box.MouseEnter += (s, e) => { box.BorderBrush = Kit.B("HeadLine"); box.Background = Kit.B("Bg3"); };
-                box.MouseLeave += (s, e) => { box.BorderBrush = Kit.B("Line"); box.Background = Kit.B("Bg4"); };
-            }
-            box.MouseLeftButtonUp += (s, e) => Choose(pick);
-            Tiles.Add(box);
-            return box;
+            });
         }
-
-        static Border Badge(string text, string bg, string fg, string line) => new Border
-        {
-            Background = Kit.B(bg), BorderBrush = Kit.B(line), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4),
-            Padding = new Thickness(4, 0, 4, 1), Margin = new Thickness(7, 3, 0, 0), VerticalAlignment = VerticalAlignment.Center,
-            Child = Kit.Txt(text, 10.5, fg),
-        };
-
-        static Border Chip(string text, string bg, string fg, string line) => new Border
-        {
-            Background = bg == null ? Brushes.Transparent : Kit.B(bg), BorderBrush = Kit.B(line), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(5), Padding = new Thickness(8, 0, 8, 1), Margin = new Thickness(0, 0, 5, 3),
-            Child = Kit.Txt(text, 11.5, fg),
-        };
-
-        static Border AptChip(int k, int v) => new Border
-        {
-            BorderBrush = Kit.B(KindLine[k]), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 0, 6, 1),
-            Child = Kit.Txt($"{Short[k]} {v}", 12.5, KindFg[k]), VerticalAlignment = VerticalAlignment.Center,
-        };
 
         /// <summary>弹窗里点了一个设施 / 设为不开发 / 恢复此块：这一格换上它并锚定（自动规划不再动它），关掉弹窗。</summary>
         public void Choose(DevPlan.Pick p)
@@ -966,14 +776,14 @@ namespace Nobu14Viewer.Ui
                 {
                     var p = _plan.Picks[d.Slot];
                     int cap = _plan.Cap(d.Slot), diff = cap - d.Cap;
-                    c.Kind.Content = KindPill(p.Kind);
+                    LookKind(c.Kind, p.Kind);
                     c.Cap.Text = cap > 0 ? cap.ToString("N0") : "";
                     // 和现状比：同类型写增减（相邻块换设施也会变）；新开发 / 换类型 / 不开发了写一个字
                     c.Delta.Text = p.Kind < 0 ? (d.Kind >= 0 ? "撤" : "") : d.Kind < 0 ? "新" : p.Kind != d.Kind ? "改" : diff == 0 ? "" : diff.ToString("+#,0;−#,0");
                     c.Delta.Foreground = Kit.B(p.Kind == d.Kind && diff < 0 || p.Kind < 0 ? "DirtyFg" : "KokuFg");
                     var pf = _plan.Fac(p.Fac);
                     bool pin = Anchors.Contains(d.Slot);
-                    c.Pin.Content = pin ? Kit.Pill("锚定", "Bg3", "Gold", "HeadLine") : null;
+                    c.Pin.Visibility = pin ? Visibility.Visible : Visibility.Collapsed;
                     c.Fac.Text = p.Kind < 0 ? (pin || d.Kind < 0 && !_plan.Changed(d.Slot) ? "不开发" : "未规划") : pf?.Name ?? "无设施";
                     c.Fac.Foreground = Kit.B(pf != null ? (_plan.Changed(d.Slot) ? "Gold" : "Fg") : "Dim");
                     c.Was.Text = _plan.Changed(d.Slot) ? "原 " + (d.Kind < 0 ? "未开发" : d.Facility.Length > 0 ? d.Facility : "无设施") : "";
@@ -982,8 +792,8 @@ namespace Nobu14Viewer.Ui
                 }
                 else
                 {
-                    c.Kind.Content = KindPill(d.Kind);
-                    c.Pin.Content = null;
+                    LookKind(c.Kind, d.Kind);
+                    c.Pin.Visibility = Visibility.Collapsed;
                     c.Cap.Text = d.Cap > 0 ? d.Cap.ToString("N0") : "";
                     c.Fac.Text = d.Facility.Length > 0 ? d.Facility : d.Kind == District.Undeveloped ? BestFit(d) : "无设施";
                     c.Fac.Foreground = Kit.B(d.Facility.Length > 0 ? "Fg" : "Dim");
@@ -1047,6 +857,7 @@ namespace Nobu14Viewer.Ui
         }
 
         static readonly string[] KindBg = { "KokuBg", "ComBg", "RearBg" }, KindFg = { "KokuFg", "Gold", "RearFg" }, KindLine = { "KokuLine", "ComLine", "RearLine" };
+        static void LookKind(Border b, int kind) { bool on = kind >= 0 && kind < 3; b.Background = Kit.B(on ? KindBg[kind] : "Bg3"); b.BorderBrush = Kit.B(on ? KindLine[kind] : "BorderB"); var t = (TextView)b.Child; t.Text = District.KindName(kind); t.Foreground = Kit.B(on ? KindFg[kind] : "Dim"); }
         public static Border KindPill(int kind) => kind >= 0 && kind < 3
             ? Kit.Pill(District.KindName(kind), KindBg[kind], KindFg[kind], KindLine[kind])
             : Kit.Pill(District.KindName(kind), "Bg3", "Dim", "BorderB");
