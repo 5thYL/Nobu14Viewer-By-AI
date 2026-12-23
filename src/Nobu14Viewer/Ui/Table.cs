@@ -458,7 +458,7 @@ namespace Nobu14Viewer.Ui
                 case CellKind.Text when c.Numeric && s.All(char.IsDigit): return s.Length * 9.3 + (s.Length - 1) / 3 * 4.5 + 12.5 + c.Indent + (string.IsNullOrEmpty(g) ? 0 : Wide(g, 11.5) + 4);
                 case CellKind.Trainee: return Wide(s, 16) + 12.5 + c.Indent;
                 case CellKind.Name: return Wide(s, 16) + 12.5 + c.Indent + (string.IsNullOrEmpty(g) ? 0 : Wide(g, 13) + 8);
-                case CellKind.Stat: return string.IsNullOrEmpty(g) ? 44 : c.Width < 56 ? 50 : 56;   // 画法固定：值 28、间隔 3、成长 24
+                case CellKind.Stat: return string.IsNullOrEmpty(g) ? 44 : 50;   // 画法固定：值 28、间隔 1、成长 17
                 default: return Bends(c) ? Wide(s, 16) + 12.5 + c.Indent + (string.IsNullOrEmpty(g) ? 0 : Wide(g, 11.5) + 4) : 0;
             }
         }
@@ -1185,12 +1185,18 @@ namespace Nobu14Viewer.Ui
             int.TryParse(v as string, out int n) && n >= 90 ? FontWeights.Bold : FontWeights.Normal;
         public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
     }
-    /// <summary>成长小字：+20（练满）绿色，其余淡金。</summary>
+    /// <summary>成长值的颜色，表格、武将面板、详情页都用这一套：低的灰，越高金色越浓，练满（+20）变绿。</summary>
     sealed class GrowFgConv : IValueConverter
     {
-        static readonly Brush Full = Frozen(0x7C, 0xB4, 0x87), Part = Frozen(0xB5, 0xA1, 0x73);
-        static Brush Frozen(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
-        public object Convert(object v, Type t, object p, CultureInfo c) => (v as string) == "+20" ? Full : Part;
+        static readonly Brush[] Steps = Enumerable.Range(0, Data.Officer.MaxGrow + 1).Select(Make).ToArray();
+        static Brush Make(int g)
+        {
+            Color low = Color.FromRgb(0x8C, 0x88, 0x7E), mid = Color.FromRgb(0xCD, 0xB3, 0x6A), high = Color.FromRgb(0xF4, 0xB0, 0x3C); double x = (g - 1) / (double)(Data.Officer.MaxGrow - 2);
+            Color Mix(Color a, Color b, double k) => Color.FromRgb((byte)(a.R + (b.R - a.R) * k), (byte)(a.G + (b.G - a.G) * k), (byte)(a.B + (b.B - a.B) * k));
+            var brush = new SolidColorBrush(g >= Data.Officer.MaxGrow ? Color.FromRgb(0x6F, 0xD4, 0x88) : g < 1 ? low : x < 0.5 ? Mix(low, mid, x * 2) : Mix(mid, high, x * 2 - 1)); brush.Freeze(); return brush;
+        }
+        public static Brush Of(int grow) => Steps[Math.Max(0, Math.Min(Data.Officer.MaxGrow, grow))];
+        public object Convert(object v, Type t, object p, CultureInfo c) => Of(int.TryParse((v as string)?.TrimStart('+'), out int g) ? g : 0);
         public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
     }
     sealed class NonEmptyVisConv : IValueConverter

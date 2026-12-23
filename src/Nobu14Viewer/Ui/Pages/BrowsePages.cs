@@ -103,10 +103,10 @@ namespace Nobu14Viewer.Ui.Pages
                 v.ToolTip = $"基准 {o.Base(k)} + 成长 {grow} = 当前 {o.Now(k)}（经验 {o.Exp[k]} / 2000）";
             if (grow > 0 && !Officer.ShowCurrent)
             {
-                var gt = Kit.Txt("+" + grow, 14, "Gold", true);
-                gt.Foreground = new SolidColorBrush(grow >= Officer.MaxGrow ? Color.FromRgb(0x7A, 0xAE, 0x76) : Color.FromRgb(0xB4, 0x9C, 0x64));
-                gt.VerticalAlignment = VerticalAlignment.Bottom;
-                gt.Margin = new Thickness(0, 0, 0, 4);
+                var gt = Parts.Num("+" + grow, 14.5, "Gold", true);
+                gt.Foreground = GrowFgConv.Of(grow);
+                gt.VerticalAlignment = VerticalAlignment.Top;
+                gt.Margin = new Thickness(2, 3, 0, 0);
                 gt.ToolTip = $"成长 +{grow}（经验 {o.Exp[k]} / 2000）　基准 {o.Base(k)} → 当前 {o.Now(k)}";
                 line.Children.Add(gt);
             }

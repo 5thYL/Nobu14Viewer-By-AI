@@ -122,8 +122,8 @@ namespace Nobu14Viewer.Ui
             var st = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
             for (int k = 0; k < 4; k++)
             {
-                var g = Kit.Cols(Kit.Px(38), Kit.Px(38), Kit.Px(34), Kit.Star); g.Height = 25; g.Children.Add(Kit.Txt(SkillBoard.StatNames[k], 13, "Muted").At(0, 0));
-                g.Children.Add((_val[k] = Parts.Num("", 18)).At(0, 1)); g.Children.Add((_grow[k] = Parts.Num("", 13.5, "Live", true)).At(0, 2));
+                var g = Kit.Cols(Kit.Px(38), Kit.Auto, Kit.Px(34), Kit.Star); g.Height = 25; g.Children.Add(Kit.Txt(SkillBoard.StatNames[k], 13, "Muted").At(0, 0));
+                g.Children.Add((_val[k] = Parts.Num("", 18)).At(0, 1)); g.Children.Add((_grow[k] = Parts.Num("", 12.5, "Live", true)).At(0, 2)); _grow[k].VerticalAlignment = VerticalAlignment.Top; _grow[k].Margin = new Thickness(2, 2, 0, 0);
                 _next[k] = Kit.Txt("", 11.5, "Dim"); _next[k].HorizontalAlignment = HorizontalAlignment.Right; g.Children.Add(_next[k].At(0, 3)); st.Children.Add(g);
             }
             return st;
@@ -133,7 +133,7 @@ namespace Nobu14Viewer.Ui
             for (int k = 0; k < 4; k++)
             {
                 int gr = o.Grow(k), v = o.Shown(k); Put(_val[k], v.ToString(), v >= 90 ? "Tier3" : v >= 80 ? "Tier2" : v < 60 ? "Muted" : "Fg"); _val[k].FontWeight = v >= 80 ? FontWeights.SemiBold : FontWeights.Normal;
-                _grow[k].Text = gr > 0 ? "+" + gr : ""; _next[k].Text = o.Exp[k] <= 0 ? "" : gr >= Officer.MaxGrow ? "已满" : $"再 {o.ToNext(k)} 升";
+                _grow[k].Text = gr > 0 ? "+" + gr : ""; _grow[k].Foreground = GrowFgConv.Of(gr); _next[k].Text = o.Exp[k] <= 0 ? "" : gr >= Officer.MaxGrow ? "已满" : $"再 {o.ToNext(k)} 升";
             }
         }
 

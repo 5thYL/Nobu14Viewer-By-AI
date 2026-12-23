@@ -252,12 +252,12 @@ namespace Nobu14Viewer.Ui
                     bool bold = int.TryParse(s, out int n) && n >= 90;
                     var v = Text(s, Num, size + 0.5, bold ? FontWeights.SemiBold : Slim, Conv(StatBrush, s) ?? fg);
                     string g = r.G != null && _index < r.G.Length ? r.G[_index] : null;
-                    bool tight = W < 44; double x0 = (W - (!tight ? 55 : Data.Officer.ShowCurrent ? 28 : 46)) / 2;   // [值 28 右对齐][3][成长 24]；窄列 [值 28][1][成长 17，小一号、靠上]
+                    double x0 = (W - (Data.Officer.ShowCurrent ? 28 : 46)) / 2;   // [值 28 右对齐][1][成长 17，小一号、靠上]
                     Draw(dc, v, Px(x0 + 28 - v.Width), Px((H - v.Height) / 2));
                     if (!string.IsNullOrEmpty(g))
                     {
-                        var gt = Text(g, Num, tight ? 10.5 : 11.5, FontWeights.Normal, Conv(GrowFg, g));
-                        Draw(dc, gt, Px(x0 + (tight ? 29 : 31)), Px((tight ? -2 : 1) + (H - gt.Height) / 2));
+                        var gt = Text(g, Num, 10.5, FontWeights.Normal, Conv(GrowFg, g));
+                        Draw(dc, gt, Px(x0 + 29), Px(-2 + (H - gt.Height) / 2));
                     }
                     return;
                 }

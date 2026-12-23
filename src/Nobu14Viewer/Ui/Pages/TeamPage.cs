@@ -142,13 +142,13 @@ namespace Nobu14Viewer.Ui.Pages
                 switch (x.Key)
                 {
                     case "name": x.Width = 109; x.Link = r => r.Tag is Officer o ? () => Shell.ShowOfficer(o) : (Action)null; break;
-                    case "action": x.Width = 105; break;   // 「去」+ 5 字城名
+                    case "action": x.Width = 105; x.Least = 105; break;   // 「去」+ 5 字城名
                     case "growth": x.Width = 126; x.Shed = 1; break;   // 窗口太窄先收它，面板和详情里都有
                     case "tactic": x.Width = 78; break;
                     case "castle": x.Width = 94; break;   // 城名最长 5 字
-                    default: x.Width = 56; break;
+                    default: x.Width = 52; break;
                 }
-            l.Add(new Col("plan", "编制", 116, CellKind.Muted, TextAlignment.Left) { Fill = true });
+            l.Add(new Col("plan", "编制", 116, CellKind.Muted, TextAlignment.Left) { Fill = true, Least = 120 });
             l.Add(new Col("lu", "编入", 116, CellKind.Lineup) { Sortable = false, Filterable = false });
             return l;
         }

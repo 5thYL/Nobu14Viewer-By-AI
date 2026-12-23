@@ -960,6 +960,10 @@ namespace Nobu14Viewer
 
                 // ---------- 成长经验 / 条件码 ----------
                 bool Eq(int[] x, params int[] y) => x != null && x.SequenceEqual(y);
+                {
+                    var tones = Enumerable.Range(1, 20).Select(g => ((System.Windows.Media.SolidColorBrush)GrowFgConv.Of(g)).Color).ToList(); int Rich(System.Windows.Media.Color c) => Math.Max(c.R, Math.Max(c.G, c.B)) - Math.Min(c.R, Math.Min(c.G, c.B));
+                    Check("成长值颜色：1 到 19 越高金色越浓，每一级都不同；练满（+20）是绿的", Enumerable.Range(1, 18).All(i => Rich(tones[i]) > Rich(tones[i - 1])) && tones.Take(19).All(c => c.R > c.G) && tones[19].G > tones[19].R);
+                }
                 Check("条件码：初期 / 智略+20 / 统武+16 / 四维+15 / 女性版 / 无效",
                     Eq(StaticData.NeedOf(0), 0, 0, 0, 0) && Eq(StaticData.NeedOf(9), 0, 0, 20, 0) && Eq(StaticData.NeedOf(15), 16, 16, 0, 0)
                     && Eq(StaticData.NeedOf(18), 0, 0, 16, 16) && Eq(StaticData.NeedOf(21), 15, 15, 15, 15) && Eq(StaticData.NeedOf(43), 15, 15, 15, 15)
