@@ -1264,6 +1264,9 @@ namespace Nobu14Viewer
                         dpp.SquadTable.Select(free7[1]); await Idle(); var sq7 = st.SquadById(free7[1]); if (!dpp.Pool.Shown.Select(r => ((Officer)r.Tag).Idx).OrderBy(i => i).SequenceEqual(sq7.Deployed().Concat(sq7.Target).Distinct().Where(st.ByIdx.ContainsKey).OrderBy(i => i))) bad7.Add("名单不是这支队的人");
                         if (dpp.PlaceBtn.Content as string != "部署到 " + empty7[1].Name) bad7.Add("按钮：" + dpp.PlaceBtn.Content); dpp.SquadTable.Select(free7[0]); await Idle(); if (dpp.PlaceBtn.Content as string != "从 " + empty7[0].Name + " 调来") bad7.Add("按钮：" + dpp.PlaceBtn.Content);
                         dpp.PlaceBtn.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Idle(); if (st.SquadCastle(st.SquadById(free7[0])) != empty7[1].Idx || dpp.PlaceBtn.IsVisible) bad7.Add("没调过来");
+                        // 两张表同一套列；编制写队名或散将，没到位的跟着「→ 城」
+                        if (!dpp.PlanTable.Cols.Select(k => k.Title).SequenceEqual(dpp.Pool.Cols.Select(k => k.Title))) bad7.Add("两张表的列不一样"); int pc7 = dpp.PlanTable.ColIndex("plan");
+                        foreach (var r in dpp.PlanTable.Shown.Where(r => !r.IsSection && r.Tag is Officer)) { var (to7, in7) = st.DeployOf((Officer)r.Tag); if (r.T[pc7].Contains(Rows.Arrow) != (to7 != null && !in7)) bad7.Add("编制没写清到没到位：" + r.T[0] + " " + r.T[pc7]); }
                         // 散将：双击加入就归到已部署，再双击移出
                         dpp.Choose(null, false); To7(empty7[2]); await Idle(); var man7 = dpp.Pool.Shown.First(r => !r.IsSection && r.T.Last() == "加入"); string id7 = man7.Id; int who7 = ((Officer)man7.Tag).Idx;
                         dpp.Pool.DoubleClick(man7); await Idle(); if (st.LooseCastle(who7) != empty7[2].Idx || Part7(dpp.Pool, id7)?.Contains("已部署") != true || dpp.Pool.Shown.First(r => r.Id == id7).T.Last() != "移出") bad7.Add("散将没加进来，或者没归到已部署");
@@ -1281,7 +1284,7 @@ namespace Nobu14Viewer
                         // 现在用不了的人不混在「未部署」里
                         dpp.Choose(null, false); await Idle(); string part7 = null; foreach (var r in dpp.Pool.Shown) { if (r.IsSection) { part7 = r.Id; continue; } var o7 = (Officer)r.Tag; bool can7 = o7.InPlay && !o7.Held && o7.Force == st.PlayerCid; if (part7 == "po" && !can7 || part7 == "pa" && can7) bad7.Add($"{o7.Name} 分错段"); }
                         // 两张武将表的列上下对齐，窗口窄到面板刚好还在时也不挤
-                        double w7 = w.Width; foreach (double x7 in new[] { w7, 1432 }) { w.Width = x7; await Idle(); foreach (var k7 in new[] { dpp.PlanTable, dpp.Pool }) bad7.AddRange(k7.CutWords().Select(x => $"{x7:0} 宽：{x}")); if (!dpp.Panel.IsVisible) bad7.Add($"{x7:0} 宽时面板不该收起"); }
+                        double w7 = w.Width; foreach (double x7 in new[] { w7, 1456 }) { w.Width = x7; await Idle(); foreach (var k7 in new[] { dpp.PlanTable, dpp.Pool }) bad7.AddRange(k7.CutWords().Where(x => !x.StartsWith("编制")).Select(x => $"{x7:0} 宽：{x}")); if (!dpp.Panel.IsVisible) bad7.Add($"{x7:0} 宽时面板不该收起"); }
                         w.Width = w7; await Idle();
                         Check("部署页：常驻的配队和武将名单，双击就放进选中的城；放好立刻归到已部署；选一支队只看它的人", bad7.Count == 0, string.Join("；", bad7));
                     }

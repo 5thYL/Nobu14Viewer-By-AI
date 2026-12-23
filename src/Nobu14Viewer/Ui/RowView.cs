@@ -369,8 +369,7 @@ namespace Nobu14Viewer.Ui
                 case CellKind.Status:
                 {
                     if (string.IsNullOrEmpty(s)) return;
-                    bool bad = r.K != null && _index < r.K.Length && r.K[_index] == "bad";   // 直接写着原因的（被俘、去了别处）
-                    Pill(dc, s, bad ? StatusConv.BadFg : Conv(StatusFg, s), bad ? StatusConv.BadBg : Conv(StatusBg, s), W, H);
+                    Pill(dc, s, Conv(StatusFg, s), Conv(StatusBg, s), W, H);
                     return;
                 }
                 case CellKind.Plan:

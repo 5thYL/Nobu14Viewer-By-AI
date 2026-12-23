@@ -758,18 +758,18 @@ namespace Nobu14Viewer.Ui
             }
         }
 
-        Table _master;
+        Table _master; bool _own2;   // _own2 = 只跟列宽
         /// <summary>这一列因为窗口太窄暂时收起了（跟随的表看主表）。</summary>
         bool IsShed(string key) => (_master ?? this)._shed.Contains(key);
         /// <summary>
         /// 跟随另一张同列的表：列宽一起变，排序 / 筛选共用同一份状态（点 master 的表头，两张表一起排）。
         /// master 的筛选候选值取两张表的并集。
         /// </summary>
-        public void Follow(Table master)
+        /// <param name="widths">只跟列宽，排序和筛选各管各的（两张表都有表头时）。</param>
+        public void Follow(Table master, bool widths = false)
         {
             _master = master;
-            SortStack = master.SortStack;
-            Filters = master.Filters;
+            if (!widths) { SortStack = master.SortStack; Filters = master.Filters; }
             for (int i = 0; i < _view.Columns.Count && i < master._view.Columns.Count; i++)
             {
                 var mc = master._view.Columns[i]; var me = _view.Columns[i];
@@ -777,7 +777,7 @@ namespace Nobu14Viewer.Ui
                 DependencyPropertyDescriptor.FromProperty(GridViewColumn.WidthProperty, typeof(GridViewColumn))
                     .AddValueChanged(mc, (s, e) => me.Width = mc.Width);
             }
-            master.Applied += Apply;
+            if (!widths) master.Applied += Apply; _own2 = widths;
             master._linked.Add(this);
         }
 
@@ -866,7 +866,7 @@ namespace Nobu14Viewer.Ui
         public List<string> FilterChoices(string key)
         {
             var set = new HashSet<string>();
-            foreach (var t in new[] { this }.Concat(_linked))
+            foreach (var t in new[] { this }.Concat(_linked.Where(x => !x._own2)))
             {
                 int idx = t.ColIndex(key);
                 if (idx < 0) continue;
