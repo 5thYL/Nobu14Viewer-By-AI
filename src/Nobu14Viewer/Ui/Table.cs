@@ -1248,7 +1248,7 @@ namespace Nobu14Viewer.Ui
         public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
     }
 
-    /// <summary>对账状态胶囊的配色：绿=到位，蓝=调动中，红=待办，橙=计划外，金=待替换 / 练成可换（配队页），灰=其它。</summary>
+    /// <summary>对账状态胶囊的配色：绿=到位，蓝=调动中、在途，红=待办，橙=计划外，金=待替换 / 练成可换（配队页），灰=其它。</summary>
     sealed class StatusConv : IValueConverter
     {
         static Brush F(byte r, byte g, byte b) => ActionBgConv.Freeze(new SolidColorBrush(Color.FromRgb(r, g, b)));
@@ -1270,7 +1270,7 @@ namespace Nobu14Viewer.Ui
             if (s.StartsWith("已到位") || s == "到位" || s.StartsWith("已练成") || s.StartsWith("练成") || s.StartsWith("已解锁")) return 0;
             if (s.StartsWith("无此专长")) return 2;
             if (s == "默认目标") return 4;
-            if (s.StartsWith("调动中")) return 1;
+            if (s.StartsWith("调动中") || s.StartsWith("在途")) return 1;
             if (s.StartsWith("需调动") || s.StartsWith("不可用") || s.StartsWith("失去") || s.StartsWith("冲突") || s.StartsWith("缺 ")) return 2;
             if (s.StartsWith("计划外")) return 3;
             if (s.StartsWith("待")) return 4;

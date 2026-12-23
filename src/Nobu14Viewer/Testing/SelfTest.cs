@@ -733,8 +733,8 @@ namespace Nobu14Viewer
                              + st.Offs.Count(x => MineOf(x) && x.InPlay && st.DestOf(x) == home && st.CastleOfOfficer(x) != home);
                 Check("对账：计划过的城里其他人 → 计划外（按目的地）", rec.Items.Count(i => i.Kind == ReconKind.Extra && i.Plan.Idx == home.Idx) == expExtra, $"{expExtra} 人");
 
-                var other = st.CastlesInScope().First(cc => cc.Idx != home.Idx && Here(cc).Count > 0);
-                var stray = Here(other)[0];
+                var other = st.CastlesInScope().First(cc => cc.Idx != home.Idx && Here(cc).Any(x => !x.OnRoad));
+                var stray = Here(other).First(x => !x.OnRoad);
                 st.PlanOf(home.Idx).Loose.Add(stray.Idx);
                 rec = st.Reconcile();
                 Check("对账：人在别的城 → 需调动（说明里写从哪调到哪）", rec.Planned[stray.Idx].Kind == ReconKind.Off && rec.Planned[stray.Idx].Note.Contains(other.Name) && rec.Planned[stray.Idx].Note.Contains(home.Name));
@@ -748,19 +748,29 @@ namespace Nobu14Viewer
                     Check("对账：命令是「去计划城」 → 调动中", rec.Planned[mover.Idx].Kind == ReconKind.Moving, mover.Name + " " + mover.Action);
                 }
                 else Check("对账：调动中（快照里没有正在调动的武将，跳过）", true);
-                // 目的地优先：人还在计划城、但命令是去别处 → 需调动（会离开）
+                // 目的地优先：人还在计划城、但命令是去别处 → 在途（会离开）
                 var leaver = st.Offs.FirstOrDefault(x => MineOf(x) && x.InPlay && st.DestOf(x) != null && st.CastleOfOfficer(x) != null && st.DestOf(x) != st.CastleOfOfficer(x) && !st.PlacesOf(x.Idx).Any());
                 if (leaver != null)
                 {
                     var at = st.CastleOfOfficer(leaver);
                     st.PlanOf(at.Idx).Loose.Add(leaver.Idx);
                     rec = st.Reconcile();
-                    Check("对账：在计划城但正前往别处 → 需调动（按目的地判断）", rec.Planned[leaver.Idx].Kind == ReconKind.Off && rec.Planned[leaver.Idx].Note.Contains(st.DestOf(leaver).Name), leaver.Name + " " + leaver.Action);
+                    Check("对账：在计划城但正前往别处 → 在途（按目的地判断）", rec.Planned[leaver.Idx].Kind == ReconKind.Away && rec.Planned[leaver.Idx].Note.Contains(st.DestOf(leaver).Name), leaver.Name + " " + leaver.Action);
                     st.PlanOf(at.Idx).Loose.Remove(leaver.Idx);
                     Check("显示：移动中的人「实际所在」写成 所在→目的地", PlanKit.Where(st, leaver) == at.Name + "→" + st.DestOf(leaver).Name);
                 }
                 else Check("对账：目的地优先（快照里没有正在离开的武将，跳过）", true);
 
+                {
+                    // 移动、返回、出阵的人现在调不动：计划在别处 = 在途，写着往哪座城去，不进待办数；返回的就是回计划城 = 已到位
+                    var backR = st.Offs.First(x => MineOf(x) && x.Action == "返回" && x.UnitLead < 0 && st.CastleOfOfficer(x) is Castle k && k != home && !st.PlacesOf(x.Idx).Any()); var ownR = st.CastleOfOfficer(backR);
+                    var warR = st.Offs.First(x => MineOf(x) && x.UnitLead >= 0 && !x.Returning && x.InPlay && st.CastleOfOfficer(x) != home && !st.PlacesOf(x.Idx).Any());
+                    int todoR = st.Reconcile().Issues; st.PlanOf(home.Idx).Loose.Add(backR.Idx); st.PlanOf(home.Idx).Loose.Add(warR.Idx); var recR = st.Reconcile(); var backI = recR.Planned[backR.Idx]; var warI = recR.Planned[warR.Idx];
+                    Check("对账：正在返回、出阵的人计划在别处 → 在途，写明前往所属城 / 出阵去哪；算未到位，不算进待办数", backI.Kind == ReconKind.Away && backI.RoadText == "前往" + ownR.Name && PlanKit.ShortNote(backI) == backI.RoadText
+                        && warI.Kind == ReconKind.Away && warI.RoadText == warR.UnitText && warI.RoadText.Length > 0 && recR.Issues == todoR && backI.IsIssue && recR.Items.All(i => i.Kind != ReconKind.Off || !i.O.OnRoad), $"{backI.Note}；{warI.Note}；待办 {todoR} → {recR.Issues}");
+                    st.PlanOf(home.Idx).Loose.Remove(backR.Idx); st.PlanOf(home.Idx).Loose.Remove(warR.Idx); st.PlanOf(ownR.Idx).Loose.Add(backR.Idx);
+                    Check("对账：正在返回计划城的人 → 已到位（所属就是那座城）", st.Reconcile().Planned[backR.Idx].Kind == ReconKind.Ok); st.PlanOf(ownR.Idx).Loose.Remove(backR.Idx);
+                }
                 var foreign = st.Offs.First(x => st.PlayerCid != null && x.Force >= 0 && x.Force != st.PlayerCid && x.InPlay);
                 st.PlanOf(home.Idx).Loose.Add(foreign.Idx);
                 rec = st.Reconcile();
@@ -772,7 +782,7 @@ namespace Nobu14Viewer
                 st.PlanOf(other.Idx).Loose.Remove(sq.Current[0]);
 
                 // 目标阵容不进待办：人可能还在别处练级
-                var far = st.CastlesInScope().Where(cc => cc.Idx != home.Idx && cc.Idx != other.Idx && Here(cc).Count > 0).SelectMany(cc => Here(cc)).First(x => !st.PlacesOf(x.Idx).Any() && !st.InAnySquad().Contains(x.Idx));
+                var far = st.CastlesInScope().Where(cc => cc.Idx != home.Idx && cc.Idx != other.Idx && Here(cc).Count > 0).SelectMany(cc => Here(cc)).First(x => !x.OnRoad && !st.PlacesOf(x.Idx).Any() && !st.InAnySquad().Contains(x.Idx));
                 sq.Target.AddRange(sq.Current.Take(2));
                 sq.Target.Add(far.Idx);
                 rec = st.Reconcile();
@@ -1308,7 +1318,7 @@ namespace Nobu14Viewer
                     w.OnTab("map"); await Idle();
                     var hm = (HomePage)w.Page("map"); hm.ShowSide("todo"); var hr2 = st.Reconcile();
                     var offs2 = hr2.Items.Where(i => i.Kind == ReconKind.Off && i.Plan != null).ToList();
-                    Check("总览：待办卡片 = 需调动的人，按目的城归组", hm.Cards.Sum(k => k.Value.Count) == offs2.Count && hm.Cards.All(k => k.Value.All(i => i.Plan.Idx == k.Key)), $"{offs2.Count} 人 / {hm.Cards.Count} 城");
+                    Check("总览：待办卡片 = 需调动的人，按目的城归组；在途的单独一段", hm.Cards.Sum(k => k.Value.Count) == offs2.Count && hm.Cards.All(k => k.Value.All(i => i.Plan.Idx == k.Key && !i.O.OnRoad)) && hm.OnWay.Count == hr2.Items.Count(i => i.Kind == ReconKind.Away), $"{offs2.Count} 人 / {hm.Cards.Count} 城");
                     var on = st.Castles.Where(k => k.Districts.Count > 0).ToList();
                     hm.Map.FitAll(); w.UpdateLayout();
                     var miss2 = on.Where(k => hm.Map.HitCastle(hm.Map.PointOf(k))?.Idx != k.Idx).ToList();

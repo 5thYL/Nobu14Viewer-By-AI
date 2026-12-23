@@ -24,6 +24,7 @@ namespace Nobu14Viewer.Ui.Pages
         {
             (ReconKind.Conflict, "冲突：同一人被计划在两处 / 在多个当前阵容 / 既在当前阵容又是散将"),
             (ReconKind.Off, "需调动"),
+            (ReconKind.Away, "在途：正在移动、返回或出阵，抵达后才能调动"),
             (ReconKind.Missing, "不可用：被俘、未元服、已不在本局，或归属其他势力"),
             (ReconKind.Moving, "调动中"),
             (ReconKind.Extra, "计划外（仅提示）：身在有计划的城，但不在该城计划内"),
@@ -75,7 +76,7 @@ namespace Nobu14Viewer.Ui.Pages
             foreach (var (k, _) in Order)
             {
                 int n = r.Count(k);
-                if (n == 0 || k == ReconKind.Ok) continue;   // 已到位的没有事要做，不占表头
+                if (n == 0 || k == ReconKind.Ok || k == ReconKind.Moving || k == ReconKind.Extra) continue;   // 只写没到位的几种；其余没有事要做，段标题里有人数，不占表头
                 var pill = Kit.Pill($"{ReconItem.KindText(k)} {n}");
                 pill.Margin = new Thickness(0, 0, 6, 0);
                 _pills.Children.Add(pill);

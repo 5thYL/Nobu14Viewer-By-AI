@@ -43,6 +43,10 @@ namespace Nobu14Viewer.Data
         public bool Held => Status == OfficerStatus.Captive || Status == OfficerStatus.Hostage;
         /// <summary>手上没有命令，也没出阵。</summary>
         public bool Free => InPlay && Action.Length == 0 && UnitLead < 0;
+        /// <summary>命令是「返回」：办完事回所属城的路上（目的地就是所属城）；部队打完仗往回走也算。</summary>
+        public bool Returning => DestIdx < 0 && Action == "返回" || UnitLead >= 0 && !UnitHalt && UnitTo >= 0 && UnitTo == CastleIdx;
+        /// <summary>人在外面：正在移动、返回，或跟着部队出阵。抵达、回城以前下不了调动命令。</summary>
+        public bool OnRoad => InPlay && (DestIdx >= 0 || UnitLead >= 0 || Action == "返回" || Action == "移动");
         /// <summary>特典武将：生年 1400、没年 1700 是游戏里的占位（游戏自己也用这两个数认）。</summary>
         public bool Bonus => Birth == 1400 && Death == 1700;
 

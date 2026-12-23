@@ -379,6 +379,8 @@ namespace Nobu14Viewer.Ui.Pages
         }
         TextView Name(Officer o) => Links.Officer(Shell, o);
 
+        /// <summary>待办里「在途」那张卡片写着的人。</summary>
+        public List<ReconItem> OnWay = new List<ReconItem>();
         void Todo()
         {
             _todo.Children.Clear(); Cards.Clear();
@@ -433,7 +435,7 @@ namespace Nobu14Viewer.Ui.Pages
                         line.Children.Add(Kit.Txt("从 " + from.Key, 13, "Muted", false, true).At(0, 0));
                         ((FrameworkElement)line.Children[0]).VerticalAlignment = VerticalAlignment.Top;
                         var names = new WrapPanel();
-                        foreach (var i in from) names.Children.Add(Kit.Row(4, Name(i.O), i.Dest != null ? Kit.Txt("前往" + i.Dest.Name, 11.5, "DirtyFg") : null).Margin(0, 0, 14, 2));
+                        foreach (var i in from) names.Children.Add(Kit.Row(4, Name(i.O), i.O.Free ? null : Kit.Txt(i.O.ActionText, 11.5, "Muted")).Margin(0, 0, 14, 2));
                         line.Children.Add(names.At(0, 1));
                         st.Children.Add(line.Margin(0, 6, 0, 0));
                     }
@@ -442,10 +444,26 @@ namespace Nobu14Viewer.Ui.Pages
             }
             else
             {
-                bool any = St.Plan.Values.Any(p => !p.IsEmpty);
-                Head(any ? "全部到位" : "尚未部署", any ? "计划中的武将均已在目标城" : "将配队部署到城后，此处会列出需调动的武将", any ? "Live" : "Fg", any ? all : () => Shell.Navigate(new PageState("deploy", "deploy")), any ? "调动明细 ›" : "前往部署 ›");
+                bool any = St.Plan.Values.Any(p => !p.IsEmpty), rest = _r.Items.Any(i => i.IsIssue || i.Kind == ReconKind.Moving);
+                if (rest) Head("需调动", "现在没有可以调动的武将", "Fg", all, "调动明细 ›");   // 剩下的在途或者有异常，下面写着；不能说全部到位
+                else Head(any ? "全部到位" : "尚未部署", any ? "计划中的武将均已在目标城" : "将配队部署到城后，此处会列出需调动的武将", any ? "Live" : "Fg", any ? all : () => Shell.Navigate(new PageState("deploy", "deploy")), any ? "调动明细 ›" : "前往部署 ›");
             }
 
+            var away = _r.Items.Where(i => i.Kind == ReconKind.Away).OrderBy(i => i.Toward == null).ThenBy(i => i.Plan?.Idx ?? -1).ToList();
+            if (away.Count > 0)
+            {
+                Head("在途，抵达后才能调动", away.Count + " 人", "RearFg");
+                var st = new StackPanel();
+                foreach (var i in away)
+                {
+                    var line = Kit.Cols(Kit.Px(96), Kit.Star, Kit.Auto); line.Children.Add(Name(i.O).At(0, 0));
+                    line.Children.Add(Kit.Txt(i.RoadText, 12.5, "DirtyFg", false, true).To(i.Toward == null ? (Action)null : () => { _picked = i.Toward; Map.Focus(i.Toward); ShowCastle(i.Toward); }).At(0, 1));
+                    line.Children.Add(Kit.Row(4, Kit.Txt("计划", 12.5, "Muted"), Kit.Txt(i.Plan?.Name ?? "—", 12.5, "RearFg", false, true).To(i.Plan == null ? (Action)null : () => Shell.ShowDeploy(i.Plan))).At(0, 2));
+                    st.Children.Add(line.Margin(0, 2, 0, 3));
+                }
+                OnWay = away; _todo.Children.Add(Card(st, null));
+            }
+            else OnWay = away;
             var bad = _r.Items.Where(i => i.Kind == ReconKind.Missing || i.Kind == ReconKind.Conflict).ToList();
             if (bad.Count > 0)
             {

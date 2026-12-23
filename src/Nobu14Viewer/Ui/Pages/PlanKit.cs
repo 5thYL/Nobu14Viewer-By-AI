@@ -39,8 +39,8 @@ namespace Nobu14Viewer.Ui.Pages
             {
                 case ReconKind.Ok:
                 case ReconKind.Moving: return "";
-                case ReconKind.Off:
-                    return it.Dest == null ? "" : it.Actual != null && it.Plan != null && it.Actual.Idx == it.Plan.Idx ? "会离开" + here : "目的地不是" + here;
+                case ReconKind.Off: return "";
+                case ReconKind.Away: return it.RoadText + (it.Actual != null && it.Plan != null && it.Actual.Idx == it.Plan.Idx ? "，会离开" + here : "");
                 case ReconKind.Extra:
                     int k = it.Note.IndexOf("计划在", StringComparison.Ordinal);
                     return k >= 0 ? it.Note.Substring(k) : "";

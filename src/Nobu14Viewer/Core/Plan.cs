@@ -61,7 +61,7 @@ namespace Nobu14Viewer.Core
         public bool IsEmpty => Squads.Count == 0 && Loose.Count == 0;
     }
 
-    public enum ReconKind { Ok, Moving, Off, Missing, Extra, Conflict }
+    public enum ReconKind { Ok, Moving, Off, Missing, Extra, Conflict, Away }
 
     /// <summary>核对结果的一条：计划 vs 游戏实际。</summary>
     public sealed class ReconItem
@@ -71,6 +71,10 @@ namespace Nobu14Viewer.Core
         public Officer O;
         public Castle Plan, Actual;
         public Castle Dest;          // 正在移动去的城（命令「去 X」）；没在移动 = null
+        /// <summary>人在外面时往哪座城走：移动的目的地，或者返回的所属城；在打仗、没在外面 = null。</summary>
+        public Castle Toward => Dest ?? (O != null && O.Returning ? Actual : null);
+        /// <summary>在外面做什么：「前往信貴山城」「出阵→石山御坊」。</summary>
+        public string RoadText => Toward != null ? "前往" + Toward.Name : O?.UnitText ?? "";
         public Squad Squad;          // null = 散将 / 计划外
         public string Note = "";
 
@@ -84,14 +88,15 @@ namespace Nobu14Viewer.Core
                 case ReconKind.Ok: return "已到位";
                 case ReconKind.Moving: return "调动中";
                 case ReconKind.Off: return "需调动";
+                case ReconKind.Away: return "在途";
                 case ReconKind.Missing: return "不可用";
                 case ReconKind.Extra: return "计划外";
                 default: return "冲突";
             }
         }
         public string StatusText => KindText(Kind);
-        /// <summary>需要你处理的（会进页签计数和城池偏差数）。计划外只是提示：计划通常只写关键人物，其余守城的人不算偏差。</summary>
-        public bool IsIssue => Kind == ReconKind.Off || Kind == ReconKind.Missing || Kind == ReconKind.Conflict;
+        /// <summary>和计划不符（算进城池的未到位人数）。计划外只是提示：计划通常只写关键人物，其余守城的人不算偏差。</summary>
+        public bool IsIssue => Kind == ReconKind.Off || Kind == ReconKind.Away || Kind == ReconKind.Missing || Kind == ReconKind.Conflict;
     }
 
     public sealed class Recon
@@ -102,7 +107,8 @@ namespace Nobu14Viewer.Core
         /// <summary>城序号 → 该城需待办的条数。</summary>
         public readonly Dictionary<int, int> CastleIssues = new Dictionary<int, int>();
         public int Count(ReconKind k) => Items.Count(i => i.Kind == k);
-        public int Issues => Items.Count(i => i.IsIssue);
+        /// <summary>现在就能处理的（页签上的待办数）：在途的人要等抵达，不算。</summary>
+        public int Issues => Items.Count(i => i.IsIssue && i.Kind != ReconKind.Away);
     }
 
     public sealed partial class Store
@@ -564,10 +570,15 @@ namespace Nobu14Viewer.Core
                 else if (it.Dest != null && it.Plan != null && it.Dest.Idx == it.Plan.Idx) { it.Kind = ReconKind.Moving; it.Note = "正在前往，抵达后即到位"; }
                 else if (it.Dest != null)
                 {
-                    it.Kind = ReconKind.Off;
+                    it.Kind = ReconKind.Away;
                     it.Note = $"正在前往 {it.Dest.Name}，计划在 {CName(first.castle)}" + (it.Actual != null && it.Plan != null && it.Actual.Idx == it.Plan.Idx ? "（会离开计划城）" : "");
                 }
                 else if (it.Actual != null && it.Plan != null && it.Actual.Idx == it.Plan.Idx) it.Kind = ReconKind.Ok;
+                else if (o.OnRoad)   // 返回、出阵：人在外面，回到所属城以前调不动
+                {
+                    it.Kind = ReconKind.Away;
+                    it.Note = (it.Toward != null ? "正在前往 " + it.Toward.Name : o.ActionText) + $"，计划在 {CName(first.castle)}";
+                }
                 else
                 {
                     it.Kind = ReconKind.Off;

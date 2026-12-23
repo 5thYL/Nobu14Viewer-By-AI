@@ -71,6 +71,7 @@ namespace Nobu14Viewer
                     Check("所在城：本势力已登场武将都能定位到城或命令", placed == mine.Count, $"{placed}/{mine.Count}");
                     var going = offs.Where(o => o.Action.StartsWith("去") || o.Action == "移动").ToList();
                     Check("命令：调动中的都读得出去哪座城", going.All(o => o.Action != "移动" && st.DestOf(o) != null), $"去某城 {going.Count}　返回 {offs.Count(o => o.Action == "返回")}　读不出 {string.Join("、", going.Where(o => st.DestOf(o) == null).Select(o => o.Name + "=" + o.Action).Take(5))}");
+                    Check("命令：返回的人都有所属城，而且是自己家的（前往哪座城就写这座）", offs.Where(o => o.Action == "返回" && o.InPlay).All(o => o.Returning && st.CastleOfOfficer(o) is Castle k && k.Force == o.Force));
                     var by = offs.GroupBy(o => o.Status).ToDictionary(g => g.Key, g => g.Count()); int Num(OfficerStatus s) => by.TryGetValue(s, out var n) ? n : 0;
                     Check("日期：年、月都读到", st.CurrentYear >= 1500 && st.CurrentYear <= 1700 && st.CurrentMonth >= 1 && st.CurrentMonth <= 12, $"{st.CurrentYear} 年 {st.CurrentMonth} 月");
                     Check("身份：只有游戏里那几种；在任的都有势力或是国人众头领，都已出生、没过没年", by.Keys.All(k => k <= OfficerStatus.Absent) && Num(OfficerStatus.Serving) > 300
