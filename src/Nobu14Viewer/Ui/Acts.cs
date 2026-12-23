@@ -121,6 +121,23 @@ namespace Nobu14Viewer.Ui
             Commit(sh, $"已把 {(st.ByIdx.TryGetValue(idx, out var o) ? o.Name : "#" + idx)} 从 {st.CastleByIdx(castle)?.Name} 的散将移出");
         }
 
+        // ---------------- 每行最后的「操作」（部署页、城池详情共用） ----------------
+        /// <summary>对这座城来说，这个人能做什么：撤队（随配队部署在这）、移出（在这当散将）、调来（在别处当散将）、加入；都不行 = 空。</summary>
+        public static string OpOf(Store st, Castle c, Officer o)
+        {
+            if (c == null || o == null) return "";
+            if (SquadHere(st, c, o) != null) return "撤队";
+            int? loose = st.LooseCastle(o.Idx); if (loose != null) return loose == c.Idx ? "移出" : "调来";
+            return st.CheckLoose(o.Idx, c.Idx) == null ? "加入" : "";
+        }
+        static Squad SquadHere(Store st, Castle c, Officer o) => st.Plan.TryGetValue(c.Idx, out var p) ? p.Squads.Select(st.SquadById).FirstOrDefault(s => s != null && s.Deployed().Contains(o.Idx)) : null;
+        /// <summary>做这一行的操作。不能做的，说明为什么。</summary>
+        public static void DoOp(IShell sh, Castle c, Officer o)
+        {
+            if (c == null || o == null) return;
+            switch (OpOf(St(sh), c, o)) { case "撤队": Unplace(sh, SquadHere(St(sh), c, o)); break; case "移出": RemoveLoose(sh, c.Idx, o.Idx); break; default: AddLoose(sh, c, o); break; }
+        }
+
         /// <summary>从编制里拿掉一处：配队的某一段，或某城的散将。</summary>
         public static void Drop(IShell sh, OfficerDetailPage.PlanRef p, Officer o)
         {

@@ -313,7 +313,7 @@ namespace Nobu14Viewer.Ui.Pages
                 if (extras.Count > 0)
                 {
                     rows.Add(Row.Sec("hx", $"现属此城，不在计划内　{extras.Count} 人"));
-                    rows.AddRange(extras.Select(i => Line("x" + i.Idx, i.O, i.Idx, null, i, "加入")));
+                    rows.AddRange(extras.Select(i => Line("x" + i.Idx, i.O, i.Idx, null, i, Acts.OpOf(St, c, i.O))));
                 }
             }
             else
@@ -322,7 +322,7 @@ namespace Nobu14Viewer.Ui.Pages
                 if (here.Count > 0)
                 {
                     rows.Add(Row.Sec("ha", $"现属此城　{here.Count} 人"));
-                    rows.AddRange(here.Select(o => Line("a" + o.Idx, o, o.Idx, null, null, "加入")));
+                    rows.AddRange(here.Select(o => Line("a" + o.Idx, o, o.Idx, null, null, Acts.OpOf(St, c, o))));
                 }
             }
             PlanTable.SetRows(rows);
@@ -395,8 +395,8 @@ namespace Nobu14Viewer.Ui.Pages
 
             Row Man(Officer o)
             {
-                int? loose = St.LooseCastle(o.Idx); bool free = Free(o.Idx); string op = loose != null ? (loose == c?.Idx ? "移出" : "调来") : free ? "加入" : "";
-                return Line("m" + o.Idx, o, o.Idx, chosen, null, op, TeamPage.PoolStyle(!free, St.GoalOf(o)?.Ok == true));
+                string op = Acts.OpOf(St, c, o); if (op == "撤队") op = "";   // 名单里双击就做，撤一整队要到上面那张表
+                return Line("m" + o.Idx, o, o.Idx, chosen, null, op, TeamPage.PoolStyle(!Free(o.Idx), St.GoalOf(o)?.Ok == true));
             }
             List<Officer> Men(IEnumerable<int> l) => l.Distinct().Select(i => St.ByIdx.TryGetValue(i, out var o) ? o : null).Where(o => o != null && PageKit.Match(St, o, _who)).ToList();
             int Sum(Officer o) => o.Shown(0) + o.Shown(1) + o.Shown(2) + o.Shown(3);
@@ -419,8 +419,8 @@ namespace Nobu14Viewer.Ui.Pages
             if (c == null || r.Id == null) return;
             int idx = r.Tag is Officer o ? o.Idx : r.Tag is int i ? i : -1;
             if (r.Id[0] == 'q') { if (St.SquadById(r.Id.Substring(1, r.Id.IndexOf(':') - 1)) is Squad s) Acts.Unplace(Shell, s); }
-            else if (r.Id[0] == 'l' || r.Id[0] == 'm' && St.LooseCastle(idx) == c.Idx) Acts.RemoveLoose(Shell, c.Idx, idx);
-            else if (St.ByIdx.TryGetValue(idx, out var x)) Acts.AddLoose(Shell, c, x);
+            else if (r.Id[0] == 'l') Acts.RemoveLoose(Shell, c.Idx, idx);
+            else if (St.ByIdx.TryGetValue(idx, out var x)) { if (r.Id[0] == 'm' && Acts.OpOf(St, c, x) == "撤队") Shell.Status("撤下整个配队：双击上面的配队标题，或点行尾的「撤队」"); else Acts.DoOp(Shell, c, x); }
         }
     }
 }

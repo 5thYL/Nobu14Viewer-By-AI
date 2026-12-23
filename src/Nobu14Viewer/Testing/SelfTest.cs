@@ -1729,6 +1729,19 @@ namespace Nobu14Viewer
                         && WorldMap.FromJson(wm.ToJson()).Mines.Select(m => (m.X, m.Y, m.Silver, m.Found)).SequenceEqual(wm.Mines.Select(m => (m.X, m.Y, m.Silver, m.Found))), $"{wm.Mines.Count} 处");
                     // 城池页：部署到这里的人（到没到都算）和在城里的人都列出来
                     var pc = st.Castles.Where(k => k.Force == st.PlayerCid && st.Plan.TryGetValue(k.Idx, out var pp) && !pp.IsEmpty).OrderByDescending(k => k.NOfficers).FirstOrDefault();
+                    {
+                        // 城池详情的「操作」：和部署页同一套，点了马上生效；别家的城没有这一列
+                        var cdO = (CastleDetailPage)w.Page("castle"); var badO = new List<string>(); int opO = cdO.Table.ColIndex("op"); if (cdO.Table.Cols.Last().Key != "op") badO.Add("操作不在最后一列");
+                        var homeO = st.Castles.First(k => k.Force == st.PlayerCid && st.Plan.TryGetValue(k.Idx, out var po) && po.Squads.Any(q => st.SquadById(q)?.Deployed().Any() == true) && k.Officers.Any(i => st.ByIdx.TryGetValue(i, out var oo) && oo.Force == k.Force && oo.InPlay && !oo.Held && Acts.OpOf(st, k, oo) == "加入"));
+                        w.ShowCastle(homeO); await Idle(); Row AtO(int i) => cdO.Table.Rows.First(r => r.Tag is Officer oo && oo.Idx == i);
+                        var joinO = (Officer)cdO.Table.Rows.First(r => r.Tag is Officer && r.T[opO] == "加入").Tag; cdO.OnOp(AtO(joinO.Idx)); await Idle(); if (st.LooseCastle(joinO.Idx) != homeO.Idx || AtO(joinO.Idx).T[opO] != "移出") badO.Add("加入没生效");
+                        cdO.OnOp(AtO(joinO.Idx)); await Idle(); if (st.LooseCastle(joinO.Idx) != null || AtO(joinO.Idx).T[opO] != "加入") badO.Add("移出没生效");
+                        var outO = (Officer)cdO.Table.Rows.First(r => r.Tag is Officer && r.T[opO] == "撤队").Tag; var teamO = st.Squads.First(q => q.Deployed().Contains(outO.Idx) && st.SquadCastle(q) == homeO.Idx); cdO.OnOp(AtO(outO.Idx)); await Idle(); if (st.SquadCastle(teamO) != null) badO.Add("撤队没生效");
+                        w.UndoLast(); await Idle(); if (st.SquadCastle(st.SquadById(teamO.Id)) != homeO.Idx) badO.Add("撤销没回来");
+                        w.ShowDeploy(homeO); await Idle(); var dpO = (DeployPage)w.Page("deploy"); foreach (var r in dpO.PlanTable.Rows.Where(r => r.Tag is Officer)) if (cdO.Table.Rows.FirstOrDefault(x => x.Tag is Officer oo && oo.Idx == ((Officer)r.Tag).Idx) is Row mate && mate.T[opO] != r.T.Last()) badO.Add($"{r.T[0]} 两页写的不一样");
+                        w.ShowCastle(st.Castles.First(k => k.Force >= 0 && k.Force != st.PlayerCid)); await Idle(); if (cdO.Table.VisibleCols.Contains("op")) badO.Add("别家的城也有操作列");
+                        Check("城池详情：操作列和部署页同一套，加入、移出、撤队点了就生效，能撤销", badO.Count == 0, homeO.Name + " " + string.Join("；", badO));
+                    }
                     if (pc != null)
                     {
                         w.ShowCastle(pc); await Idle();
