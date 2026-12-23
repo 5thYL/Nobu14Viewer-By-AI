@@ -22,10 +22,18 @@ namespace Nobu14Viewer.Ui
             var g = new DrawingGroup(); using (var c = g.Open()) c.DrawText(t, new Point(0, 0)); g.Freeze(); D = g;
         }
 
+        /// <summary>数字等宽：每个数字占一样宽的格子（cell），在格子里居中。这套数字字体的「1」窄，不这样的话上下两行的数字对不齐；粗体、常规也用同一个格子。</summary>
+        Glyphs(FormattedText whole, string s, double dip, double cell, Func<char, FormattedText> one)
+        {
+            Text = s; Height = Math.Ceiling(whole.Height * dip - 0.01) / dip; double x = 0; var g = new DrawingGroup();
+            using (var c = g.Open()) foreach (var ch in s) { var t = one(ch); double w = t.WidthIncludingTrailingWhitespace, slot = char.IsDigit(ch) ? cell : w; c.DrawText(t, new Point(Math.Round((x + (slot - w) / 2) * dip) / dip, 0)); x += slot; }
+            g.Freeze(); D = g; Width = x;
+        }
+
         struct Key : IEquatable<Key>
         {
-            public string Text; public FontFamily Family; public double Size, Dip, Wide, Line; public FontWeight Weight; public Brush Brush; public bool Wrap, Dots, Free; public TextAlignment Align;
-            public bool Equals(Key o) => Text == o.Text && ReferenceEquals(Family, o.Family) && Size == o.Size && Weight == o.Weight && ReferenceEquals(Brush, o.Brush) && Dip == o.Dip && Wide == o.Wide && Line == o.Line && Wrap == o.Wrap && Dots == o.Dots && Free == o.Free && Align == o.Align;
+            public string Text; public FontFamily Family; public double Size, Dip, Wide, Line; public FontWeight Weight; public Brush Brush; public bool Wrap, Dots, Free, Even; public TextAlignment Align;
+            public bool Equals(Key o) => Text == o.Text && ReferenceEquals(Family, o.Family) && Size == o.Size && Weight == o.Weight && ReferenceEquals(Brush, o.Brush) && Dip == o.Dip && Wide == o.Wide && Line == o.Line && Wrap == o.Wrap && Dots == o.Dots && Free == o.Free && Align == o.Align && Even == o.Even;
             public override bool Equals(object o) => o is Key k && Equals(k);
             public override int GetHashCode()
             {
@@ -41,14 +49,16 @@ namespace Nobu14Viewer.Ui
         static Typeface Face(FontFamily f, FontWeight w) { if (!_faces.TryGetValue((f, w), out var t)) _faces[(f, w)] = t = new Typeface(f, FontStyles.Normal, w, FontStretches.Normal); return t; }
 
         /// <summary>free = 画在图上、位置和大小跟着图走的字：按真实比例排，不凑整像素。wide = 0：一行写到底。大于 0：wrap 折行，否则放不下的末尾省略。line = 行高，0 = 按字体。</summary>
-        public static Glyphs Of(string s, FontFamily f, double size, FontWeight w, Brush b, double dip, double wide = 0, bool wrap = false, bool dots = false, double line = 0, TextAlignment align = TextAlignment.Left, bool free = false)
+        public static Glyphs Of(string s, FontFamily f, double size, FontWeight w, Brush b, double dip, double wide = 0, bool wrap = false, bool dots = false, double line = 0, TextAlignment align = TextAlignment.Left, bool free = false, bool even = false)
         {
-            var k = new Key { Free = free, Text = s, Family = f, Size = size, Weight = w, Brush = b, Dip = dip, Wide = wide, Line = line, Wrap = wrap, Dots = dots, Align = align };
+            var k = new Key { Free = free, Even = even, Text = s, Family = f, Size = size, Weight = w, Brush = b, Dip = dip, Wide = wide, Line = line, Wrap = wrap, Dots = dots, Align = align };
             if (_all.TryGetValue(k, out var hit)) return hit;
             if (_all.Count > 40000) _all.Clear();
             var t = new FormattedText(s, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Face(f, w), size, b, null, free ? TextFormattingMode.Ideal : TextFormattingMode.Display, dip) { Trimming = dots ? TextTrimming.CharacterEllipsis : TextTrimming.None };
             if (line > 0) t.LineHeight = line;
             if (wide > 0) { t.MaxTextWidth = wide; t.TextAlignment = align; if (!wrap) t.MaxLineCount = 1; }
+            if (even) return _all[k] = new Glyphs(t, s, dip, Math.Max(One('0', w), One('0', FontWeights.SemiBold)), c => new FormattedText(c.ToString(), CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Face(f, w), size, b, null, TextFormattingMode.Display, dip));
+            double One(char c, FontWeight x) => new FormattedText(c.ToString(), CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Face(f, x), size, b, null, TextFormattingMode.Display, dip).WidthIncludingTrailingWhitespace;
             return _all[k] = new Glyphs(t, free ? 0 : dip);
         }
 

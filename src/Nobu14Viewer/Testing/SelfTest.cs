@@ -961,6 +961,16 @@ namespace Nobu14Viewer
                 // ---------- 成长经验 / 条件码 ----------
                 bool Eq(int[] x, params int[] y) => x != null && x.SequenceEqual(y);
                 {
+                    // 数字等宽：「1」窄、粗体宽都不影响上下对齐；同一列的个位对齐
+                    double Wide8(string s, System.Windows.FontWeight w8) => Glyphs.Of(s, Parts.NumFont, 15.5, w8, System.Windows.Media.Brushes.White, 1, even: true).Width; var two8 = new[] { "81", "89", "11", "70" }.SelectMany(s => new[] { Wide8(s, System.Windows.FontWeights.Normal), Wide8(s, System.Windows.FontWeights.SemiBold) }).Distinct().ToList();
+                    var ends8 = new List<string>(); w.OnTab("deploy"); await Idle();
+                    foreach (var (t8, k8) in new[] { (((DeployPage)w.Page("deploy")).CastleTable, "pop"), (((DeployPage)w.Page("deploy")).CastleTable, "troops") })
+                    {
+                        int c8 = t8.ColIndex(k8); var len8 = t8.Rows.Where(r => !r.IsSection).Max(r => r.T[c8].Length); if (((HeaderVm)((System.Windows.Controls.GridView)t8.List.View).Columns[c8].Header).Digits != len8) ends8.Add(k8);
+                    }
+                    Check("表格数字：每个数字一样宽，数字列按最长的那个数对齐个位", two8.Count == 1 && ends8.Count == 0, string.Join("/", two8) + " " + string.Join("、", ends8));
+                }
+                {
                     var tones = Enumerable.Range(1, 20).Select(g => ((System.Windows.Media.SolidColorBrush)GrowFgConv.Of(g)).Color).ToList(); int Rich(System.Windows.Media.Color c) => Math.Max(c.R, Math.Max(c.G, c.B)) - Math.Min(c.R, Math.Min(c.G, c.B));
                     Check("成长值颜色：1 到 19 越高金色越浓，每一级都不同；练满（+20）是绿的", Enumerable.Range(1, 18).All(i => Rich(tones[i]) > Rich(tones[i - 1])) && tones.Take(19).All(c => c.R > c.G) && tones[19].G > tones[19].R);
                 }

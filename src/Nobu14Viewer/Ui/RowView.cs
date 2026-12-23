@@ -125,7 +125,7 @@ namespace Nobu14Viewer.Ui
         double _dip;
         protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi) { _dip = newDpi.PixelsPerDip; InvalidateVisual(); }
 
-        Glyphs Text(string s, FontFamily f, double size, FontWeight w, Brush b) => Glyphs.Of(s, f, size, w, b, Dip);
+        Glyphs Text(string s, FontFamily f, double size, FontWeight w, Brush b) => Glyphs.Of(s, f, size, w, b, Dip, even: ReferenceEquals(f, Num));
 
         // ---------------- 布局 ----------------
         static double LineH(FontFamily f, double size) => f.LineSpacing * size;
@@ -197,7 +197,7 @@ namespace Nobu14Viewer.Ui
                 {
                     Use(cols[i]);
                     _cellCol = i;
-                    _numeric = cols[i].Header is HeaderVm nv && nv.Col.Numeric && nv.Col.Key != "service";   // 登场年份不是数量
+                    _numeric = cols[i].Header is HeaderVm nv && nv.Col.Numeric && nv.Col.Key != "service"; _digits = (cols[i].Header as HeaderVm)?.Digits ?? 0; _plus = (cols[i].Header as HeaderVm)?.Plus ?? "";   // 登场年份不是数量
                     dc.PushTransform(Shift(Px(x + CellPad + ind), 0));
                     DrawCell(dc, _row, W, H);
                     dc.Pop();
@@ -208,7 +208,13 @@ namespace Nobu14Viewer.Ui
                 dc.DrawRoundedRectangle(_row.Stripe == "bad" ? StatusConv.StripeBad : StatusConv.StripeOk, null, new Rect(3, 1, 3, Math.Max(0, H - 2)), 1.5, 1.5);
         }
 
-        bool _numeric;
+        bool _numeric; int _digits; string _plus = "";
+        /// <summary>数字列里个位的右边缘：按整列最长的数（和后面最长的「+492」）居中定下来，每一行都写到这里。写不下就 NaN。</summary>
+        double Ones(double W, double sz)
+        {
+            if (_digits == 0) return double.NaN; double most = Text(long.Parse(new string('8', _digits)).ToString(_digits > 3 ? "N0" : "0"), Num, sz, FontWeights.SemiBold, Fg).Width, after = _plus.Length == 0 ? 0 : 4 + Text(_plus, Num, 11.5, FontWeights.Normal, Live).Width;
+            return most + after > W + 8 ? double.NaN : (W - most - after) / 2 + most;
+        }
         int _cellCol;   // 正在画的那一格是第几列（按钮悬停高亮用）
 
         /// <summary>段标题文字色：rear = 蓝（后方），front = 金（前线），alert = 朱红（待办），其余暖白。底色和底线在行模板 / 吸顶标题里按同一个 Style 配。</summary>
@@ -447,7 +453,7 @@ namespace Nobu14Viewer.Ui
                     if (!string.IsNullOrEmpty(plus))
                     {
                         var nt = Text(s, f2, sz, wt, b); var pt = Text(plus, Num, 11.5, FontWeights.Normal, Live);
-                        double nx = Px((W - nt.Width - 4 - pt.Width) / 2);
+                        double ones = Ones(W, sz), nx = Px(double.IsNaN(ones) ? (W - nt.Width - 4 - pt.Width) / 2 : ones - nt.Width);
                         Draw(dc, nt, nx, Px((H - nt.Height) / 2)); Draw(dc, pt, Px(nx + nt.Width + 4), Px(1 + (H - pt.Height) / 2));
                         return;
                     }
@@ -460,7 +466,10 @@ namespace Nobu14Viewer.Ui
                         Draw(dc, who, 0, Px((H - who.Height) / 2)); Draw(dc, city, Px(who.Width + 7), Px((H - city.Height) / 2)); return;
                     }
                     var t = Fit(Text(s, f2, sz, wt, b), W, f2, sz, wt, b);
-                    Draw(dc, t, Px(AlignX(t.Width, W)), Px((H - t.Height) / 2));
+                    double at0 = AlignX(t.Width, W);
+                    // 数字列按个位对齐：这一列最长的数居中，短的靠到它的右边
+                    if (_numeric && _kind == CellKind.Text && f2 == Num && _align == TextAlignment.Center && _digits > 0) { double ones = Ones(W, sz); if (!double.IsNaN(ones)) at0 = ones - t.Width; }
+                    Draw(dc, t, Px(at0), Px((H - t.Height) / 2));
                     return;
                 }
             }

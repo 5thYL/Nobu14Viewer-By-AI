@@ -295,7 +295,7 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 
 自检、截图、压测都在单独的 Windows 桌面（`App.Backstage`，CreateDesktop）里跑：窗口看不见，也拿不到键盘鼠标。只放到屏幕外不够，里面一设焦点，系统有时会把它变成前台窗口。那个桌面不真的显示，所以压测里的「每秒几帧」和渲染耗时不代表实际，看界面线程的耗时。
 
-带底色的格子放字一律用 `Glyphs.Mid`（按笔画居中），不要在算宽度和画字的地方各写一个边距。
+带底色的格子放字一律用 `Glyphs.Mid`（按笔画居中），不要在算宽度和画字的地方各写一个边距。表格里的数字用 `NumFont` 画时自动等宽（`Glyphs.Of(even: true)`），数字列的个位位置由 `RowView.Ones` 按整列最长的数定，不要逐格居中。
 
 远程桌面断开时 WPF 默认不画，离屏出图也是空白，而地图的字、名牌、卡片都是画成小图留着用的。`App.Start` 开了官方开关 `ShouldRenderEvenWhenNoDisplayDevicesAreAvailable`，断开时照常画，自检和截图也不受影响。
 

@@ -143,6 +143,10 @@ namespace Nobu14Viewer.Ui
         public Col Col;
         /// <summary>这一列在 Row.T 里的下标（RowView 画格子用）。</summary>
         public int Index;
+        /// <summary>数字列里最长的数有几位：全列照它对齐个位。</summary>
+        internal int Digits;
+        /// <summary>数字后面跟的「+492」里最长的一个：带不带它，前面的数都写在同一处。</summary>
+        internal string Plus = "";
         /// <summary>这张表是什么：写在第一格表头上，表格上面就不用另起一行小标题。</summary>
         public string Caption; public string Title => Caption ?? Col.Title;
         public TextAlignment Align => Col.Align;
@@ -600,6 +604,14 @@ namespace Nobu14Viewer.Ui
 
             var list = Order(_rows);
             _shown = list;
+            bool wider = false;
+            for (int i = 0; i < Cols.Count; i++)
+                if (Cols[i].Numeric && Cols[i].Kind == CellKind.Text)
+                {
+                    int most = 0; string plus = ""; foreach (var r in _rows) { if (r.T != null && i < r.T.Length && r.T[i] is string t && t.Length > most && t.All(char.IsDigit)) most = t.Length; if (r.G != null && i < r.G.Length && r.G[i]?.Length > plus.Length) plus = r.G[i]; }
+                    var h = _heads[Cols[i].Key]; if (h.Digits != most || h.Plus.Length != plus.Length) { h.Digits = most; h.Plus = plus; wider = true; }
+                }
+            if (wider) InvalidateRowViews();
             ShowList(list);
             bool filteredOut = list.Count == 0 && _rows.Count > 0 && Filters.Count > 0;
             _empty.Text = filteredOut ? "没有符合筛选条件的行\n右键表头修改筛选" : _emptyText;
