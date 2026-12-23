@@ -252,7 +252,7 @@ namespace Nobu14Viewer.Ui
                     bool bold = int.TryParse(s, out int n) && n >= 90;
                     var v = Text(s, Num, size + 0.5, bold ? FontWeights.SemiBold : Slim, Conv(StatBrush, s) ?? fg);
                     string g = r.G != null && _index < r.G.Length ? r.G[_index] : null;
-                    double x0 = (W - (Data.Officer.ShowCurrent ? 28 : 46)) / 2;   // [值 28 右对齐][1][成长 17，小一号、靠上]
+                    double x0 = (W - (Data.Officer.ShowCurrent ? 28 : 46)) / 2 - 3;   // [值 28 右对齐][1][成长 17，小一号、靠上]。28 是给三位数留的，绝大多数是两位：往左让 3，两位数的左边正好对着表头
                     Draw(dc, v, Px(x0 + 28 - v.Width), Px((H - v.Height) / 2));
                     if (!string.IsNullOrEmpty(g))
                     {

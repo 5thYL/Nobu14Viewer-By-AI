@@ -96,7 +96,7 @@ namespace Nobu14Viewer.Ui.Pages
                 head.Children.Add(Kit.Txt(grow >= Officer.MaxGrow ? "成长已满" : $"下一点差 {o.ToNext(k)}", 11.5, "Dim").At(0, 1));
             g.Children.Add(head);
             var v = Parts.Num(value.ToString(), 26, value >= 90 ? "Tier3" : value >= 80 ? "Tier2" : value < 60 ? "Muted" : "Fg", true);
-            v.FontWeight = FontWeights.Bold;
+            v.FontWeight = FontWeights.Bold; v.MinWidth = 37;   // 三位数的宽度：四个框里成长值都从同一处写起
             var line = Kit.Row(6, v);
             // 「当前」模式数值已含成长：不再挂「+x」，拆分放到数值的悬停提示里
             if (grow > 0 && Officer.ShowCurrent)
@@ -106,7 +106,7 @@ namespace Nobu14Viewer.Ui.Pages
                 var gt = Parts.Num("+" + grow, 17, "Gold", true);   // 地方够，不用表格里那种小字
                 gt.Foreground = GrowFgConv.Of(grow);
                 gt.VerticalAlignment = VerticalAlignment.Bottom;
-                gt.Margin = new Thickness(6, 0, 0, 3);
+                gt.Margin = new Thickness(6, 0, 0, 2);
                 gt.ToolTip = $"成长 +{grow}（经验 {o.Exp[k]} / 2000）　基准 {o.Base(k)} → 当前 {o.Now(k)}";
                 line.Children.Add(gt);
             }
