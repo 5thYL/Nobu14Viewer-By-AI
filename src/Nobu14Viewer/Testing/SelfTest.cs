@@ -1280,7 +1280,7 @@ namespace Nobu14Viewer
                         if (whole7 != st.Squads.Count || !(await Ask7(deep7.Name)).Contains(deep7.Id) || !(await Ask7(mate7.Name)).Contains(deep7.Id) || !(await Ask7(st.CastleByIdx(st.SquadCastle(there7).Value).Name)).Contains(there7.Id) || (await Ask7("没有这支队")).Count != 0) bad7.Add("配队搜索不对"); await Ask7("");
                         if (dpp.SquadTable.ActualWidth > 180) bad7.Add($"配队列占了 {dpp.SquadTable.ActualWidth:0}，宽度该留给主表");
                         double Col7(Table t, string k) => ((System.Windows.Controls.GridView)t.List.View).Columns[t.ColIndex(k)].Width; if (Col7(dpp.SquadTable, "name") < 78) bad7.Add("四个字的队名写不全");
-                        foreach (var k in new[] { "name", "lead", "valor", "intel", "politics", "tactic", "castle" }) if (Math.Abs(Col7(dpp.PlanTable, k) - Col7(dpp.Pool, k)) > 0.5) bad7.Add($"上下两张表没对齐：{k} {Col7(dpp.PlanTable, k)} / {Col7(dpp.Pool, k)}");
+                        foreach (var k in new[] { "name", "lead", "valor", "intel", "politics", "growth", "tactic", "plan" }) if (Math.Abs(Col7(dpp.PlanTable, k) - Col7(dpp.Pool, k)) > 0.5) bad7.Add($"上下两张表没对齐：{k} {Col7(dpp.PlanTable, k)} / {Col7(dpp.Pool, k)}");
                         // 现在用不了的人不混在「未部署」里
                         dpp.Choose(null, false); await Idle(); string part7 = null; foreach (var r in dpp.Pool.Shown) { if (r.IsSection) { part7 = r.Id; continue; } var o7 = (Officer)r.Tag; bool can7 = o7.InPlay && !o7.Held && o7.Force == st.PlayerCid; if (part7 == "po" && !can7 || part7 == "pa" && can7) bad7.Add($"{o7.Name} 分错段"); }
                         // 两张武将表的列上下对齐，窗口窄到面板刚好还在时也不挤

@@ -113,14 +113,14 @@ namespace Nobu14Viewer.Ui.Pages
                 {
                     case "name": x.Width = 98; x.Link = r => r.Tag is Officer o ? () => Shell.ShowOfficer(o) : (Action)null; break;
                     case "tactic": x.Width = 80; x.Shed = 1; break;   // 窗口窄先收它，面板里有
-                    case "castle": x.Width = 96; break;
+                    case "growth": x.Width = 93; x.Fixed = true; break;   // 五个字：写得下就写全，再长的第五格是「…」，停上去看全名
                     case "action": x.Width = 84; x.Least = 84; break;
                     default: x.Width = 52; break;   // 窄列：成长写成小一号的「+10」贴着数值
                 }
             // 两张表同一套列、同一种写法：编制后面跟着红色「→ 城」= 计划去那里、人还没到
             cols.Insert(cols.FindIndex(x => x.Key == "action"), new Col("plan", "编制", 100, CellKind.Muted, TextAlignment.Left) { Fill = true, Least = 110, Tip = "散将，或在哪支配队；红色「→ 城」= 计划去那座城，人没到位也没动身" });
             cols.Add(new Col("op", "操作", 54, CellKind.Pick) { Sortable = false, Filterable = false });
-            var pool = cols.Select(x => new Col(x.Key, x.Title, x.Width, x.Kind, x.Align) { Numeric = x.Numeric, Link = x.Link, Shed = x.Shed, Tip = x.Tip, Fill = x.Fill, Least = x.Least, Sortable = x.Sortable, Filterable = x.Filterable }).ToList();
+            var pool = cols.Select(x => new Col(x.Key, x.Title, x.Width, x.Kind, x.Align) { Numeric = x.Numeric, Link = x.Link, Shed = x.Shed, Tip = x.Tip, Fill = x.Fill, Least = x.Least, Fixed = x.Fixed, Sortable = x.Sortable, Filterable = x.Filterable }).ToList();
             PlanTable = new Table(cols) { EmptyText = "此城尚无计划\n双击左边的配队，或下面的武将，就放进来" };
             PlanTable.PickClicked += OnOp;
             // 双击 = 行尾按钮那件事（散将移出、不在计划内的加入）；撤整个配队牵涉一队人，要双击它的标题
@@ -153,7 +153,7 @@ namespace Nobu14Viewer.Ui.Pages
             Saves = new SaveBar(shell); Saves.Dock(_root, Panel, mid, 5, 1400, 6);
         }
 
-        static readonly string[] PlanOfficerKeys = { "name", "lead", "valor", "intel", "politics", "tactic", "castle", "action" };
+        static readonly string[] PlanOfficerKeys = { "name", "lead", "valor", "intel", "politics", "growth", "tactic", "action" };
 
         public override FrameworkElement View => _root;
         public override IEnumerable<Table> Tables { get { yield return CastleTable; yield return SquadTable; yield return PlanTable; yield return Pool; } }
@@ -356,7 +356,7 @@ namespace Nobu14Viewer.Ui.Pages
             if (o == null) return new Row { Id = id, Tag = idx, T = new[] { "#" + idx, "", "", "", "", "", "—", "找不到这名武将", "—", op } };
             // 0 名 1-4 四维 5 成长 6 战法 7 登场 8 势力 9 所属城 10 编制 11 命令
             var t = Rows.Officer(St, o, id, false).T;
-            var cells = new[] { t[0], t[1], t[2], t[3], t[4], t[6], St.CastleOfOfficer(o)?.Name ?? o.CastleText, (it?.Kind == ReconKind.Conflict ? "冲突：" : "") + Post(o, inside), Away(o) ?? Busy(t[11]), op };
+            var cells = new[] { t[0], t[1], t[2], t[3], t[4], t[5], t[6], (it?.Kind == ReconKind.Conflict ? "冲突：" : "") + Post(o, inside), Away(o) ?? Busy(t[11]), op };
             var row = new Row { Id = id, Tag = o, T = cells, G = Rows.Grows(o, cells.Length, 1), Style = style }; TeamPage.Train(St, row, o); return row;
         }
 
