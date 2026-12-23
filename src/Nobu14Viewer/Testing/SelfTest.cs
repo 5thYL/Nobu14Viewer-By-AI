@@ -1243,7 +1243,7 @@ namespace Nobu14Viewer
                         To7(empty7[0]); await Idle(); var was7 = Order7(dpp.SquadTable); var men7 = Order7(dpp.Pool); double y7 = Low7();
                         dpp.SquadTable.DoubleClick(dpp.SquadTable.Shown.First(r => r.Id == free7[0])); await Idle();
                         if (st.SquadCastle(st.SquadById(free7[0])) != empty7[0].Idx) bad7.Add("双击没放进选中的城"); if (!Order7(dpp.SquadTable).SequenceEqual(was7)) bad7.Add("放好后配队的行挪了"); if (Math.Abs(Low7() - y7) > 0.5) bad7.Add("放好后下面的名单跳了");
-                        var row7 = dpp.SquadTable.Shown.First(r => r.Id == free7[0]); if (row7.Style != "dim" || row7.T[1] != empty7[0].Name) bad7.Add("放好的那行没变暗、没写城名");
+                        var row7 = dpp.SquadTable.Shown.First(r => r.Id == free7[0]); if (row7.Style != "dim" || row7.T[2] != empty7[0].Name) bad7.Add("放好的那行没变暗、没写城名");
                         To7(empty7[1]); await Idle(); int Sec7(string id) { var l = dpp.SquadTable.Shown.ToList(); int i = l.FindIndex(r => r.Id == id); return l.FindLastIndex(i, r => r.IsSection); } if (Sec7(free7[0]) == Sec7(free7[1])) bad7.Add("换城后没有归到已部署");
                         // 选一支队：下面只列它的人；按钮写清是部署还是从别处调来
                         dpp.SquadTable.Select(free7[1]); await Idle(); var sq7 = st.SquadById(free7[1]); if (!dpp.Pool.Shown.Select(r => ((Officer)r.Tag).Idx).OrderBy(i => i).SequenceEqual(sq7.Deployed().Concat(sq7.Target).Distinct().Where(st.ByIdx.ContainsKey).OrderBy(i => i))) bad7.Add("名单不是这支队的人");
@@ -1255,10 +1255,16 @@ namespace Nobu14Viewer
                         To7(empty7[0]); await Idle(); if (dpp.Pool.Shown.First(r => r.Id == id7).T.Last() != "调来") bad7.Add("在别的城当散将的，按钮应是「调来」"); To7(empty7[2]); await Idle();
                         dpp.Pool.DoubleClick(dpp.Pool.Shown.First(r => r.Id == id7)); await Idle(); if (st.LooseCastle(who7) != null) bad7.Add("散将没移出");
                         w.UndoLast(); w.UndoLast(); w.UndoLast(); w.UndoLast(); await Idle(); if (free7.Any(i => st.SquadCastle(st.SquadById(i)) != null) || st.LooseCastle(who7) != null) bad7.Add("撤销没回到原样");
+                        // 配队搜索：队名、成员名、城名都行；回车选中第一支；人数能排序；清空就回来
+                        var find7 = Descendants<System.Windows.Controls.TextBox>((System.Windows.FrameworkElement)dpp.View).First(b => (b.Tag as string)?.StartsWith("配队 /") == true); int whole7 = dpp.SquadTable.Shown.Count(r => !r.IsSection);
+                        async Task<List<string>> Ask7(string q) { find7.Text = q; await Idle(); return dpp.SquadTable.Shown.Where(r => !r.IsSection).Select(r => r.Id).ToList(); }
+                        var deep7 = st.Squads.First(q => q.Deployed().Count() > 5); var mate7 = st.ByIdx[deep7.Deployed().Last()]; var there7 = st.Squads.First(q => st.SquadCastle(q) != null);
+                        if (whole7 != st.Squads.Count || !(await Ask7(deep7.Name)).Contains(deep7.Id) || !(await Ask7(mate7.Name)).Contains(deep7.Id) || !(await Ask7(st.CastleByIdx(st.SquadCastle(there7).Value).Name)).Contains(there7.Id) || (await Ask7("没有这支队")).Count != 0) bad7.Add("配队搜索不对"); await Ask7("");
+                        dpp.SquadTable.ToggleSort("n"); await Idle(); var ns7 = dpp.SquadTable.Shown.Skip(1).TakeWhile(r => !r.IsSection).Select(r => int.Parse(r.T[1])).ToList(); if (ns7.Count < 3 || !ns7.SequenceEqual(ns7.OrderByDescending(x => x))) bad7.Add("人数不能排序"); dpp.SquadTable.Reset(); await Idle();
                         // 现在用不了的人不混在「未部署」里
                         dpp.Choose(null, false); await Idle(); string part7 = null; foreach (var r in dpp.Pool.Shown) { if (r.IsSection) { part7 = r.Id; continue; } var o7 = (Officer)r.Tag; bool can7 = o7.InPlay && !o7.Held && o7.Force == st.PlayerCid; if (part7 == "po" && !can7 || part7 == "pa" && can7) bad7.Add($"{o7.Name} 分错段"); }
                         // 两张武将表的列上下对齐，窗口窄到面板刚好还在时也不挤
-                        double w7 = w.Width; foreach (double x7 in new[] { w7, 1440 }) { w.Width = x7; await Idle(); foreach (var k7 in new[] { dpp.PlanTable, dpp.Pool }) bad7.AddRange(k7.CutWords().Select(x => $"{x7:0} 宽：{x}")); if (!dpp.Panel.IsVisible) bad7.Add($"{x7:0} 宽时面板不该收起"); }
+                        double w7 = w.Width; foreach (double x7 in new[] { w7, 1456 }) { w.Width = x7; await Idle(); foreach (var k7 in new[] { dpp.PlanTable, dpp.Pool }) bad7.AddRange(k7.CutWords().Select(x => $"{x7:0} 宽：{x}")); if (!dpp.Panel.IsVisible) bad7.Add($"{x7:0} 宽时面板不该收起"); }
                         w.Width = w7; await Idle();
                         Check("部署页：常驻的配队和武将名单，双击就放进选中的城；放好后行和高度都不动，换城才重排；选一支队只看它的人", bad7.Count == 0, string.Join("；", bad7));
                     }
@@ -1950,8 +1956,8 @@ namespace Nobu14Viewer
                     }
                     var tpH = (TeamPage)w.Page("team"); var dpH = (DeployPage)w.Page("deploy"); var hpH = (HomePage)w.Page("map");
                     w.OnTab("team"); st.ActiveSquadId = st.Squads.First(q => q.Current.Count > 0).Id; w.Reload(); await Heads("配队 本队", () => tpH.Lineups); await Heads("配队 可编入", () => tpH.Pool);
-                    w.OnTab("deploy"); await Heads("部署 城池", () => dpH.CastleTable); w.OnTab("map"); hpH.ShowSide("site"); await Heads("地图 筑城", () => hpH.SiteList); hpH.ShowSide("castles");
-                    Check("带分段标题的表：贴在顶上的第一条标题也能收起、展开，快点两下算两下，滚动条不压标题", badHead.Count == 0 && headTables == 4, string.Join("；", badHead));
+                    w.OnTab("deploy"); await Heads("部署 城池", () => dpH.CastleTable); await Heads("部署 配队", () => dpH.SquadTable); await Heads("部署 武将", () => dpH.Pool); w.OnTab("map"); hpH.ShowSide("site"); await Heads("地图 筑城", () => hpH.SiteList); hpH.ShowSide("castles");
+                    Check("带分段标题的表：贴在顶上的第一条标题也能收起、展开，快点两下算两下，滚动条不压标题", badHead.Count == 0 && headTables == 6, string.Join("；", badHead));
 
                     // 名字可点：配队、部署两页点武将名那一格；武将详情的编制、所属、部署到
                     var badLink = new List<string>();
