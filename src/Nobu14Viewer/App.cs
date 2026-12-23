@@ -17,10 +17,32 @@ namespace Nobu14Viewer
 {
     public sealed class App : Application
     {
+        /// <summary>
+        /// 自检、截图、压测在单独的一个桌面里跑（Windows 的 desktop 对象，不是虚拟桌面）：窗口看不见，也永远拿不到键盘和鼠标。
+        /// 光把窗口放到屏幕外不够：里面一给控件设焦点，系统有时会把整个窗口变成前台窗口，用户正在打的字就进来了。
+        /// </summary>
+        static bool Backstage()
+        {
+            var h = CreateDesktop("Nobu14ViewerTest", null, IntPtr.Zero, 0, 0x10000000, IntPtr.Zero); if (h != IntPtr.Zero && SetThreadDesktop(h)) return true;
+            Log(new System.ComponentModel.Win32Exception()); return false;
+        }
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateDesktop(string name, string device, IntPtr mode, int flags, uint access, IntPtr security);
+        [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)] static extern bool SetThreadDesktop(IntPtr desktop);
+        /// <summary>
+        /// 自检、截图、压测写完报告就地结束，不走 WPF 的收尾：收尾要和输入法服务打招呼，单独的桌面里没有它，偶尔会一直等下去。
+        /// </summary>
+        static void Quit(int code) => TerminateProcess(new IntPtr(-1), (uint)code);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr process, uint code);
         static string LogPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "启动错误.log");
 
         [STAThread]
         public static int Main(string[] args)
+        {
+            if (!args.Any(a => a == "--shot" || a == "--selftest" || a == "--livetest" || a == "--perf")) return Start(args);
+            // 换桌面要在这条线程开出任何窗口之前；主线程一启动就带着系统的隐藏窗口，所以另开一条界面线程
+            int code = 4; var ui = new System.Threading.Thread(() => { if (Backstage()) code = Start(args); Quit(code); }); ui.SetApartmentState(System.Threading.ApartmentState.STA); ui.Start(); ui.Join(); return code;
+        }
+        static int Start(string[] args)
         {
             // 跨显示器拖动时按新 DPI 重新缩放（等同 App.config 里的 AppContextSwitchOverrides，省掉 .config 文件）
             AppContext.SetSwitch("Switch.System.Windows.DoNotScaleForDpiChanges", false);
@@ -46,7 +68,7 @@ namespace Nobu14Viewer
             app.DispatcherUnhandledException += (s, e) =>
             {
                 Log(e.Exception);
-                if (headless) { e.Handled = true; Environment.Exit(3); }
+                if (headless) Quit(3);
                 MessageBox.Show(e.Exception.Message + "\n\n详细信息已写入：\n" + LogPath, "程序出错", MessageBoxButton.OK, MessageBoxImage.Error);
                 e.Handled = true;
             };
@@ -62,6 +84,7 @@ namespace Nobu14Viewer
                 app.SessionEnding += (s, e) => w.AskOnClose = false;   // 关机、注销时不拦
                 if (headless)
                 {
+                    w.Closed += (s, e) => Quit(0);
                     w.Width = 1580; w.Height = 900;   // 只看默认窗口大小：平时就用这个，排版以此为准
                     // 自检不打扰人：窗口放到屏幕外，不抢焦点、不进任务栏；计算占着界面线程时也不会弹「未响应」
                     w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = SystemParameters.VirtualScreenLeft - 4000; w.Top = 0; w.ShowInTaskbar = false; w.ShowActivated = false;

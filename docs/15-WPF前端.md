@@ -54,6 +54,7 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
   - **字**：一律 `Kit.Txt` / `TextView`，排过的字（`Glyphs`）全程序共用，量尺寸是查表。只有一句话里夹不同颜色、能点的字才用 `Kit.Rich`（TextBlock）。
   - **页**：`Stage` 把显示过的页留在窗口里，切页只换可见性。`Store.Rev` 是数据版本，没变就直接显示（`PageBase.Current`）；从别处改了页面自己记的东西要调 `Stale()`。
   - **会反复换内容的块**：控件建一次，换人只换字和颜色，行数不定的用池子（`OfficerPanel.Pool`）；表格行也是换内容不换容器（`Table.SetRows`，排序、筛选同样）。
+  - **项数、内容都不定的一大块**（区块规划的汇总栏、设施弹窗）：用 `Redo.Fill`，写法照旧从头列到尾，同一位置的控件拿来改内容。模态层 `Show(keep: true)` 关了留着，下次只换内容。
   - **长表**：整表展开的用 `RowsPanel`，只建整页里看得见的行。回收再用的行容器生成器不算「新的」，要自己挂回来。
   - **只读着画一页**：包在 `Store.Reading()` 里，「谁在哪队、部署在哪」只列一次。**颜色**：`Kit.B` 查过就记住。
   - 看不见的页不要跟着刷新；`-Perf -Only 点击` 的标准是中位不超过一帧（6.25 ms）。
@@ -287,9 +288,11 @@ Testing/       SelfTest.cs（离线自测）· LiveTest.cs（在线自测 + 导�
 | `.\build.ps1` | 构建 + 离线自测（`SelfTest.cs`，测试快照 `testdata/game_snapshot.json` + 存档夹具 `testdata/nobu14viewer_userdata.json`）：存档逐字节兼容、排序/筛选、标记、导航、城池角色、对账状态（含目的地优先）、部署校验与划线规则、保存只写自己的键、条件码、成长换算（松永久秀 1308→+13/95）、属性模式切换、培养目标保存与读回、拼音 |
 | `.\build.ps1 -Release` | 再发布：正常关掉正在运行的 `release\Nobu14Viewer.exe`（没退出就停下不发布），复制 exe / 使用说明 / 示例快照，启动新版 |
 | `.\build.ps1 -Shots` | 再逐页截图到 `out\shots\`（1580×900）；`-Only 00,20` 只拍名字以这些开头的 |
-| `.\build.ps1 -Perf` | 再跑帧预算压测，报告 `out\perf.txt`；`-Only 地图` 只量画地图，`-Only 点击` 只量点一下等多久（含电脑被占满时） |
+| `.\build.ps1 -Perf` | 再跑帧预算压测，报告 `out\perf.txt`；`-Only 地图` 只量画地图，`-Only 拖地图` 只量拖动和缩放，`-Only 点击` 只量点一下等多久（含电脑被占满时） |
 | `.\build.ps1 -Full` | 自动规划和穷举对照时跑全部城（改了规划算法才用；平时抽查，自测约 11 秒） |
 | `.\build.ps1 -Live` | 再连游戏只读自测：各表定位耗时、战法 / 所在城等覆盖率下限、刷新沿用已定位的表；最后导出快照 `out\live_snapshot.json` 再读回逐字段核对 |
+
+自检、截图、压测都在单独的 Windows 桌面（`App.Backstage`，CreateDesktop）里跑：窗口看不见，也拿不到键盘鼠标。只放到屏幕外不够，里面一设焦点，系统有时会把它变成前台窗口。那个桌面不真的显示，所以压测里的「每秒几帧」和渲染耗时不代表实际，看界面线程的耗时。
 
 开关可以叠加（`.\build.ps1 -Shots -Release`）；`-SkipTest` 跳过离线自测。
 要换测试快照：开着游戏跑 `-Live`，把 `out\live_snapshot.json` 复制成 `testdata\game_snapshot.json`（自测里有按这份快照写的断言，比如松永久秀的数值，换了要跟着改）。

@@ -28,7 +28,7 @@ Write-Host '== 构建' -ForegroundColor Cyan
 if ($LASTEXITCODE -ne 0) { throw '构建失败' }
 
 $pick = if ($Only) { @('--only', $Only) } else { @() }; $deep = if ($Full) { @('--full') } else { @() }
-# 自检窗口在屏幕外，不抢焦点。
+# 自检在单独的 Windows 桌面里跑，看不见、不抢键盘（App.Backstage）。
 # 无头跑一次程序：用存档夹具的副本（原件不动），等它自己退出。$report = 这次要写的报告：先把旧的改名成 *.last.txt，
 # 免得程序中途崩了、没写新报告时还读到上一次的结果
 function Invoke-App([string]$name, [string[]]$appArgs, [string]$report, [int]$timeoutSec = 180) {
