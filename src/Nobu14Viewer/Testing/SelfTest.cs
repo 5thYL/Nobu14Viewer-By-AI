@@ -886,7 +886,7 @@ namespace Nobu14Viewer
                 var c1o = st.ByIdx[c1];
                 var plr = OfficerDetailPage.PlanRows(st, c1o);
                 Check("武将详情：所属配队 / 部署 每个阵容一行（当前 + 目标 = 两行，没部署写「未部署」，目标写「—」）",
-                    plr.Count == 2 && plr[0].T[1] == "当前" && plr[0].T[2] == "未部署" && plr[1].T[1] == "目标" && plr[1].T[2] == "—" && plr.All(r => r.T[3] == "移出"),
+                    plr.Count == 2 && plr[0].T[1] == "当前" && plr[0].T[2] == "未部署" && plr[1].T[1] == "目标" && plr[1].T[2] == "—" && plr.All(r => r.T.Last() == "移出" && r.T[4].Length > 0),
                     string.Join(" | ", plr.Select(r => string.Join(",", r.T))));
                 var spr = OfficerDetailPage.PlanRows(st, stray);
                 Check("武将详情：散将一行写部署的城", spr.Any(r => r.T[1] == "散将" && r.T[2] == home.Name));
@@ -1772,6 +1772,24 @@ namespace Nobu14Viewer
                         && WorldMap.FromJson(wm.ToJson()).Mines.Select(m => (m.X, m.Y, m.Silver, m.Found)).SequenceEqual(wm.Mines.Select(m => (m.X, m.Y, m.Silver, m.Found))), $"{wm.Mines.Count} 处");
                     // 城池页：部署到这里的人（到没到都算）和在城里的人都列出来
                     var pc = st.Castles.Where(k => k.Force == st.PlayerCid && st.Plan.TryGetValue(k.Idx, out var pp) && !pp.IsEmpty).OrderByDescending(k => k.NOfficers).FirstOrDefault();
+                    {
+                        // 宽裕的武将表多写的几列：每格对得上表头，和面板、详情说的一样；窗口窄了先收它们
+                        var badW = new List<string>(); int nW = 0; var whoW = st.CorpsMembers().First(o => st.GoalOf(o) is Goal g && g.Reachable && st.CastleOfOfficer(o) is Castle k && k.Force == st.PlayerCid); var homeW = st.CastleOfOfficer(whoW);
+                        void SeeW(string page, Table t)
+                        {
+                            foreach (var r in t.Rows.Where(r => !r.IsSection && r.Tag is Officer))
+                            {
+                                var o = (Officer)r.Tag; string At(string k) => r.T[t.ColIndex(k)]; nW++;
+                                if (r.T.Length != t.Cols.Count) { badW.Add($"{page} {o.Name} 格子 {r.T.Length} 列 {t.Cols.Count}"); break; }
+                                var tiles = st.S.GrowthById.TryGetValue(o.Growth, out var gt) ? gt.Skills.Select(x => SkillBoard.ForOfficer(st.S, o, x.skill, x.val, false)).ToList() : new List<SkillTile>(); var goal = st.GoalOf(o);
+                                if (At("skills") != (tiles.Count == 0 ? "—" : $"{tiles.Count(x => x.Tone == 0)} / {tiles.Count}") || At("service") != o.DebutText || At("goal") != (goal == null ? "" : st.S.SkillName(goal.Skill) + " " + goal.StateText) || At("castle") != o.CastleText || At("action") != o.ActionText) badW.Add($"{page} {o.Name}：{string.Join("|", r.T)}");
+                            }
+                        }
+                        w.ShowCastle(homeW); await Idle(); var cW = ((CastleDetailPage)w.Page("castle")).Table; SeeW("城池详情", cW); foreach (var k in new[] { "service", "skills", "goal", "life" }) if (!cW.VisibleCols.Contains(k)) badW.Add("城池详情没有 " + k);
+                        w.ShowOfficer(whoW); await Idle(); var sW = ((OfficerDetailPage)w.Page("officer")).Table; SeeW("同类型武将", sW); w.ShowGrowthType(whoW.Growth); await Idle(); var gW = w.Page(w.Current.Page).Tables.Last(); SeeW("成长类型", gW); if (!sW.VisibleCols.Contains("skills") || !gW.VisibleCols.Contains("skills")) badW.Add("同类型 / 成长类型没有专长列");
+                        w.OnTab("dispatch"); await Idle(); var dW = ((DispatchPage)w.Page("dispatch")).Table; foreach (var r in dW.Rows.Where(r => !r.IsSection)) { nW++; if (r.T.Length != dW.Cols.Count || r.Tag is ReconItem it && it.O != null && (r.T[dW.ColIndex("lead")] != it.O.Shown(0).ToString() || r.T[dW.ColIndex("status")] != it.StatusText)) { badW.Add("调动明细 " + string.Join("|", r.T)); break; } }
+                        Check("宽裕的武将表：登场、专长、培养目标、生卒每格对得上，和面板一致；调动明细有四维", badW.Count == 0 && nW > 10, $"查了 {nW} 行 " + string.Join("；", badW.Take(6)));
+                    }
                     {
                         // 城池详情的「操作」：和部署页同一套，点了马上生效；别家的城没有这一列
                         var cdO = (CastleDetailPage)w.Page("castle"); var badO = new List<string>(); int opO = cdO.Table.ColIndex("op"); if (cdO.Table.Cols.Last().Key != "op") badO.Add("操作不在最后一列");

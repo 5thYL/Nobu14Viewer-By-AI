@@ -223,6 +223,37 @@ namespace Nobu14Viewer.Ui
             return l;
         }
 
+        /// <summary>
+        /// 整页宽的武将表（详情页下面那种）地方够，多写几样：专长练成几个、培养目标、生卒。排在登场、势力后面；登场照写，不因为整列一样就收。
+        /// 窗口窄了按 Shed 的次序先收这几列，不挤别的。行用 <see cref="Wide(Store, Officer, string)"/>。
+        /// </summary>
+        public static List<Col> WideCols(Store st)
+        {
+            var l = ListCols(st);
+            foreach (var x in l) if (x.Kind == CellKind.Stat) x.Width = 60; else if (x.Key == "name") x.Width = 116; else if (x.Key == "plan") x.Least = 170; else if (x.Key == "service") x.Shed = 4;
+            l.InsertRange(l.FindIndex(x => x.Key == "corps") + 1, new[]
+            {
+                new Col("skills", "专长", 72) { Shed = 2, Tip = "已练成 / 该成长类型的专长总数", SortKey = s => long.TryParse((s ?? "").Split('/')[0].Trim(), out var n) ? n : -1L },
+                new Col("goal", "培养目标", 126, CellKind.Muted, TextAlignment.Left) { Shed = 3, Least = 110, Tip = "目标专长，尚差几点成长；没有标记或没有目标的不写" },
+                new Col("life", "生卒", 96) { Shed = 1 },
+            });
+            return l;
+        }
+        /// <summary>整张表都没有人有培养目标：这一列收起，宽度给编制。</summary>
+        public static void TrimWide(Table t) { int i = t.ColIndex("goal"); t.ShowCol("goal", t.Rows.Any(r => !r.IsSection && r.T[i].Length > 0)); }
+        /// <summary>WideCols 里那三格。</summary>
+        public static string[] WideCells(Store st, Officer o)
+        {
+            string skills = st.S.GrowthById.TryGetValue(o.Growth, out var g) && g.Skills.Count > 0 ? $"{g.Skills.Count(x => StaticData.Progress(o, x.val).ok)} / {g.Skills.Count}" : "—";
+            var goal = st.GoalOf(o); int b = st.MetaYear(o, true), d = st.MetaYear(o, false);
+            return new[] { skills, goal == null ? "" : st.S.SkillName(goal.Skill) + " " + goal.StateText, b <= 0 && d <= 0 ? "—" : $"{(b > 0 ? b.ToString() : "?")}–{(d > 0 ? d.ToString() : "?")}" };
+        }
+        /// <summary>WideCols 的一行（带标记）。</summary>
+        public static Row Wide(Store st, Officer o, string id)
+        {
+            var r = Officer(st, o, id, true); r.T = r.T.Take(9).Concat(WideCells(st, o)).Concat(r.T.Skip(9)).ToArray(); r.G = Grows(o, r.T.Length, 1); return r;
+        }
+
         /// <summary>和 T 对齐的成长小字（「+13」），只填四维那四格。</summary>
         /// <summary>四维格子后的「+成长」小字。切到「当前」时数值已含成长，不再显示（返回全空）。</summary>
         public static string[] Grows(Officer o, int n, int first)

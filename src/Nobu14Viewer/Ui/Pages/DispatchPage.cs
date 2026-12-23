@@ -35,10 +35,11 @@ namespace Nobu14Viewer.Ui.Pages
             Table = new Table(new List<Col>
             {
                 new Col("name", "武将", 110, CellKind.Name, TextAlignment.Left),
-                new Col("tactic", "战法", 96),
-                Rows.Home(110), new Col("plan", "计划城", 110, CellKind.Text, TextAlignment.Left),
-                new Col("owner", "编制", 110, CellKind.Text, TextAlignment.Left),
-                new Col("action", "命令", 120, CellKind.Action, TextAlignment.Left),
+                Rows.C("lead", "统率", 58, CellKind.Stat, num: true), Rows.C("valor", "武勇", 58, CellKind.Stat, num: true), Rows.C("intel", "智略", 58, CellKind.Stat, num: true), Rows.C("politics", "政治", 58, CellKind.Stat, num: true),
+                new Col("growth", "成长类型", 120) { Shed = 1 }, new Col("tactic", "战法", 86),
+                Rows.Home(98), new Col("plan", "计划城", 98, CellKind.Text, TextAlignment.Left),
+                new Col("owner", "编制", 100, CellKind.Text, TextAlignment.Left),
+                new Col("action", "命令", 100, CellKind.Action, TextAlignment.Left),
                 new Col("status", "状态", 84, CellKind.Status),
                 new Col("note", "说明", 240, CellKind.Muted, TextAlignment.Left) { Fill = true },
                 new Col("op", "地图", 104, CellKind.Pick) { Sortable = false, Filterable = false },
@@ -65,7 +66,8 @@ namespace Nobu14Viewer.Ui.Pages
                 rows.AddRange(items.Select(i => new Row
                 {
                     Id = (int)k + ":" + i.Idx + ":" + (i.Squad?.Id ?? "") + ":" + (i.Plan?.Idx ?? -1), Tag = i,
-                    T = new[] { i.Name, i.O?.TacticName ?? "—", i.O == null ? "—" : St.CastleOfOfficer(i.O)?.Name ?? i.O.CastleText, i.Plan?.Name ?? "—", i.OwnerText, i.O?.ActionText ?? "—", i.StatusText, PlanKit.ShortNote(i, "计划城"), (i.Plan ?? St.CastleOfOfficer(i.O)) == null ? "" : "查看地图" },
+                    G = i.O == null ? null : Rows.Grows(i.O, 14, 1),
+                    T = new[] { i.Name }.Concat(Enumerable.Range(0, 4).Select(k => i.O?.Shown(k).ToString() ?? "")).Concat(new[] { i.O?.GrowthName ?? "—", i.O?.TacticName ?? "—", i.O == null ? "—" : St.CastleOfOfficer(i.O)?.Name ?? i.O.CastleText, i.Plan?.Name ?? "—", i.OwnerText, i.O?.ActionText ?? "—", i.StatusText, PlanKit.ShortNote(i, "计划城"), (i.Plan ?? St.CastleOfOfficer(i.O)) == null ? "" : "查看地图" }).ToArray(),
                 }));
             }
             Table.SetRows(rows);
@@ -73,7 +75,7 @@ namespace Nobu14Viewer.Ui.Pages
             foreach (var (k, _) in Order)
             {
                 int n = r.Count(k);
-                if (n == 0) continue;
+                if (n == 0 || k == ReconKind.Ok) continue;   // 已到位的没有事要做，不占表头
                 var pill = Kit.Pill($"{ReconItem.KindText(k)} {n}");
                 pill.Margin = new Thickness(0, 0, 6, 0);
                 _pills.Children.Add(pill);

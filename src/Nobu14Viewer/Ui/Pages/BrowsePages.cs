@@ -318,7 +318,9 @@ namespace Nobu14Viewer.Ui.Pages
             {
                 new Col("squad", "所属配队", 150, CellKind.Squad, TextAlignment.Left) { Link = r => r.Tag is PlanRef p && p.Squad != null ? () => Shell.ShowSquad(p.Squad) : (Action)null },
                 Rows.C("lineup", "阵容", 90),
-                new Col("castle", "部署", 160, CellKind.Text, TextAlignment.Left) { Fill = true, Link = r => r.Tag is PlanRef p && p.At is Castle c ? () => Shell.ShowDeploy(c) : (Action)null },
+                new Col("castle", "部署", 130, CellKind.Text, TextAlignment.Left) { Link = r => r.Tag is PlanRef p && p.At is Castle c ? () => Shell.ShowDeploy(c) : (Action)null },
+                new Col("status", "状态", 96, CellKind.Status) { Tip = "他本人到位没有；目标阵容不随队部署，不写" },
+                new Col("mates", "同队武将", 300, CellKind.Muted, TextAlignment.Left) { Fill = true, Tip = "同一支配队的其他人（当前、目标、候补）；散将写的是同城的其他散将" },
                 new Col("op", "操作", 96, CellKind.Pick) { Sortable = false, Filterable = false },   // 操作列放最后
             }) { FitAll = true };
             Plans.List.MinHeight = 0;   // 按行数撑开；没有行时整段隐藏，不用给空表留提示的位置
@@ -330,7 +332,7 @@ namespace Nobu14Viewer.Ui.Pages
             };
             Plans.Status += Shell.Status;
 
-            Table = new Table(Rows.ListCols(St)) { EmptyText = "当前势力没有同类型武将", FitAll = true };
+            Table = new Table(Rows.WideCols(St)) { EmptyText = "当前势力没有同类型武将", FitAll = true };
             Table.Caption("name", "同类型武将"); Table.CountIn("name");
             Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Table.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
@@ -376,8 +378,8 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>武将在配队 / 部署里的所有位置（当前和目标都在 = 两行，可分别移出）。</summary>
         public static List<Row> PlanRows(Store st, Officer o)
         {
-            var rows = new List<Row>();
-            string CastleName(int ci) => st.CastleByIdx(ci)?.Name ?? "城#" + ci;
+            var rows = new List<Row>(); var rec = st.PlacesOf(o.Idx).Count > 0 ? st.Reconcile() : null; string state = rec != null && rec.Planned.TryGetValue(o.Idx, out var it) ? it.StatusText : "";
+            string CastleName(int ci) => st.CastleByIdx(ci)?.Name ?? "城#" + ci; string Names(IEnumerable<int> l) => string.Join("、", l.Distinct().Where(i => i != o.Idx && st.ByIdx.ContainsKey(i)).Select(i => st.ByIdx[i].Name));
             foreach (var s in st.Squads)
             {
                 var ci = st.SquadCastle(s);
@@ -389,14 +391,14 @@ namespace Nobu14Viewer.Ui.Pages
                     rows.Add(new Row
                     {
                         Id = which[0] + ":" + s.Id, Tag = new PlanRef { Squad = s, Which = which, At = which != "target" && ci.HasValue ? st.CastleByIdx(ci.Value) : null },
-                        T = new[] { s.Name, which == "current" ? "当前" : which == "target" ? "目标" : "候补", where, "移出" },
-                        K = new[] { which, null, null, null },
+                        T = new[] { s.Name, which == "current" ? "当前" : which == "target" ? "目标" : "候补", where, which != "target" && ci.HasValue ? state : "", Names(s.Current.Concat(s.Target).Concat(s.Bench)), "移出" },
+                        K = new[] { which, null, null, null, null, null },
                     });
                 }
             }
             foreach (var (ci, sq) in st.PlacesOf(o.Idx))
                 if (sq == null)
-                    rows.Add(new Row { Id = "l:" + ci, Tag = new PlanRef { Castle = ci, At = st.CastleByIdx(ci) }, T = new[] { "—", "散将", CastleName(ci), "移出" } });
+                    rows.Add(new Row { Id = "l:" + ci, Tag = new PlanRef { Castle = ci, At = st.CastleByIdx(ci) }, T = new[] { "—", "散将", CastleName(ci), state, Names(st.Plan.TryGetValue(ci, out var cp) ? cp.Loose : new List<int>()), "移出" } });
             return rows;
         }
 
@@ -444,7 +446,7 @@ namespace Nobu14Viewer.Ui.Pages
             Board.Set($"练成 {got} / {skills.Count}", tiles);
 
             var same = St.CorpsMembers().Where(x => x.Growth == o.Growth).ToList();
-            Table.SetRows(same.Select(x => Rows.Officer(St, x, x.Idx.ToString(), true))); Rows.Trim(Table); Table.ShowCol("growth", false);   // 都是同一类型
+            Table.SetRows(same.Select(x => Rows.Wide(St, x, x.Idx.ToString()))); Rows.Trim(Table, "corps"); Rows.TrimWide(Table); Table.ShowCol("growth", false);   // 都是同一类型
         }
     }
 
@@ -529,7 +531,7 @@ namespace Nobu14Viewer.Ui.Pages
                 Shell.Status(msg);
             };
 
-            Table = new Table(Rows.ListCols(St)) { EmptyText = "当前势力没有此成长类型的武将", FitAll = true };
+            Table = new Table(Rows.WideCols(St)) { EmptyText = "当前势力没有此成长类型的武将", FitAll = true };
             Table.CountIn("name");
             Table.Activated += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
             Table.MarkClicked += r => { if (r.Tag is Officer o) Shell.ToggleMark(o); };
@@ -587,7 +589,7 @@ namespace Nobu14Viewer.Ui.Pages
             _first = tiles.FirstOrDefault(x => x.PickLit) ?? tiles.FirstOrDefault(x => x.Tone != 0) ?? tiles.FirstOrDefault();
             PageKit.ShowTile(_skill, _first);
             Board.Set(o != null ? $"练成 {tiles.Count(t => t.Tone == 0)} / {tiles.Count}" : tiles.Count.ToString(), tiles);
-            Table.SetRows(members.Select(x => Rows.Officer(St, x, x.Idx.ToString(), true))); Rows.Trim(Table); Table.ShowCol("growth", false);   // 都是同一类型
+            Table.SetRows(members.Select(x => Rows.Wide(St, x, x.Idx.ToString()))); Rows.Trim(Table, "corps"); Rows.TrimWide(Table); Table.ShowCol("growth", false);   // 都是同一类型
         }
     }
 

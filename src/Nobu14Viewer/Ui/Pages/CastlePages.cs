@@ -191,8 +191,7 @@ namespace Nobu14Viewer.Ui.Pages
             var hero = new Border { Style = (Style)Application.Current.Resources["Card"], Background = Kit.B("HeroBg"), Padding = new Thickness(20, 14, 20, 14), Child = heroBody, Margin = new Thickness(0, 0, 0, 16) };
 
             // 武将：部署到这里的和所属此城的放在一张表，按「该在这 / 要走 / 没计划」分段
-            var cols = Rows.ListCols(St).Where(x => x.Key != "service" && x.Key != "corps").ToList();
-            foreach (var x in cols) if (x.Kind == CellKind.Stat) x.Width = 70;
+            var cols = Rows.WideCols(St).Where(x => x.Key != "corps").ToList();
             cols.Insert(cols.FindIndex(x => x.Key == "mark"), new Col("status", "状态", 84, CellKind.Status));
             cols.Add(new Col("op", "操作", 64, CellKind.Pick) { Sortable = false, Filterable = false, Tip = "和部署页一样：加入、移出散将，撤下配队，从别的城调来" });
             Table = new Table(cols) { EmptyText = "此城没有武将，也没有部署计划", FitAll = true };
@@ -301,8 +300,7 @@ namespace Nobu14Viewer.Ui.Pages
             Table.ShowCol("status", own); Table.ShowCol("op", own);
             Table.ShowCol("plan", own || St.HeldAt(c).Count > 0);   // 其他势力的城：俘虏原来是哪家的写在这一列
             var rows = Members(c);
-            int here = c.NOfficers, plan = PlannedHere(c).Count;
-            Table.SetRows(rows);
+            Table.SetRows(rows); Rows.TrimWide(Table);
         }
 
         Recon _rec = new Recon();
@@ -318,10 +316,10 @@ namespace Nobu14Viewer.Ui.Pages
             {
                 var r = Rows.Officer(St, o, "o" + o.Idx, true);
                 _rec.Planned.TryGetValue(o.Idx, out var it);
-                // 名字 四维 成长 战法 所属城 编制 命令 状态 标记；俘虏、别家的人在编制前写是哪家的，去不了的写原因
-                string who = o.Held || o.Force != c.Force ? o.CorpsLabel + "　" : "", why = it != null && (it.Kind == ReconKind.Missing && who.Length == 0 || it.Kind == ReconKind.Conflict) ? "（" + PlanKit.TinyNote(it) + "）" : ""; var plan = Rows.PlanCell(St, o); int to = plan.LastIndexOf(Rows.Arrow, System.StringComparison.Ordinal);
+                // 名字 四维 成长 战法 登场 专长 培养目标 生卒 所属城 编制 命令 状态 标记 操作；几时元服看登场那格；俘虏、别家的人在编制前写是哪家的，去不了的写原因
+                string who = o.Held || o.Force != c.Force ? o.CorpsLabel + "　" : "", why = it != null && (it.Kind == ReconKind.Missing && who.Length == 0 && o.Status != OfficerStatus.Unborn && o.Status != OfficerStatus.Child || it.Kind == ReconKind.Conflict) ? "（" + PlanKit.TinyNote(it) + "）" : ""; var plan = Rows.PlanCell(St, o); int to = plan.LastIndexOf(Rows.Arrow, System.StringComparison.Ordinal);
                 plan = who + (to < 0 ? plan + why : plan.Substring(0, to) + why + plan.Substring(to));
-                r.T = r.T.Take(7).Concat(new[] { o.CastleText, plan, o.ActionText, it?.StatusText ?? "", r.T[r.T.Length - 1], Acts.OpOf(St, c, o) is string op && (op == "撤队" || op == "移出" || o.Force == c.Force && !o.Held) ? op : "" }).ToArray();   // 浪人、俘虏、别家的人加不进来；已经在计划里的，照样能撤
+                r.T = r.T.Take(8).Concat(Rows.WideCells(St, o)).Concat(new[] { o.CastleText, plan, o.ActionText, it?.StatusText ?? "", r.T[r.T.Length - 1], Acts.OpOf(St, c, o) is string op && (op == "撤队" || op == "移出" || o.Force == c.Force && !o.Held) ? op : "" }).ToArray();   // 浪人、俘虏、别家的人加不进来；已经在计划里的，照样能撤
                 r.G = Rows.Grows(o, r.T.Length, 1);
                 return r;
             }
