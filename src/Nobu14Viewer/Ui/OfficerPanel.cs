@@ -122,8 +122,8 @@ namespace Nobu14Viewer.Ui
             var st = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
             for (int k = 0; k < 4; k++)
             {
-                var g = Kit.Cols(Kit.Px(38), Kit.Auto, Kit.Px(34), Kit.Star); g.Height = 25; g.Children.Add(Kit.Txt(SkillBoard.StatNames[k], 13, "Muted").At(0, 0));
-                g.Children.Add((_val[k] = Parts.Num("", 18)).At(0, 1)); g.Children.Add((_grow[k] = Parts.Num("", 12.5, "Live", true)).At(0, 2)); _grow[k].VerticalAlignment = VerticalAlignment.Top; _grow[k].Margin = new Thickness(2, 2, 0, 0);
+                var g = Kit.Cols(Kit.Px(38), Kit.Px(38), Kit.Px(34), Kit.Star); g.Height = 25; g.Children.Add(Kit.Txt(SkillBoard.StatNames[k], 13, "Muted").At(0, 0));
+                g.Children.Add((_val[k] = Parts.Num("", 18)).At(0, 1)); g.Children.Add((_grow[k] = Parts.Num("", 14.5, "Live", true)).At(0, 2));
                 _next[k] = Kit.Txt("", 11.5, "Dim"); _next[k].HorizontalAlignment = HorizontalAlignment.Right; g.Children.Add(_next[k].At(0, 3)); st.Children.Add(g);
             }
             return st;
