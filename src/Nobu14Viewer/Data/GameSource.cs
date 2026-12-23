@@ -96,7 +96,7 @@ namespace Nobu14Viewer.Data
                 foreach (JObj q in c.Arr("districts") ?? new List<object>())
                     x.Districts.Add(new District
                     {
-                        Slot = q.Int("slot"), Kind = q.Int("kind"), Cap = q.Int("cap"), Cur = q.Int("cur"),
+                        Slot = q.Int("slot"), Kind = q.Int("kind"), Cap = q.Int("cap"), Cur = q.Int("cur"), Next = q.Int("next", District.Undeveloped),
                         Facility = q.Str("facility"), Building = q.Str("building"), Resource = q.Str("resource"),
                         FacId = q.Int("fac_id", -1), ResId = q.Int("res_id", -1), Cells = q.Int("cells"),
                         Apt = Three(q.Arr("apt")), Inc = Three(q.Arr("inc")),
@@ -165,7 +165,7 @@ namespace Nobu14Viewer.Data
                 j["districts"] = c.Districts.Select(x =>
                 {
                     var q = new JObj();
-                    q["slot"] = L(x.Slot); q["kind"] = L(x.Kind); q["cap"] = L(x.Cap); q["cur"] = L(x.Cur);
+                    q["slot"] = L(x.Slot); q["kind"] = L(x.Kind); q["cap"] = L(x.Cap); q["cur"] = L(x.Cur); if (x.Next >= 0) q["next"] = L(x.Next);
                     q["facility"] = x.Facility; q["building"] = x.Building; q["resource"] = x.Resource;
                     q["fac_id"] = L(x.FacId); q["res_id"] = L(x.ResId); q["cells"] = L(x.Cells);
                     q["apt"] = x.Apt.Select(v => (object)L(v)).ToList(); q["inc"] = x.Inc.Select(v => (object)L(v)).ToList();

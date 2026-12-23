@@ -81,7 +81,7 @@ namespace Nobu14Viewer.Core
             _fac = facilities ?? new List<RawFacility>();
             _bySlot = ds.ToDictionary(d => d.Slot);
             _condMet = new HashSet<int>(ds.Select(d => Fac(d.FacId)?.Cond ?? 0).Where(c => c != 0));
-            foreach (var d in ds) Picks[d.Slot] = start != null && start.TryGetValue(d.Slot, out var p) && (p.Kind < 0 || Fac(p.Fac) != null) ? p : Current(d);
+            foreach (var d in ds) Picks[d.Slot] = start != null && start.TryGetValue(d.Slot, out var p) && (p.Kind < 0 || Fac(p.Fac) != null) && !(KindsFixed && p.Kind >= 0 && p.Kind != d.Kind) ? p : Current(d);   // 类型改不了的城，旧规划里换过类型的不认
         }
 
         /// <summary>有设施数据（旧快照没有就不能规划）。</summary>

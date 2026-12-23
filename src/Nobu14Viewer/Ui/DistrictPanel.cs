@@ -448,6 +448,7 @@ namespace Nobu14Viewer.Ui
                 var bp = Kit.Pill("建设中 " + d.Building, "DirtyBg", "DirtyFg", "DirtyLine");
                 DockPanel.SetDock(bp, Dock.Right); facRow.Children.Add(bp);
             }
+            if (d.Next >= 0 && !PlanMode) { var np = Kit.Pill((d.Kind < 0 ? "扩张中 " : "更改中 ") + District.KindName(d.Next), "DirtyBg", "DirtyFg", "DirtyLine"); DockPanel.SetDock(np, Dock.Right); facRow.Children.Add(np); }
             c.Fac = Kit.Txt("", 14, "Fg", true, true);
             facRow.Children.Add(c.Fac);
             st.Children.Add(facRow);
@@ -597,7 +598,7 @@ namespace Nobu14Viewer.Ui
                     r.Next("点", () => new Ellipse { Width = 9, Height = 9, Fill = Kit.B(KindFg[k]), Margin = new Thickness(0, 1, 9, 0), VerticalAlignment = VerticalAlignment.Center });
                     r.Txt(District.KindName(k), 16, KindFg[k], true); r.Txt($"适性 {d.Apt[k]}", 12.5, "Muted", m: Redo.M(12, 3, 0, 0)); r.Txt(nb > 0 ? $"邻块 +{nb}" : "邻块 +0", 12.5, nb > 0 ? KindFg[k] : "Dim", m: Redo.M(10, 3, 0, 0));
                 });
-                v.Count[k].Text = fixedKind ? "只有三块，类型不能更改" : $"{tops.Count} 种";
+                v.Count[k].Text = fixedKind ? "仅三块，类型不可更改" : $"{tops.Count} 种";
 
                 var opts = tops.Select(f => (f, sim: Simulate(slot, new DevPlan.Pick(k, f.Id))))
                     .OrderByDescending(x => x.f.Resource >= 0)   // 要特产的只有这一格能建：排最上面，好找
@@ -787,7 +788,7 @@ namespace Nobu14Viewer.Ui
                     c.Pin.Visibility = pin ? Visibility.Visible : Visibility.Collapsed;
                     c.Fac.Text = p.Kind < 0 ? (pin || d.Kind < 0 && !_plan.Changed(d.Slot) ? "不开发" : "未规划") : pf?.Name ?? "无设施";
                     c.Fac.Foreground = Kit.B(pf != null ? (_plan.Changed(d.Slot) ? "Gold" : "Fg") : "Dim");
-                    c.Was.Text = _plan.Changed(d.Slot) ? "原 " + (d.Kind < 0 ? "未开发" : d.Facility.Length > 0 ? d.Facility : "无设施") + (_plan.KindsFixed && p.Kind >= 0 && p.Kind != d.Kind ? "，类型不能改" : "") : ""; c.Was.Foreground = Kit.B("Dim");
+                    c.Was.Text = _plan.Changed(d.Slot) ? "原 " + (d.Kind < 0 ? "未开发" : d.Facility.Length > 0 ? d.Facility : "无设施") : ""; c.Was.Foreground = Kit.B("Dim");
                     c.Fac.FontWeight = FontWeights.SemiBold;
                     c.Apt.Text = p.Kind < 0 ? BaseAptText(d) : $"{d.Cells} 格 · 适性 {d.Apt[p.Kind]}" + Plus(_plan.Bonus(d.Slot, p.Kind));
                 }
@@ -798,9 +799,9 @@ namespace Nobu14Viewer.Ui
                     c.Cap.Text = d.Cap > 0 ? d.Cap.ToString("N0") : "";
                     c.Fac.Text = d.Facility.Length > 0 ? d.Facility : d.Kind == District.Undeveloped ? BestFit(d) : "无设施";
                     c.Fac.Foreground = Kit.B(d.Facility.Length > 0 ? "Fg" : "Dim");
-                    // 看现状时也说一声这块和规划合不合：要改的标色，改不了的写原因
-                    var off = fit?.Off.FirstOrDefault(x => x.D.Slot == d.Slot); c.Was.Text = off == null ? "" : off.Why == PlanFit.Kind.Held ? $"规划 {District.KindName(off.Want.Kind)}，不能改" : "规划 " + (off.Why == PlanFit.Kind.Build ? "" : District.KindName(off.Want.Kind) + " ") + (_plan.Fac(off.Want.Fac)?.Name ?? "");
-                    c.Was.Foreground = Kit.B(off != null && off.Why != PlanFit.Kind.Held ? "Alert" : "Dim"); c.Was.ToolTip = off?.Why == PlanFit.Kind.Held ? fit.HeldText : null;
+                    // 看现状时也标出与规划不符的块：规划是什么，或者可以升级了
+                    var off = fit?.Off.FirstOrDefault(x => x.D.Slot == d.Slot); var goal = off == null ? null : _plan.Fac(off.Want.Fac)?.Name;
+                    c.Was.Text = off == null ? "" : off.Why == PlanFit.Kind.Type ? $"规划 {District.KindName(off.Want.Kind)} {goal}" : "规划 " + goal; c.Was.Foreground = Kit.B(off != null ? "Alert" : "Dim");
                     c.Apt.Text = d.Cells <= 0 ? "" : d.Kind < 0 ? BaseAptText(d) : $"{d.Cells} 格 · 适性 {d.Apt[d.Kind]}" + Plus(d.Inc[d.Kind]);
                 }
                 c.Prog.Content = PlanMode ? null : Progress(d);

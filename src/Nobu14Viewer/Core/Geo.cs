@@ -304,8 +304,8 @@ namespace Nobu14Viewer.Core
             r.Open = c.Districts.Select(d => (d, u: UpOf(c, d))).Where(x => x.u.Left > 0).OrderBy(x => x.u.Building ? int.MaxValue : x.u.Gap).ToList();
             if (r.Empty > 0 && Tables.Params != null)
             {
-                int have = c.Districts.Count - r.Empty;
-                r.OpenNow = Math.Max(0, Math.Min(r.Empty, Tables.Params.PlotsFor(c.Population) - have));
+                int have = c.Districts.Count - r.Empty + c.Districts.Count(d => d.Kind < 0 && d.Next >= 0);   // 正在扩张的已经占了名额
+                r.OpenNow = Math.Max(0, Math.Min(c.Districts.Count - have, Tables.Params.PlotsFor(c.Population) - have));
                 if (have + r.OpenNow < c.Districts.Count) { r.NextPop = Tables.Params.PopFor(have + r.OpenNow + 1); r.PopGap = Math.Max(0, r.NextPop - c.Population); }
             }
             // 类型不变时各格选设施互不影响：一格换设施带来的变化 = 本格的 + 给相连各格的，逐格挑涨得最多的就是最好的

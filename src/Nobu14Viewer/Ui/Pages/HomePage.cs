@@ -47,7 +47,7 @@ namespace Nobu14Viewer.Ui.Pages
         public HomePage(IShell shell) : base(shell)
         {
             Layer = new HoverMenu("图层", null, SetLayer, ("role", "前线 / 后方", "定位、部署、最大兵力", null), ("plan", "部署", "只写配队名和散将人数，没有的写「无」", null), ("troops", "最大兵力", "越亮兵力越多", null),
-                ("build", "可升级", "有几块区块能升级", null), ("fit", "规划", "已开发的区块和规划合不合，要改几块", null), ("force", "势力", "各家的地盘、城数、兵力", null), ("site", "筑城", "哪里能筑、最多几块区块", null));
+                ("build", "可升级", "有几块区块能升级", null), ("fit", "规划", "已开发的区块是否符合规划，几块不符", null), ("force", "势力", "各家的地盘、城数、兵力", null), ("site", "筑城", "哪里能筑、最多几块区块", null));
             MoveChip = new Parts.Chip("调动线", on => { World(); Legend(); }); MoveChip.Height = 32; MoveChip.ToolTip = "以箭头显示计划中武将的调动路线；红 = 需调动，蓝 = 调动中";
             _hidden = Tool("", NextFind); _hidden.Foreground = Kit.B("Hidden");
             // 顶上只有一行：看什么（图层）｜ 看哪里（未探明、本势力、全国）｜ 画不画调动线 ｜ 只看哪些（三个筛选）。选项都收在悬停展开的菜单里
@@ -75,7 +75,7 @@ namespace Nobu14Viewer.Ui.Pages
                 new Col("troops", "兵力", 56, CellKind.Text) { Numeric = true, Tip = "最大兵力" },
                 new Col("pop", "人口", 64, CellKind.Text) { Numeric = true, Tip = "决定可扩张的区块数和领民兵人数" },
                 new Col("up", "可升级", 60, CellKind.Text) { Tip = "设施尚未满级的区块数，继续开发即可升级" },
-                new Col("fit", "规划", 72, CellKind.Text) { Tip = "已开发的区块和区块规划比：要改几块。类型受游戏规则限制、现在不能更改的不算", SortKey = v => v.StartsWith("改 ") ? 10L + long.Parse(v.Split(' ')[1]) : v == "不能改" ? 2L : v == "符合" ? 1L : 0L },
+                new Col("fit", "规划", 72, CellKind.Text) { Tip = "已开发的区块与区块规划相比，不符的有几块（可升级而未动工的也算）", SortKey = v => v.StartsWith("不符 ") ? 10L + long.Parse(v.Split(' ')[1]) : v == "符合" ? 1L : 0L },
                 new Col("plan", "部署", 84, CellKind.Plan) { SortKey = DeployPage.PlanSortKey, Tip = "部署到这座城的第一支配队，+N = 其余配队数；散 = 散将。红 = 有人未到位" },
             }) { EmptyText = "当前势力没有城池" };
             List.SectionClicked += r => { if (!_shut.Remove(r.Id)) _shut.Add(r.Id); FillList(); };
@@ -262,8 +262,8 @@ namespace Nobu14Viewer.Ui.Pages
             if (Map.Layer == "fit")
             {
                 int N(Func<PlanFit, bool> f) => _fits.Values.Count(f); int none = St.Castles.Count(c => c.Force == St.PlayerCid && c.Districts.Count > 0) - _fits.Count;
-                L(Dot("Alert"), $"有区块要改（数字 = 块数） {N(f => f.Bad > 0)} 城"); L(Dot("Live"), $"已开发的都符合 {N(f => f.Off.Count == 0)} 城");
-                L(new Border { Width = 9, Height = 9, BorderBrush = new SolidColorBrush(MapView.NoneC), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, $"类型不同，但现在不能更改 {N(f => f.Bad == 0 && f.Held > 0)} 城"); L(new Border { Width = 5, Height = 5, Background = Kit.B("Dim"), VerticalAlignment = VerticalAlignment.Center }, $"没有规划 {none} 城");
+                L(Dot("Alert"), $"与规划不符（数字 = 区块数） {N(f => f.Off.Count > 0)} 城"); L(Dot("Live"), $"符合规划 {N(f => f.Off.Count == 0)} 城");
+                L(new Border { Width = 5, Height = 5, Background = Kit.B("Dim"), VerticalAlignment = VerticalAlignment.Center }, $"未做规划 {none} 城");
             }
             else if (Map.Layer == "build") L(Dot("Live"), "有可升级的区块（数字 = 区块数）");
             else
@@ -316,7 +316,7 @@ namespace Nobu14Viewer.Ui.Pages
             Map.Moves = MoveChip.On ? _moves.Where(m => Passes(m.From) || Passes(m.To)).ToList() : new List<MapView.Move>();
             long stamp = St.PlayerCid ?? -1; foreach (var x in Sieve.Values) stamp = stamp * 31 + (x.Selected?.GetHashCode() ?? 0);
             foreach (var c in St.Castles) stamp = stamp * 31 + (St.RoleOf(c) == "front" ? 1 : St.RoleOf(c) == "rear" ? 2 : 0) * 100 + (_ready.TryGetValue(c.Idx, out var rn) ? rn : 0) + (St.DeployTag(c, _r, true) is var tag && tag.text.Length > 0 ? tag.GetHashCode() : 0);
-            if (Map.Layer == "fit") foreach (var x in _fits) { stamp = stamp * 31 + x.Key; foreach (var y in x.Value.Off) stamp = stamp * 31 + y.D.Slot * 4 + (int)y.Why; }   // 规划改了，这个图层要重画
+            if (Map.Layer == "fit") foreach (var x in _fits) { stamp = stamp * 31 + x.Key; foreach (var y in x.Value.Off) stamp = stamp * 31 + y.D.Slot * 4 + (int)y.Why + 1; }   // 规划改了，这个图层要重画
             foreach (var m in Map.Moves) stamp = stamp * 31 + m.From.Idx * 100003L + m.To.Idx * 211L + m.N * 2 + (m.Going ? 1 : 0);
             Map.SetWorld(St.Geo, St.Castles, St.AreaForce, stamp);
         }
@@ -355,7 +355,7 @@ namespace Nobu14Viewer.Ui.Pages
                 {
                     var (plan, bad) = CastleListPage.PlanCell(St, c, _r, true);
                     int up = _ready.TryGetValue(c.Idx, out var n) ? n : 0; _fits.TryGetValue(c.Idx, out var ft);
-                    rows.Add(new Row { Id = c.Id, Tag = c, T = new[] { c.Name, c.Kind, c.Troops.ToString(), c.Population.ToString(), up > 0 ? up + " 块" : "", ft == null ? "" : ft.Bad > 0 ? $"改 {ft.Bad} 块" : ft.Held > 0 ? "不能改" : "符合", plan }, K = new[] { null, CastleListPage.KindTone(c), null, null, up > 0 ? "good" : null, ft == null ? null : ft.Bad > 0 ? "bad" : ft.Held > 0 ? null : "good", bad } });
+                    rows.Add(new Row { Id = c.Id, Tag = c, T = new[] { c.Name, c.Kind, c.Troops.ToString(), c.Population.ToString(), up > 0 ? up + " 块" : "", ft == null ? "" : ft.Off.Count > 0 ? $"不符 {ft.Off.Count}" : "符合", plan }, K = new[] { null, CastleListPage.KindTone(c), null, null, up > 0 ? "good" : null, ft == null ? null : ft.Off.Count > 0 ? "bad" : "good", bad } });
                 }
             }
             List.SetRows(rows);
@@ -716,10 +716,9 @@ namespace Nobu14Viewer.Ui.Pages
             yield return (c.Districts.Count == 0 ? "没有区块，不能发展" : room.Open.Count == 0 ? "现有区块均已满级" : $"可升级 {room.Open.Count} 块　" + string.Join("、", room.Open.Select(x => x.u.Brief(x.d)).GroupBy(x => x).Take(3).Select(g => g.Key + (g.Count() > 1 ? " ×" + g.Count() : ""))) + (room.Open.Select(x => x.u.Brief(x.d)).Distinct().Count() > 3 ? " …" : ""), room.Open.Count > 0 ? "Live" : "Dim");
             if (_fits.TryGetValue(c.Idx, out var fit))
             {
-                string Say(IEnumerable<PlanFit.Item> l) => string.Join("、", l.Take(4).Select(x => x.Text)) + (l.Count() > 4 ? " …" : "");
-                if (fit.Bad > 0) yield return ($"与规划不符 {fit.Bad} 块　" + Say(fit.Off.Where(x => x.Why != PlanFit.Kind.Held)), "Alert");
-                if (fit.Held > 0) yield return ("规划　" + Say(fit.Off.Where(x => x.Why == PlanFit.Kind.Held)) + "。" + fit.HeldText, "Muted");
-                if (fit.Off.Count == 0) yield return ("规划　已开发的区块都符合", "Live");
+                if (fit.Off.Count > 0) yield return ($"与规划不符 {fit.Off.Count} 块　" + string.Join("、", fit.Off.Take(4).Select(x => x.Text)) + (fit.Off.Count > 4 ? " …" : ""), "Alert");
+                else yield return ("已开发的区块符合规划", "Live");
+                if (fit.Later.Count > 0) yield return ($"第 {string.Join("、", fit.Later.Select(d => d.Slot + 1))} 块的类型待扩张后再更改，暂按符合计", "Muted");
             }
             St.Plan.TryGetValue(c.Idx, out var p); int miss = _r.CastleIssues.TryGetValue(c.Idx, out var mi) ? mi : 0;
             if (p != null && !p.IsEmpty)

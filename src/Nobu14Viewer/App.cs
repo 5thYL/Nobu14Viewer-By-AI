@@ -150,7 +150,7 @@ namespace Nobu14Viewer
                   {
                       // 「规划」图层要有规划才看得出：给一半的城自动排一份，拍完去掉
                       var some = st.Castles.Where(x => x.Force == st.PlayerCid && x.Districts.Count > 0 && x.Idx % 2 == 0).ToList(); foreach (var x in some) { var dp = new DevPlan(x.Districts, st.Tables.Facilities); if (!dp.Usable) continue; dp.Optimize(new DevAim(2, 1), true); st.SavePlotPlan(x, new PlotPlan { Picks = dp.Picks.Where(q => dp.Changed(q.Key)).ToDictionary(q => q.Key, q => q.Value), Pins = new HashSet<int> { 0 } }); }
-                      mp0.SetLayer("fit"); mp0.Render(null); mp0.ShowSide("castles"); mp0.Map.FitOwn(); await Snap("00g2_map_fit"); var worst = some.OrderByDescending(x => st.FitOf(x)?.Bad ?? 0).First(); mp0.Map.Focus(worst, 7); mp0.Map.Pick(worst); await Snap("00g3_map_fit_near");
+                      mp0.SetLayer("fit"); mp0.Render(null); mp0.ShowSide("castles"); mp0.Map.FitOwn(); await Snap("00g2_map_fit"); var worst = some.OrderByDescending(x => st.FitOf(x)?.Off.Count ?? 0).First(); mp0.Map.Focus(worst, 7); mp0.Map.Pick(worst); await Snap("00g3_map_fit_near");
                       w.ShowCastle(worst); await Snap("08o_castle_fit"); w.OnTab("map"); foreach (var x in some) st.SavePlotPlan(x, new PlotPlan()); mp0.Map.Selected = null; mp0.SetLayer("role"); mp0.Render(null); mp0.Map.FitOwn();
                   }
                 foreach (var (cn, fn) in new[] { ("臼杵城", "00j_map_usuki"), ("三刀屋城", "00k_map_clue") }) if (st.Castles.FirstOrDefault(x => x.Name == cn) is Data.Castle fc) { mp0.Map.Focus(fc, 7); mp0.Map.Pick(fc); await Snap(fn); } }

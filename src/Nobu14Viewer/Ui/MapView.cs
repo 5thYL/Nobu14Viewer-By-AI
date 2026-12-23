@@ -30,7 +30,7 @@ namespace Nobu14Viewer.Ui
         /// <summary>图上能点的一样东西：城，或（「筑城」图层）能筑城的地点，这时 C = null。</summary>
         sealed class Node
         {
-            public Castle C; public MapNode M; public Point P; public string Role; public int Ready; public PlanFit Fit; public HashSet<District> Ups, Stuck; public (string text, bool bad) Tag = ("", false);
+            public Castle C; public MapNode M; public Point P; public string Role; public int Ready; public PlanFit Fit; public HashSet<District> Ups; public (string text, bool bad) Tag = ("", false);
             /// <summary>没过筛选。</summary>
             public bool Off;
             /// <summary>收拢国人众以后才能筑。</summary>
@@ -358,9 +358,9 @@ namespace Nobu14Viewer.Ui
             foreach (var n in _nodes)
             {
                 n.Role = RoleOf(n.C); n.Ready = ReadyOf(n.C); n.Tag = TagOf(n.C); n.Off = Layer != "site" && !Pass(n.C);
-                n.Ups = Player != null && n.C.Force == Player ? new HashSet<District>(UpsOf(n.C)) : null; n.Fit = null; n.Stuck = null;
-                // 「规划」图层：和「可升级」同一种画法，数的是要改的块；现在改不了的另外描灰边，不报警
-                if (Layer == "fit" && Player != null && n.C.Force == Player && FitOf(n.C) is PlanFit f) { n.Fit = f; n.Ready = f.Bad; n.Ups = new HashSet<District>(f.Off.Where(x => x.Why != PlanFit.Kind.Held).Select(x => x.D)); n.Stuck = new HashSet<District>(f.Off.Where(x => x.Why == PlanFit.Kind.Held).Select(x => x.D)); }
+                n.Ups = Player != null && n.C.Force == Player ? new HashSet<District>(UpsOf(n.C)) : null; n.Fit = null;
+                // 「规划」图层：和「可升级」同一种画法，数的是与规划不符的块
+                if (Layer == "fit" && Player != null && n.C.Force == Player && FitOf(n.C) is PlanFit f) { n.Fit = f; n.Ready = f.Off.Count; n.Ups = new HashSet<District>(f.Off.Select(x => x.D)); }
                 else if (Layer == "fit") { n.Ready = 0; n.Ups = null; }
             }
             bool plan = Layer == "site";
@@ -682,7 +682,7 @@ namespace Nobu14Viewer.Ui
             public Painter(Scene data, Texts text, double zoom, double s) { d = data; _text = text; Zoom = zoom; S = s; _tone = data.Realms.ToDictionary(r => r.F, r => r.Tone); }
             Point At(Point w) => new Point(w.X * S, w.Y * S);
             /// <summary>看开发、筑城、势力时，配队不是要看的，不画。</summary>
-            /// <summary>数区块的两个图层：可升级几块、要改几块。</summary>
+            /// <summary>数区块的两个图层：可升级几块、与规划不符几块。</summary>
             bool Plots => d.Layer == "build" || d.Layer == "fit";
             Color Hot => Res(d.Layer == "fit" ? "Alert" : "Live");
             bool Calm => Plots || d.Layer == "site" || d.Layer == "force";
@@ -699,7 +699,7 @@ namespace Nobu14Viewer.Ui
                 if (d.ByIdx.TryGetValue(c.Idx, out var me) && me.Off) return Mix(Soil, own ? NoneC : FoeC, own ? 0.13 : 0.10);
                 if (d.Layer == "force") return Mix(Soil, own ? Deep(ForceColor(c.Force)) : ForceColor(c.Force), own ? 0.27 : 0.40);
                 if (d.Layer == "troops") return Mix(Soil, own ? Deep(FrontC) : FoeC, 0.04 + 0.60 * Math.Pow(Math.Min(1, c.Troops / d.Max), 0.9));
-                if (d.Layer == "fit" && own && Ready(c) == 0 && me?.Fit != null) return Mix(Soil, me.Fit.Held > 0 ? NoneC : Deep(Res("Live")), me.Fit.Held > 0 ? 0.27 : 0.24);
+                if (d.Layer == "fit" && own && Ready(c) == 0 && me?.Fit != null) return Mix(Soil, Deep(Res("Live")), 0.24);
                 if (d.Layer == "fit" && own && Ready(c) > 0) return Mix(Soil, Deep(Hot), Math.Min(0.36, 0.16 + 0.03 * Ready(c)));   // 红的淡一些，看久了不刺眼
                 if (Plots) return own && Ready(c) > 0 ? Mix(Soil, Deep(Hot), Math.Min(0.6, 0.22 + 0.1 * Ready(c))) : Mix(Soil, C(0x60, 0x66, 0x70), own ? 0.18 : 0.04);
                 if (d.Layer == "site") return own ? Mix(Soil, C(0x80, 0x84, 0x8C), 0.16) : Mix(Soil, FoeC, 0.15);
@@ -763,18 +763,18 @@ namespace Nobu14Viewer.Ui
                 // ---- 城下的区块：放得够大才画，按 石高 / 商业 / 兵舍 上色；能升级的描亮边
                 if (6000 * S >= 44 && d.Layer != "plan")
                 {
-                    var town = new List<(District q, int up)>();
+                    var town = new List<(District q, bool up)>();
                     foreach (var n in d.Nodes)
                         if (g.Sees(n.P.X * s, n.P.Y * s, 9000 * s))
                             foreach (var q in n.C.Districts)
                             {
                                 if (q.Poly.Count < 3) continue; bool any = false; foreach (var z in q.Poly) any |= g.Sees(z.x * s, z.y * s, 4000 * s); if (!any) continue;
-                                town.Add((q, d.Layer == "site" ? 0 : n.Ups != null && n.Ups.Contains(q) ? 2 : n.Stuck != null && n.Stuck.Contains(q) ? 1 : 0)); foreach (var z in q.Poly) g.Point(z.x * s, z.y * s);
+                                town.Add((q, d.Layer != "site" && n.Ups != null && n.Ups.Contains(q))); foreach (var z in q.Poly) g.Point(z.x * s, z.y * s);
                                 var dk = Deep(Res(q.Kind == District.Koku ? "KokuFg" : q.Kind == District.Commerce ? "Gold" : q.Kind == District.Barrack ? "RearFg" : "Dim")); g.Close(q.Poly.Count, Rgb(d.Layer == "site" ? Mix(Soil, Ground, 0.4) : Mix(Soil, dk, q.Kind < 0 ? 0.12 : 0.36)));   // 看筑城时已有的城只表示「这里占了」
                             }
-                    foreach (int up in new[] { 0, 1, 2 })
+                    foreach (bool up in new[] { false, true })
                     {
-                        var edge = g.Layer(Rgb(up == 2 ? Hot : up == 1 ? NoneC : Ground), up > 0 ? 1 : 0.9, (up > 0 ? 1.8 : 1.2) * k);
+                        var edge = g.Layer(Rgb(up ? Hot : Ground), up ? 1 : 0.9, (up ? 1.8 : 1.2) * k);
                         foreach (var (q, u) in town) if (u == up) for (int i = 0, j = q.Poly.Count - 1; i < q.Poly.Count; j = i++) edge.Add(q.Poly[j].x * s, q.Poly[j].y * s, q.Poly[i].x * s, q.Poly[i].y * s);
                     }
                 }
@@ -864,7 +864,7 @@ namespace Nobu14Viewer.Ui
                 if (n.Off) Shape(own ? C(0x6A, 0x6F, 0x79) : Mix(FoeC, Ground, 0.5), Math.Max(1.8, 2.1 * m));
                 else if (Plots && own)
                 {
-                    if (n.Fit != null && n.Ready == 0) { if (n.Fit.Held == 0) Shape(Res("Live"), r * 0.8); else g.Put(n.C.IsMain ? Ink.Form.Box : Ink.Form.Disc, x, y, Math.Max(2.4, r * 0.8) * k, dark, 1, Rgb(NoneC), 0.9, 1.4 * k); }   // 都合 = 绿；只差改不了的 = 空心
+                    if (n.Fit != null && n.Ready == 0) Shape(Res("Live"), r * 0.8);   // 符合规划
                     else if (n.Ready == 0) Shape(C(0x55, 0x5A, 0x63), 2.2 * m); else { Shape(Hot, r + 1.5); if (Zoom > 2.2) Center(g, k, _text.Bare(n.Ready.ToString(), 10.5, A(Ground)), x, y); }
                 }
                 else if (d.Layer == "site") { Shape(own ? C(0x62, 0x67, 0x71) : Mix(FoeC, Ground, 0.4), r * 0.72); if (d.Rivals.Contains(n.M.Id)) Cross(g, k, x, y, Math.Max(6, r)); }   // 打叉 = 要撤掉它，选中的地点才能筑
@@ -915,7 +915,7 @@ namespace Nobu14Viewer.Ui
                     put.Add((s, go)); _marks.Add(new Rect(go.X, go.Y, w, h));
                 }
             }
-            public string Number(Node n, bool room) => n.C == null ? n.M.Size > 0 ? $"最多 {n.M.Size} 块 · {n.M.Cells} 格" : "没有区块" : d.Layer == "site" || d.Layer == "plan" ? "" : Plots ? Own(n.C) && n.Ready > 0 ? (d.Layer == "fit" ? "改 " : "") + n.Ready + " 块" : "" : room ? n.C.Troops.ToString("N0") : "";
+            public string Number(Node n, bool room) => n.C == null ? n.M.Size > 0 ? $"最多 {n.M.Size} 块 · {n.M.Cells} 格" : "没有区块" : d.Layer == "site" || d.Layer == "plan" ? "" : Plots ? Own(n.C) && n.Ready > 0 ? (d.Layer == "fit" ? "不符 " : "") + n.Ready + " 块" : "" : room ? n.C.Troops.ToString("N0") : "";
             public Brush NumFg(Node n)
             {
                 if (n.C == null) return Kit.B(n.M.Size >= 5 ? "Gold" : "Muted");

@@ -88,7 +88,28 @@ namespace Nobu14Viewer.Data
                 c.Districts = Districts(r, names);
                 outp.Add(c);
             }
+            Rezoning(outp);
             return outp;
+        }
+
+        /// <summary>
+        /// 正在更改类型、正在扩张的区块。动工期间区块自己的记录一点不变，改成什么写在执行武将的任务里（武将 +0xB4）：
+        /// 任务 +0x0C → +0x04 → +0x08 = 区块指针、+0x0C = 0x13（目标是区块）；任务 +0x4C = 目标类型 0 石高 / 1 商业 / 2 兵舍。
+        /// 2026-12-23 在游戏里各下一条命令核对过：改兵舍 = 2、改农业 = 0、扩张成商业 = 1。
+        /// </summary>
+        const int TaskGoal = 0x4C, PlotTarget = 0x13;
+        void Rezoning(List<Castle> all)
+        {
+            var t = Table(OfficerAt); var castles = Table(CastleAt); Dictionary<int, Castle> by = null;
+            for (int i = 0; i < t.Count; i++)
+            {
+                long task = t[i].U32(OfTask); if (task == 0) continue;
+                var cmd = CommandOf(_pm.U32(task)); if (cmd != "更改" && cmd != "扩张") continue;
+                var node = _pm.Rec(_pm.U32(_pm.U32(task + 0x0C) + 4), 0x10); long plot = node.U32(8); int goal = (int)_pm.U32(task + TaskGoal);
+                if (node.U32(0x0C) != PlotTarget || goal < 0 || goal > 2) continue;
+                by = by ?? all.ToDictionary(c => c.Idx);
+                int at = castles.IndexOf(_pm.U32(plot + 4)); if (at >= 0 && by.TryGetValue(at, out var home) && home.Districts.FirstOrDefault(d => d.Slot == _pm.U32(plot + 0x10)) is District it) it.Next = goal;
+            }
         }
 
         static long FloorDiv(long a, long b) { long q = a / b; if (a % b != 0 && ((a < 0) != (b < 0))) q--; return q; }

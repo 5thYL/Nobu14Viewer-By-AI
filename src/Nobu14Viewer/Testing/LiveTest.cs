@@ -147,7 +147,7 @@ string.Join("　", lg.TablesRead.Select(x => x.name + " " + x.count)));
                             (long)c.CurrentSoldiers, (long)c.Loyalty, (long)c.Commercial, (long)c.Koku, (long)c.Barrack, (long)c.CommercialMax, (long)c.KokuMax,
                             (long)c.BarrackMax, c.MaxLevy, c.MaxStanding, c.LevyBase, c.StandingBase, (long)c.PolicyModStand, (long)c.F8, (long)c.F9,
                             (long)c.P11, (long)c.P12, (long)c.P45, string.Join(";", c.FacilityDetail.Select(f => f.name + "/" + f.v8 + "/" + f.v9)) });
-                        string Df(Castle c) => string.Join("|", c.Districts.Select(d => string.Join(",", d.Slot, d.Kind, d.Cap, d.Facility, d.Building, d.Resource,
+                        string Df(Castle c) => string.Join("|", c.Districts.Select(d => string.Join(",", d.Slot, d.Kind, d.Next, d.Cap, d.Facility, d.Building, d.Resource,
                             d.FacId, d.ResId, d.Cells, string.Join(".", d.Apt), string.Join(".", d.Inc), string.Join(".", d.Links), string.Join(".", d.Poly))));
                         var bo = back.Officers(); var bc = back.Castles();
                         Check("快照：导出后读回，城下区块逐字段一致", bc.Count == st.Castles.Count && bc.Zip(st.Castles, (x, y) => Df(x) == Df(y)).All(b => b));

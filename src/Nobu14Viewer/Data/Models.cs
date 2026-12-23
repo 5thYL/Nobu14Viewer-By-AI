@@ -109,6 +109,8 @@ namespace Nobu14Viewer.Data
         public int Cur;
         /// <summary>已建设施、正在建的设施、特产（游戏原文）；没有 = ""。</summary>
         public string Facility = "", Building = "", Resource = "";
+        /// <summary>正在更改 / 扩张成什么类型；没有动工 = Undeveloped。区块自己的记录在完工前一点不变，要从执行武将的任务里读。</summary>
+        public int Next = Undeveloped;
         /// <summary>相连的区块格号（游戏里悬停区块时画的连线）。</summary>
         public List<int> Links = new List<int>();
         /// <summary>边界多边形（游戏地图坐标：x 向东、y 向南，同一城的各格在同一坐标系里）。</summary>
