@@ -13,7 +13,7 @@ namespace Nobu14Viewer.Ui.Pages
     /// <summary>
     /// 部署：城池（按前线 / 未标 / 后方分段，行首色条看偏差）· 配队 · 这座城的计划对照游戏实际，下面是能放进来的武将 · 武将面板。
     /// 实际的做法是「选一座城，放一支队，换下一座」，所以配队和武将一直列在旁边，双击就放进选中的城。改动立即保存，Ctrl+Z 撤销。
-    /// 连着双击不能点错：计划表高度固定，放好的那行先留在原位变暗，换城时才重新排（Settle）。
+    /// 放好就归到「已部署」，标题上的队数、人数马上是对的；计划表高度固定，下面的名单不会跟着跳。
     /// </summary>
     public sealed class DeployPage : PageBase
     {
@@ -29,7 +29,7 @@ namespace Nobu14Viewer.Ui.Pages
         readonly Button _all; string _squad, _who = "";
         readonly TextBox _findSquad; string _sq = "";
         const string SecOpen = "so", SecUsed = "su", PoolOpen = "po", PoolUsed = "pu", PoolAway = "pa";
-        HashSet<string> _openSquads; HashSet<int> _openOffs; int _settled = -1; (int, string, string, string, bool, string) _drawn;
+        (int, string, string, string, bool, string) _drawn;
         public readonly OfficerPanel Panel;
         public readonly SaveBar Saves;
         /// <summary>城池表筛选：all 全部 / plan 有计划 / issue 未到位。</summary>
@@ -51,7 +51,7 @@ namespace Nobu14Viewer.Ui.Pages
             var left = Kit.Rows(Kit.Auto, Kit.Star);
             _seg = new Parts.Seg(SetFilter, ("all", "全部"), ("plan", "有计划"), ("issue", "未到位")) { HorizontalAlignment = HorizontalAlignment.Left };
             foreach (var k in new[] { "all", "plan", "issue" }) _seg[k].Padding = new Thickness(6, 0, 6, 0);
-            _find = Filter(Parts.Search("搜索", 72, q => { _q = q; if (St.Source != null) RefreshCastles(); })); OnReset(() => { _filter = "all"; _collapsed.Clear(); _squad = null; _openSquads = null; }); System.Windows.Automation.AutomationProperties.SetName(_find, "搜索城池"); _find.HorizontalAlignment = HorizontalAlignment.Right;
+            _find = Filter(Parts.Search("搜索", 72, q => { _q = q; if (St.Source != null) RefreshCastles(); })); OnReset(() => { _filter = "all"; _collapsed.Clear(); _squad = null; }); System.Windows.Automation.AutomationProperties.SetName(_find, "搜索城池"); _find.HorizontalAlignment = HorizontalAlignment.Right;
             var bar = new Grid(); bar.Children.Add(_seg); bar.Children.Add(_find); left.Children.Add(bar.Margin(0, 0, 0, 10).At(0));
             CastleTable = new Table(new List<Col>
             {
@@ -147,7 +147,6 @@ namespace Nobu14Viewer.Ui.Pages
             mid.Children.Add(Pool.At(4));
             // 计划表固定高：多数城三个人，加上计划外的也就七八行，再多在表里滚。跟着人数变高的话，下面的名单会往下跳，下一次双击就点错了
             mid.SizeChanged += (s, e) => PlanTable.Height = 40 + 33 * Math.Max(3, Math.Min(8, Math.Floor((mid.ActualHeight - 150) * 0.48 / 33 - 1)));
-            _root.IsVisibleChanged += (s, e) => { if (!_root.IsVisible && _settled != St.Rev) { _openSquads = null; Stale(); } };   // 离开再回来：重新排
 
             Panel = new OfficerPanel(shell);
             _root.Children.Add(left.At(0, 0));
@@ -170,7 +169,7 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>从别的页过来：选中这座城（被筛掉 / 折叠了就先放开）。</summary>
         public void Activate(Castle c)
         {
-            _active = c.Idx; _selIdx = null; _filter = "all"; _q = ""; _openSquads = null; Stale();
+            _active = c.Idx; _selIdx = null; _filter = "all"; _q = ""; Stale();
             if (_find.Text.Length > 0) _find.Text = "";
             _collapsed.Remove(St.RoleOf(c) == "front" ? SecFront : St.RoleOf(c) == "rear" ? SecRear : SecNone);
         }
@@ -358,15 +357,6 @@ namespace Nobu14Viewer.Ui.Pages
             return it.Kind == ReconKind.Extra ? (it.StatusText + note, false) : (note, true);
         }
 
-        /// <summary>
-        /// 哪些算「未部署」，在选城的那一刻定下，放好以后不马上挪：那一行变暗、写上城名，留在原位，后面的行就不会顶上来被误点。
-        /// </summary>
-        void Settle()
-        {
-            _openSquads = new HashSet<string>(St.Squads.Where(s => St.SquadCastle(s) == null).Select(s => s.Id));
-            _openOffs = new HashSet<int>(St.Marked.Where(Free)); _settled = St.Rev;
-        }
-        int? _settledAt;
         /// <summary>现在就能放进来：没当散将，也没有别的编制拦着。</summary>
         bool Free(int i) => St.LooseCastle(i) == null && St.CheckLoose(i, -1) == null;
 
@@ -376,7 +366,6 @@ namespace Nobu14Viewer.Ui.Pages
         void DrawLists(Castle c)
         {
             if (_squad != null && St.SquadById(_squad) == null) _squad = null;
-            if (_openSquads == null || _settledAt != _active && _settled != St.Rev) Settle(); _settledAt = _active;
             var chosen = St.SquadById(_squad); int? at = chosen == null ? null : St.SquadCastle(chosen);
             _poolTitle.Text = chosen?.Name ?? "已标记武将"; _poolTitle.To(chosen == null ? (Action)null : () => Shell.ShowSquad(chosen));
             PlaceBtn.Visibility = chosen != null && c != null && at != c.Idx ? Visibility.Visible : Visibility.Collapsed; _all.Visibility = chosen != null ? Visibility.Visible : Visibility.Collapsed;
@@ -384,7 +373,7 @@ namespace Nobu14Viewer.Ui.Pages
 
             // 换城时多半什么都没变，名单不用重列；这座城有散将时，他们的按钮是「移出」
             var here = c != null && St.Plan.TryGetValue(c.Idx, out var p) ? p.Loose : new List<int>();
-            var key = (St.Rev, _squad, _sq, _who, Officer.ShowCurrent, string.Join(",", here) + "|" + string.Join(",", _collapsed) + "|" + _settled); if (_drawn.Equals(key)) return; _drawn = key;
+            var key = (St.Rev, _squad, _sq, _who, Officer.ShowCurrent, string.Join(",", here) + "|" + string.Join(",", _collapsed)); if (_drawn.Equals(key)) return; _drawn = key;
 
             var rows = new List<Row>(); SquadTable.EmptyText = St.Squads.Count == 0 ? "尚无配队，在「配队」页新建" : "没有符合的配队";
             void Teams(string id, string title, List<Squad> l)
@@ -396,7 +385,7 @@ namespace Nobu14Viewer.Ui.Pages
                     rows.Add(new Row { Id = s.Id, Tag = s, Style = ci.HasValue ? "dim" : null, T = new[] { s.Name, ci.HasValue ? St.CastleByIdx(ci.Value)?.Name ?? "城#" + ci : gone > 0 ? $"缺 {gone} 人" : "" }, K = gone > 0 ? new[] { null, "bad" } : null });
                 }
             }
-            bool Open(Squad s) => _openSquads.Contains(s.Id);
+            bool Open(Squad s) => St.SquadCastle(s) == null;
             bool Asked(Squad s) => _sq.Length == 0 || PageKit.Hit(_sq, s.Name, St.SquadCastle(s) is int sc ? St.CastleByIdx(sc)?.Name ?? "" : "") || s.All().Any(i => St.ByIdx.TryGetValue(i, out var o) && PageKit.Hit(_sq, o.Name));
             Teams(SecOpen, "未部署", St.Squads.Where(s => Open(s) && Asked(s)).ToList()); Teams(SecUsed, "已部署", St.Squads.Where(s => !Open(s) && Asked(s)).ToList());
             SquadTable.SetRows(rows); SquadTable.Select(_squad, false);
@@ -417,8 +406,8 @@ namespace Nobu14Viewer.Ui.Pages
             {
                 var l = Men(St.Marked).OrderByDescending(Sum).ToList(); all = St.Marked.Count; shown = l.Count; Pool.EmptyText = all == 0 ? "尚未标记武将\n用右上的「＋ 散将」可以选任何人" : "没有符合的武将";
                 void Part(string id, string title, List<Officer> m) { if (m.Count == 0) return; bool shut = _collapsed.Contains(id); pool.Add(new Row { Id = id, Section = (shut ? "▸ " : "▾ ") + title + $"　{m.Count} 人", T = new string[0], Style = "plain" }); if (!shut) pool.AddRange(m.Select(Man)); }
-                Part(PoolOpen, "未部署", l.Where(o => _openOffs.Contains(o.Idx) && Away(o) == null).ToList()); Part(PoolUsed, "已部署，或在当前阵容", l.Where(o => !_openOffs.Contains(o.Idx)).ToList());
-                Part(PoolAway, "现在不可用", l.Where(o => _openOffs.Contains(o.Idx) && Away(o) != null).ToList());
+                Part(PoolOpen, "未部署", l.Where(o => Free(o.Idx) && Away(o) == null).ToList()); Part(PoolUsed, "已部署，或在当前阵容", l.Where(o => !Free(o.Idx)).ToList());
+                Part(PoolAway, "现在不可用", l.Where(o => Free(o.Idx) && Away(o) != null).ToList());
             }
             Pool.SetRows(pool); _poolCount.Text = (shown == all ? $"{all} 人" : $"{shown} / {all} 人") + (chosen == null ? "　双击作为散将加入" : at != null && at == c?.Idx ? "　已在此城" : "");
         }
