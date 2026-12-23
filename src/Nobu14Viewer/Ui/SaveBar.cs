@@ -26,11 +26,11 @@ namespace Nobu14Viewer.Ui
         }
 
         /// <summary>把右侧面板和这一条放进最右一栏；面板收起时这一条挪到中间那栏的第 row 行。</summary>
-        public void Dock(Grid root, FrameworkElement panel, Grid mid, int row, double need)
+        public void Dock(Grid root, FrameworkElement panel, Grid mid, int row, double need, int col = 4)
         {
             var side = Kit.Rows(Kit.Star, Kit.Auto);
             side.Children.Add(panel.At(0)); side.Children.Add(this.At(1));
-            root.Children.Add(side.At(0, 4));
+            root.Children.Add(side.At(0, col));
             Parts.FoldSide(root, side, need, shown =>
             {
                 ((Panel)Parent).Children.Remove(this);

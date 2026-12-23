@@ -11,13 +11,24 @@ namespace Nobu14Viewer.Ui.Pages
 {
     // ============================== 部署 ==============================
     /// <summary>
-    /// 部署：左 城池（按前线 / 未标 / 后方分段，行首色条看偏差）· 中 这座城的计划对照游戏实际 · 右 武将面板。
-    /// 加人用上面的「＋ 配队」「＋ 散将」（弹出挑选窗，打字就能找），撤人用每行最后的按钮。改动立即保存，Ctrl+Z 撤销。
+    /// 部署：城池（按前线 / 未标 / 后方分段，行首色条看偏差）· 配队 · 这座城的计划对照游戏实际，下面是能放进来的武将 · 武将面板。
+    /// 实际的做法是「选一座城，放一支队，换下一座」，所以配队和武将一直列在旁边，双击就放进选中的城。改动立即保存，Ctrl+Z 撤销。
+    /// 连着双击不能点错：计划表高度固定，放好的那行先留在原位变暗，换城时才重新排（Settle）。
     /// </summary>
     public sealed class DeployPage : PageBase
     {
-        readonly Grid _root = Kit.Cols(Kit.Px(322), Kit.Px(12), Kit.Star, Kit.Px(12), Kit.Px(OfficerPanel.W));
+        readonly Grid _root = Kit.Cols(Kit.Px(296), Kit.Px(12), Kit.Px(188), Kit.Px(12), Kit.Star, Kit.Px(12), Kit.Px(OfficerPanel.W));
         public readonly Table CastleTable, PlanTable;
+        /// <summary>全部配队（未部署在前）；选一支，下面的名单就只列它的人。</summary>
+        public readonly Table SquadTable;
+        /// <summary>能放进来的武将：已标记的，或选中那支配队的人。</summary>
+        public readonly Table Pool;
+        /// <summary>把选中的配队部署到选中的城。</summary>
+        public readonly Button PlaceBtn;
+        readonly TextView _poolTitle = Kit.Txt("", 15, "Fg", true, true), _poolCount = Kit.Txt("", 13, "Muted");
+        readonly Button _all; string _squad, _who = "";
+        const string AllId = "all", SecOpen = "so", SecUsed = "su", PoolOpen = "po", PoolUsed = "pu", PoolAway = "pa";
+        HashSet<string> _openSquads; HashSet<int> _openOffs; int _settled = -1; (int, string, string, bool, string) _drawn;
         public readonly OfficerPanel Panel;
         public readonly SaveBar Saves;
         /// <summary>城池表筛选：all 全部 / plan 有计划 / issue 未到位。</summary>
@@ -38,15 +49,15 @@ namespace Nobu14Viewer.Ui.Pages
             // ---- 左：城池 ----
             var left = Kit.Rows(Kit.Auto, Kit.Star);
             _seg = new Parts.Seg(SetFilter, ("all", "全部"), ("plan", "有计划"), ("issue", "未到位")) { HorizontalAlignment = HorizontalAlignment.Left };
-            foreach (var k in new[] { "all", "plan", "issue" }) _seg[k].Padding = new Thickness(8, 0, 8, 0);
-            _find = Filter(Parts.Search("搜索", 86, q => { _q = q; if (St.Source != null) RefreshCastles(); })); OnReset(() => { _filter = "all"; _collapsed.Clear(); }); System.Windows.Automation.AutomationProperties.SetName(_find, "搜索城池"); _find.HorizontalAlignment = HorizontalAlignment.Right;
+            foreach (var k in new[] { "all", "plan", "issue" }) _seg[k].Padding = new Thickness(6, 0, 6, 0);
+            _find = Filter(Parts.Search("搜索", 72, q => { _q = q; if (St.Source != null) RefreshCastles(); })); OnReset(() => { _filter = "all"; _collapsed.Clear(); _squad = null; _openSquads = null; }); System.Windows.Automation.AutomationProperties.SetName(_find, "搜索城池"); _find.HorizontalAlignment = HorizontalAlignment.Right;
             var bar = new Grid(); bar.Children.Add(_seg); bar.Children.Add(_find); left.Children.Add(bar.Margin(0, 0, 0, 10).At(0));
             CastleTable = new Table(new List<Col>
             {
-                new Col("name", "城池", 104, CellKind.Name, TextAlignment.Left) { Fill = true, Indent = 6, Tip = "行首色条：红 = 有人未到位，绿 = 全部到位，无色条 = 无计划" },
-                new Col("kind", "种类", 47, CellKind.Text),
-                new Col("troops", "兵力", 60, CellKind.Text) { Numeric = true, Tip = "最大兵力" },
-                new Col("plan", "计划", 78, CellKind.Plan) { Tip = "部署到这座城的配队数 / 散将数（有人未到位的组，该组标红）", SortKey = PlanSortKey },
+                new Col("name", "城池", 98, CellKind.Name, TextAlignment.Left) { Fill = true, Indent = 6, Tip = "行首色条：红 = 有人未到位，绿 = 全部到位，无色条 = 无计划" },
+                new Col("pop", "人口", 62, CellKind.Text) { Numeric = true, Tip = "决定可扩张的区块数和领民兵人数" },
+                new Col("troops", "兵力", 54, CellKind.Text) { Numeric = true, Tip = "最大兵力" },
+                new Col("plan", "计划", 76, CellKind.Plan) { Tip = "部署到这座城的配队数 / 散将数（有人未到位的组，该组标红）", SortKey = PlanSortKey },
             }) { DragSelect = true };
             CastleTable.SectionClicked += r => ToggleSection(r.Id);
             _frame = new PageKit.FrameRefresh(RefreshRight);
@@ -62,11 +73,27 @@ namespace Nobu14Viewer.Ui.Pages
             CastleTable.Status += Shell.Status;
             left.Children.Add(CastleTable.At(1));
 
-            // ---- 中：计划 vs 实际 ----
-            var mid = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto);
+            // ---- 配队 ----
+            var teams = Kit.Rows(Kit.Auto, Kit.Star);
+            var teamHead = Kit.Row(10, Kit.H3("配队"), Kit.Txt("双击部署", 12.5, "Dim")); teamHead.Height = 30; teams.Children.Add(teamHead.Margin(0, 0, 0, 10).At(0));
+            SquadTable = new Table(new List<Col>
+            {
+                new Col("name", "配队", 82, CellKind.Name, TextAlignment.Left) { Sortable = false, Filterable = false, Fill = true },
+                new Col("at", "部署于", 94, CellKind.Text, TextAlignment.Left) { Sortable = false, Filterable = false },
+            }) { DragSelect = true, KeepScroll = true, HeaderHidden = true, EmptyText = "尚无配队" };
+            SquadTable.SectionClicked += r => ToggleSection(r.Id);
+            SquadTable.SelectionChanged += r => { if (r == null || r.Id == (_squad ?? AllId)) return; Choose(r.Id == AllId ? null : r.Id, SquadTable.Dragging); };
+            SquadTable.DragEnded += () => _frame.Now();
+            SquadTable.Activated += r => { if (St.SquadById(r.Id) is Squad s) Place(s); };
+            SquadTable.EnterPressed += r => { if (St.SquadById(r.Id) is Squad s) Shell.ShowSquad(s); };
+            SquadTable.Status += Shell.Status;
+            teams.Children.Add(SquadTable.At(1));
+
+            // ---- 中：计划 vs 实际，下面是名单 ----
+            var mid = Kit.Rows(Kit.Auto, Kit.Auto, Kit.Auto, Kit.Auto, Kit.Star, Kit.Auto);
             _role = new Parts.Seg(SetRole, ("front", "前线"), ("none", "未标"), ("rear", "后方"));
-            var add1 = Kit.Btn("＋ 配队", () => { if (Active != null) Acts.PickSquadTo(Shell, Active); }, "Btn.Primary");
-            var add2 = Kit.Btn("＋ 散将", () => { if (Active != null) Acts.PickLooseTo(Shell, Active); }, "Btn.Small");
+            var add1 = Kit.Btn("＋ 配队", () => { if (Active != null) Acts.PickSquadTo(Shell, Active); }, "Btn.Small", "按名字找一支配队");
+            var add2 = Kit.Btn("＋ 散将", () => { if (Active != null) Acts.PickLooseTo(Shell, Active); }, "Btn.Small", "按名字找一个武将，没标记的也能选");
             var open = Kit.Btn("城池详情 ›", () => Shell.ShowCastle(Active), "Btn.Ghost");
             OnMap = Kit.Btn("查看地图", () => Shell.ShowOnMap(Active), "Btn.Small");
             add1.Height = add2.Height = open.Height = OnMap.Height = 30; add1.FontSize = 13; open.FontSize = 13;
@@ -75,41 +102,61 @@ namespace Nobu14Viewer.Ui.Pages
             head.Children.Add(Kit.Row(14, _title, _role).At(0, 0));
             head.Children.Add(_tools.At(0, 2));
             mid.Children.Add(head.At(0));
-            var sub = Kit.Cols(Kit.Star, Kit.Auto); sub.Children.Add(_summary.At(0, 0)); sub.Children.Add(Kit.Txt("点名字看详情 · 双击移出 / 加入", 12.5, "Dim").At(0, 1));
+            var sub = Kit.Cols(Kit.Auto, Kit.Star); sub.Children.Add(_summary.At(0, 0)); var hint = Kit.Txt("点名字看详情 · 双击移出 / 加入", 12.5, "Dim"); hint.TextTrimming = TextTrimming.CharacterEllipsis; hint.HorizontalAlignment = HorizontalAlignment.Right; hint.Margin = new Thickness(16, 0, 0, 0); sub.Children.Add(hint.At(0, 1));
             mid.Children.Add(sub.Margin(0, 6, 0, 10).At(1));
             var cols = Rows.OfficerCols(St).Where(x => PlanOfficerKeys.Contains(x.Key)).ToList();
             foreach (var x in cols)
                 switch (x.Key)
                 {
-                    case "name": x.Width = 96; x.Link = r => r.Tag is Officer o ? () => Shell.ShowOfficer(o) : (Action)null; break;
-                    case "tactic": x.Width = 82; break;
-                    case "castle": x.Width = 96; break;
-                    case "action": x.Width = 90; break;
-                    default: x.Width = 60; break;
+                    case "name": x.Width = 104; x.Link = r => r.Tag is Officer o ? () => Shell.ShowOfficer(o) : (Action)null; break;
+                    case "tactic": x.Width = 78; x.Shed = 1; break;   // 窗口窄先收它，面板里有
+                    case "castle": x.Width = 94; break;
+                    case "action": x.Width = 70; break;
+                    default: x.Width = 48; break;   // 四维只写一个数，原值还是含成长看顶栏；成长多少右边面板里有
                 }
-            cols.Insert(cols.FindIndex(x => x.Key == "action"), new Col("note", "编制", 70, CellKind.Muted, TextAlignment.Left) { Fill = true });
-            cols.Add(new Col("status", "状态", 74, CellKind.Status));
-            cols.Add(new Col("op", "操作", 64, CellKind.Pick) { Sortable = false, Filterable = false });
-            PlanTable = new Table(cols) { EmptyText = "此城尚无计划\n用右上的「＋ 配队」「＋ 散将」加人" };
+            var pool = cols.Select(x => new Col(x.Key, x.Title, x.Width, x.Kind, x.Align) { Numeric = x.Numeric, Link = x.Link, Shed = x.Shed, Tip = x.Tip }).ToList();   // 和上面那张对齐
+            // 人在哪、对不对，挨着看：来不了的直接写原因。当前几人、候补几人写在配队的标题里
+            cols.Insert(cols.FindIndex(x => x.Key == "action"), new Col("status", "状态", 84, CellKind.Status) { Fill = true });
+            cols.Add(new Col("op", "操作", 54, CellKind.Pick) { Sortable = false, Filterable = false });
+            PlanTable = new Table(cols) { EmptyText = "此城尚无计划\n双击左边的配队，或下面的武将，就放进来" };
             PlanTable.PickClicked += OnOp;
             // 双击 = 行尾按钮那件事（散将移出、不在计划内的加入）；撤整个配队牵涉一队人，要双击它的标题
-            PlanTable.Activated += r => { if (r.Id[0] == 'q') Shell.Status("撤下整个配队：双击配队标题，或点行尾的「撤配队」"); else OnOp(r); };
+            PlanTable.Activated += r => { if (r.Id[0] == 'q') Shell.Status("撤下整个配队：双击配队标题，或点行尾的「撤队」"); else OnOp(r); };
             PlanTable.SectionActivated += r => { if (r.Id[0] == 'q' && St.SquadById(r.Id.Substring(1)) is Squad s) Acts.Unplace(Shell, s); };
             PlanTable.EnterPressed += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
-            PlanTable.SelectionChanged += r => { if (r?.Tag is Officer o) { _selIdx = o.Idx; Panel.Show(o); } };
+            PlanTable.SelectionChanged += r => Picked(Pool, r);
             PlanTable.Status += Shell.Status;
             mid.Children.Add(PlanTable.At(2));
 
+            PlaceBtn = Kit.Btn("", () => { if (St.SquadById(_squad) is Squad s) Place(s); }, "Btn.Primary"); PlaceBtn.Height = 28; PlaceBtn.FontSize = 13;
+            _all = Kit.Btn("看全部武将", () => Choose(null, false), "Btn.Small"); _all.Height = 28; _all.FontSize = 13;
+            var poolHead = Kit.Cols(Kit.Auto, Kit.Star, Kit.Auto); poolHead.Children.Add(Kit.Row(10, _poolTitle, _poolCount, PlaceBtn, _all).At(0, 0));
+            poolHead.Children.Add(Filter(Parts.Search("名字 / 战法 / 成长 / 城", 168, q => { _who = q; if (St.Source != null) RefreshRight(); })).At(0, 2));
+            mid.Children.Add(poolHead.Margin(0, 12, 0, 8).At(3));
+            pool.Insert(pool.FindIndex(x => x.Key == "action"), new Col("plan", "编制", 120, CellKind.Muted, TextAlignment.Left) { Fill = true });
+            pool.Add(new Col("op", "操作", 54, CellKind.Pick) { Sortable = false, Filterable = false });
+            Pool = new Table(pool) { KeepScroll = true };
+            Pool.SectionClicked += r => ToggleSection(r.Id);
+            Pool.PickClicked += OnOp; Pool.Activated += OnOp;
+            Pool.EnterPressed += r => { if (r.Tag is Officer o) Shell.ShowOfficer(o); };
+            Pool.SelectionChanged += r => Picked(PlanTable, r);
+            Pool.Status += Shell.Status;
+            mid.Children.Add(Pool.At(4));
+            // 计划表固定高：多数城三个人，加上计划外的也就七八行，再多在表里滚。跟着人数变高的话，下面的名单会往下跳，下一次双击就点错了
+            mid.SizeChanged += (s, e) => PlanTable.Height = 40 + 33 * Math.Max(3, Math.Min(8, Math.Floor((mid.ActualHeight - 150) * 0.48 / 33 - 1)));
+            _root.IsVisibleChanged += (s, e) => { if (!_root.IsVisible && _settled != St.Rev) { _openSquads = null; Stale(); } };   // 离开再回来：重新排
+
             Panel = new OfficerPanel(shell);
             _root.Children.Add(left.At(0, 0));
-            _root.Children.Add(mid.At(0, 2));
-            Saves = new SaveBar(shell); Saves.Dock(_root, Panel, mid, 3, 1470);
+            _root.Children.Add(teams.At(0, 2));
+            _root.Children.Add(mid.At(0, 4));
+            Saves = new SaveBar(shell); Saves.Dock(_root, Panel, mid, 5, 1380, 6);
         }
 
         static readonly string[] PlanOfficerKeys = { "name", "lead", "valor", "intel", "politics", "tactic", "castle", "action" };
 
         public override FrameworkElement View => _root;
-        public override IEnumerable<Table> Tables { get { yield return CastleTable; yield return PlanTable; } }
+        public override IEnumerable<Table> Tables { get { yield return CastleTable; yield return SquadTable; yield return PlanTable; yield return Pool; } }
         public override void FocusMain() => CastleTable.FocusSelectedOrList();
 
         public readonly Button OnMap;
@@ -120,7 +167,7 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>从别的页过来：选中这座城（被筛掉 / 折叠了就先放开）。</summary>
         public void Activate(Castle c)
         {
-            _active = c.Idx; _selIdx = null; _filter = "all"; _q = ""; Stale();
+            _active = c.Idx; _selIdx = null; _filter = "all"; _q = ""; _openSquads = null; Stale();
             if (_find.Text.Length > 0) _find.Text = "";
             _collapsed.Remove(St.RoleOf(c) == "front" ? SecFront : St.RoleOf(c) == "rear" ? SecRear : SecNone);
         }
@@ -152,6 +199,21 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>城池表筛选：all / plan / issue。</summary>
         public void SetFilter(string f) { _filter = f; RefreshCastles(); }
 
+        /// <summary>下面的名单看谁：一支配队的人，或（null）全部已标记的。</summary>
+        public void Choose(string squad, bool dragging)
+        {
+            _squad = squad; _selIdx = St.SquadById(squad) is Squad s ? s.Deployed().Concat(s.Target).Where(St.ByIdx.ContainsKey).Select(x => (int?)x).FirstOrDefault() : null;
+            if (dragging) _frame.Request(); else RefreshRight();
+        }
+        void Place(Squad s) { if (Active == null) Shell.Status("请先选一座城"); else Acts.Place(Shell, s, Active); }
+        /// <summary>两张武将表只有一个选中，面板跟着它。</summary>
+        void Picked(Table other, Row r)
+        {
+            if (!(r?.Tag is Officer o)) return;
+            if (other.Selected != null) other.List.SelectedItem = null;
+            _selIdx = o.Idx; Panel.Show(o);
+        }
+
         /// <summary>折叠 / 展开一个分段（点段标题）。</summary>
         public void ToggleSection(string id) { if (!_collapsed.Remove(id)) _collapsed.Add(id); RefreshCastles(); }
 
@@ -179,8 +241,8 @@ namespace Nobu14Viewer.Ui.Pages
                 {
                     Id = c.Id, Tag = c,
                     Stripe = parts.Count == 0 ? null : _r.CastleIssues.ContainsKey(c.Idx) ? "bad" : "ok",
-                    T = new[] { c.Name, c.Kind, c.Troops.ToString(), parts.Count == 0 && c.Force == St.PlayerCid ? Store.NoPlan : string.Join(" ", parts) },
-                    K = new[] { null, CastleListPage.KindTone(c), null, bad == "" ? null : bad },
+                    T = new[] { c.Name, c.Population.ToString(), c.Troops.ToString(), parts.Count == 0 && c.Force == St.PlayerCid ? Store.NoPlan : string.Join(" ", parts) },
+                    K = new[] { null, null, null, bad == "" ? null : bad },
                 };
             }
             bool Pass(Castle c) => PageKit.Hit(_q, c.Name) && (_filter == "plan" ? St.Plan.TryGetValue(c.Idx, out var p1) && !p1.IsEmpty
@@ -212,21 +274,21 @@ namespace Nobu14Viewer.Ui.Pages
         {
             _frame?.Cancel();
             var c = Active;
-            _tools.IsEnabled = c != null;
+            _tools.IsEnabled = c != null; DrawLists(c);
             if (c == null) { _title.Text = "没有城池"; _title.To(null); _summary.Text = ""; PlanTable.SetRows(new Row[0]); Panel.Show(null); return; }
             _title.Text = c.Name; _title.To(() => Shell.ShowCastle(c));
             _role.Select(St.RoleOf(c) ?? "none");
             St.Plan.TryGetValue(c.Idx, out var p);
             var rows = new List<Row>();
             int plannedN = 0;
-            Row R(string id, Officer o, int idx, string status, string note, string op)
+            Row R(string id, Officer o, int idx, ReconItem it, string op)
             {
                 // OfficerCells：0 名 1-4 四维 5 成长 6 战法 7 登场 8 势力 9 所属城池 10 部署到 11 命令 → 取 0-4、6、9、11
                 var t = o == null ? new[] { "#" + idx, "", "", "", "", "", "—", "—" }
                     : Rows.Officer(St, o, id, false).T.Where((_, k) => k <= 4 || k == 6 || k == 9 || k == 11).ToArray();
                 if (o != null) t[6] = St.CastleOfOfficer(o)?.Name ?? o.CastleText;
-                var cells = t.Take(7).Concat(new[] { note, t[7], status, op }).ToArray();
-                var row = new Row { Id = id, Tag = (object)o ?? idx, T = cells, G = o == null ? null : Rows.Grows(o, cells.Length, 1) };
+                var (state, bad) = State(it); if (it?.Kind == ReconKind.Moving) t[7] = "移动";   // 正往这座城来，不用再写一遍城名
+                var row = new Row { Id = id, Tag = (object)o ?? idx, T = t.Take(7).Concat(new[] { state, t[7], op }).ToArray(), K = bad ? new[] { null, null, null, null, null, null, null, "bad" } : null };
                 if (o != null) TeamPage.Train(St, row, o);
                 return row;
             }
@@ -237,12 +299,11 @@ namespace Nobu14Viewer.Ui.Pages
                 {
                     var s = St.SquadById(sid);
                     if (s == null) continue;
-                    rows.Add(Row.Sec("q" + sid, $"{s.Name}　{s.Deployed().Count()} 人"));
+                    rows.Add(Row.Sec("q" + sid, $"{s.Name}　" + (s.Current.Count > 0 ? $"当前 {s.Current.Count} 人" + (s.Bench.Count > 0 ? $"　·　候补 {s.Bench.Count} 人" : "") : $"{s.Bench.Count} 人")));
                     foreach (var idx in s.Deployed())
                     {
                         _r.Planned.TryGetValue(idx, out var it);
-                        var note = PlanKit.TinyNote(it);
-                        rows.Add(R($"q{sid}:{idx}", O(idx), idx, it?.StatusText ?? "", it?.Kind == ReconKind.Missing && note.Length > 0 ? note : (s.Current.Contains(idx) ? "当前" : "候补") + (note.Length > 0 ? "　" + note : "")   /* 来不了的只写原因 */, "撤配队"));
+                        rows.Add(R($"q{sid}:{idx}", O(idx), idx, it, "撤队"));
                         plannedN++;
                     }
                 }
@@ -252,7 +313,7 @@ namespace Nobu14Viewer.Ui.Pages
                     foreach (var idx in p.Loose)
                     {
                         _r.Planned.TryGetValue(idx, out var it);
-                        rows.Add(R("l" + idx, O(idx), idx, it?.StatusText ?? "", PlanKit.TinyNote(it), "移出"));
+                        rows.Add(R("l" + idx, O(idx), idx, it, "移出"));
                         plannedN++;
                     }
                 }
@@ -263,7 +324,7 @@ namespace Nobu14Viewer.Ui.Pages
                 if (extras.Count > 0)
                 {
                     rows.Add(Row.Sec("hx", $"现属此城，不在计划内　{extras.Count} 人"));
-                    rows.AddRange(extras.Select(i => R("x" + i.Idx, i.O, i.Idx, i.StatusText, PlanKit.TinyNote(i), "加入")));
+                    rows.AddRange(extras.Select(i => R("x" + i.Idx, i.O, i.Idx, i, "加入")));
                 }
             }
             else
@@ -272,17 +333,86 @@ namespace Nobu14Viewer.Ui.Pages
                 if (here.Count > 0)
                 {
                     rows.Add(Row.Sec("ha", $"现属此城　{here.Count} 人"));
-                    rows.AddRange(here.Select(o => R("a" + o.Idx, o, o.Idx, "", "", "加入")));
+                    rows.AddRange(here.Select(o => R("a" + o.Idx, o, o.Idx, null, "加入")));
                 }
             }
             PlanTable.SetRows(rows);
             var first = _selIdx ?? rows.Select(x => x.Tag).OfType<Officer>().Select(x => (int?)x.Idx).FirstOrDefault();
             var who = first.HasValue ? O(first.Value) : null;
-            Panel.Show(who);
+            Panel.Show(who); if (_selIdx == null && Pool.Selected != null) Pool.List.SelectedItem = null;
             int issues = _r.CastleIssues.TryGetValue(c.Idx, out var n) ? n : 0;
             int extra = _r.Items.Count(i => i.Kind == ReconKind.Extra && i.Plan?.Idx == c.Idx);
             _summary.Text = $"最大兵力 {c.Troops:N0}　·　在城武将 {c.NOfficers} 人　·　计划 {plannedN} 人" + (issues > 0 ? $"，{issues} 人未到位" : plannedN > 0 ? "，全部到位" : "")
                             + (extra > 0 ? $"　·　计划外 {extra} 人" : "");
+        }
+
+        /// <summary>状态和原因合成一句：来不了的只写原因，去错地方的写去哪，计划在别处的写哪座城。bad = 要标红，但字面上看不出来。</summary>
+        static (string text, bool bad) State(ReconItem it)
+        {
+            if (it == null) return ("", false); var note = PlanKit.TinyNote(it);
+            if (it.Kind == ReconKind.Off && it.Dest != null) return ("去了" + it.Dest.Name, true);
+            if (note.Length == 0) return (it.StatusText, false);
+            return it.Kind == ReconKind.Extra ? (it.StatusText + note, false) : (note, true);
+        }
+
+        /// <summary>
+        /// 哪些算「未部署」，在选城的那一刻定下，放好以后不马上挪：那一行变暗、写上城名，留在原位，后面的行就不会顶上来被误点。
+        /// </summary>
+        void Settle()
+        {
+            _openSquads = new HashSet<string>(St.Squads.Where(s => St.SquadCastle(s) == null).Select(s => s.Id));
+            _openOffs = new HashSet<int>(St.Marked.Where(Free)); _settled = St.Rev;
+        }
+        int? _settledAt;
+        /// <summary>现在就能放进来：没当散将，也没有别的编制拦着。</summary>
+        bool Free(int i) => St.LooseCastle(i) == null && St.CheckLoose(i, -1) == null;
+
+        /// <summary>现在用不了的原因：没登场、被俘、不在自家。能用 = null。</summary>
+        string Away(Officer o) => o.Status == OfficerStatus.Unborn || o.Status == OfficerStatus.Child ? o.DebutText + " 年元服" : o.Held ? o.HeldText : !o.InPlay ? "不在场" : St.PlayerCid != null && o.Force != St.PlayerCid ? (o.Force < 0 ? "无所属" : "属" + o.CorpsLabel) : null;
+
+        void DrawLists(Castle c)
+        {
+            if (_squad != null && St.SquadById(_squad) == null) _squad = null;
+            if (_openSquads == null || _settledAt != _active && _settled != St.Rev) Settle(); _settledAt = _active;
+            var chosen = St.SquadById(_squad); int? at = chosen == null ? null : St.SquadCastle(chosen);
+            _poolTitle.Text = chosen?.Name ?? "已标记武将"; _poolTitle.To(chosen == null ? (Action)null : () => Shell.ShowSquad(chosen));
+            PlaceBtn.Visibility = chosen != null && c != null && at != c.Idx ? Visibility.Visible : Visibility.Collapsed; _all.Visibility = chosen != null ? Visibility.Visible : Visibility.Collapsed;
+            if (chosen != null && c != null) { var text = at == null ? "部署到 " + c.Name : "从 " + St.CastleByIdx(at.Value)?.Name + " 调来"; if (!Equals(PlaceBtn.Content, text)) PlaceBtn.Content = text; }
+
+            // 换城时多半什么都没变，名单不用重列；这座城有散将时，他们的按钮是「移出」
+            var here = c != null && St.Plan.TryGetValue(c.Idx, out var p) ? p.Loose : new List<int>();
+            var key = (St.Rev, _squad, _who, Officer.ShowCurrent, string.Join(",", here) + "|" + string.Join(",", _collapsed) + "|" + _settled); if (_drawn.Equals(key)) return; _drawn = key;
+
+            var rows = new List<Row> { new Row { Id = AllId, T = new[] { "全部武将", St.Marked.Count + " 人" } } };
+            void Teams(string id, string title, List<Squad> l)
+            {
+                if (l.Count == 0) return; bool shut = _collapsed.Contains(id); rows.Add(new Row { Id = id, Section = (shut ? "▸ " : "▾ ") + title + $"　{l.Count} 队", T = new string[0], Style = "plain" }); if (shut) return;
+                foreach (var s in l) { var ci = St.SquadCastle(s); rows.Add(new Row { Id = s.Id, Tag = s, Style = ci.HasValue ? "dim" : null, T = new[] { s.Name, ci.HasValue ? St.CastleByIdx(ci.Value)?.Name ?? "城#" + ci : s.Deployed().Count() + " 人" } }); }
+            }
+            bool Open(Squad s) => _openSquads.Contains(s.Id);
+            Teams(SecOpen, "未部署", St.Squads.Where(Open).ToList()); Teams(SecUsed, "已部署", St.Squads.Where(s => !Open(s)).ToList());
+            SquadTable.SetRows(rows); SquadTable.Select(_squad ?? AllId, false);
+
+            Row Man(Officer o)
+            {
+                // 0 名 1-4 四维 5 成长 6 战法 7 登场 8 势力 9 所属城 10 编制 11 命令
+                var t = Rows.Officer(St, o, "m" + o.Idx, false).T; int? loose = St.LooseCastle(o.Idx); bool free = Free(o.Idx);
+                string op = loose != null ? (loose == c?.Idx ? "移出" : "调来") : free ? "加入" : "";
+                var cells = new[] { t[0], t[1], t[2], t[3], t[4], t[6], t[9], Rows.PlanCell(St, o), Away(o) ?? t[11], op };
+                var row = new Row { Id = "m" + o.Idx, Tag = o, T = cells, Style = TeamPage.PoolStyle(!free, St.GoalOf(o)?.Ok == true) }; TeamPage.Train(St, row, o); return row;
+            }
+            List<Officer> Men(IEnumerable<int> l) => l.Distinct().Select(i => St.ByIdx.TryGetValue(i, out var o) ? o : null).Where(o => o != null && PageKit.Match(St, o, _who)).ToList();
+            int Sum(Officer o) => o.Shown(0) + o.Shown(1) + o.Shown(2) + o.Shown(3);
+            var pool = new List<Row>(); int all, shown;
+            if (chosen != null) { var ids = chosen.Deployed().Concat(chosen.Target).Distinct().ToList(); var l = Men(ids); all = ids.Count; shown = l.Count; pool.AddRange(l.Select(Man)); Pool.EmptyText = all == 0 ? "本队尚无武将，点上面的队名去编入" : "没有符合的武将"; }
+            else
+            {
+                var l = Men(St.Marked).OrderByDescending(Sum).ToList(); all = St.Marked.Count; shown = l.Count; Pool.EmptyText = all == 0 ? "尚未标记武将\n用右上的「＋ 散将」可以选任何人" : "没有符合的武将";
+                void Part(string id, string title, List<Officer> m) { if (m.Count == 0) return; bool shut = _collapsed.Contains(id); pool.Add(new Row { Id = id, Section = (shut ? "▸ " : "▾ ") + title + $"　{m.Count} 人", T = new string[0], Style = "plain" }); if (!shut) pool.AddRange(m.Select(Man)); }
+                Part(PoolOpen, "未部署", l.Where(o => _openOffs.Contains(o.Idx) && Away(o) == null).ToList()); Part(PoolUsed, "已部署，或在当前阵容", l.Where(o => !_openOffs.Contains(o.Idx)).ToList());
+                Part(PoolAway, "现在不可用", l.Where(o => _openOffs.Contains(o.Idx) && Away(o) != null).ToList());
+            }
+            Pool.SetRows(pool); _poolCount.Text = (shown == all ? $"{all} 人" : $"{shown} / {all} 人") + (chosen == null ? "　双击作为散将加入" : at != null && at == c?.Idx ? "　已在此城" : "");
         }
 
         /// <summary>行尾按钮：撤配队 / 移出散将 / 加入计划。</summary>
@@ -292,7 +422,7 @@ namespace Nobu14Viewer.Ui.Pages
             if (c == null || r.Id == null) return;
             int idx = r.Tag is Officer o ? o.Idx : r.Tag is int i ? i : -1;
             if (r.Id[0] == 'q') { if (St.SquadById(r.Id.Substring(1, r.Id.IndexOf(':') - 1)) is Squad s) Acts.Unplace(Shell, s); }
-            else if (r.Id[0] == 'l') Acts.RemoveLoose(Shell, c.Idx, idx);
+            else if (r.Id[0] == 'l' || r.Id[0] == 'm' && St.LooseCastle(idx) == c.Idx) Acts.RemoveLoose(Shell, c.Idx, idx);
             else if (St.ByIdx.TryGetValue(idx, out var x)) Acts.AddLoose(Shell, c, x);
         }
     }

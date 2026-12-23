@@ -709,8 +709,8 @@ namespace Nobu14Viewer
 
                 // ---------- 部署 + 对账 ----------
                 w.OnTab("deploy"); await Idle();
-                Check("部署页：城池表列为 城池/种类/兵力/计划，总宽不超过 320",
-                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/种类/兵力/计划" && dep.Cols.Sum(c => c.Width) <= 320,
+                Check("部署页：城池表列为 城池/人口/兵力/计划，总宽不超过 292",
+                    string.Join("/", dep.Cols.Select(c => c.Title)) == "城池/人口/兵力/计划" && dep.Cols.Sum(c => c.Width) <= 292,
                     string.Join("/", dep.Cols.Select(c => c.Title)) + " = " + dep.Cols.Sum(c => c.Width));
                 Check("部署页：城池表没有横向滚动", dep.Scroller != null && dep.Scroller.ScrollableWidth <= 0.5,
                     dep.Scroller == null ? "no scroller" : "scrollableWidth=" + dep.Scroller.ScrollableWidth);
@@ -1232,6 +1232,35 @@ namespace Nobu14Viewer
                         var trip = dpp.CastleTable.Shown.Where(r => !r.IsSection).Take(12).ToList();
                         foreach (var r in trip.Append(trip.First(x => ((Castle)x.Tag).Idx == was.Idx || x == trip[0]))) { dpp.CastleTable.DragTo(r); PageKit.FrameRefresh.FlushAll(); var top = dpp.PlanTable.Rows.Select(x => x.Tag).OfType<Officer>().FirstOrDefault(); same &= dpp.Panel.Current?.Idx == top?.Idx; }
                         dpp.CastleTable.EndDragForTest(); await Idle(); Check("部署页：拖动换城时右侧面板跟着每一步变，是右表第一个人", same && Disk() == f3, $"走了 {trip.Count} 步");
+                    }
+                    {
+                        // 「选一座城，放一支队，换下一座」：连着双击不能点错。放好以后名单的行、计划表的高度都不动；换城才重排
+                        w.OnTab("deploy"); await Idle(); var file7 = Disk(); var bad7 = new List<string>(); dpp.Choose(null, false); await Idle();
+                        var free7 = st.Squads.Where(q => st.SquadCastle(q) == null && q.Deployed().Any() && !q.Deployed().Any(i => st.LooseCastle(i) != null)).Take(2).Select(q => q.Id).ToList();
+                        var empty7 = st.Castles.Where(k => k.Force == st.PlayerCid && (!st.Plan.TryGetValue(k.Idx, out var kp7) || kp7.IsEmpty)).Take(3).ToList();
+                        List<string> Order7(Table t) => t.Shown.Select(r => r.Id).ToList(); double Low7() { w.UpdateLayout(); return dpp.Pool.TranslatePoint(new System.Windows.Point(0, 0), w).Y; }
+                        void To7(Castle k) { dpp.CastleTable.Select(k.Id); w.UpdateLayout(); }
+                        To7(empty7[0]); await Idle(); var was7 = Order7(dpp.SquadTable); var men7 = Order7(dpp.Pool); double y7 = Low7();
+                        dpp.SquadTable.DoubleClick(dpp.SquadTable.Shown.First(r => r.Id == free7[0])); await Idle();
+                        if (st.SquadCastle(st.SquadById(free7[0])) != empty7[0].Idx) bad7.Add("双击没放进选中的城"); if (!Order7(dpp.SquadTable).SequenceEqual(was7)) bad7.Add("放好后配队的行挪了"); if (Math.Abs(Low7() - y7) > 0.5) bad7.Add("放好后下面的名单跳了");
+                        var row7 = dpp.SquadTable.Shown.First(r => r.Id == free7[0]); if (row7.Style != "dim" || row7.T[1] != empty7[0].Name) bad7.Add("放好的那行没变暗、没写城名");
+                        To7(empty7[1]); await Idle(); int Sec7(string id) { var l = dpp.SquadTable.Shown.ToList(); int i = l.FindIndex(r => r.Id == id); return l.FindLastIndex(i, r => r.IsSection); } if (Sec7(free7[0]) == Sec7(free7[1])) bad7.Add("换城后没有归到已部署");
+                        // 选一支队：下面只列它的人；按钮写清是部署还是从别处调来
+                        dpp.SquadTable.Select(free7[1]); await Idle(); var sq7 = st.SquadById(free7[1]); if (!dpp.Pool.Shown.Select(r => ((Officer)r.Tag).Idx).OrderBy(i => i).SequenceEqual(sq7.Deployed().Concat(sq7.Target).Distinct().Where(st.ByIdx.ContainsKey).OrderBy(i => i))) bad7.Add("名单不是这支队的人");
+                        if (dpp.PlaceBtn.Content as string != "部署到 " + empty7[1].Name) bad7.Add("按钮：" + dpp.PlaceBtn.Content); dpp.SquadTable.Select(free7[0]); await Idle(); if (dpp.PlaceBtn.Content as string != "从 " + empty7[0].Name + " 调来") bad7.Add("按钮：" + dpp.PlaceBtn.Content);
+                        dpp.PlaceBtn.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Idle(); if (st.SquadCastle(st.SquadById(free7[0])) != empty7[1].Idx || dpp.PlaceBtn.IsVisible) bad7.Add("没调过来");
+                        // 散将：双击加入，再双击移出，行不动
+                        dpp.Choose(null, false); To7(empty7[2]); await Idle(); var man7 = dpp.Pool.Shown.First(r => !r.IsSection && r.T.Last() == "加入"); string id7 = man7.Id; int who7 = ((Officer)man7.Tag).Idx; men7 = Order7(dpp.Pool);
+                        dpp.Pool.DoubleClick(man7); await Idle(); if (st.LooseCastle(who7) != empty7[2].Idx || !Order7(dpp.Pool).SequenceEqual(men7) || dpp.Pool.Shown.First(r => r.Id == id7).T.Last() != "移出") bad7.Add("散将没加进来，或者行挪了");
+                        To7(empty7[0]); await Idle(); if (dpp.Pool.Shown.First(r => r.Id == id7).T.Last() != "调来") bad7.Add("在别的城当散将的，按钮应是「调来」"); To7(empty7[2]); await Idle();
+                        dpp.Pool.DoubleClick(dpp.Pool.Shown.First(r => r.Id == id7)); await Idle(); if (st.LooseCastle(who7) != null) bad7.Add("散将没移出");
+                        w.UndoLast(); w.UndoLast(); w.UndoLast(); w.UndoLast(); await Idle(); if (free7.Any(i => st.SquadCastle(st.SquadById(i)) != null) || st.LooseCastle(who7) != null) bad7.Add("撤销没回到原样");
+                        // 现在用不了的人不混在「未部署」里
+                        dpp.Choose(null, false); await Idle(); string part7 = null; foreach (var r in dpp.Pool.Shown) { if (r.IsSection) { part7 = r.Id; continue; } var o7 = (Officer)r.Tag; bool can7 = o7.InPlay && !o7.Held && o7.Force == st.PlayerCid; if (part7 == "po" && !can7 || part7 == "pa" && can7) bad7.Add($"{o7.Name} 分错段"); }
+                        // 两张武将表的列上下对齐，窗口窄到面板刚好还在时也不挤
+                        double w7 = w.Width; foreach (double x7 in new[] { w7, 1440 }) { w.Width = x7; await Idle(); foreach (var k7 in new[] { dpp.PlanTable, dpp.Pool }) bad7.AddRange(k7.CutWords().Select(x => $"{x7:0} 宽：{x}")); if (!dpp.Panel.IsVisible) bad7.Add($"{x7:0} 宽时面板不该收起"); }
+                        w.Width = w7; await Idle();
+                        Check("部署页：常驻的配队和武将名单，双击就放进选中的城；放好后行和高度都不动，换城才重排；选一支队只看它的人", bad7.Count == 0, string.Join("；", bad7));
                     }
                     var tc = st.CastlesInScope().First(k => (!st.Plan.TryGetValue(k.Idx, out var kp) || kp.IsEmpty) && k.Officers.Any(i => st.ByIdx.TryGetValue(i, out var ko) && ko.InPlay && st.CheckLoose(i, k.Idx) == null));
                     w.ShowDeploy(tc); await Idle();

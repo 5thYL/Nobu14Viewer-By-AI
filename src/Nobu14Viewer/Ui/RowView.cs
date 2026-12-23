@@ -252,7 +252,7 @@ namespace Nobu14Viewer.Ui
                     bool bold = int.TryParse(s, out int n) && n >= 90;
                     var v = Text(s, Num, size + 0.5, bold ? FontWeights.SemiBold : Slim, Conv(StatBrush, s) ?? fg);
                     string g = r.G != null && _index < r.G.Length ? r.G[_index] : null;
-                    double x0 = (W - 55) / 2;   // [值 28 右对齐][3][成长 24]
+                    double x0 = (W - (W < 40 ? 28 : 55)) / 2;   // [值 28 右对齐][3][成长 24]；窄列只有值
                     Draw(dc, v, Px(x0 + 28 - v.Width), Px((H - v.Height) / 2));
                     if (!string.IsNullOrEmpty(g))
                     {
@@ -363,7 +363,8 @@ namespace Nobu14Viewer.Ui
                 case CellKind.Status:
                 {
                     if (string.IsNullOrEmpty(s)) return;
-                    Pill(dc, s, Conv(StatusFg, s), Conv(StatusBg, s), W, H);
+                    bool bad = r.K != null && _index < r.K.Length && r.K[_index] == "bad";   // 直接写着原因的（被俘、去了别处）
+                    Pill(dc, s, bad ? StatusConv.BadFg : Conv(StatusFg, s), bad ? StatusConv.BadBg : Conv(StatusBg, s), W, H);
                     return;
                 }
                 case CellKind.Plan:
@@ -566,6 +567,7 @@ namespace Nobu14Viewer.Ui
                 case CellKind.Pick:
                 {
                     string s = r.T != null && _index < r.T.Length ? r.T[_index] ?? "" : "";
+                    if (s.Length == 0) return;   // 这一行没有可做的
                     double bw = Math.Ceiling(SegText(s, Fg).Width) + 16;
                     _segs.Add(new Seg { Box = new Rect(Px((W - bw) / 2), Px((H - SegH) / 2), bw, SegH), Tag = "pick", Label = s, Tip = r.ProgTip,
                         On = r.Role == "pick-on", OnBg = HeadA, OnFg = Gold });

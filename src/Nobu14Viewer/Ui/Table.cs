@@ -420,7 +420,7 @@ namespace Nobu14Viewer.Ui
         {
             for (int i = 0; i < Cols.Count; i++)
             {
-                var c = Cols[i]; if (_hidden.Contains(c.Key) || c.Kind != CellKind.Text && c.Kind != CellKind.Name) continue; double have = _view.Columns[i].Width;
+                var c = Cols[i]; if (_hidden.Contains(c.Key) || IsShed(c.Key) || c.Kind != CellKind.Text && c.Kind != CellKind.Name) continue; double have = _view.Columns[i].Width;
                 // 数字按千分位算：兵力、人口少一位就看错了
                 double Need(string s) => s.Any(char.IsDigit) ? c.Numeric && long.TryParse(s, out long v) ? v.ToString("N0").Sum(ch => ch == ',' ? 4.5 : 9.1) + 13 + c.Indent : 0 : Wide(s, 16) + 12 + c.Indent;
                 foreach (var r in _shown) if (!r.IsSection && r.T != null && i < r.T.Length && Need(r.T[i]) > have + 0.5) { yield return $"{c.Title} {have:0} < {Need(r.T[i]):0} {r.T[i]}"; break; }
