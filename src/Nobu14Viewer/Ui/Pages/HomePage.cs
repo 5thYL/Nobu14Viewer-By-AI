@@ -125,6 +125,7 @@ namespace Nobu14Viewer.Ui.Pages
             ("定位", new[] { ("front", "前线", (string)null), ("rear", "后方", null) }),
             ("部署", new[] { ("squad", "有配队", "部署了配队的城（可能还有散将）"), ("loose", "仅散将", "只部署了散将，没有配队"), ("bare", "未部署", "没有部署配队，也没有部署散将"), ("away", "未到位", "有部署，但还有人没到") }),
         };
+        internal static IEnumerable<string> SieveKeys(string title) => Sieves.First(x => x.title == title).group.Select(x => x.key);
         /// <summary>三个筛选菜单，按标题取：种类、定位、部署。</summary>
         public readonly Dictionary<string, HoverMenu> Sieve = new Dictionary<string, HoverMenu>();
         readonly StackPanel _over; readonly Border _sieveBox; internal FrameworkElement SieveBox => _sieveBox;
@@ -645,13 +646,19 @@ namespace Nobu14Viewer.Ui.Pages
             if (_shut.Remove("sec:" + (St.RoleOf(c) ?? "none"))) FillList();
             _picked = c; Map.Focus(c); ShowCastle(c); if (_tab == "castles" && List.Shown.Any(r => r.Id == c.Id)) List.Reveal(c.Id);
         }
+        /// <summary>右边两张表里选着的，永远就是图上选着的那个；图上取消了，表里也取消。</summary>
+        void Follow()
+        {
+            if (List.Selected?.Id != _picked?.Id) List.Select(_picked?.Id, false);
+            string site = _site == null ? null : "site:" + _site.Id; if (SiteList.Selected?.Id != site) SiteList.Select(site, false);
+        }
         void Unpin() { _picked = null; _site = null; Map.Selected = null; Map.Site = null; ShowCastle(null); }
         /// <summary>进这个地点的详情页，照筑好后的样子做区块规划。</summary>
         void PlanSite(MapNode n) { if (St.SiteCastle(n) is Castle c) Shell.ShowCastle(c); else Shell.Status($"{n.Name} 筑好也没有区块，没有可规划的"); }
         /// <summary>选中一个可筑城的地点（null = 不选）：旁边出卡片。</summary>
         void ShowSite(MapNode n)
         {
-            _site = n; if (n != null) { _picked = null; ShowTip(null, null); }
+            _site = n; if (n != null) { _picked = null; ShowTip(null, null); } Follow();
             var card = n == null ? null : CardBody(n.Name, St.SiteText(n), SiteNums(n), SiteFacts(n), n.Size > 0 ? () => PlanSite(n) : (Action)null); if (card != null && n.Size > 0) card.Children.Add(Kit.Row(8, Tool("区块规划", () => PlanSite(n))).Margin(0, 9, 0, 0));
             Pin.Content = card == null ? null : CardBox(card); PlacePin(); Map.PinChanged();
         }
@@ -678,7 +685,7 @@ namespace Nobu14Viewer.Ui.Pages
         }
         void ShowCastle(Castle c)
         {
-            if (c != null) _site = null;
+            if (c != null) _site = null; Follow();
             if (_tipOf != null && _tipOf == c) ShowTip(null, null);
             Pin.Content = c == null ? null : CastleCard(c); PlacePin(); Map.PinChanged();
         }

@@ -290,7 +290,7 @@ namespace Nobu14Viewer.Ui
             List.SelectionChanged += (s, e) =>
             {
                 if (List.SelectedItem is Row r && r.IsSection) { List.SelectedItem = null; return; }
-                SelectionChanged?.Invoke(List.SelectedItem as Row);
+                if (!_filling) SelectionChanged?.Invoke(List.SelectedItem as Row);
             };
             List.PreviewKeyDown += OnKey;
             List.PreviewKeyDown += (s, e) => { if (e.Key == Key.Up || e.Key == Key.PageUp) Uncover(null); };
@@ -527,10 +527,13 @@ namespace Nobu14Viewer.Ui
                 }
             }
             _rows = fresh;
-            Apply(selId);
+            // 重列时把选中放回那一行的新位置，不是又选了一次；选中的真没了才说一声
+            _filling = true; try { Apply(selId); } finally { _filling = false; }
+            if (Selected?.Id != selId) SelectionChanged?.Invoke(Selected);
             if (_hoverRow != null && _hoverRow.Id != hoverId) Hover?.Invoke(_hoverRow);   // 鼠标下那一行换了人
         }
 
+        bool _filling;
         System.Collections.ObjectModel.ObservableCollection<Row> _items;
 
         /// <summary>把显示集合就地改成 list：先删掉不要的，再按顺序插入 / 挪动；改动太多就整张换（排序变了之类）。</summary>

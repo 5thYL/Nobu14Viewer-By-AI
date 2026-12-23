@@ -1302,6 +1302,33 @@ namespace Nobu14Viewer
                         Check("地图筛选：本城 / 分城、前线 / 后方、部署情况能叠加，图和表是同一批城，数对得上；要看的城被筛掉时自动取消；重置后和原来一样", bad8.Count == 0 && single && gave && same8, $"{string.Join("；", bad8)} {single} {gave} {same8}");
                     }
                     {
+                        // 取消选中以后，筛选、排序、刷新都只是重列一遍，不能自己又选中一座城、把图挪走。列表里选的、图上选的、别家的城都试
+                        hm.Reset(); hm.SetLayer("role"); hm.ShowSide("castles"); await Idle(); var ghost = new List<string>(); int tried = 0;
+                        var mine10 = hm.List.Shown.Where(x => x.Tag is Castle).Select(x => (Castle)x.Tag).ToList(); var foe10 = st.Castles.First(c => c.Force >= 0 && c.Force != st.PlayerCid);
+                        void Close10() => Descendants<System.Windows.Controls.Button>(hm.Pin).First(k => (k.Content as string) == "×").RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                        foreach (var (how10, c10) in new[] { ("列表", mine10[1]), ("列表", mine10[mine10.Count / 2]), ("列表", mine10.Last()), ("图上", mine10[mine10.Count / 3]), ("别家", foe10) })
+                        {
+                            if (how10 == "列表") hm.List.List.SelectedItem = hm.List.Shown.First(x => x.Id == c10.Id); else { hm.List.List.SelectedItem = hm.List.Shown.First(x => x.Id == mine10[2].Id); hm.Map.Pick(c10); }
+                            w.UpdateLayout(); if (hm.Map.Selected != c10.Idx) ghost.Add($"{how10} {c10.Name} 没选上"); if (how10 == "别家" && hm.List.Selected != null) ghost.Add("图上选了别家的城，列表还选着自家的");
+                            Close10(); w.UpdateLayout(); if (hm.List.Selected != null) ghost.Add($"{how10} {c10.Name} 取消后列表还选着"); var spot10 = hm.Map.PointOf(mine10[0]);
+                            void Quiet10(string what10) { tried++; w.UpdateLayout(); if (hm.Map.Selected != null || hm.Pin.Content != null) { ghost.Add($"{how10} {c10.Name}：{what10}后选中了 {st.CastleByIdx(hm.Map.Selected ?? -1)?.Name}"); Close10(); } if ((hm.Map.PointOf(mine10[0]) - spot10).Length > 0.5) { ghost.Add($"{what10}后图挪了"); spot10 = hm.Map.PointOf(mine10[0]); } }
+                            foreach (var m10 in hm.Sieve) foreach (var k10 in HomePage.SieveKeys(m10.Key)) { m10.Value.Pick(k10); Quiet10("筛「" + k10 + "」"); m10.Value.Pick(k10); Quiet10("取消「" + k10 + "」"); }
+                            hm.List.Apply(); Quiet10("重排"); hm.Render(null); Quiet10("刷新");
+                        }
+                        // 最容易出错的一种：刚取消，就点一个「这座城还在里面、但排到别的行」的筛选
+                        foreach (var m10 in hm.Sieve) foreach (var k10 in HomePage.SieveKeys(m10.Key))
+                        {
+                            m10.Value.Pick(k10); var last10 = hm.List.Shown.LastOrDefault(x => x.Tag is Castle)?.Tag as Castle; m10.Value.Pick(k10); if (last10 == null) continue;
+                            hm.List.List.SelectedItem = hm.List.Shown.First(x => x.Id == last10.Id); w.UpdateLayout(); Close10(); var spot10 = hm.Map.PointOf(mine10[0]);
+                            foreach (var on10 in new[] { true, false }) { tried++; m10.Value.Pick(k10); w.UpdateLayout(); if (hm.Map.Selected != null || hm.Pin.Content != null) { ghost.Add($"取消 {last10.Name}，{(on10 ? "筛" : "取消")}「{k10}」又选中 {st.CastleByIdx(hm.Map.Selected ?? -1)?.Name}"); Close10(); } if ((hm.Map.PointOf(mine10[0]) - spot10).Length > 0.5) { ghost.Add("图挪了"); spot10 = hm.Map.PointOf(mine10[0]); } }
+                        }
+                        // 选着的城没被筛掉：一直选着它，不换；被筛掉了：取消，之后也不回来
+                        var keep10 = mine10.First(c => st.RoleOf(c) == "front"); hm.List.List.SelectedItem = hm.List.Shown.First(x => x.Id == keep10.Id); hm.Sieve["定位"].Pick("front"); if (hm.Map.Selected != keep10.Idx || hm.List.Selected?.Id != keep10.Id) ghost.Add("留在筛选里的城没有继续选着");
+                        hm.Sieve["定位"].Pick("rear"); if (hm.Map.Selected != null) ghost.Add("被筛掉的城没取消"); hm.Sieve["定位"].Pick(null); if (hm.Map.Selected != null || hm.List.Selected != null) ghost.Add("被筛掉的城又选回来了");
+                        hm.Reset(); hm.Map.Selected = null; hm.Map.FitOwn(); await Idle();
+                        Check("地图：取消选中后，筛选、排序、刷新都不会自己选中城，图也不挪", ghost.Count == 0 && tried > 60, $"试了 {tried} 次，{ghost.Count} 处：" + string.Join("；", ghost.Take(12)));
+                    }
+                    {
                         // 「势力」图层：各家写着名字、城数、兵力，相邻的不同色，没有部署、未探明这些不相干的；放大才写城名
                         hm.SetLayer("force"); hm.Map.FitAll(); await Idle(); var realms = hm.Map.RealmsNow; var says = hm.Map.Said(); var big6 = st.Castles.Where(c => c.Force >= 0).GroupBy(c => c.Force).Where(g => g.Count() >= 3).ToList(); var bad9 = new List<string>();
                         foreach (var g6 in big6) if (!says.Any(x => x.text == st.ForceLabel(g6.Key)) || !says.Any(x => x.text == $"{g6.Count()} 城 · {g6.Sum(c => c.Troops):N0}")) bad9.Add("没写 " + st.ForceLabel(g6.Key));
