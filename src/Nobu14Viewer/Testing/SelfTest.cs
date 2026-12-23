@@ -1453,10 +1453,10 @@ namespace Nobu14Viewer
                             Check("城池：没有区块的城写「无」，不说成已满级", br.T[4] == "0/0" && br.T[5] == "" && br.T[6] == "" && br.T[7] == "" && said, bare.Name);
                         }
                         Press(cp.Build); await Idle();
-                        var srow = cp.Table.Rows.Where(r => r.Tag is MapNode).ToList(); int iz = cp.Table.ColIndex("size");
+                        var srow = cp.Table.Rows.Where(r => r.Tag is MapNode).ToList(); int iz = cp.Table.ColIndex("size"); bool shape = srow.All(r => r.T.Length == cp.Table.Cols.Count && r.T[1] == CastleListPage.Unbuilt && r.T[iz].StartsWith("0/"));   // 排序以后行对象会换内容，先看好
                         cp.Table.ToggleSort("size"); await Idle();
                         var big = cp.Table.Shown.Select(r => int.Parse(r.T[iz].Split('/')[1])).ToList(); var seq = cp.Table.Shown.ToList(); bool mixed = seq.FindIndex(r => r.Tag is MapNode) < seq.FindLastIndex(r => r.Tag is Castle);
-                        Check("城池页：「可筑城」把未建成的和现有的城排在同一张表，按区块排能直接比", srow.Count == free.Count && cp.Table.Rows.Count == castles + srow.Count && srow.All(r => r.T.Length == cp.Table.Cols.Count && r.T[1] == CastleListPage.Unbuilt && r.T[iz].StartsWith("0/")) && big.SequenceEqual(big.OrderByDescending(x => x)) && mixed, $"{castles} + {srow.Count}");
+                        Check("城池页：「可筑城」把未建成的和现有的城排在同一张表，按区块排能直接比", srow.Count == free.Count && cp.Table.Rows.Count == castles + srow.Count && shape && big.SequenceEqual(big.OrderByDescending(x => x)) && mixed, $"{castles} + {srow.Count}");
                         cp.Table.Reset(); w.ShowSite((MapNode)srow[0].Tag); await Idle();
                         var hs = (HomePage)w.Page("map"); Check("城池页：双击未建成的 → 地图换到「筑城」，选中那个地点，右边的表也选中它", w.Current.Page == "map" && hs.Map.Layer == "site" && hs.Map.Site == srow[0].Tag && hs.SiteList.Selected?.Id == srow[0].Id && hs.Pin.Content != null);
                         // 筑城图层：表和图是同一批地点；互斥的 = 真筑了以后不能再筑的；能在图上点中；没有区块的说清楚

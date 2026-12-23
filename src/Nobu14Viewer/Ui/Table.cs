@@ -584,7 +584,8 @@ namespace Nobu14Viewer.Ui
         public int ColIndex(string key) => Cols.FindIndex(c => c.Key == key);
 
         /// <summary>先筛选、再排序（含分段时只在段内排）、最后做固定分组；渲染后按 Id 恢复选中。</summary>
-        public void Apply() => Apply(Selected?.Id);
+        /// <remarks>排序、筛选变了也走 SetRows：行容器留在原位，只换里面的内容，不拆了重建。</remarks>
+        public void Apply() => SetRows(_rows.ConvertAll(r => r.Copy()));
 
         void Apply(string selId)
         {

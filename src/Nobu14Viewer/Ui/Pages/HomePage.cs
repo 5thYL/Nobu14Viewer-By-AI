@@ -163,7 +163,7 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>过不过得了筛选。skip = 这一组不算（数「点了会剩几座」用）。没开筛选时都过；开了以后其他势力的城一律退到后面。</summary>
         bool Passes(Castle c, string skip) => c.Force == St.PlayerCid && Sieve.All(g => g.Key == skip || g.Value.Selected == null || Fits(c, g.Value.Selected));
         bool Passes(Castle c) => !Sifting || Passes(c, null);
-        void Sift() { if (_picked != null && !Passes(_picked)) Unpin(); World(); FillSide(); Legend(); Counts(); }
+        void Sift() { if (_picked != null && !Passes(_picked)) Unpin(); World(); _drawn.Remove("castles"); FillSide(); Legend(); Counts(); }
         /// <summary>选项后面的数 = 点了它会剩几座。</summary>
         void Counts()
         {
@@ -183,9 +183,11 @@ namespace Nobu14Viewer.Ui.Pages
         {
             _tab = k; _side.Select(k); if (k != "site") _before = k;
             List.Visibility = k == "castles" ? Visibility.Visible : Visibility.Collapsed; Side.Visibility = k == "todo" ? Visibility.Visible : Visibility.Collapsed; SiteList.Visibility = k == "site" ? Visibility.Visible : Visibility.Collapsed;
-            if (St.Source != null) FillSide();
+            if (St.Source != null && !(_drawn.TryGetValue(k, out var at) && at == (St.Rev, _r))) FillSide();   // 上次列的还是对的就直接显示
         }
-        void FillSide() { if (_tab == "todo") Todo(); else if (_tab == "site") FillSites(); else FillList(); }
+        /// <summary>右边各页上次是按哪一版数据列的。</summary>
+        readonly Dictionary<string, (int rev, Recon r)> _drawn = new Dictionary<string, (int, Recon)>();
+        void FillSide() { _drawn[_tab] = (St.Rev, _r); if (_tab == "todo") Todo(); else if (_tab == "site") FillSites(); else FillList(); }
         static object Whole(string v) => long.TryParse(v, out var x) ? x : 0L;
         /// <summary>能筑出区块的地点，兵商能开发得高的在前（还没算完时先按格数）。</summary>
         void FillSites()

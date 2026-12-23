@@ -18,14 +18,14 @@ namespace Nobu14Viewer.Ui
         public readonly string Text; public readonly double Width, Height; public readonly Drawing D;
         Glyphs(FormattedText t, double dip)
         {
-            Text = t.Text; Width = t.MaxTextWidth > 0 ? t.Width : t.WidthIncludingTrailingWhitespace; Height = Math.Ceiling(t.Height * dip - 0.01) / dip;   // 落在整像素上，后面的东西不会跟着发虚
+            Text = t.Text; Width = t.MaxTextWidth > 0 ? t.Width : t.WidthIncludingTrailingWhitespace; Height = dip > 0 ? Math.Ceiling(t.Height * dip - 0.01) / dip : t.Height;   // 落在整像素上，后面的东西不会跟着发虚
             var g = new DrawingGroup(); using (var c = g.Open()) c.DrawText(t, new Point(0, 0)); g.Freeze(); D = g;
         }
 
         struct Key : IEquatable<Key>
         {
-            public string Text; public FontFamily Family; public double Size, Dip, Wide, Line; public FontWeight Weight; public Brush Brush; public bool Wrap, Dots; public TextAlignment Align;
-            public bool Equals(Key o) => Text == o.Text && ReferenceEquals(Family, o.Family) && Size == o.Size && Weight == o.Weight && ReferenceEquals(Brush, o.Brush) && Dip == o.Dip && Wide == o.Wide && Line == o.Line && Wrap == o.Wrap && Dots == o.Dots && Align == o.Align;
+            public string Text; public FontFamily Family; public double Size, Dip, Wide, Line; public FontWeight Weight; public Brush Brush; public bool Wrap, Dots, Free; public TextAlignment Align;
+            public bool Equals(Key o) => Text == o.Text && ReferenceEquals(Family, o.Family) && Size == o.Size && Weight == o.Weight && ReferenceEquals(Brush, o.Brush) && Dip == o.Dip && Wide == o.Wide && Line == o.Line && Wrap == o.Wrap && Dots == o.Dots && Free == o.Free && Align == o.Align;
             public override bool Equals(object o) => o is Key k && Equals(k);
             public override int GetHashCode()
             {
@@ -40,16 +40,16 @@ namespace Nobu14Viewer.Ui
         static readonly Dictionary<(FontFamily, FontWeight), Typeface> _faces = new Dictionary<(FontFamily, FontWeight), Typeface>();
         static Typeface Face(FontFamily f, FontWeight w) { if (!_faces.TryGetValue((f, w), out var t)) _faces[(f, w)] = t = new Typeface(f, FontStyles.Normal, w, FontStretches.Normal); return t; }
 
-        /// <summary>wide = 0：一行写到底。大于 0：wrap 折行，否则放不下的末尾省略。line = 行高，0 = 按字体。</summary>
-        public static Glyphs Of(string s, FontFamily f, double size, FontWeight w, Brush b, double dip, double wide = 0, bool wrap = false, bool dots = false, double line = 0, TextAlignment align = TextAlignment.Left)
+        /// <summary>free = 画在图上、位置和大小跟着图走的字：按真实比例排，不凑整像素。wide = 0：一行写到底。大于 0：wrap 折行，否则放不下的末尾省略。line = 行高，0 = 按字体。</summary>
+        public static Glyphs Of(string s, FontFamily f, double size, FontWeight w, Brush b, double dip, double wide = 0, bool wrap = false, bool dots = false, double line = 0, TextAlignment align = TextAlignment.Left, bool free = false)
         {
-            var k = new Key { Text = s, Family = f, Size = size, Weight = w, Brush = b, Dip = dip, Wide = wide, Line = line, Wrap = wrap, Dots = dots, Align = align };
+            var k = new Key { Free = free, Text = s, Family = f, Size = size, Weight = w, Brush = b, Dip = dip, Wide = wide, Line = line, Wrap = wrap, Dots = dots, Align = align };
             if (_all.TryGetValue(k, out var hit)) return hit;
             if (_all.Count > 40000) _all.Clear();
-            var t = new FormattedText(s, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Face(f, w), size, b, null, TextFormattingMode.Display, dip) { Trimming = dots ? TextTrimming.CharacterEllipsis : TextTrimming.None };
+            var t = new FormattedText(s, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Face(f, w), size, b, null, free ? TextFormattingMode.Ideal : TextFormattingMode.Display, dip) { Trimming = dots ? TextTrimming.CharacterEllipsis : TextTrimming.None };
             if (line > 0) t.LineHeight = line;
             if (wide > 0) { t.MaxTextWidth = wide; t.TextAlignment = align; if (!wrap) t.MaxLineCount = 1; }
-            return _all[k] = new Glyphs(t, dip);
+            return _all[k] = new Glyphs(t, free ? 0 : dip);
         }
 
         /// <summary>平移变换按位置留着（冻结）：每次画都要平移，位置都是像素对齐的，种类不多。</summary>

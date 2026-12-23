@@ -908,6 +908,24 @@ namespace Nobu14Viewer.Ui
                 double x = (w - w1) * side; o.Name = new Point(x, (h1 - name.Height) / 2); if (beside is Size b) o.Beside = new Point(x + name.Width + 5, (h1 - b.Height) / 2); if (below is Size c) o.Below = new Point((w - c.Width) * side, h1); return o;
             }
             static Size? SizeOf(Texts.Word w) => w == null ? (Size?)null : w.Plate ? new Size(w.W, w.H) : new Size(w.t.Width, w.t.Height);
+            // 排一张图要比上万次，直接用数算：挨着边也算碰到（同 Rect.IntersectsWith）
+            static bool Hits(List<Rect> used, Rect r)
+            {
+                double x0 = r.X, y0 = r.Y, x1 = r.X + r.Width, y1 = r.Y + r.Height;
+                for (int i = 0; i < used.Count; i++) { var u = used[i]; if (u.X <= x1 && u.X + u.Width >= x0 && u.Y <= y1 && u.Y + u.Height >= y0) return true; }
+                return false;
+            }
+            /// <summary>一共压住多少（每压一块另加 1）；已经不比 enough 好就不用算完。</summary>
+            static double Cover(List<Rect> used, Rect r, double enough)
+            {
+                double x0 = r.X, y0 = r.Y, x1 = r.X + r.Width, y1 = r.Y + r.Height, sum = 0;
+                for (int i = 0; i < used.Count; i++)
+                {
+                    var u = used[i]; double w = Math.Min(x1, u.X + u.Width) - Math.Max(x0, u.X); if (w < 0) continue; double h = Math.Min(y1, u.Y + u.Height) - Math.Max(y0, u.Y); if (h < 0) continue;
+                    sum += w * h + 1; if (sum >= enough) return sum;
+                }
+                return sum;
+            }
             /// <summary>在城的四周由近到远给一块小牌找地方，挑压得最少的；cost = 0 就是谁也没压着。</summary>
             static Rect Around(Point p, Texts.Word w, double q, List<Rect> used, out double cost, double most = 26)
             {
@@ -918,7 +936,7 @@ namespace Nobu14Viewer.Ui
                     double o = q + far, m = p.X - w.W / 2, mid = p.Y - w.H / 2, r = p.X + o, l = p.X - o - w.W, up = p.Y - o - w.H, dn = p.Y + o;
                     foreach (var (x, y) in new[] { (r, mid), (l, mid), (m, dn), (m, up), (r, dn), (r, up), (l, dn), (l, up) })
                     {
-                        var z = new Rect(x, y, w.W, w.H); double c = used.Sum(u => { var i = Rect.Intersect(u, z); return i.IsEmpty ? 0 : i.Width * i.Height + 1; }); if (c < cost - 0.01) { cost = c; best = z; }
+                        var z = new Rect(x, y, w.W, w.H); double c = Cover(used, z, cost); if (c < cost - 0.01) { cost = c; best = z; }
                     }
                     if (cost == 0) break;
                 }
@@ -957,7 +975,7 @@ namespace Nobu14Viewer.Ui
                     var a = _text.Cached(r.Name, r.N >= 20 ? 21 : r.N >= 6 ? 17.5 : 15, r.F == d.Player ? Kit.B("Gold") : A(Mix(r.Tone, C(0xFF, 0xFF, 0xFF), 0.55)), true); var b = _text.Cached($"{r.N} 城 · {r.Troops:N0}", 12.5, Kit.B("Fg"), false); if (r.N < 3 && Zoom < 2) b = null;   // 小势力先只写名字，挤在一起时位子留给大的
                     double w = Math.Max(a.t.Width, b?.t.Width ?? 0), h = a.t.Height + (b?.t.Height ?? 0); var p = At(r.At); var box = Rect.Empty;
                     foreach (var (x, y) in new[] { (0.0, 0.0), (0, -0.7), (0, 0.7), (-0.6, 0), (0.6, 0), (-0.6, -0.8), (0.6, -0.8), (-0.6, 0.8), (0.6, 0.8), (0, -1.3), (0, 1.3), (-1.1, 0), (1.1, 0), (-1.1, -1), (1.1, -1), (-1.1, 1), (1.1, 1), (0, -2), (0, 2) }.Skip(Zoom >= 2.8 ? 9 : 0))   // 放大到写城名时，名字让开正中那座城
-                    { var z = new Rect(p.X - w / 2 + x * w, p.Y - h / 2 + y * h, w, h); if (!used.Any(q => q.IntersectsWith(z))) { box = z; break; } }
+                    { var z = new Rect(p.X - w / 2 + x * w, p.Y - h / 2 + y * h, w, h); if (!Hits(used, z)) { box = z; break; } }
                     if (box.IsEmpty) continue; used.Add(Rect.Inflate(box, 5, 2));
                     put.Add((a, new Point(box.X + (w - a.t.Width) / 2, box.Y))); if (b != null) put.Add((b, new Point(box.X + (w - b.t.Width) / 2, box.Y + a.t.Height)));
                 }
@@ -1003,7 +1021,7 @@ namespace Nobu14Viewer.Ui
                         foreach (var (h, v, side) in new[] { (1, 0, 0.0), (-1, 0, 1.0), (0, 1, 0.5), (0, -1, 0.5) })
                         {
                             var z = Set(nm ? name : SizeOf(tag).Value, SizeOf(b1), SizeOf(b2), side); double x = h > 0 ? off : h < 0 ? -off - z.Size.Width : -z.Size.Width / 2, y = v == 0 ? -0.5 * z.Line : v > 0 ? off - 11 + 0.6 * th : 11 - off - 0.65 * th - z.Size.Height;
-                            var r = new Rect(p.X + x, p.Y + y, z.Size.Width, z.Size.Height); if (used.Any(q => q.IntersectsWith(r))) continue;
+                            var r = new Rect(p.X + x, p.Y + y, z.Size.Width, z.Size.Height); if (Hits(used, r)) continue;
                             int hits = 0; foreach (var c in seats) if (c.X > r.X - 4 && c.X < r.Right + 4 && c.Y > r.Y - 4 && c.Y < r.Bottom + 4) hits++; if (hits >= least) continue;
                             least = hits; box = r; set = z; beside = b1; below = b2; named = nm; if (hits == 0) break;
                         }

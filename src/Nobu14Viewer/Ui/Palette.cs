@@ -25,9 +25,10 @@ namespace Nobu14Viewer.Ui
         public string Hans_ => _hans ?? (_hans = Hans.FromHant(Name));
 
         /// <summary>匹配得多好：0 不匹配；越大越好。原文 / 简体 / 全拼 / 首字母都行。</summary>
-        public int Score(string q)
+        public int Score(string q) => Score(q, Hans.FromHant(q));
+        /// <summary>h = q 的简体。列表里挨个比的时候只换一次。</summary>
+        public int Score(string q, string h)
         {
-            var h = Hans.FromHant(q);
             if (q.Length == 0) return 1 + Weight;
             if (Name == q || Hans_ == h) return 1000 + Weight;
             if (Name.StartsWith(q, StringComparison.Ordinal) || Hans_.StartsWith(h, StringComparison.Ordinal)) return 700 + Weight;
@@ -135,7 +136,7 @@ namespace Nobu14Viewer.Ui
         void Filter()
         {
             var q = _box.Text.Trim();
-            var found = _all.Select((x, i) => (x, i, s: x.Score(q))).Where(x => x.s > 0 && (_only == null || x.x.Kind == _only)).OrderByDescending(x => x.s).ThenBy(x => x.i).ToList();
+            var qh = Hans.FromHant(q); var found = _all.Select((x, i) => (x, i, s: x.Score(q, qh))).Where(x => x.s > 0 && (_only == null || x.x.Kind == _only)).OrderByDescending(x => x.s).ThenBy(x => x.i).ToList();
             var total = found.GroupBy(x => x.x.Kind).ToDictionary(g => g.Key, g => g.Count());
             // 只有一类（挑配队、挑城，或点了「共 N 个」）：全列出来，往下滚。
             // 有好几类：每类先保两个位置，剩下的按匹配程度填，一屏看得完；同类放一起，匹配最好的类型在最上面

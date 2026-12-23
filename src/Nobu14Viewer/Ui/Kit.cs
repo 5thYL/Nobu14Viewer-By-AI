@@ -16,6 +16,9 @@ namespace Nobu14Viewer.Ui
         static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Brush> _brushes = new System.Collections.Concurrent.ConcurrentDictionary<string, Brush>();
         /// <summary>主题里的颜色。运行中不换主题，查过一次就记住：资源表每次查都要加锁，画一屏表格要查上千次。</summary>
         public static Brush B(string key) => _brushes.TryGetValue(key, out var b) ? b : _brushes[key] = (Brush)Application.Current.Resources[key];
+        static readonly Dictionary<Color, Brush> _solid = new Dictionary<Color, Brush>();
+        /// <summary>主题以外的纯色：同一个颜色永远是同一把刷子（冻结），排好的字才对得上号。</summary>
+        public static Brush Solid(Color c) { if (!_solid.TryGetValue(c, out var b)) { b = new SolidColorBrush(c); b.Freeze(); _solid[c] = b; } return b; }
         static FontFamily _ui, _game, _num;
         public static FontFamily UiFont => _ui ?? (_ui = (FontFamily)Application.Current.Resources["UiFont"]);
         public static FontFamily GameFont => _game ?? (_game = (FontFamily)Application.Current.Resources["GameFont"]);

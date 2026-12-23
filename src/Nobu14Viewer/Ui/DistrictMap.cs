@@ -187,7 +187,7 @@ namespace Nobu14Viewer.Ui
                 var c = new Point(box.X + box.Width / 2, box.Y + box.Height / 2);
                 dc.DrawRoundedRectangle(A(C("Bg"), hotD == d ? (byte)0xF0 : (byte)0xC8), hotD == d ? new Pen(Kit.B("Gold"), 1) : null, box, 4, 4);
                 double y = box.Top + 2;
-                foreach (var t in lines) { dc.DrawText(t, new Point(c.X - t.Width / 2, y)); y += t.Height; }
+                foreach (var t in lines) { t.Draw(dc, c.X - t.Width / 2, y); y += t.Height; }
             }
         }
 
@@ -195,13 +195,11 @@ namespace Nobu14Viewer.Ui
         /// 一格的标注：格号 + 类型（类型色）、设施（游戏字体，最显眼）、特产。
         /// 上限不标：在右边卡片里，再多一行地块小的城会挤成一团。
         /// </summary>
-        List<FormattedText> Label(District d)
+        List<Glyphs> Label(District d)
         {
             double ppd = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-            FormattedText T(string s, double size, Brush br, bool bold, bool game) =>
-                new FormattedText(s, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                    new Typeface(game ? Kit.GameFont : Kit.UiFont, FontStyles.Normal, bold ? FontWeights.SemiBold : FontWeights.Normal, FontStretches.Normal), size, br, ppd);
-            var lines = new List<FormattedText> { T($"{d.Slot + 1} {District.KindName(K(d))}", 11.5, new SolidColorBrush(KindColor(K(d))), true, false) };
+            Glyphs T(string s, double size, Brush br, bool bold, bool game) => Glyphs.Of(s, game ? Kit.GameFont : Kit.UiFont, size, bold ? FontWeights.SemiBold : FontWeights.Normal, br, ppd, free: true);
+            var lines = new List<Glyphs> { T($"{d.Slot + 1} {District.KindName(K(d))}", 11.5, Kit.Solid(KindColor(K(d))), true, false) };
             if (F(d).Length > 0) lines.Add(T(F(d), 13, Kit.B("Fg"), true, true));
             if (d.Resource.Length > 0) lines.Add(T("◆ " + d.Resource, 11, Kit.B("ResFg"), false, true));
             return lines;

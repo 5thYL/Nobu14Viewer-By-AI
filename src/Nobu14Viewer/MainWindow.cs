@@ -525,7 +525,7 @@ namespace Nobu14Viewer
 
         public void Pick(string title, IEnumerable<FindItem> items)
         {
-            var p = new Palette(title, items, Modal.Close);
+            Palette p; using (Store.Reading()) p = new Palette(title, items, Modal.Close);   // items 是边取边算的
             Modal.Show(p, null, typing: true);
         }
 
@@ -707,7 +707,7 @@ namespace Nobu14Viewer
             if (on) Store.Marked.Add(o.Idx); else Store.Marked.Remove(o.Idx);
             bool ok = Store.PersistMarks();
             SyncMarks(o.Idx);
-            ((TeamPage)_pages["team"]).RefreshMarks();
+            if (_cur?.Page == "team") ((TeamPage)_pages["team"]).RefreshMarks();   // 别的页打开时看数据版本，自己会重画
             Status(!ok ? "标记保存失败：无法写入 " + UserData.DataPath : (on ? "已标记：" : "已取消标记：") + o.Name);
         }
 
@@ -730,7 +730,7 @@ namespace Nobu14Viewer
         public void MarksChanged()
         {
             SyncMarks();
-            ((TeamPage)_pages["team"]).RefreshMarks();
+            if (_cur?.Page == "team") ((TeamPage)_pages["team"]).RefreshMarks();
         }
 
         public void PlanChanged() => UpdateDispatchBadge();
@@ -746,7 +746,7 @@ namespace Nobu14Viewer
         {
             ((CastleListPage)_pages["allcastles"]).SyncRoles();
             ((CastleDetailPage)_pages["castle"]).SyncRole();
-            if (Store.Source != null) ((DeployPage)_pages["deploy"]).RefreshCastles();
+            if (Store.Source != null && _cur?.Page == "deploy") ((DeployPage)_pages["deploy"]).RefreshCastles();
         }
 
         // ============================ 关闭 ============================
