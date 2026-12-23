@@ -214,6 +214,13 @@ namespace Nobu14Viewer.Ui.Pages
                 var n = PlanKit.TinyNote(it, "计划城"); if (it.Kind == ReconKind.Missing && n.Length > 0) return n;   // 写得出原因就只写原因
                 return it.StatusText + (n.Length > 0 ? "，" + n : "");
             }
+            // 编制：本队以外还在哪支队、是不是散将（和下面那张表同一种写法）；前面写本队的到位情况或目标练得怎样
+            string Elsewhere(int i, string state)
+            {
+                var o = St.ByIdx[i]; string other = St.PlanText(o, s); var (to, there) = St.DeployOf(o);
+                if (other.Length > 0 && to != null && !there && to.Idx != ci) other += Rows.Arrow + to.Name;   // 随别的队、或作为散将部署去了别处，人还没到
+                return state.Length > 0 && other.Length > 0 ? state + "　" + other : state.Length > 0 ? state : other.Length > 0 ? other : "—";
+            }
             string Trained(Officer o) => St.GoalOf(o)?.Ok == true ? "done" : null;
             var rows = new List<Row>();
             void Sec(string id, string title, List<int> members, string prefix, Func<int, string> status)
@@ -223,7 +230,7 @@ namespace Nobu14Viewer.Ui.Pages
                 rows.Add(Row.Sec(id, (shut ? "▸ " : "▾ ") + title));
                 if (shut) return;
                 foreach (var i in members)
-                    if (St.ByIdx.TryGetValue(i, out var o)) rows.Add(OfficerRow(o, prefix + i, status(i), Trained(o)));
+                    if (St.ByIdx.TryGetValue(i, out var o)) rows.Add(OfficerRow(o, prefix + i, Elsewhere(i, status(i)), Trained(o)));
             }
             // 目标里已经在当前的人合并进当前段（不重复列一行），当前段标题注明合并了几个
             var tgtLeft = s.Target.Where(i => !s.Current.Contains(i)).ToList();

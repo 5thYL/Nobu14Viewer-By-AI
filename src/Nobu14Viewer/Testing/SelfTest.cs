@@ -1773,6 +1773,16 @@ namespace Nobu14Viewer
                     // 城池页：部署到这里的人（到没到都算）和在城里的人都列出来
                     var pc = st.Castles.Where(k => k.Force == st.PlayerCid && st.Plan.TryGetValue(k.Idx, out var pp) && !pp.IsEmpty).OrderByDescending(k => k.NOfficers).FirstOrDefault();
                     {
+                        // 配队页上面那张表的「编制」：本队以外还在哪支队、是不是散将；都没有写「—」，不写本队自己
+                        var tpE = (TeamPage)w.Page("team"); var badE = new List<string>(); var meE = st.Squads.First(q => st.SquadCastle(q) == null && q.Bench.Count >= 2); var otherE = st.Squads.First(q => q.Id != meE.Id && !q.All().Contains(meE.Bench[0])); int whoE = meE.Bench[0];
+                        otherE.Target.Add(whoE); w.ShowSquad(st.Squads.First(q => q.Id != meE.Id)); await Idle(); w.ShowSquad(meE); await Idle(); int peE = tpE.Lineups.ColIndex("plan"); string CellE(int i) => tpE.Lineups.Rows.First(r => r.Tag is Officer oe && oe.Idx == i).T[peE];
+                        if (!CellE(whoE).Contains(otherE.Name + " 目标")) badE.Add("没写另一支队：" + CellE(whoE));
+                        foreach (var r in tpE.Lineups.Rows.Where(r => r.Tag is Officer)) { var oe = (Officer)r.Tag; var want = st.PlanText(oe, meE); if (want.Length > 0 ? !r.T[peE].Contains(want) : r.T[peE] != "—") badE.Add($"{oe.Name}：{r.T[peE]}，应有 {want}"); if (r.T[peE].Contains(meE.Name + " ")) badE.Add(oe.Name + " 写了本队自己"); }
+                        otherE.Target.Remove(whoE); w.ShowSquad(otherE); await Idle();
+                        var goneE = st.Squads.FirstOrDefault(q => st.SquadCastle(q) != null && q.Deployed().Any()); if (goneE != null) { w.ShowSquad(goneE); await Idle(); foreach (var r in tpE.Lineups.Rows.Where(r => r.Tag is Officer)) if (st.Reconcile().Planned.TryGetValue(((Officer)r.Tag).Idx, out var ie) && ie.Kind == ReconKind.Ok && !r.T[peE].StartsWith(ie.StatusText)) badE.Add("部署了的队没写到位情况：" + r.T[peE]); }
+                        Check("配队页：本队武将的「编制」写着此外还在哪支队、是不是散将，部署了的前面写到位没有", badE.Count == 0, string.Join("；", badE.Take(6)));
+                    }
+                    {
                         // 宽裕的武将表多写的几列：每格对得上表头，和面板、详情说的一样；窗口窄了先收它们
                         var badW = new List<string>(); int nW = 0; var whoW = st.CorpsMembers().First(o => st.GoalOf(o) is Goal g && g.Reachable && st.CastleOfOfficer(o) is Castle k && k.Force == st.PlayerCid); var homeW = st.CastleOfOfficer(whoW);
                         void SeeW(string page, Table t)

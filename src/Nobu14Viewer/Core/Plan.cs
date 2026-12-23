@@ -632,11 +632,13 @@ namespace Nobu14Viewer.Core
         }
 
         /// <summary>武将在计划里的一句话。配队名和「候补」之间不用间隔点：夹在两个汉字中间看着像删除线。</summary>
-        public string PlanText(Officer o)
+        /// <param name="except">正在看的那支队：不写它，只写此外还在哪。</param>
+        public string PlanText(Officer o, Squad except = null)
         {
             var parts = new List<string>();
             foreach (var s in TeamsOf(o.Idx))
             {
+                if (except != null && s.Id == except.Id) continue;
                 if (s.Current.Contains(o.Idx)) parts.Add(s.Name + " 当前" + (s.Target.Contains(o.Idx) ? "+目标" : ""));
                 else if (s.Target.Contains(o.Idx)) parts.Add(s.Name + " 目标");
                 else if (s.Bench.Contains(o.Idx)) parts.Add(s.Name + " 候补");
