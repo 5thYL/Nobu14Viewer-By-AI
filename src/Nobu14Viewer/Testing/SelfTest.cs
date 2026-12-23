@@ -1972,6 +1972,37 @@ namespace Nobu14Viewer
                     Check("拼音：专长 / 成长类型 / 战法名字的每个字都能拼", miss.Count == 0, string.Concat(miss));
                 }
 
+                {
+                    // 整表展开的长表只建看得见的行：滚到哪，画面里的行都在、位置都对，没建的不露白；选中、排序照常
+                    int busyQ = st.S.Skills.OrderByDescending(k => st.CorpsMembers().Count(x => st.S.GrowthById.TryGetValue(x.Growth, out var gg) && gg.Skills.Any(v => v.skill == k.Id))).First().Id;
+                    w.ShowSkill(busyQ); await Idle(); var skQ = (SkillDetailPage)w.Page("skill"); var longQ = skQ.Tables.OrderByDescending(t => t.Shown.Count).First(); var hostQ = (RowsPanel)longQ.RowHost; var pageQ = hostQ == null ? null : Descendants<System.Windows.Controls.ScrollViewer>(w).First(v => v.IsVisible && v.IsAncestorOf(longQ)); var gapsQ = new List<string>(); int mostQ = 0;
+                    foreach (double f in new[] { 0.0, 0.13, 0.5, 0.51, 0.9, 1.0, 0.3, 0.0 })
+                    {
+                        pageQ.ScrollToVerticalOffset(pageQ.ScrollableHeight * f); await Idle(); mostQ = Math.Max(mostQ, hostQ.Built); double top = hostQ.TranslatePoint(new System.Windows.Point(), pageQ).Y;
+                        for (int i = 0; i < longQ.Shown.Count; i++) { double y = top + i * longQ.RowHeight; if (y + longQ.RowHeight <= 0 || y >= pageQ.ViewportHeight) continue; var itQ = longQ.List.ItemContainerGenerator.ContainerFromIndex(i) as System.Windows.Controls.ListViewItem; double atQ = itQ == null || !itQ.IsVisible ? double.NaN : itQ.TranslatePoint(new System.Windows.Point(), pageQ).Y;
+                            if (!(Math.Abs(atQ - y) <= 1) || !ReferenceEquals(itQ.DataContext, longQ.Shown[i])) { gapsQ.Add($"{f} 第 {i} 行 {(itQ == null ? "没建" : $"应在 {y:0.0} 实在 {atQ:0.0} {itQ.DataContext?.GetType().Name} {ReferenceEquals(itQ.DataContext, longQ.Shown[i])}")}"); break; } }
+                    }
+                    longQ.ToggleSort("lead"); await Idle(); bool sortedQ = longQ.Shown.Count > 0 && hostQ.Built > 0; longQ.Reset(); await Idle(); w.GoBack(); await Idle();
+                    Check("详情页：长表只建看得见的行，滚到哪都不露白、位置都对", longQ.Shown.Count > 80 && mostQ < 70 && gapsQ.Count == 0 && sortedQ, $"{longQ.Shown.Count} 行，最多同时建 {mostQ} 行 {string.Join("；", gapsQ)}");
+                }
+                {
+                    // 切回没变的页直接显示，不重画；数据变了再打开就是新的
+                    w.OnTab("allskill"); await Idle(); w.OnTab("list"); await Idle(); var plQ = w.Page("list"); int dQ = plQ.Draws; w.OnTab("allskill"); await Idle(); w.OnTab("list"); await Idle(); bool keptQ = plQ.Draws == dQ; w.OnTab("allskill"); await Idle();
+                    var oneQ = st.CorpsMembers().First(x => x.InPlay); w.ToggleMark(oneQ); w.OnTab("list"); await Idle(); var rowQ = ((OfficerListPage)plQ).Table.Rows.First(r => r.Id == oneQ.Idx.ToString()); bool newQ = plQ.Draws == dQ + 1 && rowQ.Marked == st.Marked.Contains(oneQ.Idx); w.UndoLast(); await Idle();
+                    Check("切页：数据没变不重画，变了再打开就是新的", keptQ && newQ, $"{keptQ} {newQ}");
+                }
+                {
+                    // 文字控件和 WPF 自带的 TextBlock 量出来一样大：一行、折行、省略
+                    var oddQ = new List<string>();
+                    foreach (var (sQ, wideQ, wrapQ) in new[] { ("毛利元就", 1e9, false), ("部队攻击力偶尔会因敌我统率差距而上升。常时攻击↑20", 150.0, true), ("123,456 · 下一点差 7", 1e9, false), ("敌军混战攻击 -25%、敌军射击攻击 -25%", 120.0, false) })
+                        foreach (double z in new[] { 12.0, 13, 14.5, 23 })
+                        {
+                            var aQ = Kit.Txt(sQ, z); var bQ = Kit.Rich(sQ, z); if (wrapQ) { aQ.Wrap(); bQ.TextWrapping = System.Windows.TextWrapping.Wrap; bQ.TextTrimming = System.Windows.TextTrimming.None; } foreach (var xQ in new System.Windows.FrameworkElement[] { aQ, bQ }) { System.Windows.Media.TextOptions.SetTextFormattingMode(xQ, System.Windows.Media.TextFormattingMode.Display); xQ.UseLayoutRounding = true; xQ.Measure(new System.Windows.Size(wideQ > 1e8 ? double.PositiveInfinity : wideQ, double.PositiveInfinity)); }
+                            if (Math.Abs(aQ.DesiredSize.Width - bQ.DesiredSize.Width) > 2 || Math.Abs(aQ.DesiredSize.Height - bQ.DesiredSize.Height) > 2) oddQ.Add($"「{sQ}」{z}：{aQ.DesiredSize} / {bQ.DesiredSize}");
+                        }
+                    Check("文字控件：一行、折行、省略，量出来和 TextBlock 一样大", oddQ.Count == 0, string.Join("；", oddQ.Take(4)));
+                }
+
                 // ---------- 拼音 ----------
                 Check("拼音：全拼 / 首字母 / 原文", Pinyin.Matches("zhilue", "智略型") && Pinyin.Matches("zlx", "智略型") && Pinyin.Matches("略型", "智略型") && !Pinyin.Matches("wuyong", "智略型"));
             }

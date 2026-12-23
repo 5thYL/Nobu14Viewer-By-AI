@@ -53,8 +53,9 @@ namespace Nobu14Viewer.Ui
                 using (gen.StartAt(pos, GeneratorDirection.Forward, true))
                     for (int i = _from; i <= _to; i++, slot++)
                     {
-                        if (!(gen.GenerateNext(out bool fresh) is UIElement x)) break;
-                        if (fresh) { if (slot >= kids.Count) AddInternalChild(x); else InsertInternalChild(slot, x); gen.PrepareItemContainer(x); }
+                        if (!(gen.GenerateNext(out _) is UIElement x)) break;
+                        if (VisualTreeHelper.GetParent(x) != this)   // 新建的，或回收再用的（生成器不把它算新的）：都要挂回来、换上这一行的内容
+                        { if (slot >= kids.Count) AddInternalChild(x); else InsertInternalChild(slot, x); gen.PrepareItemContainer(x); }
                         x.Measure(new Size(room.Width, double.PositiveInfinity)); wide = Math.Max(wide, x.DesiredSize.Width); if (x.DesiredSize.Height > 0) _row = x.DesiredSize.Height;
                     }
             }

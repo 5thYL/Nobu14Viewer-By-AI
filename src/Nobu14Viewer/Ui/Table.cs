@@ -887,6 +887,8 @@ namespace Nobu14Viewer.Ui
                 if (rv != null) { rv.InvalidateMeasure(); rv.InvalidateVisual(); }
             }
         }
+        /// <summary>行面板（测试用）。</summary>
+        internal Panel RowHost => FindPanel(List);
         static Panel FindPanel(DependencyObject d)
         {
             if (d is VirtualizingPanel vp) return vp;
