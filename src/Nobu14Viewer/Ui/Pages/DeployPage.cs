@@ -139,7 +139,7 @@ namespace Nobu14Viewer.Ui.Pages
         /// <summary>计划列排序：先按配队数、再按散将数（「1队 2散」）。</summary>
         public static object PlanSortKey(string s)
         {
-            long q = 0, l = 0;
+            long q = 0, l = 0; if (s == Store.NoPlan) return 0L;
             foreach (var part in (s ?? "").Split(' '))
             {
                 if (part.EndsWith("队") && long.TryParse(part.TrimEnd('队'), out var n)) q = n;
@@ -179,7 +179,7 @@ namespace Nobu14Viewer.Ui.Pages
                 {
                     Id = c.Id, Tag = c,
                     Stripe = parts.Count == 0 ? null : _r.CastleIssues.ContainsKey(c.Idx) ? "bad" : "ok",
-                    T = new[] { c.Name, c.Kind, c.Troops.ToString(), string.Join(" ", parts) },
+                    T = new[] { c.Name, c.Kind, c.Troops.ToString(), parts.Count == 0 && c.Force == St.PlayerCid ? Store.NoPlan : string.Join(" ", parts) },
                     K = new[] { null, CastleListPage.KindTone(c), null, bad == "" ? null : bad },
                 };
             }

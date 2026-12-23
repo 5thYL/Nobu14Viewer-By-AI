@@ -866,9 +866,11 @@ namespace Nobu14Viewer.Ui
                 return d.Layer == "build" ? Kit.B("Live") : d.Layer == "force" ? Kit.B(own ? "Gold" : "Muted") : r == "front" ? Kit.B("Gold") : r == "rear" ? Kit.B("RearFg") : own ? Kit.B("Muted") : FoeFg;
             }
 
+            /// <summary>自己的城，还没有部署。</summary>
+            bool Bare(Node n) => n.C != null && Own(n.C) && n.Tag.text.Length == 0;
             /// <summary>城名右边跟着什么、下面写什么：部署比兵力要紧，跟在城名后面，兵力放下面；专看兵力的图层反过来。</summary>
             public bool TagFirst => d.Layer == "role" || d.Layer == "force" || d.Layer == "plan";
-            public Texts.Word TagWord(Node n, double size = 11.5) => n.C != null && n.Tag.text.Length > 0 && !Calm ? _text.Tag(n.Tag.text, Kit.B(n.Tag.bad ? "Alert" : "Fg"), size) : null;
+            public Texts.Word TagWord(Node n, double size = 11.5) => d.Layer == "plan" && Bare(n) ? _text.Tag(Store.NoPlan, Kit.B("Muted"), size) : n.C != null && n.Tag.text.Length > 0 && !Calm ? _text.Tag(n.Tag.text, Kit.B(n.Tag.bad ? "Alert" : "Fg"), size) : null;
             /// <summary>一块标注排成的样子：城名、跟在右边的、下面一行的，各自相对左上角的位置；side = 下面那行靠左 0 / 居中 0.5 / 靠右 1。</summary>
             public struct Block { public Size Size; public double Line; public Point Name, Beside, Below; }
             public static Block Set(Size name, Size? beside, Size? below, double side)
@@ -878,11 +880,12 @@ namespace Nobu14Viewer.Ui
             }
             static Size? SizeOf(Texts.Word w) => w == null ? (Size?)null : w.Plate ? new Size(w.W, w.H) : new Size(w.t.Width, w.t.Height);
             /// <summary>在城的四周由近到远给一块小牌找地方，挑压得最少的；cost = 0 就是谁也没压着。</summary>
-            static Rect Around(Point p, Texts.Word w, double q, List<Rect> used, out double cost)
+            static Rect Around(Point p, Texts.Word w, double q, List<Rect> used, out double cost, double most = 26)
             {
                 Rect best = Rect.Empty; cost = double.MaxValue;
                 foreach (double far in new[] { 0.0, 8, 16, 26 })
                 {
+                    if (far > most) break;
                     double o = q + far, m = p.X - w.W / 2, mid = p.Y - w.H / 2, r = p.X + o, l = p.X - o - w.W, up = p.Y - o - w.H, dn = p.Y + o;
                     foreach (var (x, y) in new[] { (r, mid), (l, mid), (m, dn), (m, up), (r, dn), (r, up), (l, dn), (l, up) })
                     {
@@ -896,16 +899,21 @@ namespace Nobu14Viewer.Ui
             void Deploys(Dictionary<int, Rect> names, List<(Texts.Word, Point)> put)
             {
                 bool sift = d.Nodes.Any(n => n.Off);
-                var used = d.Nodes.Where(n => !n.Off && (n.Tag.text.Length > 0 || sift)).Select(n => { double q = Radius(n); var p = At(n.P); return new Rect(p.X - q, p.Y - q, 2 * q, 2 * q); }).ToList();
+                var used = d.Nodes.Where(n => !n.Off && (n.Tag.text.Length > 0 || Bare(n))).Select(n => { double q = Radius(n); var p = At(n.P); return new Rect(p.X - q, p.Y - q, 2 * q, 2 * q); }).ToList();
+                int marks = used.Count;
                 foreach (var n in d.Nodes.Where(n => !n.Off && n.Tag.text.Length > 0).OrderByDescending(n => n.C.Troops))
                 {
                     var w = TagWord(n, 12.5); var p = At(n.P); var best = Around(p, w, Radius(n) + 3, used, out _);
                     used.Add(Rect.Inflate(best, 2, 1)); Lead(n, best); names[n.Key] = new Rect(best.X - p.X, best.Y - p.Y, best.Width, best.Height); put.Add((w, best.TopLeft));
                 }
-                // 筛出来的城没有部署（「未部署」）：写城名，不然只有一个空框，看不出是哪座；放不下就等放大
-                if (sift) foreach (var n in d.Nodes.Where(n => !n.Off && n.Tag.text.Length == 0).OrderByDescending(n => n.C.Troops))
+                // 没有部署的写「无」，不垫底、颜色淡，压不过有部署的；紧挨着城，挤不下时宁可压住别的城标，也不压字。筛选以后城少了，连城名一起写，看得出是哪座
+                foreach (var n in d.Nodes.Where(n => !n.Off && Bare(n)).OrderByDescending(n => n.C.Troops))
                 {
-                    var w = _text.Cached(n.Name, 13, Kit.B(Role(n.C) == "rear" ? "RearFg" : "Fg"), false); var p = At(n.P); var best = Around(p, w, Radius(n) + 3, used, out double cost); if (cost > 0) continue;
+                    var fg = Kit.B(Role(n.C) == "rear" ? "RearFg" : sift ? "Fg" : "Muted"); var p = At(n.P); double q = Radius(n) + 2, cost = 1; var best = Rect.Empty; Texts.Word w = null;
+                    if (sift) { w = _text.Cached(n.Name + " " + Store.NoPlan, 13, fg, false); best = Around(p, w, q, used, out cost); }
+                    if (cost > 0) { w = _text.Cached(Store.NoPlan, 12, fg, false); best = Around(p, w, q, used, out cost, 8); }
+                    if (cost > 0) best = Around(p, w, q, used.Skip(marks).ToList(), out cost, 8);
+                    if (cost > 0) continue;
                     used.Add(Rect.Inflate(best, 2, 1)); names[n.Key] = new Rect(best.X - p.X, best.Y - p.Y, best.Width, best.Height); put.Add((w, best.TopLeft));
                 }
             }

@@ -88,7 +88,7 @@ namespace Nobu14Viewer.Ui.Pages
         public static object PlotKey(string s) => string.IsNullOrEmpty(s) ? 9999999L : s.StartsWith("可开") ? -long.Parse(s.Substring(3)) : long.Parse(s.Substring(2).Replace(",", ""));
 
         static string Plus(int n) => n > 0 ? "+" + n.ToString("N0") : null;
-        /// <summary>「1队 2散」和要标红的段号。</summary>
+        /// <summary>「1队 2散」和要标红的段号；自己的城没有部署 = 「无」，其他势力的城空着。</summary>
         public static (string text, string bad) PlanCell(Store st, Castle c, Recon rec, bool names = false)
         {
             st.Plan.TryGetValue(c.Idx, out var p);
@@ -96,7 +96,7 @@ namespace Nobu14Viewer.Ui.Pages
             bool Bad(IEnumerable<int> ids) => ids.Any(i => rec.Planned.TryGetValue(i, out var it) && it.IsIssue);
             if (p != null && p.Squads.Count > 0) { if (p.Squads.Any(q => st.SquadById(q) is Squad sq && Bad(sq.Deployed()))) bad += parts.Count; parts.Add(names ? st.SquadById(p.Squads[0])?.Name + (p.Squads.Count > 1 ? "+" + (p.Squads.Count - 1) : "") : p.Squads.Count + "队"); }
             if (p != null && p.Loose.Count > 0) { if (Bad(p.Loose)) bad += parts.Count; parts.Add(p.Loose.Count + "散"); }
-            return (string.Join(" ", parts), bad);
+            return (parts.Count == 0 && c.Force == st.PlayerCid ? Store.NoPlan : string.Join(" ", parts), bad);
         }
 
         public static Row CastleRow(Store st, Castle c, Recon rec)

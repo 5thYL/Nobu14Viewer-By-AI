@@ -791,14 +791,14 @@ namespace Nobu14Viewer
                     // 本城此时：配队整队到位（「队」不红），散将里有调错城的和其他势力的人（「散」那段红，段号 1）
                     Check("部署页：城池表「计划」写 n队 m散，只标红有人未到位的那组；行首色条按偏差",
                         hr != null && hr.T[3] == hp.Squads.Count + "队 " + hp.Loose.Count + "散" && hr.K != null && hr.K[3] == "1" && hr.Stripe == "bad"
-                        && dep.Rows.Where(r => !r.IsSection).All(r => (r.T[3] == "") == (r.Stripe == null)
+                        && dep.Rows.Where(r => !r.IsSection).All(r => (r.T[3] == Store.NoPlan) == (r.Stripe == null)
                                                                        && (r.Stripe == "bad") == rec.CastleIssues.ContainsKey(((Castle)r.Tag).Idx)),
                         hr == null ? "本城不在表里" : $"{hr.T[0]} 计划={hr.T[3]} K={hr.K?[3]} 条={hr.Stripe}");
                     dpg.SetFilter("issue"); await Idle();
                     var issueRows = dep.Rows.Where(r => !r.IsSection).ToList();
                     bool issueOk = issueRows.Count == rec.CastleIssues.Keys.Count(k => issueRows.Any(r => ((Castle)r.Tag).Idx == k)) && issueRows.All(r => r.Stripe == "bad") && HomeRow() != null;
                     dpg.SetFilter("plan"); await Idle();
-                    bool planOk = dep.Rows.Where(r => !r.IsSection).All(r => r.T[3] != "") && HomeRow() != null;
+                    bool planOk = dep.Rows.Where(r => !r.IsSection).All(r => r.T[3] != Store.NoPlan) && HomeRow() != null;
                     var homeSec = st.RoleOf(home) == "front" ? DeployPage.SecFront : st.RoleOf(home) == "rear" ? DeployPage.SecRear : DeployPage.SecNone;
                     dpg.ToggleSection(homeSec); await Idle();
                     bool shut = HomeRow() == null && dep.Rows.Any(r => r.IsSection && r.Id == homeSec && r.Section.StartsWith("▸"));
@@ -1272,7 +1272,7 @@ namespace Nobu14Viewer
                             foreach (var k8 in keys) Tick(k8); await Idle(); var set8 = own8.Where(want8).ToList(); var listed = hm.List.Rows.Where(r => !r.IsSection).Select(r => ((Castle)r.Tag).Idx).ToList();
                             if (!listed.OrderBy(x => x).SequenceEqual(set8.Select(c => c.Idx).OrderBy(x => x))) bad8.Add($"{string.Join("+", keys)} 表 {listed.Count} / {set8.Count}");
                             if (Of8(keys.Last()).CountOf(keys.Last()) != set8.Count) bad8.Add($"{keys.Last()} 写着 {Of8(keys.Last()).CountOf(keys.Last())}，应是 {set8.Count}");
-                            foreach (var layer8 in new[] { "role", "plan" }) { hm.SetLayer(layer8); var said8 = hm.Map.Said().Select(x => x.text).ToList(); var not8 = st.Castles.Where(c => !set8.Contains(c)).Select(c => c.Name).Except(set8.Select(c => c.Name)).ToList(); var leak = said8.Where(not8.Contains).ToList(); if (leak.Count > 0) bad8.Add($"{string.Join("+", keys)} {layer8} 还写着 {leak[0]}"); }
+                            foreach (var layer8 in new[] { "role", "plan" }) { hm.SetLayer(layer8); var said8 = hm.Map.Said().Select(x => x.text.Replace(" " + Store.NoPlan, "")).ToList(); var not8 = st.Castles.Where(c => !set8.Contains(c)).Select(c => c.Name).Except(set8.Select(c => c.Name)).ToList(); var leak = said8.Where(not8.Contains).ToList(); if (leak.Count > 0) bad8.Add($"{string.Join("+", keys)} {layer8} 还写着 {leak[0]}"); }
                             hm.SetLayer("role"); foreach (var k8 in keys) Tick(k8);
                         }
                         {
@@ -1334,7 +1334,13 @@ namespace Nobu14Viewer
                             Check("查看地图：城池（含其他势力）、部署、武将、武将侧栏、配队都能去，选中的是那座城，返回回到原来的页", bad5.Count == 0 && sq5 != null, string.Join("；", bad5)); w.OnTab("map"); await Idle();
                         }
                         hm.SetLayer("plan"); hm.Map.FitOwn(); await Idle(); var said = hm.Map.Said(); var due = st.Plan.Where(p => !p.Value.IsEmpty).Select(p => st.CastleByIdx(p.Key)).Where(c => c != null).ToList();
-                        Check("地图：「部署」图层只写部署，全缩放下每座有部署的城都写得出来、互不相压，没有城名和兵力", said.Count == due.Count && said.Select(x => x.text).OrderBy(x => x).SequenceEqual(due.Select(c => st.DeployTag(c, hr2, true).text).OrderBy(x => x)) && !said.Any(a => said.Any(b => a.at != b.at && Overlap(a.at, b.at))), $"{said.Count} / {due.Count} 城，压住 {said.Count(a => said.Any(b => a.at != b.at && Overlap(a.at, b.at)))}");
+                        {
+                            var bare0 = st.Castles.Where(c => c.Force == st.PlayerCid && !due.Contains(c)).ToList(); var want0 = due.Select(c => st.DeployTag(c, hr2, true).text).Concat(bare0.Select(_ => Store.NoPlan)).OrderBy(x => x, StringComparer.Ordinal).ToList();
+                            Check("地图：「部署」图层只写部署，全缩放下每座有部署的城都写得出来、没有的写「无」，互不相压，没有城名和兵力", bare0.Count > 50 && said.Select(x => x.text).OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(want0) && !said.Any(a => said.Any(b => a.at != b.at && Overlap(a.at, b.at))), $"{said.Count} / {want0.Count} 城，压住 {said.Count(a => said.Any(b => a.at != b.at && Overlap(a.at, b.at)))}");
+                            // 各张表的部署列也写「无」，排在有部署的后面
+                            var no0 = bare0[0]; var dpT = (DeployPage)w.Page("deploy"); var clT = (CastleListPage)w.Page("allcastles"); w.OnTab("deploy"); await Idle(); w.OnTab("castles"); clT.Render(null); await Idle(); string Cell0(Table t0) { int i0 = t0.Cols.FindIndex(x => x.Key == "plan"); return t0.Rows.FirstOrDefault(r => r.Id == no0.Id)?.T[i0]; } w.OnTab("map"); await Idle();
+                            var cells0 = new[] { Cell0(hm.List), Cell0(dpT.CastleTable), Cell0(clT.Table) }; Check("没有部署的城：地图旁的表、部署页、城池页的部署列都写「无」，排序排在最后", cells0.All(x => x == Store.NoPlan) && new[] { "1散", "三好", "2队 1散" }.All(x => (long)DeployPage.PlanSortKey(x) > (long)DeployPage.PlanSortKey(Store.NoPlan)), string.Join(" / ", cells0.Select(x => x ?? "没有这行")));
+                        }
                         bool Overlap(System.Windows.Rect a, System.Windows.Rect b) { var i = System.Windows.Rect.Intersect(a, b); return !i.IsEmpty && i.Width > 1 && i.Height > 1; }
                         {
                             // 部署图层只有部署：没探明的东西一律不画；要看「未探明」就换到画它的图层；全国 = 整片陆地都在；卡片不盖按钮
@@ -1885,7 +1891,7 @@ namespace Nobu14Viewer
                     w.Navigate(new PageState("allskill", "allskill")); await Idle(); var skR = (SkillListPage)w.Page("allskill"); var boxR = Descendants<System.Windows.Controls.TextBox>(skR.Table).First(); boxR.Text = "zzz"; await Idle(); bool none5 = skR.Table.Shown.Count == 0;
                     bool live5 = w.Brand.IsEnabled;   // 直接发点击事件不管按钮是不是禁用的，要另外看
                     w.Brand.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); for (int i = 0; i < 300 && (!w.Brand.IsEnabled || i < 3); i++) await Task.Delay(10); await Idle();
-                    live5 &= w.Brand.IsEnabled; bool back5 = live5 && boxR.Text == "" && skR.Table.Shown.Count > 0 && w.Current.Page == "allskill" && !clR.Plot.On; w.ShowDeploy(hasPlan); await Idle(); bool dep5 = dpH.CastleTable.Rows.Any(r => !r.IsSection && r.T[3] == "") && dpH.CastleTable.Rows.Where(r => r.IsSection).All(r => r.Section.StartsWith("▾"));
+                    live5 &= w.Brand.IsEnabled; bool back5 = live5 && boxR.Text == "" && skR.Table.Shown.Count > 0 && w.Current.Page == "allskill" && !clR.Plot.On; w.ShowDeploy(hasPlan); await Idle(); bool dep5 = dpH.CastleTable.Rows.Any(r => !r.IsSection && r.T[3] == Store.NoPlan) && dpH.CastleTable.Rows.Where(r => r.IsSection).All(r => r.Section.StartsWith("▾"));
                     w.OnTab("list"); await Idle(); bool list5 = !lpR.Free.On && lpR.Table.SortStack.Count == 0 && lpR.Table.Shown.Count == plain;
                     Check("刷新：左上角图标也能刷新；筛选、排序、搜索、折叠都还原，留在原来那页，不碰存档", none5 && back5 && dep5 && list5 && Disk() == disk5, $"{none5} {back5} {dep5} {list5} {Disk() == disk5}");
                 }

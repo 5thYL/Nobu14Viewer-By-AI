@@ -434,6 +434,7 @@ namespace Nobu14Viewer.Ui
                     // 「1队 2散」按空格分段，每段一个小胶囊：平常灰，K 里列出的段号红（哪组有人未到位），整体居中
                     if (string.IsNullOrEmpty(s)) return;
                     string bad = r.K != null && _index < r.K.Length ? r.K[_index] ?? "" : "";
+                    if (s == Core.Store.NoPlan) { var no = Text(s, Ui, 13, FontWeights.Normal, Dim); Draw(dc, no, Px(Math.Max(0, (W - no.Width) / 2)), Px((H - no.Height) / 2)); return; }   // 没部署：淡淡一个字，不做胶囊
                     var parts = s.Split(' ');
                     var ts = new Txt[parts.Length];
                     const double pad = 4, gap = 3;

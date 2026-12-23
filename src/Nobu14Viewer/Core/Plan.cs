@@ -375,6 +375,8 @@ namespace Nobu14Viewer.Core
             string by = unit ? ForceLabel(who.Force) + "的" + who.Name : HeldBy(o);
             return (o.Status == OfficerStatus.Hostage ? $"在{by}为人质" : $"被{by}俘虏") + (c == null ? "" : unit ? $"，部队属{c.Name}，{o.UnitText}" : "，囚于" + c.Name);
         }
+        /// <summary>自己的城还没有部署时写的字：地图「部署」图层、各张表的部署列、城的卡片都用它。</summary>
+        public const string NoPlan = "无";
         /// <summary>
         /// 地图上写的部署：配队名和散将人数，「三好 +1 | 2散」。all = 配队全写出来（「部署」图层），否则只写第一支，+N = 其余几支。bad = 有人未到位。
         /// </summary>

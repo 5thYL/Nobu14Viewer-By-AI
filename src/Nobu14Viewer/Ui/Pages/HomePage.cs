@@ -46,7 +46,7 @@ namespace Nobu14Viewer.Ui.Pages
 
         public HomePage(IShell shell) : base(shell)
         {
-            Layer = new HoverMenu("图层", null, SetLayer, ("role", "前线 / 后方", "定位、部署、最大兵力", null), ("plan", "部署", "只写配队名和散将人数", null), ("troops", "最大兵力", "越亮兵力越多", null),
+            Layer = new HoverMenu("图层", null, SetLayer, ("role", "前线 / 后方", "定位、部署、最大兵力", null), ("plan", "部署", "只写配队名和散将人数，没有的写「无」", null), ("troops", "最大兵力", "越亮兵力越多", null),
                 ("build", "可升级", "有几块区块能升级", null), ("force", "势力", "各家的地盘、城数、兵力", null), ("site", "筑城", "哪里能筑、最多几块区块", null));
             MoveChip = new Parts.Chip("调动线", on => { World(); Legend(); }); MoveChip.Height = 32; MoveChip.ToolTip = "以箭头显示计划中武将的调动路线；红 = 需调动，蓝 = 调动中";
             _hidden = Tool("", NextFind); _hidden.Foreground = Kit.B("Hidden");
@@ -251,7 +251,7 @@ namespace Nobu14Viewer.Ui.Pages
             if (Map.Layer == "plan")
             {
                 var mine = St.Castles.Where(c => c.Force == St.PlayerCid).ToList(); bool Has(Castle c) => St.Plan.TryGetValue(c.Idx, out var p) && !p.IsEmpty; int bare = mine.Count(c => St.RoleOf(c) == "front" && !Has(c));
-                L(Dot("Gold"), $"有部署 {mine.Count(Has)} 城"); L(new Border { Width = 8, Height = 8, BorderBrush = Kit.B("Gold"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, $"前线未部署 {bare} 城");
+                L(Dot("Gold"), $"有部署 {mine.Count(Has)} 城"); L(new Border { Width = 8, Height = 8, BorderBrush = Kit.B("Gold"), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center }, $"无 = 未部署 {mine.Count(c => !Has(c))} 城，其中前线 {bare} 城");
                 L(Kit.Txt("金", 12, "Gold"), "前线"); L(Kit.Txt("蓝", 12, "RearFg"), "后方"); L(Kit.Txt("2散", 12, "Fg"), "散将 2 人"); L(Kit.Txt("红字", 12, "Alert"), "有人未到位"); Lines(); return;
             }
             if (Map.Layer == "build") L(Dot("Live"), "有可升级的区块（数字 = 区块数）");
@@ -698,6 +698,7 @@ namespace Nobu14Viewer.Ui.Pages
             St.Plan.TryGetValue(c.Idx, out var p); int miss = _r.CastleIssues.TryGetValue(c.Idx, out var mi) ? mi : 0;
             if (p != null && !p.IsEmpty)
                 yield return ("部署　" + string.Join("、", p.Squads.Select(i => St.SquadById(i)?.Name).Where(x => x != null)) + (p.Loose.Count > 0 ? (p.Squads.Count > 0 ? " · " : "") + $"散将 {p.Loose.Count} 人" : "") + (miss > 0 ? $"　{miss} 人未到位" : "　全部到位"), miss > 0 ? "Alert" : "Muted");
+            else yield return ("部署　" + Store.NoPlan, "Muted");
         }
         FrameworkElement CastleCard(Castle c)
         {
