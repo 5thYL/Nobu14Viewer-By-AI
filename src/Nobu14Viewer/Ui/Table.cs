@@ -40,6 +40,8 @@ namespace Nobu14Viewer.Ui
         public string Tip;
         /// <summary>窗口太窄、连短词都写不全时可以整列收起的次序（1 最先），0 = 不收。宽起来自己回来。</summary>
         public int Shed;
+        /// <summary>就这么宽，不按内容放宽，写不下的末尾省略（宽度要让给别处的次要列）。</summary>
+        public bool Fixed;
         /// <summary>长句子列最少留多宽。</summary>
         public double Least = 80;
         /// <summary>整格可点，去哪由这里给（null = 这一行不能点）。点它不改行选中，和格子里的按钮一样。</summary>
@@ -420,7 +422,7 @@ namespace Nobu14Viewer.Ui
         {
             for (int i = 0; i < Cols.Count; i++)
             {
-                var c = Cols[i]; if (_hidden.Contains(c.Key) || IsShed(c.Key) || c.Kind != CellKind.Text && c.Kind != CellKind.Name) continue; double have = _view.Columns[i].Width;
+                var c = Cols[i]; if (c.Fixed || _hidden.Contains(c.Key) || IsShed(c.Key) || c.Kind != CellKind.Text && c.Kind != CellKind.Name) continue; double have = _view.Columns[i].Width;
                 // 数字按千分位算：兵力、人口少一位就看错了
                 double Need(string s) => s.Any(char.IsDigit) ? c.Numeric && long.TryParse(s, out long v) ? v.ToString("N0").Sum(ch => ch == ',' ? 4.5 : 9.1) + 13 + c.Indent : 0 : Wide(s, 16) + 12 + c.Indent;
                 foreach (var r in _shown) if (!r.IsSection && r.T != null && i < r.T.Length && Need(r.T[i]) > have + 0.5) { yield return $"{c.Title} {have:0} < {Need(r.T[i]):0} {r.T[i]}"; break; }
@@ -433,7 +435,7 @@ namespace Nobu14Viewer.Ui
         {
             for (int i = 0; i < Cols.Count; i++)
             {
-                if (_hidden.Contains(Cols[i].Key) || IsShed(Cols[i].Key) || _cells != null && _cells[i] > ShortWidth) continue; double have = _view.Columns[i].Width; Row worst = null; double most = have + 0.5;
+                if (Cols[i].Fixed || _hidden.Contains(Cols[i].Key) || IsShed(Cols[i].Key) || _cells != null && _cells[i] > ShortWidth) continue; double have = _view.Columns[i].Width; Row worst = null; double most = have + 0.5;
                 foreach (var r in _rows) if (!r.IsSection && CellNeed(Cols[i], r, i) is double y && y <= ShortWidth && y > most) { most = y; worst = r; }
                 if (worst != null) yield return $"{Cols[i].Title} {have:0} < {most:0} {worst.T[i]}";
             }
@@ -441,7 +443,7 @@ namespace Nobu14Viewer.Ui
         /// <summary>内容是文字、可以收的列。</summary>
         static bool Bends(Col c) => c.Kind == CellKind.Text || c.Kind == CellKind.Trainee || c.Kind == CellKind.Name || c.Kind == CellKind.Muted || c.Kind == CellKind.Cond || c.Kind == CellKind.Stat || c.Kind == CellKind.Action || c.Kind == CellKind.Status;
         /// <summary>按字数估：汉字一个字宽，其余大约半个。</summary>
-        static double Wide(string s, double em) { double x = 0; if (s != null) foreach (var ch in s) x += ch >= 0x2E80 ? em : em * 0.58; return x; }
+        internal static double Wide(string s, double em) { double x = 0; if (s != null) foreach (var ch in s) x += ch >= 0x2E80 ? em : em * 0.58; return x; }
         /// <summary>这一格写全要多宽（字号和内边距同 RowView 的画法）；不是文字的格 = 0。</summary>
         static double CellNeed(Col c, Row r, int i)
         {
@@ -460,10 +462,10 @@ namespace Nobu14Viewer.Ui
                 default: return Bends(c) ? Wide(s, 16) + 12.5 + c.Indent + (string.IsNullOrEmpty(g) ? 0 : Wide(g, 11.5) + 4) : 0;
             }
         }
-        double CellsOf(Col c, int i) { double x = 0; foreach (var t in _linked.Prepend(this)) foreach (var r in t._rows) if (!r.IsSection) { double y = CellNeed(c, r, i); if (y > x) x = y; } return x; }
+        double CellsOf(Col c, int i) { if (c.Fixed) return c.Width; double x = 0; foreach (var t in _linked.Prepend(this)) foreach (var r in t._rows) if (!r.IsSection) { double y = CellNeed(c, r, i); if (y > x) x = y; } return x; }
         double NeedOf(Col c, int i)
         {
-            if (!Bends(c) && c.Kind != CellKind.Plan) return c.Width;
+            if (c.Fixed || !Bends(c) && c.Kind != CellKind.Plan) return c.Width;
             double x = Wide(_heads[c.Key].Title, 13.5) + Wide(_heads[c.Key].Note, 13.5) + 22 + (_heads[c.Key].Badge?.Length > 0 ? 20 : 0) + (_heads[c.Key].Filtered ? 14 : 0);
             return Math.Ceiling(Math.Max(x, _cells[i]));
         }

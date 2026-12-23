@@ -654,6 +654,7 @@ namespace Nobu14Viewer.Ui
             if (_mouse == null || !IsMouseOver) return;
             int seg = Hit(_mouse.Value, out int col);
             string tip = seg >= 0 ? _segs[seg].Tip : col >= 0 && _kind == CellKind.Trainee ? _row?.ProgTip : null;
+            if (tip == null && col >= 0 && Columns[col].Header is HeaderVm hv && hv.Col.Fixed && _row != null && !_row.IsSection && _index < _row.T.Length && Table.Wide(_row.T[_index], 16) + 12 > ColW(Columns[col])) tip = _row.T[_index];   // 截断了的，停上去看全名
             if (!Equals(ToolTip, tip)) ToolTip = string.IsNullOrEmpty(tip) ? null : tip;
             var cur = seg >= 0 ? Cursors.Hand : null;
             if (Cursor != cur) Cursor = cur;
